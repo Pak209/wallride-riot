@@ -16,7 +16,6 @@
 
 ## Known issues and limits
 
-- The menu picture still shows the old daytime skatepark.
 - `GltfAnimator` is tested with a synthetic skeleton only. The shipped models use `RetargetAnimator`.
 - The models have no finger bones, so hands stay open around weapons.
 - Bo, Juno and Vale were auto-rigged back to front. `RetargetAnimator` detects this from the mesh and swaps sides.
