@@ -1,4 +1,4 @@
-import { COMBAT, POWER } from "../core/config.js";
+import { COMBAT, POWER, FOE } from "../core/config.js";
 import {
   sin,
   cos,
@@ -12,6 +12,7 @@ import {
   dist,
   angle,
   damp,
+  against,
 } from "../core/math.js";
 import { groundAt, canReach } from "../core/world.js";
 import { addFlow, leaveGround, speedOf } from "../movement/skate.js";
@@ -26,7 +27,6 @@ import {
 import { ITEM, RUSH, TIERS } from "../core/config.js";
 import { strikeDrones, droneNear } from "../core/rush.js";
 
-const alive = (a, b) => b !== a && b.hp > 0;
 // Best target by distance and by where the player is pointing.
 export function acquire(a, sim, I) {
   if (a.lock && a.lock.hp > 0 && dist(a, a.lock) < COMBAT.targetRange + 3)
@@ -35,7 +35,7 @@ export function acquire(a, sim, I) {
   let best = null,
     score = 1e9;
   for (const b of sim.team) {
-    if (!alive(a, b) || b.down > 0.15) continue;
+    if (!against(a, b) || b.down > 0.15) continue;
     const d = dist(a, b),
       off = abs(wrap(angle(a, b) - face));
     if (
@@ -203,6 +203,7 @@ export function hit(a, b, mv, sim, opt) {
     a.stun = perfect ? 0.95 : 0.6;
     a.stunMax = a.stun;
     cancelAttack(a);
+    if (a.plate > 0) breakPlate(a, b, sim);
     a.vx *= -0.3;
     a.vz *= -0.3;
     b.power = min(POWER.max, b.power + (perfect ? 25 : 15));
@@ -239,11 +240,18 @@ export function hit(a, b, mv, sim, opt) {
     (1 + fast) *
     charge *
     power *
-    (a.bot ? sim.level.damage * (b.bot ? COMBAT.botVsBot : 1) : 1);
+    (a.bot ? (a.wits || sim.level).damage * (b.bot ? COMBAT.botVsBot : 1) : 1);
   dmg = max(
     1,
     Math.round(dmg * (guarded ? COMBAT.guardChip * m.chip * b.mods.guard : 1)),
   );
+  // Plating takes the sting out of blows until it cracks.
+  const plated = b.plate > 0 && !guarded;
+  if (plated) {
+    b.plate -= dmg * (mv.heavy ? FOE.crack : 1);
+    b.plateT = FOE.rest;
+    dmg = max(1, Math.round(dmg * FOE.soak));
+  }
   hurt(b, dmg, sim);
   const dir =
     mv.arc >= 3 || opt
@@ -274,7 +282,9 @@ export function hit(a, b, mv, sim, opt) {
   b.string = b.stringT > 0 ? b.string + 1 : 1;
   b.stringT = 0.9;
   const wasAir = b.mode === "air" || mv.up > 0;
-  const armored = b.move && b.move.armor && !mv.heavy;
+  const armored =
+    (plated && b.plate > 0 && !mv.heavy) ||
+    (b.move && b.move.armor && !mv.heavy);
   if (!armored || !b.hp) {
     cancelAttack(b);
     b.engaged = false;
@@ -323,8 +333,15 @@ export function hit(a, b, mv, sim, opt) {
     credit(a);
     b.koDir = dir;
   }
+  if (plated && b.plate <= 0 && b.hp) breakPlate(b, a, sim);
   sim.emit(b.hp ? "hit" : "ko", a, b, mv, dmg);
   return true;
+}
+function breakPlate(b, a, sim) {
+  b.plate = 0;
+  b.plateT = FOE.rest;
+  b.stun = b.stunMax = max(b.stun, FOE.stagger);
+  sim.emit("plateBreak", a, b);
 }
 export function wallSplat(b, c, sim) {
   const dmg =
@@ -488,7 +505,7 @@ function attackTick(a, I, dt, sim) {
     return;
   }
   const before = a.mt;
-  a.mt += dt;
+  a.mt += dt * (a.mt < mv.w ? a.windup : 1);
   if (mv.plunge && a.mt >= mv.w) {
     if (a.mode === "ground") return startMove(a, "slam", sim, I);
     if (before < mv.w) {
@@ -516,7 +533,7 @@ function attackTick(a, I, dt, sim) {
     let any = false;
     for (const b of sim.team) {
       if (
-        !alive(a, b) ||
+        !against(a, b) ||
         a.hitMask & (1 << b.id) ||
         (b.down > 0 && !b.stun && mv.id !== "slam" && mv.id !== "finisher")
       )

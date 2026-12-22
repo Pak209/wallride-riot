@@ -8,7 +8,7 @@ import { FALLBACK } from "../src/animation/gltf.js";
 import { hit } from "../src/combat/combat.js";
 import { MOVES } from "../src/combat/moves.js";
 import { boxes, clearance, pads, tags, gates } from "../src/core/world.js";
-import { useMap } from "../src/core/world.js";
+import { useMap, LIMIT } from "../src/core/world.js";
 import { distanceTo } from "../src/core/nav.js";
 import { weaponTick } from "../src/weapons/weapons.js";
 import {
@@ -145,7 +145,7 @@ test("ramp launches carry speed into the air", () => {
   assert.ok(top > 2.6, "top " + top);
 });
 test("held jump rides a wall and release launches off it", () => {
-  const { s, p } = game({ at: [47, -10], speed: 14 });
+  const { s, p } = game({ at: [LIMIT - 0.5, -10], speed: 14 });
   s.run(14, { jumpHeld: true }, { jump: true });
   assert.equal(p.mode, "wall");
   s.run(1);
@@ -153,10 +153,10 @@ test("held jump rides a wall and release launches off it", () => {
   assert.ok(p.vx < -6 && p.vz > 10 && p.vy > 5);
 });
 test("airborne contact attaches by itself; head-on speed becomes climb", () => {
-  const { s, p } = game({ at: [43.5, -20], yaw: Math.PI / 2, speed: 18 });
+  const { s, p } = game({ at: [LIMIT - 4, -20], yaw: Math.PI / 2, speed: 18 });
   s.run(40, { push: true, jumpHeld: false }, { jump: true, jumpHeld: true });
   assert.ok(s.log.includes("wall"));
-  const g = game({ at: [43.5, -20], yaw: Math.PI / 2, speed: 22 });
+  const g = game({ at: [LIMIT - 4, -20], yaw: Math.PI / 2, speed: 22 });
   let top = 0;
   for (let i = 0; i < 50; i++)
     (g.s.run(1, { boost: true, push: true }), (top = Math.max(top, g.p.y)));
@@ -203,7 +203,7 @@ test("coping rail links onto the connecting line", () => {
   assert.ok(s.log.includes("trick:Line link"), s.log.join());
 });
 test("rolling up the bank becomes a wallride without pressing jump", () => {
-  const { s, p } = game({ at: [40, -20], yaw: 1.1, speed: 17 });
+  const { s, p } = game({ at: [LIMIT - 7.5, -20], yaw: 1.1, speed: 17 });
   let rode = 0;
   for (let i = 0; i < 90; i++) {
     s.run(1, { push: true });
@@ -213,8 +213,8 @@ test("rolling up the bank becomes a wallride without pressing jump", () => {
 });
 test("ramps carry a skater onto every rooftop and deck", () => {
   for (const [x, z, yaw, top] of [
-    [44, 16.5, -Math.PI / 2, 5.4],
-    [-44, 16.5, Math.PI / 2, 5.4],
+    [41, 16.5, -Math.PI / 2, 5.4],
+    [-41, 16.5, Math.PI / 2, 5.4],
     [-31, -10, Math.PI, 4.4],
     [4, -19, Math.PI, 3],
   ]) {
@@ -314,8 +314,8 @@ test("nobody can end up inside a solid or outside the arena", () => {
         "finite",
       );
       assert.ok(
-        Math.abs(p.x) <= 48.3 &&
-          Math.abs(p.z) <= 48.3 &&
+        Math.abs(p.x) <= LIMIT + 0.8 &&
+          Math.abs(p.z) <= LIMIT + 0.8 &&
           p.y >= -0.01 &&
           p.y < 26,
         "bounds " + [p.x, p.y, p.z],
@@ -429,7 +429,11 @@ test("dodge passes through an attack and earns a counter", () => {
   assert.equal(p.hp, p.maxHp);
 });
 test("knockback into a wall splats for bonus damage", () => {
-  const { s, e } = game({ at: [43, 40], speed: 20, foe: [43, 44] });
+  const { s, e } = game({
+    at: [LIMIT - 4.5, LIMIT - 7.5],
+    speed: 20,
+    foe: [LIMIT - 4.5, LIMIT - 3.5],
+  });
   const p = s.player;
   s.run(40, { heavyHeld: false }, { heavy: true });
   assert.ok(s.log.includes("splat"), s.log.join());
@@ -956,7 +960,7 @@ test("Skywalker and Rail runner change how skates move", () => {
   a.s.run(1, {}, { jump: true });
   assert.ok(b.p.turboT > 1.9 && !a.p.turboT);
   [a, b] = pair({ cloud: true }, (mods) => {
-    const { s, p } = game({ at: [47, -10], speed: 14 });
+    const { s, p } = game({ at: [LIMIT - 0.5, -10], speed: 14 });
     p.mods = mods;
     p.boostCool = 2.4;
     s.run(14, { jumpHeld: true }, { jump: true });

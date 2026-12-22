@@ -142,15 +142,23 @@ async function dropdowns(page) {
     await put({ x: 6, z: -14, yaw: 0, speed: 10 });
     await reach(() => riot.player.speed > 21, "boost");
     await page.keyboard.up("Shift");
-    await put({ x: 47, z: -20, yaw: 0, speed: 15 });
+    await put({
+      x: (await read(() => riot.limit)) - 0.5,
+      z: -20,
+      yaw: 0,
+      speed: 15,
+    });
     await page.keyboard.down("Space");
     await reach(() => riot.player.mode === "wall", "wallride");
     await page.waitForTimeout(200);
+    await page.keyboard.up("w"); // no direction held: straight off the wall
+    await page.waitForTimeout(50);
     await page.keyboard.up("Space");
     await reach(
       () => riot.player.mode === "air" && riot.player.vx < -5,
       "wall launch",
     );
+    await page.keyboard.down("w");
     await put({ x: 10, z: -9, yaw: 0, speed: 15 });
     await reach(() => riot.player.mode === "grind", "grind");
     await put({ x: 0, z: -8, yaw: 0, speed: 5 });
@@ -222,7 +230,11 @@ async function dropdowns(page) {
     await page.click('[data-key="finish:gold"]');
     assert.ok(await page.locator(".go").isDisabled(), "too expensive");
     await page.reload();
+    // A first match asks about the lesson once; "no" goes straight on.
     await page.click("#play");
+    assert.equal(await read(() => riot.state), "talk");
+    await page.click("#talk nav button >> nth=1");
+    assert.equal(await read(() => riot.save.lesson), 2);
     const kept = await read(() => ({
       volts: riot.save.volts,
       gear: riot.player.gear,

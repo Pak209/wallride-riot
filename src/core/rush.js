@@ -57,7 +57,9 @@ export const ringCount = (r) => {
 
 // ------------------------------------------------------------------ start
 function begin(sim, r) {
-  const kinds = [1, 2, 3].filter((k) => k !== r.last);
+  const kinds = sim.script
+    ? [sim.script.rush]
+    : [1, 2, 3].filter((k) => k !== r.last);
   let kind = kinds[(sim.random() * kinds.length) | 0];
   if (kind === 2 && !layRace(sim, r)) kind = r.last === 1 ? 3 : 1;
   r.kind = r.last = kind;
@@ -136,7 +138,7 @@ function stop(sim, r) {
   r.kind = 0;
   r.holder = null;
   for (const d of r.drones) d.live = false;
-  r.next = sim.time + RUSH.gap;
+  r.next = sim.time + (sim.script ? RUSH.storyGap : RUSH.gap);
 }
 export function rushTick(sim, dt) {
   const r = sim.rush;

@@ -162,12 +162,44 @@ export const MATCH = {
   zoneDamage: 5,
 };
 // Hold `need` tags for `hold` seconds to win without a knockout.
+// Story crews. Wits and health grow from the first chapter (0) to the last (1).
+export const FOE = {
+  react: [0.42, 0.17],
+  parry: [0.02, 0.2],
+  aggression: [0.4, 0.9],
+  damage: [0.45, 0.66],
+  hp: [0.7, 0.86],
+  windup: [0.7, 1], // how fast they wind up a blow, against the usual
+  attackers: [0, 0.6], // from here on one, then two press at once
+  soak: 0.6, // share of a blow that gets through plating
+  crack: 2, // heavies break plating faster
+  rest: 8, // seconds before plating grows back
+  mend: 10, // plating a second
+  stagger: 1.5, // seconds of stun when it breaks
+};
+export const STORY = {
+  waveGap: 2.6, // seconds before the next wave rolls in
+  heal: 50, // health back between waves
+  koHeal: 18, // and for every knockout
+  ease: 3, // tries after which a crew stops getting softer
+  easeDamage: 0.1, // less damage from them for every failed try
+  easeHp: 0.06,
+  rejoin: 7, // seconds until a beaten hunter is replaced
+  near: 15, // metres from the player at which they appear
+  far: 34,
+  gateStart: 22, // race chapters: seconds on the clock at first
+  gateBonus: 7, // and for every gate
+  gateCap: 26,
+  starHealth: 0.5, // share of health left for the third star
+};
+export const LESSON = { rest: 1.1, bring: 9, swing: 2.3, volts: 300 };
 export const TURF = { need: 5, hold: 12, radius: 2.4, power: 30, heal: 10 };
 export const RACE = { radius: 3.4, power: 12 };
 // Rushes: drones, races and the crown. See src/core/rush.js.
 export const RUSH = {
   first: 10, // seconds into the match
   gap: 11, // rest between two rushes
+  storyGap: 4, // the same in story chapters
   warn: 3,
   time: [0, 28, 32, 24], // drones, race, crown
   hype: 12, // seconds of double points for the winner

@@ -1,6 +1,6 @@
 // Fixed-step match simulation. No DOM and no Three.js, so it runs in Node.
-import { MATCH, DIFFICULTY, COMBAT, POWER } from "./config.js";
-import { max, hypot, PI, dist } from "./math.js";
+import { MATCH, DIFFICULTY, COMBAT, POWER, FOE } from "./config.js";
+import { max, hypot, PI, dist, against } from "./math.js";
 import { collide, slopeAt, spawns, map } from "./world.js";
 import { PROFILES } from "../characters/profiles.js";
 import { moveActor } from "../movement/skate.js";
@@ -90,11 +90,13 @@ const TIMERS = [
   "turboT",
   "rageT",
   "energyT",
+  "plateT",
 ];
 export class Sim {
   constructor(random = Math.random) {
     this.random = random;
     this.level = DIFFICULTY.normal;
+    this.script = null; // a story chapter or the lesson, which makes the rules
     this.remote = false; // a guest's copy: bots and results come from the host
     this.team = [];
     this.events = [];
@@ -119,6 +121,7 @@ export class Sim {
     if (type === "points") return;
     scoreEvent(this, type, a, b, data, n);
     rushEvent(this, type, a, b);
+    if (this.script) this.script.event(this, type, a, b, data, n);
   }
   drain(fn) {
     for (let i = 0; i < this.events.length; i++) {
@@ -129,8 +132,9 @@ export class Sim {
   }
   // `actors` are existing objects (with id) so visual rigs can be attached.
   // An actor's `build` holds what its skills, skates and loadout give it.
-  start(actors, training, allBots = false) {
+  start(actors, training, allBots = false, script = null) {
     this.remote = false;
+    this.script = script;
     this.practice = training;
     this.time = 0;
     this.zone = MATCH.zoneStart;
@@ -152,116 +156,139 @@ export class Sim {
     for (const d of this.drops) ((d.ready = 0), (d.fresh = true));
     for (const q of this.pellets) q.live = false;
     actors.forEach((a, i) => {
-      const mods = (a.build && a.build.mods) || BASE,
-        prof = applyMods(PROFILES[a.id], mods);
-      Object.assign(a, {
-        prof,
-        mods,
-        bot: allBots || i > 0,
-        x: training ? spawns[0].x : spawns[i].x,
-        z: training && i ? spawns[0].z + 8 : spawns[i].z,
-        yaw: i ? PI : 0,
-        y: spawns[training ? 0 : i].y,
-        vx: 0,
-        vy: 0,
-        vz: 0,
-        mx: 0,
-        mz: 0,
-        hp: training && i > 1 ? 0 : prof.hp,
-        maxHp: prof.hp,
-        power: POWER.start,
-        comeback: 1,
-        speed: 9,
-        phase: i,
-        turn: 0,
-        mode: "ground",
-        airT: 0,
-        rise: 0,
-        jumping: false,
-        dashes: prof.dashes,
-        boosting: false,
-        sliding: false,
-        slideT: 0,
-        slideDir: 0,
-        pinT: 0,
-        ring: 0, // rings passed in the race that is on
-        crownT: 0,
-        hypeT: 0, // double points
-        wall: 0,
-        wallId: -1,
-        wallAge: 0,
-        wallHold: false,
-        airWalls: 0,
-        wt: 0,
-        wnx: 0,
-        wnz: 0,
-        wallTop: 0,
-        wallBox: null,
-        rail: null,
-        railId: -1,
-        rs: 0,
-        rv: 0,
-        dodgeX: 0,
-        dodgeZ: 0,
-        dodgeSide: 0,
-        slipped: false,
-        flow: 0,
-        flowT: 0,
-        bestFlow: 0,
-        lastTrick: "",
-        move: null,
-        moveCount: 0,
-        mt: 0,
-        hitMask: 0,
-        landed: false,
-        charge: 0,
-        multi: 0,
-        buf: "",
-        step: 0,
-        tgt: null,
-        engage: 0,
-        engaged: false,
-        bank: 0,
-        bankSpeed: 0,
-        guard: false,
-        parryAge: 0,
-        down: 0,
-        downMax: 1,
-        tumble: false,
-        juggled: false,
-        stunMax: 1,
-        hurtSide: 0,
-        string: 0,
-        combo: 0,
-        bestCombo: 0,
-        lastHit: null,
-        lock: null,
-        koDir: 0,
-        kos: 0,
-        hits: 0,
-        shot: newShot(),
-        near: null,
-        shield: 0,
-        leapHeld: 0,
-        skyUsed: false,
-        score: 0,
-        tally: newTally(),
-        outAt: 0,
-        brain: newBrain(),
-        intent: newIntent(),
-      });
-      for (const t of TIMERS) a[t] = 0;
-      fillBag(a, a.build && a.build.loadout);
-      a.vx = Math.sin(a.yaw) * a.speed * (training && i ? 0 : 1);
-      a.vz = Math.cos(a.yaw) * a.speed * (training && i ? 0 : 1);
-      a.px = a.x;
-      a.py = a.y;
-      a.pz = a.z;
+      const home = spawns[training ? 0 : i];
+      this.place(
+        a,
+        training && i ? { x: home.x, y: home.y, z: home.z + 8 } : home,
+        i ? PI : 0,
+        allBots || i > 0,
+        training && i > 0,
+      );
+      if (training && i > 1) a.hp = 0;
     });
+    if (script) script.begin(this);
+  }
+  // Puts a fresh skater on the ground at `at`.
+  place(a, at, yaw, bot, still = false) {
+    const build = a.build || {};
+    const mods = build.mods || BASE,
+      prof = applyMods(PROFILES[a.id], mods);
+    Object.assign(a, {
+      prof,
+      mods,
+      bot,
+      x: at.x,
+      z: at.z,
+      yaw,
+      y: at.y,
+      vx: 0,
+      vy: 0,
+      vz: 0,
+      mx: 0,
+      mz: 0,
+      hp: prof.hp,
+      maxHp: prof.hp,
+      power: POWER.start,
+      comeback: 1,
+      speed: 9,
+      phase: a.id,
+      turn: 0,
+      mode: "ground",
+      airT: 0,
+      rise: 0,
+      jumping: false,
+      dashes: prof.dashes,
+      boosting: false,
+      sliding: false,
+      slideT: 0,
+      slideDir: 0,
+      pinT: 0,
+      ring: 0, // rings passed in the race that is on
+      crownT: 0,
+      hypeT: 0, // double points
+      wall: 0,
+      wallId: -1,
+      wallAge: 0,
+      wallHold: false,
+      airWalls: 0,
+      wt: 0,
+      wnx: 0,
+      wnz: 0,
+      wallTop: 0,
+      wallBox: null,
+      rail: null,
+      railId: -1,
+      rs: 0,
+      rv: 0,
+      dodgeX: 0,
+      dodgeZ: 0,
+      dodgeSide: 0,
+      slipped: false,
+      flow: 0,
+      flowT: 0,
+      bestFlow: 0,
+      lastTrick: "",
+      move: null,
+      moveCount: 0,
+      mt: 0,
+      hitMask: 0,
+      landed: false,
+      charge: 0,
+      multi: 0,
+      buf: "",
+      step: 0,
+      tgt: null,
+      engage: 0,
+      engaged: false,
+      bank: 0,
+      bankSpeed: 0,
+      guard: false,
+      parryAge: 0,
+      down: 0,
+      downMax: 1,
+      tumble: false,
+      juggled: false,
+      stunMax: 1,
+      hurtSide: 0,
+      string: 0,
+      combo: 0,
+      bestCombo: 0,
+      lastHit: null,
+      lock: null,
+      koDir: 0,
+      kos: 0,
+      hits: 0,
+      shot: newShot(),
+      near: null,
+      shield: 0,
+      leapHeld: 0,
+      skyUsed: false,
+      score: 0,
+      tally: newTally(),
+      outAt: 0,
+      // Only the story uses these: a crew, its wits, and its plating.
+      side: build.side || 0,
+      wits: build.wits || null,
+      traits: build.traits || null,
+      plate: build.plate || 0,
+      plateMax: build.plate || 0,
+      plateT: 0,
+      windup: build.windup || 1,
+      stage: 0,
+      brain: newBrain(),
+      intent: newIntent(),
+    });
+    for (const t of TIMERS) a[t] = 0;
+    fillBag(a, build.loadout);
+    a.vx = Math.sin(a.yaw) * a.speed * (still ? 0 : 1);
+    a.vz = Math.cos(a.yaw) * a.speed * (still ? 0 : 1);
+    a.px = a.x;
+    a.py = a.y;
+    a.pz = a.z;
   }
   others(a) {
     return this.team
-      .filter((b) => b !== a && b.hp > 0)
+      .filter((b) => against(a, b))
       .sort((b, c) => dist(a, b) - dist(a, c));
   }
   toggleLock(a) {
@@ -272,7 +299,7 @@ export class Sim {
   tick(dt) {
     if (this.over) return;
     this.time += dt;
-    if (!this.practice)
+    if (!this.practice && !this.script)
       this.zone = max(
         MATCH.zoneEnd,
         MATCH.zoneStart -
@@ -287,7 +314,8 @@ export class Sim {
       a.py = a.y;
       a.pz = a.z;
       if (!a.hp) continue;
-      a.comeback = a.hp === low && !this.practice ? POWER.comeback : 1;
+      a.comeback =
+        a.hp === low && !this.practice && !a.side ? POWER.comeback : 1;
       a.near = null;
       this.actor(a, dt);
       scoreTick(this, a, dt);
@@ -299,6 +327,7 @@ export class Sim {
     this.separate();
     weaponTick(this, dt);
     for (const a of this.team) if (!a.hp && !a.outAt) a.outAt = this.time;
+    if (this.script) return this.script.tick(this, dt);
     if (this.practice) {
       raceTick(this, dt);
       const d = this.team[1];
@@ -354,10 +383,13 @@ export class Sim {
         a.inv = max(a.inv, COMBAT.getUpSafe);
       }
     }
+    // Plating grows back when nobody has touched it for a while.
+    if (a.plateMax && !a.plateT && a.plate < a.plateMax)
+      a.plate = Math.min(a.plateMax, a.plate + FOE.mend * dt);
     if (a.lock && (!a.lock.hp || dist(a, a.lock) > COMBAT.lock)) a.lock = null;
     const I = a.intent;
     if (a.bot) {
-      if (this.practice)
+      if (this.practice && !(this.script && this.script.live))
         Object.assign(I, { idle: true, steer: 0, push: false });
       else if (!this.remote) botIntent(a, I, this, dt);
     }

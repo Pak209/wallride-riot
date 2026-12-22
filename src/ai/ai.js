@@ -13,6 +13,7 @@ import {
   PI,
   atan2,
   max,
+  against,
 } from "../core/math.js";
 import {
   boxes,
@@ -127,7 +128,7 @@ function pickTarget(a, sim) {
   let best = null,
     score = 1e9;
   for (const b of sim.team) {
-    if (b === a || !b.hp) continue;
+    if (!against(a, b)) continue;
     // Weak, close and recently hostile rivals draw attention.
     const s =
       dist(a, b) +
@@ -185,8 +186,8 @@ const wants = (a, g) => {
 export function botIntent(a, I, sim, dt) {
   clear(I);
   const n = a.brain,
-    p = PERSONALITY[a.prof.ai],
-    lv = sim.level,
+    p = a.traits || PERSONALITY[a.prof.ai],
+    lv = a.wits || sim.level,
     R = sim.random;
   n.t -= dt;
   n.modeT -= dt;
@@ -209,11 +210,13 @@ export function botIntent(a, I, sim, dt) {
       o !== a &&
       o.bot &&
       o.hp &&
+      !(o.traits && o.traits.kite) &&
       o.brain.target === b &&
       o.brain.mode === "attack"
     )
       pressing++;
-  const allowed = (b.bot && b !== sim.player) || pressing < lv.attackers;
+  const allowed =
+    p.kite || (b.bot && b !== sim.player) || pressing < lv.attackers;
   if (think && n.modeT <= 0) {
     n.run = null;
     const x = R();
@@ -241,6 +244,8 @@ export function botIntent(a, I, sim, dt) {
     // It is over: settle it with whoever is close.
     ((n.mode = "attack"), (n.modeT = 5));
   if (n.mode === "attack" && !allowed) n.mode = "circle";
+  // Shooters keep their distance and hold a line of fire.
+  if (p.kite && n.mode === "attack") n.mode = "kite";
   // Everybody turns on a skater who is about to win on turf.
   const chief = sim.goals.leader;
   if (chief && chief !== a && think && n.mode !== "tag" && R() < 0.4)
@@ -264,6 +269,14 @@ export function botIntent(a, I, sim, dt) {
     // Rings hang at head height or higher.
     if (kind === 2 && rush.d < 7 && rush.y > a.y + 2.4 && a.mode === "ground")
       ((I.jump = I.jumpHeld = true), (n.holdT = 0.4));
+  } else if (n.mode === "kite") {
+    const t = angle(b, a) + (d < p.kite ? 0 : n.side * 0.5);
+    // Turn round to shoot once there is room.
+    if (d < p.kite || d > p.kite * 1.9) {
+      goal.x = b.x + sin(t) * p.kite * 1.4;
+      goal.z = b.z + cos(t) * p.kite * 1.4;
+    }
+    I.boost = d < p.kite * 0.6 && a.power > 30;
   } else if (n.mode === "circle") {
     const t = angle(b, a) + n.side * 0.8;
     goal.x = b.x + sin(t) * 8.5;
@@ -449,8 +462,7 @@ export function botIntent(a, I, sim, dt) {
   let foe = null;
   for (const o of sim.team)
     if (
-      o !== a &&
-      o.hp &&
+      against(a, o) &&
       o.move &&
       o.mt < o.move.w &&
       o.move.w > lv.react * 0.35 &&
@@ -463,11 +475,12 @@ export function botIntent(a, I, sim, dt) {
   if (foe && n.read !== seen) {
     n.read = seen;
     const x = R();
-    if (x < lv.parry)
+    const parry = lv.parry + (p.parry || 0);
+    if (x < parry)
       n.parryAt = max(0.01, foe.move.w - foe.mt - 0.02 - R() * 0.12);
-    else if (x < lv.parry + p.dodge * lv.aggression * 0.6 && a.power > 25)
+    else if (x < parry + p.dodge * lv.aggression * 0.6 && a.power > 25)
       ((I.dodge = true), (I.steer = n.side));
-    else if (x < lv.parry + p.dodge * 0.6 + p.guard) n.guardT = 0.45;
+    else if (x < parry + p.dodge * 0.6 + p.guard) n.guardT = p.turtle || 0.45;
   }
   if (n.parryAt > 0 && (n.parryAt -= dt) <= 0) I.parry = true;
   if (n.guardT > 0) {
@@ -535,15 +548,15 @@ export function botIntent(a, I, sim, dt) {
   else if (
     d < 7 &&
     d > 4 &&
-    a.prof.ai === "trickster" &&
+    (p.hop || a.prof.ai === "trickster") &&
     facing < 0.5 &&
-    R() < 0.3
+    R() < (p.hop || 0.3)
   )
     ((I.jump = I.jumpHeld = true), (n.holdT = 0.25));
 }
 function countNear(a, sim, r) {
   let n = 0;
-  for (const b of sim.team) if (b !== a && b.hp && dist(a, b) < r) n++;
+  for (const b of sim.team) if (against(a, b) && dist(a, b) < r) n++;
   return n;
 }
 export const newBrain = () => ({

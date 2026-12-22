@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Sim } from "../src/core/sim.js";
-import { DIFFICULTY, MOVE } from "../src/core/config.js";
+import { DIFFICULTY, MATCH, MOVE } from "../src/core/config.js";
 const DT = 1 / 60;
 function rng(seed) {
   return () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
@@ -27,7 +27,7 @@ export const play = (...levels) =>
             true,
           );
           let still = 0;
-          while (!s.over && s.time < 215) {
+          while (!s.over && s.time < MATCH.time + 5) {
             s.tick(DT);
             s.drain((e) => (used[e.type] = (used[e.type] || 0) + 1));
             for (const a of s.team) {

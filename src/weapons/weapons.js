@@ -11,6 +11,7 @@ import {
   dist,
   angle,
   wrap,
+  against,
 } from "../core/math.js";
 import { boxes, slopeTop, groundAt, LIMIT, loot } from "../core/world.js";
 import { strikeDrones } from "../core/rush.js";
@@ -90,7 +91,7 @@ function aimAt(a, sim, range, cone, level) {
   let best = null,
     score = cone;
   for (const b of sim.team) {
-    if (b === a || !b.hp || dist(a, b) > range) continue;
+    if (!against(a, b) || dist(a, b) > range) continue;
     if (level && abs(b.y - a.y) > dist(a, b) + 2) continue;
     const off = abs(wrap(angle(a, b) - a.yaw));
     if (b === a.lock && off < cone * 2) return b;
@@ -233,8 +234,7 @@ function pelletTick(q, sim, dt) {
     }
     for (const b of sim.team) {
       if (
-        b === a ||
-        !b.hp ||
+        !against(a, b) ||
         hypot(b.x - q.x, b.z - q.z) > w.radius ||
         q.y < b.y - 0.2 ||
         q.y > b.y + 2.1
@@ -304,8 +304,7 @@ function ringTick(a, sim, dt) {
   q.seen = q.hitMask;
   for (const b of sim.team)
     if (
-      b !== a &&
-      b.hp &&
+      against(a, b) &&
       !(q.seen & (1 << b.id)) &&
       dist(q, b) < w.radius &&
       abs(q.y - b.y) < 2

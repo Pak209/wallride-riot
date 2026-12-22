@@ -58,14 +58,28 @@ require("fs").mkdirSync(out, { recursive: true });
   await snap("04-slide");
   await key("s", false);
   await key("d", false);
-  await place({ x: 47, z: -20, yaw: 0, speed: 16, y: 0, mode: "ground" });
+  await place({
+    x: (await page.evaluate(() => riot.limit)) - 0.5,
+    z: -20,
+    yaw: 0,
+    speed: 16,
+    y: 0,
+    mode: "ground",
+  });
   await key("Space");
   await wait(420);
   await snap("05-wallride");
   await key("Space", false);
   await wait(220);
   await snap("06-kick");
-  await place({ x: 43.5, z: -22, yaw: 1.57, speed: 22, y: 0, mode: "ground" });
+  await place({
+    x: (await page.evaluate(() => riot.limit)) - 4,
+    z: -22,
+    yaw: 1.57,
+    speed: 22,
+    y: 0,
+    mode: "ground",
+  });
   await key("Shift");
   await wait(420);
   await snap("07-climb");

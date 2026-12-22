@@ -36,6 +36,12 @@ import { nameOf, equip, drop, useItem, isWeapon } from "./src/items/bag.js";
 import { grade, placeOf } from "./src/core/score.js";
 import { dropdown, closeDropdown } from "./src/ui/dropdown.js";
 import { Lobby } from "./src/ui/lobby.js";
+import { Talk } from "./src/ui/talk.js";
+import { StoryPage, stars, giftText } from "./src/ui/story.js";
+import { CHAPTERS, rankOf } from "./src/story/chapters.js";
+import { KINDS } from "./src/story/foes.js";
+import { Story } from "./src/story/story.js";
+import { Lesson, STEPS } from "./src/story/lesson.js";
 import { Host, Guest, cleanName } from "./src/net/room.js";
 import * as rtc from "./src/net/rtc.js";
 import * as Save from "./src/progress/save.js";
@@ -60,12 +66,12 @@ const faces = [kiri, bo, juno, vale],
   styles = ["Quick weave", "Double shove", "Glide sweep", "Twist kick"];
 pick.onchange = () => {
   const i = +pick.value;
-  $("small").textContent = styles[i];
+  $("#pick small").textContent = styles[i];
   $("#pick").style.setProperty(
     "--c",
     "#" + colors[i].toString(16).padStart(6, "0"),
   );
-  $("img").src = faces[i];
+  $("#pick img").src = faces[i];
 };
 pick.onchange();
 // Steering and camera speed, remembered on this computer.
@@ -171,7 +177,7 @@ const cityReady = document.fonts
   });
 // Moves the game to another arena. Takes effect at the next start().
 function setMap(id) {
-  useMap(id);
+  if (map.id !== id) useMap(id);
   if (fontReady) drawMap();
 }
 // ?difficulty=easy|normal|hard until the menu offers a choice.
@@ -181,6 +187,10 @@ sim.level =
 let p,
   state,
   practice,
+  script = null, // the chapter or lesson being played
+  tip = "", // a hint that replaces the usual one for `tipT` seconds
+  tipT = 0,
+  scene3d = false, // the arena is behind the conversation
   freeze = 0,
   slow = 0,
   slowRate = 1,
@@ -221,29 +231,40 @@ function say(s, t = 0.62) {
   put("#msg", s);
   notice = t;
 }
+const PAGES = ["play", "hub", "lobby", "story", "talk"];
 function overlay(m) {
   state = m;
   closeDropdown();
   for (const d of drops) d.sync();
   input.clear();
-  $("#menu").hidden = m === "play";
+  // A question asked from the title screen keeps the title picture behind it.
+  const ask = m === "talk" && !scene3d;
+  $("#menu").hidden = PAGES.includes(m) && !ask;
+  $("#menu").classList.toggle("quiet", ask);
   $("#hud").hidden = m !== "play";
   $("#lobby").hidden = m !== "lobby";
   $("#hub").hidden = m !== "hub";
+  $("#chapters").hidden = m !== "story";
+  $("#talk").hidden = m !== "talk";
   sound.ride(p || {}, false);
   if (m === "play") return;
+  if (m === "menu" && script) endScript();
   document.exitPointerLock?.();
   $("details").open = false;
-  $("#menu").classList.toggle("pause", m !== "menu");
+  $("#menu").classList.toggle("pause", m !== "menu" && !ask);
   $("#home").hidden = $("#pick").hidden = false;
   $("#home").hidden = m === "menu";
   $("#pick").hidden = m !== "menu";
-  $("#practice").hidden = m === "pause" || (m === "result" && !!room);
+  const scripted = !!script;
+  $("#practice").hidden =
+    m === "pause" || scripted || (m === "result" && !!room);
+  $("#lesson").hidden = m !== "menu";
+  $("#story").hidden = m !== "menu";
+  $("#map").hidden = !scripted || m === "menu";
   $("#friends").hidden = m !== "menu";
-  $("#arena").hidden = m === "pause" || !!room;
-  $("#locker").hidden = m === "pause" || !!room;
-  if (m === "hub" || m === "lobby") $("#menu").hidden = true;
-  if (m === "lobby") return;
+  $("#arena").hidden = m === "pause" || scripted || !!room;
+  $("#locker").hidden = m === "pause" || scripted || !!room;
+  if (PAGES.includes(m)) return;
   $("#bag").hidden = m !== "pause";
   $("#report").hidden = m !== "result" || practice;
   $("#home").textContent = room ? "Leave the room" : "Title screen";
@@ -263,7 +284,7 @@ function overlay(m) {
             : sim.byTurf
               ? "Turf lost"
               : "Time up";
-  $("p").textContent =
+  $("#menu > p").textContent =
     m === "result"
       ? (sim.byTurf && sim.won ? "Turf win / " : "") +
         p.kos +
@@ -281,8 +302,11 @@ function overlay(m) {
         : room
           ? "Back to the room"
           : "Rematch";
+  if (scripted && m === "result") drawEnding();
 }
 function start(training, quiet = false) {
+  script = null;
+  setMap(arena.value);
   p = roster[+pick.value];
   for (const a of roster) {
     a.who = "";
@@ -296,7 +320,7 @@ function start(training, quiet = false) {
   if (!quiet) go(training ? "Follow the green light" : "Go!");
 }
 // Resets everything for a new match between these skaters.
-function begin(team, training) {
+function begin(team, training, story = null) {
   practice = training;
   freeze = slow = endT = acc = 0;
   earned = null;
@@ -308,9 +332,10 @@ function begin(team, training) {
   }
   feed.length = 0;
   drawFeed();
-  sim.start(team, training);
+  sim.start(team, training, false, story);
   rivals = team.filter((a) => a !== p);
   $("#bars").innerHTML = "<i></i>".repeat(rivals.length);
+  tipT = 0;
   bars = [...$("#bars").children].map((el, i) => {
     if (rivals[i].who) el.dataset.who = rivals[i].who;
     return { el, tag: "", hp: -1 };
@@ -334,7 +359,14 @@ $("#play").onclick = () =>
     ? overlay("play")
     : room
       ? openLobby()
-      : start(state === "result" && practice);
+      : script
+        ? afterwards()
+        : state === "result"
+          ? start(practice)
+          : invite(() => start(false));
+$("#story").onclick = () => invite(openStory);
+$("#lesson").onclick = () => startLesson();
+$("#map").onclick = () => openStory();
 $("#practice").onclick = () => start(true);
 $("#home").onclick = () => (room ? leave() : overlay("menu"));
 $("#friends").onclick = () => openLobby();
@@ -345,6 +377,13 @@ onblur = () => {
 };
 onkeydown = (e) => {
   if (state === "lobby") return; // typing a name or a code
+  if (state === "talk") {
+    if (e.repeat || e.target.closest?.("nav, .skip")) return;
+    if (["Space", "Enter"].includes(e.code)) (e.preventDefault(), talk.next());
+    else if (e.code === "Escape") talk.finish();
+    return;
+  }
+  if (e.code === "Escape" && state === "story") return overlay("menu");
   if (e.repeat)
     return state === "play" && !e.metaKey ? e.preventDefault() : undefined;
   if ((e.code === "Escape" || e.code === "KeyB") && state === "pause")
@@ -517,6 +556,10 @@ function drawBag() {
   );
 }
 function settleUp() {
+  if (practice && script && !earned) {
+    earned = { volts: Save.passLesson(save) };
+    return void Save.store(disk, save);
+  }
   if (practice || earned) return;
   earned = Save.reward(save, p.id, {
     score: p.score,
@@ -526,6 +569,7 @@ function settleUp() {
     purse: p.tally.purse,
     xp: p.tally.xp,
   });
+  if (script) earned.gift = Save.clearChapter(save, script.index, script.stars);
   earned.saved = Save.store(disk, save);
 }
 function drawReport() {
@@ -566,15 +610,17 @@ function drawReport() {
         " to spend",
       "Level " + a.level,
     );
+  if (r.gift) add(" gift", giftText(r.gift));
   if (!r.saved) add("This browser is blocking saves", "");
   $("#report").replaceChildren(
-    line("div", grade(p.score), "grade"),
+    script ? stars(script.stars) : line("div", grade(p.score), "grade"),
     table,
     pay,
   );
 }
 
 // ---------------------------------------------------------------- feedback
+const nameFor = (a) => a.who || names[a.id].split(" ")[0];
 const near = (a) => a === p || Math.hypot(a.x - p.x, a.z - p.z) < 14;
 function stop(t, rate = 0) {
   if (room) return; // everyone shares one clock
@@ -611,6 +657,7 @@ const HANDLERS = {
     );
     if (big) fx.ring(x, y, z, 0xfff3c0, 2.8, 0.26, sin(a.yaw), cos(a.yaw));
     if (near(b)) sound.hit(big ? 0.75 : 0.25);
+    if (b.plate > 0 && near(b)) sound.tone(1500, 1100, 0.06, 0.1, "square");
     if (!mine) return;
     stop(mv.stop);
     chase.hit(big ? 0.62 : 0.3, big ? 0.7 : 0.15);
@@ -685,6 +732,65 @@ const HANDLERS = {
   burstFree({ a }) {
     fx.ring(a.x, a.y + 1, a.z, a.c, 4, 0.35);
     if (a === p) say("Broke free");
+  },
+  arrive({ a, data: foe }) {
+    const look = {
+      ...PLAIN,
+      ...KINDS[foe.kind].look,
+      ...foe.look,
+      loud: { ...PLAIN.loud, finish: foe.boss ? 2 : 1 },
+    };
+    dress(a.id, look);
+    a.who = foe.name;
+    a.victory = false;
+    a.ko = a.useT = a.shellHit = 0;
+    a.rx = a.x;
+    a.ry = a.y;
+    a.rz = a.z;
+    const bar = bars[rivals.indexOf(a)];
+    if (bar) bar.el.dataset.who = foe.name;
+    fx.trails[a.id].reset(a.x, a.y, a.z);
+    fx.ring(a.x, a.y + 0.2, a.z, a.c, 4, 0.5);
+    fx.burst(a.x, a.y + 1, a.z, a.c, 26, 9, 0, 5, 0);
+    if (near(a)) sound.tone(240, 620, 0.22, 0.12, "sawtooth");
+    if (foe.boss)
+      (say(foe.name, 1.6), sound.tone(90, 60, 0.7, 0.3, "sawtooth"));
+    const hint = KINDS[foe.kind].hint;
+    if (hint && !told.has(foe.kind)) {
+      told.add(foe.kind);
+      tip = hint;
+      tipT = 7;
+    }
+  },
+  wave({ n }) {
+    say("Wave " + n, 1.4);
+    sound.tone(392, 784, 0.2, 0.16, "square");
+  },
+  phase({ a, data }) {
+    say(nameFor(a) + ": " + data, 2);
+    fx.ring(a.x, a.y + 1, a.z, 0xffffff, 8, 0.6);
+    fx.burst(a.x, a.y + 1, a.z, a.c, 50, 14, 0, 6, 0);
+    sound.tone(70, 210, 0.8, 0.3, "sawtooth");
+    stop(0.12, 0.5);
+    chase.hit(0.8, 0.8);
+    input.rumble(0.9, 0.9, 380);
+  },
+  plateBreak({ a, b }) {
+    fx.impact(b.x, b.y + 1.1, b.z, 0xdff3ff, 3, 0.28);
+    fx.burst(b.x, b.y + 1.1, b.z, 0xdff3ff, 40, 13, 0, 4, 0);
+    if (near(b)) sound.tone(1900, 400, 0.3, 0.18, "square");
+    if (a === p)
+      (say("Plating broken!", 1), stop(0.1, 0.3), chase.hit(0.6, 0.5));
+  },
+  step({ n }) {
+    coach.at = -1;
+    if (n) sound.tone(520, 780, 0.12, 0.1, "square");
+  },
+  learned() {
+    fx.ring(p.x, p.y + 1, p.z, 0x7dffb0, 5, 0.5);
+    say("Got it!", 0.9);
+    sound.tone(659, 659, 0.1, 0.12, "square");
+    sound.tone(988, 988, 0.22, 0.12, "square", 0.1);
   },
   swing({ a, data: mv }) {
     if (near(a) && mv.id !== "toss")
@@ -1137,6 +1243,7 @@ function render(dt, alpha) {
   clock += dt;
   glint.value = clock;
   if ((notice -= dt) <= 0) put("#msg", "");
+  tipT = max(0, tipT - dt);
   for (const a of sim.team) {
     if (!a.hp && a.ko > 0) {
       // Knocked out skaters fly off before they vanish.
@@ -1173,9 +1280,15 @@ function render(dt, alpha) {
     loot.hold(a, seen, clock, freeze > 0 ? 0 : dt);
   }
   loot.update(sim, clock, camera.position);
-  if (city) city.update(sim, clock, practice, camera.position);
+  if (city)
+    city.update(
+      sim,
+      clock,
+      script ? script.goal?.kind === "race" : practice,
+      camera.position,
+    );
   rushFx.update(sim, clock, p);
-  zone.visible = curtain.visible = !practice;
+  zone.visible = curtain.visible = !practice && !script;
   zone.scale.setScalar(sim.zone);
   curtain.scale.set(sim.zone, 1, sim.zone);
   const mark = p.lock || (p.engaged && p.tgt && p.tgt.hp ? p.tgt : null);
@@ -1203,7 +1316,12 @@ function groundUnder(a) {
 function drawMark() {
   const el = $("#mark"),
     r = sim.rush,
-    g = p.hp && r && r.kind ? rushGoal(sim, p) : null;
+    here = script && script.spot,
+    g = here
+      ? { ...here, d: Math.hypot(here.x - p.x, here.y - p.y, here.z - p.z) }
+      : p.hp && r && r.kind
+        ? rushGoal(sim, p)
+        : null;
   if (el.hidden !== !g) el.hidden = !g;
   if (!g) return;
   v.set(g.x, g.y + 1.3, g.z).applyMatrix4(camera.matrixWorldInverse);
@@ -1221,9 +1339,11 @@ function drawMark() {
   el.style.top = 50 * (1 - y) + "%";
   el.style.setProperty(
     "--c",
-    r.kind === 1
-      ? hex(DRONES[g.thing.type].color)
-      : hex(r.kind === 2 ? RING : CROWN),
+    here
+      ? "#ffc029"
+      : r.kind === 1
+        ? hex(DRONES[g.thing.type].color)
+        : hex(r.kind === 2 ? RING : CROWN),
   );
   put(
     "#mark",
@@ -1261,6 +1381,9 @@ const KEYS = {
     parry: ["F", "LB"],
     spin: ["Q", "D-pad up"],
     special: ["R", "Left stick"],
+    move: ["W A S D", "Left stick"],
+    look: ["Mouse", "Right stick"],
+    item: ["4", "D-pad right"],
   },
   key = (k) =>
     k === "guard" && !input.modern && !input.usingPad
@@ -1296,14 +1419,21 @@ function drawBars() {
     const a = rivals[i],
       b = bars[i];
     v.set(a.rx, a.ry + 2.45, a.rz).project(camera);
-    b.el.hidden = !a.hp || Math.abs(v.z) > 1;
+    b.el.hidden = !a.hp || Math.abs(v.z) > 1 || !!(script && practice);
     if (b.el.hidden) continue;
     b.el.style.left = 50 * (1 + v.x) + "%";
     b.el.style.top = 50 * (1 - v.y) + "%";
     const hp = (a.hp / a.maxHp) * 100;
-    if (b.hp !== hp) {
+    const plate = a.plateMax ? (a.plate / a.plateMax) * 100 : 0;
+    if (b.hp !== hp || b.plate !== plate) {
       b.hp = hp;
+      b.plate = plate;
       b.el.style.background =
+        (plate
+          ? "linear-gradient(90deg,#dff3ff " +
+            plate +
+            "%,transparent 0) top/100% 50% no-repeat,"
+          : "") +
         "linear-gradient(90deg,#" +
         a.c.toString(16).padStart(6, "0") +
         " " +
@@ -1332,6 +1462,7 @@ function drawHud() {
         : "scaleX(0)";
   if (shell.style.transform !== sw) shell.style.transform = sw;
   drawBagBar();
+  drawScript();
   put("#score", practice && !p.score ? "" : p.score.toLocaleString("en-US"));
   put(
     "#line",
@@ -1349,9 +1480,11 @@ function drawHud() {
   for (const a of sim.team) if (a.hp) alive++;
   put(
     "#clock",
-    practice
-      ? gateText()
-      : floor(left / 60) +
+    script
+      ? scriptText()
+      : practice
+        ? gateText()
+        : floor(left / 60) +
           ":" +
           String(left % 60).padStart(2, "0") +
           "　 /　" +
@@ -1399,53 +1532,55 @@ function drawHud() {
   );
   put(
     "#hint",
-    p.near && p.mode === "ground"
-      ? "Bag full　 /　 " +
+    tipT > 0
+      ? tip
+      : p.near && p.mode === "ground"
+        ? "Bag full　 /　 " +
           key("swap") +
           " to swap for " +
           TIERS[p.near.tier].name +
           " " +
           nameOf(p.near.type)
-      : p.mode === "wall"
-        ? p.wallHold
-          ? "Release " + key("jump") + " to launch"
-          : key("jump") + " to kick off　 /　 Steer to climb"
-        : p.mode === "grind"
-          ? key("jump") + " to jump off, toward your direction"
-          : sim.goals.leader
-            ? (sim.goals.leader === p
-                ? "Hold your turf "
-                : (sim.goals.leader.who || names[sim.goals.leader.id]) +
-                  " wins in ") + ceil(sim.goals.hold)
-            : !practice && Math.hypot(p.x, p.z) > sim.zone
-              ? "Outside zone"
-              : p.counter > 0
-                ? "Attack now to counter"
-                : p.sliding
-                  ? "Release " +
-                    key("guard") +
-                    " to burst　 /　 " +
-                    key("light") +
-                    " for slide wave"
-                  : p.mode === "air"
-                    ? key("jump") +
-                      " air dash　 /　 " +
-                      key("heavy") +
-                      " dive kick　 /　 Touch a wall to ride"
-                    : p.lock
-                      ? "Locked on · " + key("lock") + " to release"
-                      : key("boost") +
-                        " boost　 /　 " +
-                        key("boost") +
-                        " + " +
-                        key("jump") +
-                        " boosted jump　 /　 Hold " +
-                        key("guard") +
-                        " and turn to powerslide",
+        : p.mode === "wall"
+          ? p.wallHold
+            ? "Release " + key("jump") + " to launch"
+            : key("jump") + " to kick off　 /　 Steer to climb"
+          : p.mode === "grind"
+            ? key("jump") + " to jump off, toward your direction"
+            : sim.goals.leader
+              ? (sim.goals.leader === p
+                  ? "Hold your turf "
+                  : nameFor(sim.goals.leader) + " wins in ") +
+                ceil(sim.goals.hold)
+              : !practice && !script && Math.hypot(p.x, p.z) > sim.zone
+                ? "Outside zone"
+                : p.counter > 0
+                  ? "Attack now to counter"
+                  : p.sliding
+                    ? "Release " +
+                      key("guard") +
+                      " to burst　 /　 " +
+                      key("light") +
+                      " for slide wave"
+                    : p.mode === "air"
+                      ? key("jump") +
+                        " air dash　 /　 " +
+                        key("heavy") +
+                        " dive kick　 /　 Touch a wall to ride"
+                      : p.lock
+                        ? "Locked on · " + key("lock") + " to release"
+                        : key("boost") +
+                          " boost　 /　 " +
+                          key("boost") +
+                          " + " +
+                          key("jump") +
+                          " boosted jump　 /　 Hold " +
+                          key("guard") +
+                          " and turn to powerslide",
   );
 }
 // Which way to the next gate, relative to the camera.
-function gateText() {
+function gateText(text) {
   const g = sim.goals,
     q = gates[g.gate],
     off = Math.atan2(
@@ -1455,12 +1590,10 @@ function gateText() {
     arrow = Math.abs(off) < 0.5 ? "^" : off > 0 ? "<" : ">";
   return (
     arrow +
-    "　Gate " +
-    (g.gate + 1) +
-    " of " +
-    gates.length +
-    (g.racing ? "　 /　" + g.lap.toFixed(1) : "") +
-    (g.best ? "　 /　Best " + g.best.toFixed(1) : "")
+    "　" +
+    (text || "Gate " + (g.gate + 1) + " of " + gates.length) +
+    (g.racing && !text ? "　 /　" + g.lap.toFixed(1) : "") +
+    (g.best && !text ? "　 /　Best " + g.best.toFixed(1) : "")
   );
 }
 let last = 0,
@@ -1479,8 +1612,17 @@ function loop(now) {
   if (state === "play" || (state === "pause" && room)) {
     pump(dt);
     render(dt, min(1, acc / STEP));
-    if (endT > 0 && (endT -= dt) <= 0) overlay("result");
+    if (endT > 0 && (endT -= dt) <= 0) finished();
   } else if (state === "hub") renderHub(dt);
+  else if (state === "talk") {
+    if (input.tap.has("pad:jump"))
+      talk.nav.firstChild ? talk.pick(0) : talk.next();
+    if (input.tap.has("pad:dodge"))
+      talk.nav.firstChild ? talk.pick(1) : talk.finish();
+    input.tap.clear();
+    talk.tick(dt);
+    if (scene3d) render(dt, 1);
+  }
   requestAnimationFrame(loop);
 }
 function pump(dt) {
@@ -1497,6 +1639,223 @@ function pump(dt) {
     }
   }
 }
+// ------------------------------------------------------- story and lesson
+const told = new Set(), // kinds of foe already explained
+  talk = new Talk($("#talk"));
+const css = (i) => hex(colors[i]);
+const TINT = {
+  shadow: "grayscale(.7) brightness(.7)",
+  frost: "hue-rotate(160deg) saturate(.7)",
+  toxic: "hue-rotate(70deg) saturate(1.3)",
+  neon: "hue-rotate(250deg) saturate(1.6)",
+  lava: "hue-rotate(-25deg) saturate(1.8) contrast(1.1)",
+  chrome: "grayscale(1) contrast(1.3)",
+  sakura: "hue-rotate(300deg) saturate(1.1)",
+  gold: "sepia(1) saturate(2.4) brightness(1.05)",
+};
+const voices = (list, chapter) => {
+  const foes = chapter
+    ? chapter.waves
+        .flat()
+        .flatMap((f) => [f, ...(f.phases || []).flatMap((q) => q.call || [])])
+    : [];
+  return list.map(([who, text]) => {
+    if (who === "dez") return { name: "Dez", text, color: "#19e3f2" };
+    const me = +pick.value;
+    if (who === "you")
+      return { name: names[me], text, image: faces[me], color: css(me) };
+    const foe = foes.find((f) => f.name === who),
+      body = (foe.bodies || KINDS[foe.kind].bodies).find((i) => i !== me),
+      look = { ...KINDS[foe.kind].look, ...foe.look };
+    return {
+      name: who,
+      text,
+      image: faces[body],
+      tint: TINT[look.finish],
+      color: foe.boss ? "#ff5a6e" : "#ff9a5c",
+    };
+  });
+};
+function converse(lines, done, choices, behind = true) {
+  scene3d = behind;
+  overlay("talk");
+  talk.open(lines, done, choices);
+}
+// Asks a newcomer once whether they want the lesson first.
+function invite(then) {
+  if (save.lesson || save.matches) return then();
+  const settle = (n, go) => () => {
+    if (n) ((save.lesson = n), Save.store(disk, save));
+    go();
+  };
+  converse(
+    voices([
+      [
+        "dez",
+        "New wheels? I am Dez. Give me three minutes and I will show you every move.",
+      ],
+    ]),
+    null,
+    [
+      ["Show me", settle(0, startLesson)],
+      ["I know how to skate", settle(2, then)],
+    ],
+    false,
+  );
+}
+const chapters = new StoryPage($("#chapters"), {
+  save,
+  names,
+  faces,
+  colors: colors.map(hex),
+  who: () => +pick.value,
+  pick(i) {
+    pick.value = i;
+    pick.onchange();
+  },
+  start: startChapter,
+  close: () => overlay("menu"),
+});
+function openStory(at) {
+  endScript();
+  overlay("story");
+  chapters.open(Number.isInteger(at) ? at : undefined);
+}
+function endScript() {
+  script = null;
+  sim.script = null;
+  setMap(arena.value);
+}
+function crew(story, training) {
+  p = roster[+pick.value];
+  for (const a of roster) {
+    a.who = "";
+    a.build = a === p ? Save.buildFor(save, a.id) : null;
+    dress(a.id, a === p ? Save.lookFor(save, a.id) : PLAIN);
+  }
+  script = story;
+  begin([p, ...roster.filter((a) => a !== p)], training, story);
+}
+function startChapter(i) {
+  if (!Save.isOpenChapter(save, i)) return;
+  const c = CHAPTERS[i];
+  setMap(c.arena);
+  crew(new Story(c, rankOf(i)), false);
+  script.index = i;
+  converse(voices(c.before, c), () => go(c.task));
+}
+function startLesson() {
+  setMap("district");
+  crew(new Lesson({ modern: input.modern }), true);
+  sim.drain(handle);
+  go("Welcome");
+}
+// The match is over and the dust has settled.
+function finished() {
+  if (script && !practice && sim.won && !script.closed) {
+    script.closed = true;
+    const c = script.chapter;
+    return converse(voices(c.after, c), () => overlay("result"));
+  }
+  overlay("result");
+}
+// What the big button does when a chapter or the lesson is over.
+function afterwards() {
+  if (practice) return openStory();
+  if (!sim.won) return startChapter(script.index);
+  if (script.index + 1 < CHAPTERS.length) return startChapter(script.index + 1);
+  openStory();
+}
+function drawEnding() {
+  const won = sim.won;
+  $("h1").innerHTML = practice
+    ? "Ready to<br><em>roll</em>"
+    : won
+      ? script.index + 1 === CHAPTERS.length
+        ? "The city<br><em>is yours</em>"
+        : "Chapter<br><em>clear</em>"
+      : p.hp
+        ? "Too late"
+        : "Knockout";
+  $("#menu > p").textContent = practice
+    ? "That is every move" +
+      (earned && earned.volts ? "　 /　 +" + earned.volts + " volts" : "")
+    : script.chapter.name +
+      "　 /　 " +
+      floor(sim.time) +
+      " sec　 /　 " +
+      script.kos +
+      " KOs";
+  $("#play").textContent = practice
+    ? "Start the story　　 »"
+    : !won
+      ? "Try again"
+      : script.index + 1 < CHAPTERS.length
+        ? "Next chapter　　 »"
+        : "Story map";
+  $("#map").hidden = practice || (won && script.index + 1 === CHAPTERS.length);
+}
+const coach = { at: -1, share: -1, done: null, pad: null };
+$("#coach button").onclick = () => {
+  if (script && practice) script.skip(sim);
+};
+function scriptText() {
+  if (practice)
+    return "Lesson　 /　 " + (script.at + 1) + " of " + STEPS.length;
+  const t = ceil(script.clock),
+    left = floor(t / 60) + ":" + String(t % 60).padStart(2, "0"),
+    text = script.progress(sim);
+  if (script.goal.kind === "race") return gateText(text) + "　 /　 " + left;
+  return script.clock
+    ? left + "　 /　 " + text
+    : (text || script.chapter.name) +
+        "　 /　 " +
+        floor(sim.time / 60) +
+        ":" +
+        String(floor(sim.time) % 60).padStart(2, "0");
+}
+// The boss's bar and the lesson's card.
+function drawScript() {
+  const box = $("#coach"),
+    lesson = script && practice,
+    big = $("#boss");
+  if (box.hidden !== !lesson) box.hidden = !lesson;
+  const boss =
+    script && !practice
+      ? sim.team.find((a) => a.side && a.hp && a.build.foe?.boss)
+      : null;
+  if (big.hidden !== !boss) big.hidden = !boss;
+  if (boss) {
+    put("#boss b", boss.who);
+    big.querySelector("u").style.transform =
+      "scaleX(" + (boss.hp / boss.maxHp).toFixed(3) + ")";
+    big.querySelector("s").style.transform =
+      "scaleX(" +
+      (boss.plateMax ? boss.plate / boss.plateMax : 0).toFixed(3) +
+      ")";
+  }
+  if (!lesson) return;
+  if (coach.at !== script.at || coach.pad !== input.usingPad) {
+    coach.at = script.at;
+    coach.pad = input.usingPad;
+    const s = script.step;
+    put("#coach span", "Step " + (script.at + 1) + " of " + STEPS.length);
+    put("#coach b", s.name);
+    $("#coach p").innerHTML = s.text(
+      (k) => "<kbd>" + key(k) + "</kbd>",
+      input.modern || input.usingPad,
+    );
+    coach.share = -1;
+  }
+  const share = script.done ? 1 : script.share;
+  if (coach.share !== share) {
+    coach.share = share;
+    box.style.setProperty("--v", share);
+  }
+  if (coach.done !== script.done)
+    box.classList.toggle("done", (coach.done = script.done));
+}
+
 // ---------------------------------------------------------------- friends
 let room = null,
   nick = "Skater",
@@ -1648,6 +2007,14 @@ if (typeof DEBUG !== "undefined" && DEBUG)
     save,
     openHub,
     openLobby,
+    limit: LIMIT,
+    openStory,
+    startChapter,
+    startLesson,
+    talk,
+    get script() {
+      return script;
+    },
     get room() {
       return room;
     },

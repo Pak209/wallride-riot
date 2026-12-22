@@ -5,6 +5,8 @@ import { WEAPON } from "../items/bag.js";
 import { COSMETICS, SKATES, WEAPON_PRICE, UPGRADE, LOUD } from "./catalog.js";
 import { allOf, isOpen, status } from "./skills.js";
 import { combine } from "./mods.js";
+import { CHAPTERS } from "../story/chapters.js";
+import { LESSON } from "../core/config.js";
 export const KEY = "wallride-riot-save";
 export const LEVEL_MAX = 100;
 export const REWARD = {
@@ -52,6 +54,8 @@ export const newSave = () => ({
   matches: 0,
   wins: 0,
   best: 0,
+  lesson: 0, // 1: finished, 2: turned down
+  story: {}, // stars of each finished chapter, as bits: 1 done, 2 quick, 4 healthy
 });
 const whole = (v, lo, hi, d) =>
   Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.floor(v))) : d;
@@ -64,6 +68,13 @@ export function clean(raw) {
   if (!raw || typeof raw !== "object") return s;
   s.volts = whole(raw.volts, 0, 1e9, s.volts);
   for (const k of ["matches", "wins", "best"]) s[k] = whole(raw[k], 0, 1e9, 0);
+  s.lesson = whole(raw.lesson, 0, 2, 0);
+  if (raw.story && typeof raw.story === "object")
+    for (const c of CHAPTERS) {
+      const n = own(raw.story, c.id) ? whole(raw.story[c.id], 0, 7, 0) : 0;
+      if (!(n & 1)) break; // chapters open one after the other
+      s.story[c.id] = n;
+    }
   if (raw.weapons && typeof raw.weapons === "object")
     for (const k in WEAPON)
       if (own(raw.weapons, k)) s.weapons[k] = whole(raw.weapons[k], 0, 4, 0);
@@ -261,4 +272,37 @@ export function reward(
   }
   if (a.level >= LEVEL_MAX) a.xp = 0;
   return { volts, xp, levels, record };
+}
+
+// ------------------------------------------------------------------- story
+export const isOpenChapter = (s, i) =>
+  i === 0 || !!(s.story[CHAPTERS[i - 1].id] & 1);
+export const count = (n) => (n & 1) + ((n >> 1) & 1) + ((n >> 2) & 1);
+export const starsOf = (s, c) => count(s.story[c.id] || 0);
+export const allStars = (s) => CHAPTERS.reduce((n, c) => n + starsOf(s, c), 0);
+// The first chapter that is open and not done, or the last one.
+export function nextChapter(s) {
+  const i = CHAPTERS.findIndex((c) => !(s.story[c.id] & 1));
+  return i < 0 ? CHAPTERS.length - 1 : i;
+}
+// Records a finished chapter. The gift comes once; returns it, or null.
+export function clearChapter(s, i, stars) {
+  const c = CHAPTERS[i],
+    first = !(s.story[c.id] & 1);
+  if (!(stars & 1) || !isOpenChapter(s, i)) return null;
+  s.story[c.id] = (s.story[c.id] || 0) | stars;
+  if (!first) return null;
+  const g = c.gift;
+  s.volts += g.volts;
+  if (g.weapon && !own(s.weapons, g.weapon)) s.weapons[g.weapon] = 0;
+  if (g.cosmetic && !s.cosmetics.includes(g.cosmetic))
+    s.cosmetics.push(g.cosmetic);
+  return g;
+}
+// The lesson pays once.
+export function passLesson(s) {
+  if (s.lesson === 1) return 0;
+  s.lesson = 1;
+  s.volts += LESSON.volts;
+  return LESSON.volts;
 }
