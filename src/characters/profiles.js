@@ -17,6 +17,7 @@ export const PROFILES = [
     third: "light3Kiri",
     signature: "weave",
     signatureName: "Quick weave",
+    ultimate: "turbo",
     ai: "rusher",
   },
   {
@@ -36,6 +37,7 @@ export const PROFILES = [
     third: "light3Bo",
     signature: "shove",
     signatureName: "Double shove",
+    ultimate: "shell",
     ai: "bruiser",
   },
   {
@@ -55,6 +57,7 @@ export const PROFILES = [
     third: "light3Juno",
     signature: "sweep",
     signatureName: "Glide sweep",
+    ultimate: "updraft",
     ai: "evader",
   },
   {
@@ -74,6 +77,7 @@ export const PROFILES = [
     third: "light3Vale",
     signature: "twist",
     signatureName: "Twist kick",
+    ultimate: "encore",
     ai: "trickster",
   },
 ];

@@ -16,7 +16,14 @@ import {
 import { collide, groundAt } from "../core/world.js";
 import { addFlow, leaveGround, speedOf } from "../movement/skate.js";
 import { MOVES } from "./moves.js";
-import { GEAR, throwRing, spendGear } from "../weapons/weapons.js";
+import {
+  WEAPON,
+  throwRing,
+  fireSling,
+  spendGear,
+  tierDamage,
+} from "../weapons/weapons.js";
+import { ITEM } from "../core/config.js";
 
 const alive = (a, b) => b !== a && b.hp > 0;
 // Best target by distance and by where the player is pointing.
@@ -54,7 +61,7 @@ export function startMove(a, id, sim, I) {
   a.sliding = false;
   if (mv.safe) a.inv = max(a.inv, mv.safe);
   a.tgt =
-    mv.gear || mv.plunge || mv.wave || id === "spin"
+    (mv.gear && !mv.close) || mv.plunge || mv.wave || id === "spin"
       ? null
       : acquire(a, sim, I);
   a.engage =
@@ -67,7 +74,7 @@ export function startMove(a, id, sim, I) {
     const turn = clamp(wrap(angle(a, a.tgt) - a.yaw), -1, 1);
     a.yaw = wrap(a.yaw + turn);
   }
-  if (mv.gear && a.mode !== "wall" && a.mode !== "grind") {
+  if ((mv.gear || mv.shoot) && a.mode !== "wall" && a.mode !== "grind") {
     const t = acquire(a, sim, I);
     if (t) a.yaw = wrap(a.yaw + clamp(wrap(angle(a, t) - a.yaw), -0.6, 0.6));
   }
@@ -151,7 +158,7 @@ export function hit(a, b, mv, sim, opt) {
     if (b.dodgeT > 0 && !b.slipped) {
       b.slipped = true;
       b.power = min(POWER.max, b.power + 12);
-      b.counter = COMBAT.counterTime;
+      b.counter = COMBAT.counterTime * b.mods.counter;
       sim.emit("slip", b, a);
     }
     return false;
@@ -165,7 +172,7 @@ export function hit(a, b, mv, sim, opt) {
     a.vx *= -0.3;
     a.vz *= -0.3;
     b.power = min(POWER.max, b.power + (perfect ? 25 : 15));
-    b.counter = COMBAT.counterTime;
+    b.counter = COMBAT.counterTime * b.mods.counter;
     b.cool = 0;
     sim.emit(perfect ? "perfect" : "parry", b, a);
     return "parried";
@@ -181,12 +188,22 @@ export function hit(a, b, mv, sim, opt) {
     mv.dmg *
     a.prof.damage *
     (mv.gear || opt ? 1 / a.prof.damage : 1) *
+    (mv.gear ? tierDamage(a) : 1) *
+    a.mods.damage *
+    (mv.id === a.prof.signature ? a.mods.sigPower : 1) *
+    (a.rageT > 0 ? ITEM.rage : 1) *
     (1 + fast) *
     charge *
     power *
     (a.bot ? sim.level.damage * (b.bot ? COMBAT.botVsBot : 1) : 1);
   dmg = max(1, Math.round(dmg * (guarded ? COMBAT.guardChip : 1)));
-  b.hp = max(0, b.hp - dmg);
+  if (b.shield > 0) {
+    // The shell takes the damage; the blow still lands.
+    const soak = min(b.shield, dmg);
+    b.shield -= soak;
+    if (b.shield <= 0) sim.emit("shellBreak", b);
+    b.hp = max(0, b.hp - (dmg - soak));
+  } else b.hp = max(0, b.hp - dmg);
   const dir =
     mv.arc >= 3 || opt
       ? opt
@@ -198,7 +215,7 @@ export function hit(a, b, mv, sim, opt) {
   a.comboT = 1.6;
   a.hitT = 0.5;
   a.bestCombo = max(a.bestCombo, a.combo);
-  a.power = min(POWER.max, a.power + (mv.heavy ? 8 : 4));
+  a.power = min(POWER.max, a.power + (mv.heavy ? 8 : 4) + a.mods.comboPower);
   if (guarded) {
     b.vx += sin(dir) * 5;
     b.vz += cos(dir) * 5;
@@ -253,6 +270,7 @@ export function hit(a, b, mv, sim, opt) {
   }
   if (!b.hp) {
     a.kos++;
+    a.hp = min(a.maxHp, a.hp + a.mods.drain);
     b.koDir = dir;
   }
   sim.emit(b.hp ? "hit" : "ko", a, b, mv, dmg);
@@ -291,6 +309,18 @@ export function cancelAttack(a) {
   release(a);
 }
 
+// The last signature skill: each skater's special gains its own bonus.
+function ultimate(a, sim) {
+  const k = a.prof.ultimate;
+  if (k === "turbo") a.turboT = max(a.turboT, 3);
+  else if (k === "shell") a.shield = max(a.shield, 25);
+  else if (k === "updraft") {
+    a.dashes = a.prof.dashes;
+    a.skyUsed = false;
+    a.boostCool = 0;
+  } else if (k === "encore") a.hp = min(a.maxHp, a.hp + 12);
+  sim.emit("ultimate", a);
+}
 function choose(a, key, I, sim) {
   const low = (b) =>
     b &&
@@ -316,11 +346,11 @@ function choose(a, key, I, sim) {
     a.stepT = 0.6;
     return id;
   }
-  if (a.gear === GEAR.BAT) return "batHeavy";
   if (a.mode === "air")
     return a.y > 1 && !(a.hitT > 0) ? "dive" : a.hitT > 0 ? "airEnd" : "dive";
   if (a.hitT > 0 && a.tgt && low(a.tgt)) return "finisher";
   if (I.brake || a.step === 2) return ((a.step = 0), "upper");
+  if (a.gear && WEAPON[a.gear].heavy) return WEAPON[a.gear].heavy;
   return "heavy";
 }
 export function combatTick(a, I, dt, sim) {
@@ -363,13 +393,14 @@ export function combatTick(a, I, dt, sim) {
       startMove(a, "spin", sim, I);
     } else if (
       I.signature &&
-      a.power >= COMBAT.signatureCost &&
+      a.power >= COMBAT.signatureCost - a.mods.sigCost &&
       a.mode !== "wall" &&
       a.mode !== "grind"
     ) {
-      a.power -= COMBAT.signatureCost;
+      a.power -= COMBAT.signatureCost - a.mods.sigCost;
       startMove(a, a.prof.signature, sim, I);
       addFlow(a, sim, a.prof.signatureName);
+      if (a.mods.ultimate) ultimate(a, sim);
     }
   }
   const mv = a.move;
@@ -378,10 +409,9 @@ export function combatTick(a, I, dt, sim) {
     if (a.buf === "gear") {
       a.buf = "";
       if (a.shot.live) a.shot.back = true;
-      else if (a.gear === GEAR.BAT) startMove(a, "bat", sim, I);
-      else if (a.gear === GEAR.RING) {
-        startMove(a, "toss", sim, I);
-        throwRing(a, sim);
+      else if (a.gear) {
+        startMove(a, WEAPON[a.gear].light, sim, I);
+        if (a.gear === "BOOMERANG") throwRing(a, sim);
       }
     } else startMove(a, choose(a, a.buf, I, sim), sim, I);
   }
@@ -415,7 +445,12 @@ function attackTick(a, I, dt, sim) {
     }
   }
   if (a.mt >= mv.w && a.mt <= mv.w + mv.a + dt) {
-    if (before < mv.w) sim.emit("contact", a, null, mv);
+    if (before < mv.w) {
+      sim.emit("contact", a, null, mv);
+      if (mv.shoot) fireSling(a, sim);
+    }
+    const reach =
+      mv.id === "slam" && a.mods.slam ? mv.reach * COMBAT.quake : mv.reach;
     if (mv.multi) {
       a.multi -= dt;
       if (a.multi <= 0) ((a.hitMask = 0), (a.multi = mv.multi));
@@ -430,7 +465,7 @@ function attackTick(a, I, dt, sim) {
         continue;
       const d = dist(a, b);
       if (
-        d > mv.reach ||
+        d > reach ||
         abs(a.y - b.y) > (mv.plunge ? 2.6 : 2.3) ||
         (d > 0.8 && abs(wrap(angle(a, b) - a.yaw)) > mv.arc)
       )

@@ -1,22 +1,28 @@
 import * as T from "three";
-import { scene, pi, add, group, hoop, skater, weapon, gold } from "./art.js";
+import { scene, hoop, skater, gold } from "./art.js";
 import kiri from "./kiri.png";
 import bo from "./bo.png";
 import juno from "./juno.png";
 import vale from "./vale.png";
 import { Sim } from "./src/core/sim.js";
 import { groundAt, gates, LIMIT } from "./src/core/world.js";
-import { DIFFICULTY, MATCH, COMBAT, TURF } from "./src/core/config.js";
+import { DIFFICULTY, MATCH, COMBAT, TURF, TIERS } from "./src/core/config.js";
 import { Input } from "./src/core/input.js";
 import { ChaseCamera } from "./src/camera/camera.js";
 import { Animator } from "./src/animation/animator.js";
 import { RetargetAnimator } from "./src/animation/retarget.js";
-import { loadModel } from "./src/characters/models.js";
+import { loadModel, FINISHES } from "./src/characters/models.js";
 import { Effects } from "./src/effects/fx.js";
 import { Sound } from "./src/effects/audio.js";
 import { mergeJoints } from "./src/animation/merge.js";
 import { buildCity } from "./src/effects/city.js";
 import { held } from "./src/core/goals.js";
+import { Loot, hex } from "./src/effects/loot.js";
+import { Hub } from "./src/ui/hub.js";
+import { nameOf, equip, drop, useItem, isWeapon } from "./src/items/bag.js";
+import { grade } from "./src/core/score.js";
+import * as Save from "./src/progress/save.js";
+import { COSMETICS } from "./src/progress/catalog.js";
 const $ = (q) => document.querySelector(q),
   canvas = $("canvas"),
   renderer = new T.WebGLRenderer({ canvas, antialias: true }),
@@ -49,18 +55,33 @@ pick.onchange = () => {
 };
 pick.onchange();
 const { sin, cos, max, min, floor, ceil } = Math;
+const disk = () => localStorage,
+  save = Save.load(disk);
+let koStyle = "pop",
+  earned = null;
 const sim = new Sim(),
   input = new Input(),
   sound = new Sound(),
   chase = new ChaseCamera(camera),
   fx = new Effects(scene, camera, colors),
   anims = roster.map((a) => new Animator(a));
+// Puts a skater's chosen look on. `look` overrides it while browsing the shop.
+const finishes = [];
+function dress(i, look = {}, plain = false) {
+  const a = plain ? {} : { ...save.avatars[i], ...look };
+  if (finishes[i]) finishes[i].value = max(0, FINISHES.indexOf(a.finish));
+  fx.trails[i].paint(COSMETICS.trail[a.trail || "own"].colors);
+}
 // Rigged models replace the procedural bodies as each one finishes decoding.
 const modelsReady = Promise.all(
   roster.map(async (a, i) => {
     try {
       const m = await loadModel(i, colors[i]);
-      if (m) anims[i] = new RetargetAnimator(a, m.model, m.height);
+      if (m) {
+        anims[i] = new RetargetAnimator(a, m.model, m.height);
+        finishes[i] = m.finish;
+        dress(i);
+      }
     } catch (e) {
       console.warn("Model " + names[i] + " unavailable: " + e.message);
     }
@@ -89,17 +110,9 @@ let p,
   endT = 0,
   clock = 0;
 const zone = hoop(scene, 0xff3922, 1, 0.011);
-const drops = sim.drops.map((d) => {
-  const g = group(scene, d.x, d.y + 0.04, d.z),
-    item = add(g, weapon(d.type));
-  hoop(g, d.type === "BAT" ? 0xff4821 : 0x00faff, 1, 0.12);
-  return { d, g, item };
-});
-const gear = roster.map(() => {
-  const o = { BAT: weapon("BAT"), BOOMERANG: weapon("BOOMERANG") };
-  scene.add(o.BAT, o.BOOMERANG);
-  return o;
-});
+const loot = new Loot(scene, sim.drops, roster);
+let icons = null;
+const getIcons = () => (icons ||= loot.icons(renderer));
 const lockRing = hoop(scene, 0xffffff, 1.05, 0.09);
 mergeJoints(scene); // fences, rooftops and weapons
 const texts = new Map();
@@ -127,6 +140,13 @@ function overlay(m) {
   $("#home").hidden = m === "menu";
   $("#pick").hidden = m !== "menu";
   $("#practice").hidden = m === "pause";
+  $("#locker").hidden = m === "pause";
+  $("#hub").hidden = m !== "hub";
+  if (m === "hub") $("#menu").hidden = true;
+  $("#bag").hidden = m !== "pause";
+  $("#report").hidden = m !== "result" || practice;
+  if (m === "pause") drawBag();
+  if (m === "result" && !practice) drawReport();
   $("h1").innerHTML =
     m === "menu"
       ? "Wallride<br><em>Riot</em>"
@@ -137,7 +157,7 @@ function overlay(m) {
           : "Knockout";
   $("p").textContent =
     m === "result"
-      ? (sim.byTurf ? "Turf win / " : "") +
+      ? (sim.byTurf && sim.won ? "Turf win / " : "") +
         p.kos +
         " KOs / " +
         p.bestCombo +
@@ -148,18 +168,32 @@ function overlay(m) {
   $("#play").textContent =
     m === "menu" ? "Enter arena　　 »" : m === "pause" ? "Resume" : "Rematch";
 }
-function start(training) {
+function start(training, quiet = false) {
   practice = training;
   freeze = slow = endT = 0;
   p = roster[+pick.value];
-  for (const a of roster) ((a.victory = false), (a.ko = 0));
+  earned = null;
+  for (const a of roster) {
+    a.victory = false;
+    a.ko = 0;
+    a.build =
+      a === p
+        ? Save.buildFor(save, a.id)
+        : Save.rivalBuild(save, p.id, Math.random);
+    dress(a.id, {}, a !== p);
+  }
+  koStyle = save.avatars[p.id].ko;
+  feed.length = 0;
+  drawFeed();
   sim.start([p, ...roster.filter((a) => a !== p)], training);
   $("#bars").innerHTML = "<i></i>".repeat(3);
   bars = [...$("#bars").children].map((el) => ({ el, tag: "", hp: -1 }));
   for (const a of sim.team) ((a.rx = a.x), (a.ry = a.y), (a.rz = a.z));
   fx.reset(sim.team);
   chase.reset(p.yaw);
+  if (quiet) return;
   overlay("play");
+  bagText = "";
   say(training ? "Follow the green light" : "Go!", 1.2);
   sound.start();
   sound.tone(530, 185, 0.13);
@@ -169,6 +203,7 @@ $("#play").onclick = () =>
   state === "pause" ? overlay("play") : start(state === "result" && practice);
 $("#practice").onclick = () => start(true);
 $("#home").onclick = () => overlay("menu");
+$("#locker").onclick = () => openHub();
 $("#pause").onclick = () => overlay("pause");
 onblur = () => {
   if (state === "play") overlay("pause");
@@ -176,10 +211,12 @@ onblur = () => {
 onkeydown = (e) => {
   if (e.repeat)
     return state === "play" && !e.metaKey ? e.preventDefault() : undefined;
-  if (e.code === "Escape" && state === "pause") return overlay("play");
+  if ((e.code === "Escape" || e.code === "KeyB") && state === "pause")
+    return overlay("play");
+  if (e.code === "Escape" && state === "hub") return overlay("menu");
   if (state !== "play" || e.metaKey) return;
   e.preventDefault();
-  if (e.code === "Escape") return overlay("pause");
+  if (e.code === "Escape" || e.code === "KeyB") return overlay("pause");
   input.down(e.code);
 };
 onkeyup = (e) => input.up(e.code);
@@ -189,6 +226,12 @@ canvas.onmousedown = (e) => {
   canvas.requestPointerLock?.()?.catch(() => {});
 };
 onmouseup = (e) => input.up(e.button === 2 ? "KeyX" : "KeyZ");
+addEventListener("wheel", (e) => {
+  if (state === "play" && Math.abs(e.deltaY) > 3 && clock - wheelAt > 0.18) {
+    wheelAt = clock;
+    input.tap.add("wheel");
+  }
+});
 oncontextmenu = (e) => e.preventDefault();
 onmousemove = (e) => {
   if (document.pointerLockElement && state === "play") {
@@ -196,6 +239,188 @@ onmousemove = (e) => {
     input.lookY += e.movementY;
   }
 };
+
+// ---------------------------------------------------------------- locker
+const hub = new Hub($("#hub"), {
+  save,
+  names,
+  colors,
+  faces: [kiri, bo, juno, vale],
+  icons: getIcons,
+  commit() {
+    const ok = Save.store(disk, save);
+    stage();
+    return ok;
+  },
+  pick(i) {
+    pick.value = i;
+    pick.onchange();
+    stage();
+  },
+  preview: (look) => dress(+pick.value, look),
+  close: () => overlay("menu"),
+});
+// Stands the chosen skater on a rooftop so the locker shows the real thing.
+function stage() {
+  start(true, true);
+  Object.assign(p, {
+    x: -13.5,
+    y: 6.6,
+    z: 27.2,
+    yaw: 2.75,
+    speed: 0,
+    vx: 0,
+    vz: 0,
+  });
+  p.rx = p.x;
+  p.ry = p.y;
+  p.rz = p.z;
+  for (const a of roster)
+    if (a !== p)
+      a.root.visible = a.pad.visible = loot.held[a.id].visible = false;
+}
+function openHub(tab) {
+  stage();
+  overlay("hub");
+  hub.open(p.id, tab);
+}
+function renderHub(dt) {
+  clock += dt;
+  p.root.visible = p.pad.visible = true;
+  anims[p.id].update(dt, p.x, p.y, p.z, clock);
+  p.pad.position.set(p.x, p.y + 0.02, p.z);
+  p.root.updateMatrixWorld(true);
+  loot.hold(p, true, clock);
+  loot.held[p.id].rotation.set(0.2, 0.6, p.gear === "BOOMERANG" ? 0 : 0.35);
+  loot.update(sim, clock, camera.position, false);
+  city(sim, clock, true, camera.position);
+  zone.visible = lockRing.visible = false;
+  // The panel covers the left, so the skater stands right of centre.
+  const wide = camera.aspect > 1.3;
+  camera.position.set(p.x + 1.5, p.y + 1.45, p.z - 4.6);
+  camera.up.set(0, 1, 0);
+  camera.lookAt(p.x + (wide ? 1.75 : 0), p.y + 1.05, p.z);
+  camera.fov = 42;
+  camera.updateProjectionMatrix();
+  renderer.render(scene, camera);
+}
+let wheelAt = 0,
+  bagText = "";
+const line = (tag, text, cls = "") => {
+  const e = document.createElement(tag);
+  e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+};
+// The bag, managed while the match is paused.
+function drawBag() {
+  const box = $("#bag"),
+    pics = getIcons();
+  box.replaceChildren(
+    ...p.bag.map((s, i) => {
+      const d = document.createElement("div");
+      if (!s) {
+        d.append(
+          line("i", ""),
+          line("div", "Empty"),
+          line(
+            "span",
+            i < 3 ? "Weapon slot " + (i + 1) : "Power-up slot " + (i + 1),
+          ),
+        );
+        return d;
+      }
+      d.style.setProperty("--t", hex(TIERS[s.tier].color));
+      if (p.hand === i) d.className = "on";
+      const pic = line("i", "");
+      pic.style.backgroundImage = `url(${pics[s.kind]})`;
+      d.append(
+        pic,
+        line("div", nameOf(s.kind)),
+        line(
+          "span",
+          TIERS[s.tier].name +
+            (isWeapon(s.kind)
+              ? s.cool > 0
+                ? " / Ready in " + ceil(s.cool) + " sec"
+                : " / " + s.uses + " left"
+              : ""),
+        ),
+      );
+      const act = (label, fn) => {
+        const b = line("button", label);
+        b.onclick = () => {
+          fn();
+          sim.drain(handle);
+          drawBag();
+        };
+        d.append(b);
+      };
+      if (i < 3)
+        act(p.hand === i ? "Put away" : "Hold", () => equip(p, i, sim));
+      else act("Use", () => useItem(p, i, sim));
+      if (!s.own) act("Drop", () => drop(p, i, sim));
+      return d;
+    }),
+  );
+}
+function settleUp() {
+  if (practice || earned) return;
+  const place =
+    1 +
+    sim.team.filter((a) => a !== p && (a.hp > 0 || a.outAt > p.outAt)).length;
+  earned = Save.reward(save, p.id, {
+    score: p.score,
+    kos: p.kos,
+    place: sim.won ? 1 : max(2, place),
+    won: sim.won,
+  });
+  earned.saved = Save.store(disk, save);
+}
+function drawReport() {
+  settleUp();
+  const t = p.tally,
+    r = earned,
+    a = save.avatars[p.id],
+    table = document.createElement("table"),
+    pay = line("div", "", "pay"),
+    row = (k, v) => {
+      const tr = document.createElement("tr");
+      tr.append(line("td", k), line("td", v));
+      table.append(tr);
+    };
+  row("Tricks", t.trick.toLocaleString("en-US"));
+  row("Combat", t.combat.toLocaleString("en-US"));
+  row("Tags", t.goal.toLocaleString("en-US"));
+  row("Performance", t.bonus.toLocaleString("en-US"));
+  row(
+    "Total",
+    p.score.toLocaleString("en-US") + (r.record ? " / New best" : ""),
+  );
+  row("Best line", t.bestLine.toLocaleString("en-US"));
+  row("Top speed", Math.round(t.top * 3.6) + " km/h");
+  const add = (text, strong) => {
+    const d = line("div", "");
+    d.append(line("b", strong), text);
+    pay.append(d);
+  };
+  add(" volts", "+" + r.volts);
+  add(" XP", "+" + r.xp);
+  if (r.levels)
+    add(
+      " / " +
+        r.levels +
+        (r.levels > 1 ? " skill points" : " skill point") +
+        " to spend",
+      "Level " + a.level,
+    );
+  if (!r.saved) add("This browser is blocking saves", "");
+  $("#report").replaceChildren(
+    line("div", grade(p.score), "grade"),
+    table,
+    pay,
+  );
+}
 
 // ---------------------------------------------------------------- feedback
 const near = (a) => a === p || Math.hypot(a.x - p.x, a.z - p.z) < 14;
@@ -243,6 +468,7 @@ const HANDLERS = {
     fx.impact(b.x, b.y + 1.1, b.z, a.c, 3, 0.32);
     fx.ring(b.x, b.y + 1, b.z, a.c, 6, 0.5);
     fx.burst(b.x, b.y + 1, b.z, b.c, 34, 14);
+    if (a === p) KO_STYLE[koStyle]?.(b);
     if (near(b)) sound.hit(1);
     if (a === p || b === p) {
       stop(0.15, 0.42);
@@ -500,8 +726,70 @@ const HANDLERS = {
     sound.tone(523, 1046, 0.3, 0.16);
   },
   tech: ({ a }) => a === p && (say("Tech"), sound.tone(500, 900, 0.1, 0.1)),
-  pickup({ a, data }) {
-    if (a === p) (sound.tone(660, 1320, 0.13, 0.14), say("E / " + data));
+  pickup({ a, data, n }) {
+    fx.ring(a.x, a.y + 0.8, a.z, TIERS[n].color, 2.2, 0.3);
+    if (a !== p) return;
+    sound.tone(660 + n * 90, 1320 + n * 180, 0.13, 0.14);
+    say(TIERS[n].name + " " + nameOf(data), 0.9);
+  },
+  equip: ({ a }) => a === p && sound.tone(420, 620, 0.06, 0.08, "triangle"),
+  drop: ({ a }) => a === p && sound.tone(420, 240, 0.08, 0.08, "triangle"),
+  recharged({ a, data }) {
+    if (a === p)
+      (say(nameOf(data) + " ready"), sound.tone(520, 780, 0.12, 0.1));
+  },
+  use({ a, data, n }) {
+    const c = {
+      MEDKIT: 0x2fd07a,
+      ENERGY: 0x5a7bff,
+      TURBO: 0xff5a1f,
+      SHIELD: 0x35c9ff,
+      RAGE: 0xff2470,
+    }[data];
+    fx.ring(a.x, a.y + 0.2, a.z, c, 3, 0.4);
+    fx.ring(a.x, a.y + 1.4, a.z, c, 2, 0.3);
+    fx.burst(a.x, a.y + 0.8, a.z, c, 20, 6, 0, 5, 0);
+    if (a === p) (sound.tone(440, 1100, 0.22, 0.15), say(nameOf(data), 0.8));
+  },
+  ultimate: ({ a }) => fx.ring(a.x, a.y + 1, a.z, 0xffffff, 3.4, 0.4),
+  shellBreak({ a }) {
+    fx.burst(a.x, a.y + 1, a.z, 0x9fe8ff, 22, 9);
+    if (near(a)) sound.hiss(3200, 0.2, 0.18, "highpass");
+    if (a === p) say("Shell broken");
+  },
+  shoot({ a }) {
+    fx.ring(
+      a.x + sin(a.yaw) * 0.8,
+      a.y + 1.2,
+      a.z + cos(a.yaw) * 0.8,
+      0xfff3c0,
+      0.9,
+      0.12,
+      sin(a.yaw),
+      cos(a.yaw),
+    );
+    if (near(a)) sound.tone(900, 300, 0.08, 0.14, "triangle");
+  },
+  pelletEnd: ({ data: q }) => fx.burst(q.x, q.y, q.z, 0xffe0a8, 5, 4),
+  leap({ a }) {
+    fx.ring(a.x, a.y + 0.2, a.z, a.c, 4.2, 0.45);
+    fx.ring(a.x, a.y + 0.5, a.z, 0xffffff, 2.6, 0.3);
+    fx.burst(a.x, a.y + 0.2, a.z, a.c, 26, 8, 0, -2, 0);
+    if (near(a)) sound.tone(120, 620, 0.32, 0.2, "sawtooth");
+    if (a === p) (chase.hit(0.35), input.rumble(0.6, 0.6, 160));
+  },
+  points({ a, data, n }) {
+    if (a !== p) return;
+    // Repeated labels add up instead of flooding the list.
+    const top = feed[0];
+    if (top && top.label === data && clock - top.at < 1.6)
+      ((top.n += n), (top.at = clock));
+    else feed.unshift({ label: data, n, at: clock });
+    if (feed.length > 5) feed.length = 5;
+    drawFeed();
+  },
+  bail({ a, n }) {
+    if (a === p) say("Lost line " + Math.round(n), 0.9);
   },
   throw: ({ a }) => near(a) && sound.tone(480, 760, 0.18, 0.12, "triangle"),
   catch({ a }) {
@@ -519,11 +807,40 @@ const HANDLERS = {
   },
   over() {
     endT = 1.15;
+    settleUp();
     if (sim.won)
       ((p.victory = true),
         sound.tone(523, 523, 0.14, 0.14),
         sound.tone(659, 659, 0.14, 0.14, "sine", 0.12),
         sound.tone(784, 784, 0.35, 0.16, "sine", 0.24));
+  },
+};
+const feed = [];
+function drawFeed() {
+  put("#feed", feed.map((f) => "+" + f.n + " " + f.label).join("\n"));
+}
+// Extra burst on the player's knockouts, chosen in the shop.
+const KO_STYLE = {
+  coins(b) {
+    fx.burst(b.x, b.y + 1, b.z, 0xffc62b, 46, 9, 0, 12, 0);
+    sound.tone(1200, 1800, 0.25, 0.12, "square", 0.08);
+  },
+  storm(b) {
+    for (let i = 0; i < 4; i++)
+      fx.ring(
+        b.x,
+        b.y + 0.4 + i * 1.1,
+        b.z,
+        i % 2 ? 0x7a5cff : 0x19e3f2,
+        5 - i,
+        0.35 + i * 0.1,
+      );
+    fx.burst(b.x, b.y + 1, b.z, 0x8ff4ff, 30, 16);
+  },
+  shatter(b) {
+    fx.impact(b.x, b.y + 1.1, b.z, 0xffffff, 4.4, 0.36);
+    fx.burst(b.x, b.y + 1, b.z, 0xffffff, 40, 20);
+    fx.burst(b.x, b.y + 1, b.z, 0x9fb7ff, 24, 11);
   },
 };
 function parried({ a, b }, perfect) {
@@ -605,15 +922,9 @@ function render(dt, alpha) {
       a.pad.scale.setScalar(max(0.35, 1 - (a.ry - h) * 0.13));
     }
     a.root.updateMatrixWorld(true);
-    drawGear(a, seen);
+    loot.hold(a, seen, clock);
   }
-  for (const { d, g, item } of drops) {
-    g.visible = sim.time >= d.ready;
-    item.visible =
-      Math.hypot(d.x - camera.position.x, d.z - camera.position.z) > 3.2; // never block the lens
-    item.rotation.set(0, clock * 2, -0.65);
-    item.position.y = 0.71 + sin(clock * 5) * 0.15;
-  }
+  loot.update(sim, clock, camera.position);
   city(sim, clock, practice, camera.position);
   zone.visible = !practice;
   zone.scale.setScalar(sim.zone);
@@ -633,23 +944,30 @@ function render(dt, alpha) {
 function groundUnder(a) {
   return groundAt(a.rx, a.rz, a.ry + 0.1);
 }
-function drawGear(a, seen) {
-  const set = gear[a.id];
-  for (const type in set) {
-    const o = set[type];
-    o.visible = seen && a.gear === type;
-    if (!o.visible) continue;
-    if (type === "BOOMERANG" && a.shot.live) {
-      o.position.set(a.shot.x, a.shot.y + 1, a.shot.z);
-      o.rotation.set(pi / 2, clock * 30, 0, "YXZ");
-    } else {
-      // Weapons are carried by the hand so every swing pose moves them.
-      const hand = a.limbs[0].hand;
-      (a.grip || hand).getWorldPosition(o.position);
-      hand.getWorldQuaternion(o.quaternion);
-      o.rotateX(a.move && a.move.gear ? 2.7 : 1.75);
-    }
+function drawBagBar() {
+  let t = "" + p.hand;
+  for (const s of p.bag)
+    t += s ? "|" + s.kind + s.tier + "," + s.uses + "," + ceil(s.cool) : "|";
+  if (t === bagText) return;
+  bagText = t;
+  const pics = getIcons(),
+    bar = $("#bagbar");
+  while (bar.children.length < 5) {
+    const b = document.createElement("b");
+    b.append(line("u", bar.children.length + 1), line("s", ""));
+    bar.append(b);
   }
+  p.bag.forEach((s, i) => {
+    const b = bar.children[i];
+    b.className =
+      (i > 2 ? "item " : "") +
+      (p.hand === i ? "on " : "") +
+      (s && !s.uses ? "out" : "");
+    b.style.backgroundImage = s ? `url(${pics[s.kind]})` : "";
+    b.style.setProperty("--t", s ? hex(TIERS[s.tier].color) : "#39415a");
+    b.lastChild.textContent =
+      !s || i > 2 ? "" : s.cool > 0 ? ceil(s.cool) + "s" : s.uses;
+  });
 }
 function drawBars() {
   for (let i = 0; i < bars.length; i++) {
@@ -677,13 +995,30 @@ function drawBars() {
 }
 function drawHud() {
   if (!$("#life meter")) {
-    $("#life").innerHTML = "<span></span><meter></meter>";
+    $("#life").innerHTML =
+      "<span></span><meter></meter><div class=shell></div>";
     texts.delete("#life span");
   }
   put("#life span", names[p.id] + "　" + ceil(p.hp) + " HP");
   const m = $("#life meter");
   if (m.max !== p.maxHp) m.max = p.maxHp;
   if (m.value !== p.hp) m.value = p.hp;
+  const shell = $("#life .shell"),
+    sw =
+      p.shield > 0
+        ? "scaleX(" + min(1, p.shield / 60).toFixed(2) + ")"
+        : "scaleX(0)";
+  if (shell.style.transform !== sw) shell.style.transform = sw;
+  drawBagBar();
+  put("#score", practice && !p.score ? "" : p.score.toLocaleString("en-US"));
+  put(
+    "#line",
+    p.tally.line * p.tally.mult >= 40
+      ? Math.round(p.tally.line) + " x" + p.tally.mult
+      : "",
+  );
+  while (feed.length && clock - feed[feed.length - 1].at > 2.6)
+    (feed.pop(), drawFeed());
   const left = max(0, MATCH.time - floor(sim.time));
   let alive = 0;
   for (const a of sim.team) if (a.hp) alive++;
@@ -708,14 +1043,19 @@ function drawHud() {
         ? "Returning"
         : "E / Recall"
       : p.gear
-        ? "E / " + p.gear + " ×" + p.uses
-        : "Skate over pickups",
+        ? "E / " + nameOf(p.gear) + " ×" + p.uses
+        : p.bag[p.hand] && p.bag[p.hand].cool > 0
+          ? nameOf(p.bag[p.hand].kind) + " in " + ceil(p.bag[p.hand].cool)
+          : "Bare hands",
   );
   put(
     "#speed",
     Math.round(p.speed * 3.6) +
       " km/h" +
-      (p.flow > 1 ? "　Flow ×" + p.flow : ""),
+      (p.flow > 1 ? "　Flow ×" + p.flow : "") +
+      (p.boostCool > 0 ? "　Boost in " + p.boostCool.toFixed(1) : "") +
+      (p.turboT > 0 ? "　Turbo " + ceil(p.turboT) : "") +
+      (p.rageT > 0 ? "　Power tape " + ceil(p.rageT) : ""),
   );
   put(
     "#skills",
@@ -727,27 +1067,33 @@ function drawHud() {
   );
   put(
     "#hint",
-    p.mode === "wall"
-      ? p.wallHold
-        ? "Release Space to launch"
-        : "Space to kick off　 /　 Steer to climb"
-      : p.mode === "grind"
-        ? "Space to jump　 /　 Space + A or D to transfer"
-        : sim.goals.leader
-          ? (sim.goals.leader === p
-              ? "Hold your turf "
-              : names[sim.goals.leader.id] + " wins in ") + ceil(sim.goals.hold)
-          : !practice && Math.hypot(p.x, p.z) > sim.zone
-            ? "Outside zone"
-            : p.counter > 0
-              ? "Attack now to counter"
-              : p.sliding
-                ? "Release S to burst　 /　 Click for slide wave"
-                : p.mode === "air"
-                  ? "Space air dash　 /　 X dive kick　 /　 Touch a wall to ride"
-                  : p.lock
-                    ? "Locked on · Tab to release"
-                    : "Shift boost　 /　 Space jump　 /　 S + A or D powerslide　 /　 S S reverse",
+    p.near && p.mode === "ground"
+      ? "Bag full　 /　 V to swap for " +
+          TIERS[p.near.tier].name +
+          " " +
+          nameOf(p.near.type)
+      : p.mode === "wall"
+        ? p.wallHold
+          ? "Release Space to launch"
+          : "Space to kick off　 /　 Steer to climb"
+        : p.mode === "grind"
+          ? "Space to jump　 /　 Space + A or D to transfer"
+          : sim.goals.leader
+            ? (sim.goals.leader === p
+                ? "Hold your turf "
+                : names[sim.goals.leader.id] + " wins in ") +
+              ceil(sim.goals.hold)
+            : !practice && Math.hypot(p.x, p.z) > sim.zone
+              ? "Outside zone"
+              : p.counter > 0
+                ? "Attack now to counter"
+                : p.sliding
+                  ? "Release S to burst　 /　 Click for slide wave"
+                  : p.mode === "air"
+                    ? "Space air dash　 /　 X dive kick　 /　 Touch a wall to ride"
+                    : p.lock
+                      ? "Locked on · Tab to release"
+                      : "Shift boost　 /　 Hold Shift + Space boosted jump　 /　 S + A or D powerslide　 /　 S S reverse",
   );
 }
 // Which way to the next gate, relative to the camera.
@@ -796,7 +1142,7 @@ function loop(now) {
     }
     render(dt, min(1, acc / STEP));
     if (endT > 0 && (endT -= dt) <= 0) overlay("result");
-  }
+  } else if (state === "hub") renderHub(dt);
   requestAnimationFrame(loop);
 }
 overlay("menu");
@@ -815,6 +1161,8 @@ if (typeof DEBUG !== "undefined" && DEBUG)
     camera,
     start,
     overlay,
+    save,
+    openHub,
     get player() {
       return p;
     },

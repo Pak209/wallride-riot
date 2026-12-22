@@ -173,6 +173,43 @@ export const tags = [
   [-13.5, 6.4, -33.5, "roof"],
   [20.5, 6, -32.5, "roof"],
 ].map(([x, y, z, kind], id) => ({ id, x, y, z, kind }));
+// Loot spots: x, z, "weapon" | "item" | a fixed weapon, and a grade from 0
+// (street) to 4 (tower crown). Better grades roll better tiers.
+export const loot = [
+  [0, -10, "BAT", 0],
+  [0, 4, "BOOMERANG", 0],
+  [-15, 0, "weapon", 0],
+  [15, 0, "weapon", 0],
+  [-7, -9, "item", 0],
+  [7, -9, "item", 0],
+  [-10, 16.5, "item", 1],
+  [10, 16.5, "weapon", 1],
+  [0, -32, "weapon", 1],
+  [8, -36, "item", 1],
+  [-34, -35, "weapon", 1],
+  [-28, -27, "item", 1],
+  [29, 27, "item", 1],
+  [36, 35, "weapon", 1],
+  [-18.5, 33, "weapon", 2],
+  [-12.5, 33.5, "item", 2],
+  [13.5, 32.5, "weapon", 2],
+  [20, 26, "item", 2],
+  [-10, -29, "weapon", 2],
+  [-17, -35, "item", 2],
+  [17.5, -26.5, "weapon", 2],
+  [24, -34.5, "item", 2],
+  [38.5, -10, "weapon", 2],
+  [38.5, 4, "item", 2],
+  [-38.5, 7, "weapon", 2],
+  [-38.5, -2, "item", 2],
+  [-28.5, 34, "weapon", 3],
+  [-35, 28, "item", 3],
+  [4.6, 28, "weapon", 3],
+  [-4.6, 28, "item", 3],
+  [34.5, -34, "weapon", 3],
+  [34.5, -26, "item", 3],
+  [0, 33, "weapon", 4],
+].map(([x, z, kind, grade]) => ({ x, z, kind, grade }));
 // Practice run: one lap that uses every kind of terrain.
 export const gates = [
   [10, 1.6, 4],

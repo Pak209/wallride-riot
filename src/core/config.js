@@ -41,6 +41,14 @@ export const AIR = {
   terminal: 34,
   rampPop: 1.18,
 };
+// Boosted jump: hold boost and jump together. Then boost needs a rest.
+export const LEAP = {
+  hold: 0.09, // jump held this long with boost on turns a hop into a boosted jump
+  window: 0.3,
+  speed: 18.5,
+  cooldown: 2.5,
+  cost: 12,
+};
 export const WALL = {
   min: 7,
   time: 1.6,
@@ -110,6 +118,7 @@ export const COMBAT = {
   speedDamageMax: 0.4,
   speedKnock: 0.4,
   tumble: 10,
+  quake: 1.5, // slam reach with the Ground pound skill
   splatSpeed: 11,
   splatDamage: 5,
   splatStun: 0.62,
@@ -158,4 +167,75 @@ export const DIFFICULTY = {
     damage: 0.85,
   },
   hard: { react: 0.13, parry: 0.42, aggression: 1, attackers: 2, damage: 1 },
+};
+
+// ---------------------------------------------------------------- items
+export const TIERS = [
+  { name: "Common", damage: 1, power: 1, color: 0xb4bcc8 },
+  { name: "Uncommon", damage: 1.12, power: 1.15, color: 0x4fd65a },
+  { name: "Rare", damage: 1.25, power: 1.35, color: 0x3aa0ff },
+  { name: "Epic", damage: 1.4, power: 1.6, color: 0xb765ff },
+  { name: "Legendary", damage: 1.6, power: 2, color: 0xffb21e },
+];
+// Chance of each tier by how hard the spot is to reach: street to tower crown.
+export const LOOT = {
+  odds: [
+    [70, 25, 5, 0, 0],
+    [40, 38, 17, 5, 0],
+    [15, 35, 32, 14, 4],
+    [0, 20, 42, 28, 10],
+    [0, 0, 20, 50, 30],
+  ],
+  respawn: [8, 12, 15, 18, 24],
+  reach: 1.35,
+};
+export const BAG = { weapons: 3, items: 2, recharge: 16, equip: 0.12 };
+export const ITEM = {
+  heal: 30,
+  energy: 60,
+  energyTime: 6,
+  energyGain: 9, // extra power per second
+  turboTime: 6,
+  turbo: 1.22,
+  shield: 30,
+  rageTime: 6,
+  rage: 1.3,
+};
+export const SCORE = {
+  hit: 10, // per point of damage
+  combo: 0.08, // extra per hit already in the combo
+  comboEnd: 60, // per hit, paid for combos of three or more
+  launch: 40,
+  parry: 150,
+  perfect: 300,
+  slip: 100,
+  splat: 200,
+  ko: 1000,
+  finisher: 300,
+  tag: 250,
+  steal: 100,
+  grind: 70, // per second
+  wall: 60,
+  air: 120,
+  bigAir: 1, // seconds before air time pays
+  win: 2000,
+  alive: 6, // per second
+  health: 10, // per HP left
+  grades: [3000, 7000, 13000, 22000, 35000], // C B A S S+
+};
+export const TRICKS = {
+  Grind: 60,
+  "Rail transfer": 160,
+  "Line link": 140,
+  Wallride: 60,
+  "Wall chain": 150,
+  "Lip air": 110,
+  Vault: 60,
+  "Ramp air": 80,
+  "Air dash": 40,
+  "Slide burst": 60,
+  Launch: 40,
+  "Boosted jump": 70,
+  "Sky jump": 120,
+  Tag: 0,
 };

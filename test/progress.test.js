@@ -1,0 +1,115 @@
+// Levels, skills, shop and saves.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import * as S from "../src/progress/save.js";
+import { treeOf, status } from "../src/progress/skills.js";
+import {
+  COSMETICS,
+  SKATES,
+  WEAPON_PRICE,
+  UPGRADE,
+} from "../src/progress/catalog.js";
+import { BASE } from "../src/progress/mods.js";
+import { WEAPON } from "../src/items/bag.js";
+
+test("a match pays volts and XP, and levels give skill points", () => {
+  const s = S.newSave(),
+    r = S.reward(s, 2, { score: 12000, kos: 2, place: 1, won: true });
+  assert.equal(r.volts, 120 + 50 + 120);
+  assert.equal(s.volts, 200 + r.volts);
+  assert.ok(r.levels === 1 && s.avatars[2].points === 2);
+  assert.equal(s.avatars[0].level, 1, "other skaters are untouched");
+  for (let i = 0; i < 400; i++)
+    S.reward(s, 2, { score: 30000, kos: 3, place: 1, won: true });
+  assert.equal(s.avatars[2].level, S.LEVEL_MAX);
+});
+test("skills open in order, cost points and reach the build", () => {
+  const s = S.newSave(),
+    [ride] = treeOf(0);
+  assert.ok(!S.learn(s, 0, ride, 1), "locked");
+  assert.ok(S.learn(s, 0, ride, 0));
+  assert.ok(!S.learn(s, 0, ride, 0), "once only");
+  assert.ok(!S.learn(s, 0, ride, 1), "no points left");
+  assert.equal(S.buildFor(s, 0).mods.accel, 1.12);
+  assert.equal(S.buildFor(s, 1).mods.accel, 1);
+  s.avatars[0].points = 99;
+  for (let i = 1; i < ride.skills.length; i++)
+    assert.ok(S.learn(s, 0, ride, i));
+  assert.ok(s.cosmetics.includes("trail:comet"));
+  assert.ok(S.buildFor(s, 0).mods.skyLeap);
+});
+test("every tree is affordable, valid and uses each modifier somewhere", () => {
+  const used = new Set();
+  for (let id = 0; id < 4; id++) {
+    let cost = 0;
+    for (const b of treeOf(id))
+      for (const q of b.skills) {
+        cost += q.cost;
+        for (const k in q.mod) (assert.ok(k in BASE, k), used.add(k));
+        if (q.gives) {
+          const [kind, c] = q.gives.split(":");
+          assert.ok(COSMETICS[kind][c].skill, q.gives);
+        }
+      }
+    assert.ok(cost <= S.LEVEL_MAX && cost > 40, "tree costs " + cost);
+  }
+  for (const k in SKATES) for (const m in SKATES[k].mod) used.add(m);
+  assert.deepEqual(
+    Object.keys(BASE).filter((k) => !used.has(k)),
+    [],
+  );
+});
+test("the shop charges once, upgrades in order and refuses the broke", () => {
+  const s = S.newSave();
+  assert.ok(!S.buyWeapon(s, "KNUCKLES"), "too dear");
+  s.volts = 1e5;
+  assert.ok(S.buyWeapon(s, "KNUCKLES") && s.weapons.KNUCKLES === 0);
+  assert.equal(s.volts, 1e5 - WEAPON_PRICE.KNUCKLES);
+  for (let i = 0; i < 4; i++) assert.ok(S.buyWeapon(s, "KNUCKLES"));
+  assert.ok(!S.buyWeapon(s, "KNUCKLES"), "legendary is the top");
+  assert.equal(s.volts, 1e5 - 800 - UPGRADE.reduce((a, b) => a + b));
+  assert.ok(S.buySkates(s, "jets") && !S.buySkates(s, "jets"));
+  assert.ok(!S.buyCosmetic(s, "finish", "ink"), "skill only");
+  assert.ok(!S.wear(s, 0, "finish", "gold"), "not owned");
+  assert.ok(
+    S.buyCosmetic(s, "finish", "gold") && S.wear(s, 0, "finish", "gold"),
+  );
+  assert.ok(S.wear(s, 0, "weapon", "KNUCKLES"));
+  assert.deepEqual(S.buildFor(s, 0).loadout, { kind: "KNUCKLES", tier: 4 });
+  for (const k in WEAPON) assert.ok(k in WEAPON_PRICE);
+});
+test("saves survive a round trip and damaged data is repaired", () => {
+  const s = S.newSave();
+  s.avatars[1].level = 6;
+  s.avatars[1].points = 6;
+  assert.ok(S.learn(s, 1, treeOf(1)[1], 0));
+  S.wear(s, 1, "weapon", "BAT");
+  let kept = null;
+  const box = () => ({ getItem: () => kept, setItem: (k, v) => (kept = v) });
+  assert.ok(S.store(box, s));
+  assert.deepEqual(S.load(box), s);
+  kept = "{broken";
+  assert.deepEqual(S.load(box), S.newSave());
+  const t = S.clean({
+    volts: -5,
+    weapons: { BAT: 99, GUN: 1, __proto__: { STICK: 2 } },
+    cosmetics: ["finish:gold", "finish:nope", 4],
+    avatars: [
+      {
+        level: 2,
+        points: 500,
+        skills: ["ride.sky", "ride.wheels"],
+        weapon: "GUN",
+      },
+    ],
+  });
+  assert.ok(t.volts === 0 && t.weapons.BAT === 4 && !("GUN" in t.weapons));
+  assert.ok(!("STICK" in t.weapons));
+  assert.deepEqual(t.avatars[0].skills, ["ride.wheels"]);
+  assert.ok(t.avatars[0].points === 1 && t.avatars[0].weapon === "BAT");
+  const no = () => {
+    throw Error("blocked");
+  };
+  assert.deepEqual(S.load(no), S.newSave());
+  assert.equal(S.store(no, s), false);
+});

@@ -1,5 +1,17 @@
 # Changelog
 
+## Items, score and progress (branch `claude/gameplay-overhaul`)
+
+- Boosted jump: hold boost and jump. Boost then rests for 2.5 s. A tapped jump is unchanged.
+- Five weapons, stronger the closer they reach: Shock knuckles, Bat, Street stick, Boomerang, Slingshot. Five power-ups. Five tiers, from Common to Legendary.
+- 33 loot spots, 27 of them on roofs and the overpass. Higher spots roll better tiers.
+- Five-slot bag. Your own weapon is always slot 1 and recharges 16 s after it runs out.
+- Score for tricks, combos and performance, with a grade at the end. When time runs out the highest score wins; it was the most health.
+- Volts, XP, levels, a skill tree per skater, a shop and a locker. Progress is saved in the browser.
+- Right click with a weapon in hand now does the launcher, dive and finisher as usual; the weapon's charged swing is the plain grounded heavy.
+- Bots use all of it, and can boost up buildings.
+- Match tests run in parallel: about 4 s instead of 15.
+
 ## Gameplay overhaul (branch `claude/gameplay-overhaul`)
 
 - Movement rewritten around real momentum: carving, powerslides, reverses, ramp launches, wall climbing and chaining, coping grinds, rail transfers and links, flow multiplier, gamepad.

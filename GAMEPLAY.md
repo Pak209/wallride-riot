@@ -19,7 +19,11 @@ All numbers are in `src/core/config.js`; per-skater multipliers are in `src/char
 | Light / heavy | Click or Z / right click or X (hold to charge) | X / Y |
 | Dodge / parry | C / F | B / LB |
 | Shockwave / signature | Q / R | D-pad down / D-pad up |
-| Weapon, recall ring | E | RB |
+| Boosted jump | Hold Shift + Space | RT + A, held |
+| Use weapon, recall ring | E | RB |
+| Pick weapon (again to put away) / next | 1 2 3 / wheel | - / D-pad left |
+| Use power-up | 4 5 | D-pad right |
+| Swap with the ground / drop / bag | V / G / B | L3 / - / Start |
 | Lock on / pause | Tab / Esc | R3 / Start |
 
 ## Movement
@@ -34,9 +38,44 @@ Velocity is stored separately from heading. Grip pulls one toward the other, so 
 - **Flow (x1 to x5):** each different trick raises top speed and power gain. Repeating the same trick does not. It fades on flat ground.
 - **Forgiveness:** 0.11 s coyote time, 0.13 s jump buffer, variable jump height.
 
+- **Boosted jump:** about 8 m, enough for most roofs. Costs 12 power, then boost rests for 2.5 s.
+
+## Items
+
+| Weapon | Range | Damage | Uses |
+| --- | --- | --- | --- |
+| Shock knuckles | 2.9 m | 25, heavy 34 | 10 |
+| Bat | 4.9 m | 19, heavy 24 | 8 |
+| Street stick | 6 m | 14, heavy 18 and launches | 11 |
+| Boomerang | about 15 m | 10 each way | 8 |
+| Slingshot | 34 m | 7 | 14 |
+
+| Tier | Damage | Power-up strength |
+| --- | --- | --- |
+| Common | x1 | x1 |
+| Uncommon | x1.12 | x1.15 |
+| Rare | x1.25 | x1.35 |
+| Epic | x1.4 | x1.6 |
+| Legendary | x1.6 | x2 |
+
+- **Power-ups:** First aid (30 HP), Energy can (60 power and a refill), Turbo wheels (faster, free boost), Shell (soaks 30), Power tape (30% more damage).
+- **Bag:** slot 1 is your own weapon, 2 and 3 hold found weapons, 4 and 5 hold power-ups. A better copy replaces a worse one by itself. When full, hold V to swap.
+- **Where:** beams mark loot. Street spots are mostly Common; the tower crown is Rare or better.
+
+## Score
+
+Tricks build a line, shown under the score, multiplied by flow. It is banked after a few calm seconds on the ground and lost if you are knocked down. Hits, combos, parries, knockouts and tags pay at once. Health, time and winning pay at the end. Grades: C 3,000, B 7,000, A 13,000, S 22,000, S+ 35,000.
+
+## Progress
+
+- A match pays 1 volt per 100 points, 25 per knockout and 120 for a win, plus XP for the skater you used. Practice pays nothing.
+- Each level gives that skater one skill point. Skills open in order within a branch.
+- The shop sells weapons, weapon tiers, skates, finishes, trails and knockout bursts. Some cosmetics come only from skills.
+- Rivals carry weapons near your own weapon's tier and gain a little health and damage as you level.
+
 ## Ways to win
 
-- **Last standing:** the zone closes to a 22 m radius over 150 s; the match ends at 210 s.
+- **Last standing:** the zone closes to a 22 m radius over 150 s; the match ends at 210 s and the best score still rolling wins.
 - **Turf:** touch a tag to claim it (+30 power, +10 HP). Hold five of seven for 12 s to win. Two tags are on ride walls and need a wallride. Tags free up when their owner is knocked out.
 - **Practice run:** follow the green light through 13 gates. The best lap is kept until the page closes.
 
@@ -62,7 +101,7 @@ Attacks have windup, contact and recovery. An attack near a target lunges to it,
 - Six hits in one string lets the victim burst free, which prevents stun locks.
 - Heavy knockback into a wall splats. Jump or dodge just after hitting the floor techs.
 - Speed above 14 m/s adds up to 40% damage.
-- Bat: 8 connecting swings, right click for a chargeable home run. Boomerang: 8 throws, E recalls early, catching it restores power.
+- With a melee weapon in hand, a grounded heavy becomes its charged swing. E recalls the boomerang early; catching it restores power.
 
 ## Bots
 

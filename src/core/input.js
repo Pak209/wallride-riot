@@ -10,10 +10,12 @@ const PAD = {
   5: "gear",
   8: "pause",
   9: "pause",
-  10: "boostToggle",
+  10: "swap",
   11: "lock",
   12: "signature",
   13: "spin",
+  14: "next",
+  15: "quick",
 };
 export class Input {
   constructor() {
@@ -76,6 +78,12 @@ export class Input {
     I.gear = p("KeyE") || p("pad:gear");
     I.signature = p("KeyR") || p("pad:signature");
     I.lock = p("Tab") || p("pad:lock");
+    I.slot = 0;
+    for (let i = 1; i <= 5; i++) if (p("Digit" + i)) I.slot = i;
+    I.next = p("wheel") || p("pad:next");
+    I.quick = p("pad:quick");
+    I.drop = p("KeyG");
+    I.swap = h("KeyV") || p("KeyV") || !!this.pad[10];
     I.reverse = false;
     if (p("KeyS") || p("ArrowDown")) {
       if (now - this.lastBrake < MOVE.reverseTap) I.reverse = true;

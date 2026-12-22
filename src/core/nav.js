@@ -10,12 +10,14 @@ import {
   wedgeTop,
   baseAt,
   groundAt,
+  ceilingAt,
   pads,
 } from "./world.js";
 const CELL = 2,
   N = floor((LIMIT * 2) / CELL),
   STEP = 1,
-  LEAP = 4; // cells a roof-to-roof jump may cross
+  LEAP = 4, // cells a roof-to-roof jump may cross
+  BOOST = 7.2; // highest ledge a boosted jump is trusted with
 const cells = Array.from({ length: N * N }, () => []);
 export const nodes = [];
 const centre = (i) => -LIMIT + CELL / 2 + i * CELL;
@@ -88,6 +90,21 @@ for (const a of nodes)
         if (b.y - a.y <= STEP && rolls(a.x, a.y, a.z, b.x, b.y, b.z))
           link(a, b, di && dj ? 1.4 : 1, "roll");
       if (di && dj) continue;
+      // Boosted jumps up the face of a building.
+      for (let k = 1; k <= 3; k++) {
+        const li = a.i + di * k,
+          lj = a.j + dj * k;
+        if (li < 0 || lj < 0 || li >= N || lj >= N) break;
+        for (const b of cells[lj * N + li])
+          if (
+            b.y - a.y > 1.3 &&
+            b.y - a.y <= BOOST &&
+            ceilingAt(a.x, a.z, a.y) > 90 &&
+            ceilingAt(b.x, b.z, a.y) > 90 &&
+            groundAt((a.x + b.x) / 2, (a.z + b.z) / 2, 99) <= b.y
+          )
+            link(a, b, 7 + k, "boost");
+      }
       // Leaps between ledges, over the street below.
       if (a.y < 2) continue;
       for (let k = 2; k <= LEAP; k++) {
@@ -159,7 +176,7 @@ export function distanceTo(x, y, z, gx, gy, gz) {
   return a && b ? fieldTo(b)[a.id] : Infinity;
 }
 // Next place to steer for. Returns false when no route is known.
-export const way = { x: 0, y: 0, z: 0, leap: false, left: 0 };
+export const way = { x: 0, y: 0, z: 0, leap: false, boost: false, left: 0 };
 export function route(a, gx, gy, gz) {
   let n = nodeAt(a.x, a.y, a.z);
   const goal = nodeAt(gx, gy, gz);
@@ -167,7 +184,7 @@ export function route(a, gx, gy, gz) {
   const f = fieldTo(goal);
   if (f[n.id] === Infinity) return false;
   way.left = f[n.id] * CELL;
-  way.leap = false;
+  way.leap = way.boost = false;
   if (n === goal) {
     way.x = gx;
     way.y = gy;
@@ -188,6 +205,9 @@ export function route(a, gx, gy, gz) {
     if (edge.kind === "leap") {
       if (k > 1) break; // line up with the edge first
       way.leap = true;
+    } else if (edge.kind === "boost") {
+      if (k > 1) break;
+      way.boost = true;
     } else if (edge.kind !== "roll") {
       way.x = edge.kind.x;
       way.y = edge.kind.y;
@@ -197,7 +217,7 @@ export function route(a, gx, gy, gz) {
     way.x = next.x;
     way.y = next.y;
     way.z = next.z;
-    if (way.leap) break;
+    if (way.leap || way.boost) break;
     n = next;
   }
   return true;

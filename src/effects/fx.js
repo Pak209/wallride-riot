@@ -91,10 +91,24 @@ class Trail {
       }),
     );
     this.mesh.frustumCulled = false;
-    this.c = new T.Color(color);
+    this.own = new T.Color(color);
+    this.c = this.own;
+    this.c2 = this.own;
+    this.prism = false;
     this.heat = 0;
     this.acc = 0;
     scene.add(this.mesh);
+  }
+  // `colors` is null for the skater's own colour, "prism", or [near, far].
+  paint(colors) {
+    this.prism = colors === "prism";
+    const two = Array.isArray(colors);
+    this.c = two
+      ? new T.Color(colors[0])
+      : this.prism
+        ? new T.Color()
+        : this.own;
+    this.c2 = two ? new T.Color(colors[1]) : this.c;
   }
   update(a, x, y, z, dt) {
     const lit =
@@ -105,6 +119,8 @@ class Trail {
         a.mode === "wall" ||
         a.mode === "grind" ||
         a.dashT > 0 ||
+        a.flip > 0 ||
+        a.turboT > 0 ||
         a.speed > 18.5 ||
         a.kickT > 0);
     this.heat += ((lit ? 1 : 0) - this.heat) * min(1, dt * (lit ? 16 : 5));
@@ -127,14 +143,17 @@ class Trail {
     p[3] = x + ox;
     p[4] = y + 0.09 + oy;
     p[5] = z + oz;
-    for (let i = 0; i < this.n; i++)
+    for (let i = 0; i < this.n; i++) {
+      const f = i / (this.n - 1);
+      if (this.prism) this.c.setHSL((a.phase * 0.06 + f) % 1, 1, 0.55);
       for (let j = 0; j < 2; j++) {
         const o = (i * 2 + j) * 4;
-        this.col[o] = this.c.r;
-        this.col[o + 1] = this.c.g;
-        this.col[o + 2] = this.c.b;
-        this.col[o + 3] = this.heat * 0.6 * (1 - i / (this.n - 1));
+        this.col[o] = lerp(this.c.r, this.c2.r, f);
+        this.col[o + 1] = lerp(this.c.g, this.c2.g, f);
+        this.col[o + 2] = lerp(this.c.b, this.c2.b, f);
+        this.col[o + 3] = this.heat * 0.6 * (1 - f);
       }
+    }
     this.geo.attributes.position.needsUpdate =
       this.geo.attributes.color.needsUpdate = true;
   }

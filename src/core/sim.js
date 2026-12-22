@@ -11,7 +11,15 @@ import {
   knockDown,
   release,
 } from "../combat/combat.js";
-import { weaponTick, DROPS, dropHeight, newShot } from "../weapons/weapons.js";
+import {
+  weaponTick,
+  newDrops,
+  newShot,
+  newPellets,
+} from "../weapons/weapons.js";
+import { bagTick, fillBag } from "../items/bag.js";
+import { BASE, applyMods } from "../progress/mods.js";
+import { newTally, scoreEvent, scoreTick, settle } from "./score.js";
 import { botIntent, newBrain } from "../ai/ai.js";
 import { newGoals, turfTick, raceTick } from "./goals.js";
 
@@ -35,6 +43,11 @@ export const newIntent = () => ({
   reverse: false,
   lock: false,
   idle: false,
+  slot: 0, // 1 to 5: pick a weapon or use an item
+  next: false,
+  quick: false,
+  drop: false,
+  swap: false,
 });
 const TIMERS = [
   "land",
@@ -64,6 +77,11 @@ const TIMERS = [
   "catchT",
   "igniteT",
   "padT",
+  "boostCool",
+  "leapT",
+  "turboT",
+  "rageT",
+  "energyT",
 ];
 export class Sim {
   constructor(random = Math.random) {
@@ -72,13 +90,8 @@ export class Sim {
     this.team = [];
     this.events = [];
     this.pool = [];
-    this.drops = DROPS.map(([x, z, type]) => ({
-      x,
-      y: dropHeight(x, z),
-      z,
-      type,
-      ready: 0,
-    }));
+    this.drops = newDrops();
+    this.pellets = newPellets();
     this.splatSpeed = COMBAT.splatSpeed;
     this.engageMove = engageMove;
     this.cancelAttack = cancelAttack;
@@ -93,6 +106,7 @@ export class Sim {
     e.data = data;
     e.n = n;
     this.events.push(e);
+    if (type !== "points") scoreEvent(this, type, a, b, data, n);
   }
   drain(fn) {
     for (let i = 0; i < this.events.length; i++) {
@@ -102,6 +116,7 @@ export class Sim {
     this.events.length = 0;
   }
   // `actors` are existing objects (with id) so visual rigs can be attached.
+  // An actor's `build` holds what its skills, skates and loadout give it.
   start(actors, training, allBots = false) {
     this.practice = training;
     this.time = 0;
@@ -114,11 +129,14 @@ export class Sim {
     this.goals = newGoals();
     this.goals.best = best;
     this.byTurf = false;
-    for (const d of this.drops) d.ready = 0;
+    for (const d of this.drops) ((d.ready = 0), (d.fresh = true));
+    for (const q of this.pellets) q.live = false;
     actors.forEach((a, i) => {
-      const prof = PROFILES[a.id];
+      const mods = (a.build && a.build.mods) || BASE,
+        prof = applyMods(PROFILES[a.id], mods);
       Object.assign(a, {
         prof,
+        mods,
         bot: allBots || i > 0,
         x: training ? 0 : [0, -7, 7, 0][i],
         z: training && i ? -5 : [-13, 2, 4, 12][i],
@@ -197,13 +215,19 @@ export class Sim {
         koDir: 0,
         kos: 0,
         hits: 0,
-        gear: null,
-        uses: 0,
         shot: newShot(),
+        near: null,
+        shield: 0,
+        leapHeld: 0,
+        skyUsed: false,
+        score: 0,
+        tally: newTally(),
+        outAt: 0,
         brain: newBrain(),
         intent: newIntent(),
       });
       for (const t of TIMERS) a[t] = 0;
+      fillBag(a, a.build && a.build.loadout);
       a.vx = Math.sin(a.yaw) * a.speed * (training && i ? 0 : 1);
       a.vz = Math.cos(a.yaw) * a.speed * (training && i ? 0 : 1);
       a.px = a.x;
@@ -238,7 +262,9 @@ export class Sim {
       a.pz = a.z;
       if (!a.hp) continue;
       a.comeback = a.hp === low && !this.practice ? POWER.comeback : 1;
+      a.near = null;
       this.actor(a, dt);
+      scoreTick(this, a, dt);
       if (!this.practice && hypot(a.x, a.z) > this.zone && a.hp) {
         a.hp = max(0, a.hp - MATCH.zoneDamage * dt);
         if (!a.hp) this.emit("zoneOut", a);
@@ -246,6 +272,7 @@ export class Sim {
     }
     this.separate();
     weaponTick(this, dt);
+    for (const a of this.team) if (!a.hp && !a.outAt) a.outAt = this.time;
     if (this.practice) {
       raceTick(this, dt);
       const d = this.team[1];
@@ -261,11 +288,16 @@ export class Sim {
     } else if (!p.hp && !p.bot) this.finish(false);
     else if (left <= 1) this.finish(p.hp > 0);
     else if (this.time >= MATCH.time)
-      this.finish(p.hp > 0 && !this.team.some((b) => b !== p && b.hp > p.hp));
+      // Out of time: the highest score among those still rolling wins.
+      this.finish(
+        p.hp > 0 &&
+          !this.team.some((b) => b !== p && b.hp > 0 && b.score > p.score),
+      );
   }
   finish(won) {
     this.over = true;
     this.won = won;
+    for (const a of this.team) settle(this, a, a === this.player && won);
     this.emit("over", this.player);
   }
   actor(a, dt) {
@@ -307,6 +339,7 @@ export class Sim {
     }
     if (I.lock) this.toggleLock(a);
     const was = a.move;
+    bagTick(a, I, dt, this);
     combatTick(a, I, dt, this);
     if (a.move !== was) a.moveCount++;
     moveActor(a, I, dt, this);

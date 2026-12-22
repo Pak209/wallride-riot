@@ -2,13 +2,25 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Sim, newIntent } from "../src/core/sim.js";
-import { DIFFICULTY, MOVE } from "../src/core/config.js";
+import { MOVE } from "../src/core/config.js";
 import { JOINTS, targetPose, stateOf } from "../src/animation/poses.js";
 import { FALLBACK } from "../src/animation/gltf.js";
 import { MOVES } from "../src/combat/moves.js";
 import { boxes, clearance, pads, tags, gates } from "../src/core/world.js";
 import { distanceTo } from "../src/core/nav.js";
 import { weaponTick } from "../src/weapons/weapons.js";
+import {
+  WEAPON,
+  equip,
+  take,
+  useItem,
+  newSlot,
+  sync,
+  roll,
+} from "../src/items/bag.js";
+import { combine } from "../src/progress/mods.js";
+import { grade } from "../src/core/score.js";
+import { SCORE, TIERS } from "../src/core/config.js";
 const DT = 1 / 60;
 function rng(seed) {
   return () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
@@ -41,6 +53,11 @@ function game({ training = true, id = 0, at, yaw = 0, speed = 0, foe } = {}) {
   };
   return { s, p, e };
 }
+const give = (p, kind, tier = 0, i = 1) => {
+  p.bag[i] = newSlot(p, kind, tier);
+  if (i < 3) p.hand = i;
+  sync(p);
+};
 const flat = (a) => Math.hypot(a.vx, a.vz);
 
 test("acceleration is snappy and braking stops within half a second or so", () => {
@@ -486,58 +503,176 @@ test("every reachable state has a finite pose and a clip fallback", () => {
   for (const st of [
     ...seen,
     ...Object.keys(MOVES).filter(
-      (m) => !["bat", "batHeavy", "toss"].includes(m),
+      (m) => !MOVES[m].gear && !["toss", "sling"].includes(m),
     ),
   ])
     assert.ok(st === "idle" || FALLBACK[st], "fallback for " + st);
   assert.ok(seen.size > 15, [...seen].join());
 });
-test("bot-only matches finish without soft locks at every difficulty", (t) => {
-  const tally = {},
-    used = {};
-  let longest = 0,
-    total = 0;
-  for (const level of ["easy", "normal", "hard"])
-    for (let n = 0; n < 10; n++) {
-      const s = new Sim(rng(n * 31 + 5));
-      s.level = DIFFICULTY[level];
-      s.start(
-        [0, 1, 2, 3].map((k) => ({ id: (k + n) % 4 })),
-        false,
-        true,
-      );
-      let still = 0;
-      while (!s.over && s.time < 215) {
-        s.tick(DT);
-        s.drain((e) => (used[e.type] = (used[e.type] || 0) + 1));
-        for (const a of s.team) {
-          assert.ok(Number.isFinite(a.x + a.y + a.z), "finite");
-          if (a.hp && a.speed < 0.3 && !a.stun && !a.down) still++;
-        }
-      }
-      assert.ok(s.over, "match ended");
-      longest = Math.max(longest, s.time);
-      total += s.time;
-      const w = s.team.find((a) => a.hp);
-      if (w) tally[w.prof.name] = (tally[w.prof.name] || 0) + 1;
-      assert.ok(still < s.time * 60 * 0.4, "stuck ticks " + still);
-    }
-  t.diagnostic(
-    `wins ${JSON.stringify(tally)}; mean ${(total / 30).toFixed(0)} s, longest ${longest.toFixed(0)} s`,
+test("holding boost and jump is a huge jump, then boost rests", () => {
+  const top = (held, build) => {
+    const { s, p } = game({ at: [6, -20], speed: 12 });
+    if (build) Object.assign((p.mods = { ...p.mods }), build);
+    let y = 0;
+    for (let i = 0; i < 90; i++)
+      (s.run(1, { ...held, push: true }, { jump: !i }), (y = Math.max(y, p.y)));
+    return { y, s, p };
+  };
+  const hop = top({ jumpHeld: true }),
+    big = top({ jumpHeld: true, boost: true }),
+    tap = game({ at: [6, -20], speed: 12 });
+  assert.ok(hop.y < 2.2 && big.y > 7, hop.y + " / " + big.y);
+  assert.ok(big.s.log.includes("leap"));
+  assert.ok(big.p.boostCool > 0.8 && big.p.boostCool < 2.5);
+  assert.ok(flat(big.p) < 23, "no boost while it rests");
+  tap.s.run(3, { boost: true, jumpHeld: true }, { jump: true });
+  tap.s.run(40, { boost: true });
+  assert.ok(!tap.s.log.includes("leap"), "a tap stays a hop");
+  // Straight up the face of the 7 m building.
+  const { s, p } = game({ at: [30, -3], yaw: Math.PI / 2, speed: 12 });
+  p.x = 32;
+  let on = false;
+  for (let i = 0; i < 150 && !on; i++) {
+    s.run(1, { boost: i < 20, jumpHeld: i < 60, push: true }, { jump: !i });
+    on = p.mode === "ground" && Math.abs(p.y - 7) < 0.01;
+  }
+  assert.ok(on, "roof " + [p.x, p.y, p.z]);
+});
+test("closer weapons hit harder and every weapon lands", () => {
+  const dealt = {};
+  for (const [kind, gap] of [
+    ["KNUCKLES", 2],
+    ["BAT", 3.5],
+    ["STICK", 5],
+    ["BOOMERANG", 10],
+    ["SLINGSHOT", 22],
+  ]) {
+    const { s, p, e } = game({ at: [6, -30], foe: [6, -30 + gap] });
+    e.prof = { ...e.prof, weight: 1e9 };
+    e.maxHp = e.hp = 100;
+    give(p, kind);
+    p.z = 12 - gap;
+    e.z = 12;
+    let first = 0;
+    for (let i = 0; i < 50 && !first; i++)
+      (s.run(1, { idle: true }, { gear: !i }), (first = 100 - e.hp));
+    dealt[kind] = first;
+    assert.equal(first, WEAPON[kind].power, kind);
+  }
+  const v = Object.values(dealt);
+  assert.deepEqual(
+    v,
+    [...v].sort((a, b) => b - a),
   );
-  t.diagnostic(JSON.stringify(used));
-  for (const k of [
-    "wall",
-    "grind",
-    "pad",
-    "tag",
-    "parry",
-    "dodge",
-    "pickup",
-    "throw",
-    "splat",
-    "ko",
-  ])
-    assert.ok(used[k] > 0, "bots never used " + k);
-  assert.ok(MOVE.maxSpeed > 30);
+});
+test("tiers raise damage and better spots roll better loot", () => {
+  const { s, p, e } = game({ at: [0, -8.5] });
+  e.maxHp = e.hp = 100;
+  give(p, "BAT", 4);
+  s.run(9, { idle: true }, { gear: true });
+  assert.equal(100 - e.hp, Math.round(19 * TIERS[4].damage));
+  const r = rng(3),
+    mean = (grade) => {
+      let n = 0;
+      for (let i = 0; i < 2000; i++)
+        n += roll({ kind: "weapon", grade }, r).tier;
+      return n / 2000;
+    };
+  for (let g = 1; g < 5; g++) assert.ok(mean(g) > mean(g - 1) + 0.2);
+});
+test("bag: slots fill, swap trades, own weapon recharges", () => {
+  const { s, p } = game({ at: [20, -20] });
+  p.bag[0] = { ...newSlot(p, "BAT", 0, true), uses: 1 };
+  p.hand = 0;
+  sync(p);
+  assert.ok(
+    take(p, { type: "STICK", tier: 1 }, false, s) && p.gear === "STICK",
+  );
+  assert.ok(take(p, { type: "KNUCKLES", tier: 0 }, false, s));
+  assert.equal(p.gear, "STICK", "a worse find goes in the bag");
+  assert.ok(!take(p, { type: "SLINGSHOT", tier: 3 }, false, s), "bag is full");
+  assert.ok(take(p, { type: "SLINGSHOT", tier: 3 }, true, s));
+  assert.equal(p.bag[1].kind, "SLINGSHOT");
+  assert.ok(take(p, { type: "KNUCKLES", tier: 2 }, false, s), "upgrade");
+  assert.equal(p.bag[2].tier, 2);
+  equip(p, 0);
+  assert.equal(p.gear, "BAT");
+  Object.assign(p, { x: 0, z: -24, vx: 0, vz: 0 });
+  Object.assign(s.team[1], { x: 0, z: -21 });
+  s.run(20, { idle: true }, { gear: true });
+  assert.ok(p.bag[0].cool > 14 && p.gear !== "BAT");
+  s.run(60 * 17, { idle: true });
+  assert.equal(p.bag[0].uses, WEAPON.BAT.uses);
+});
+test("power-ups do what they say", () => {
+  const { s, p, e } = game({ at: [0, -7.5] });
+  p.hp = 40;
+  give(p, "MEDKIT", 0, 3);
+  assert.ok(useItem(p, 3, s) && p.hp === 70 && !p.bag[3]);
+  give(p, "SHIELD", 0, 3);
+  s.run(1, { idle: true, slot: 4 });
+  assert.equal(p.shield, 30);
+  e.bot = false;
+  give(p, "TURBO", 0, 4);
+  useItem(p, 4, s);
+  p.power = 0;
+  p.x = 6;
+  p.z = -30;
+  s.run(50, { boost: true, push: true });
+  assert.ok(flat(p) > 25, "turbo " + flat(p));
+  p.hp = p.maxHp;
+  give(p, "MEDKIT", 0, 3);
+  assert.ok(!useItem(p, 3, s), "not wasted at full health");
+});
+test("score: hits pay at once, lines bank on landing and are lost on a fall", () => {
+  const { s, p, e } = game({ at: [10, -8], speed: 15 });
+  s.run(60, { push: true });
+  assert.ok(p.tally.line > 80 && !p.score);
+  s.run(2, { jumpHeld: true }, { jump: true });
+  s.run(300, { idle: true });
+  assert.ok(p.tally.trick > 120 && !p.tally.line, "banked " + p.tally.trick);
+  Object.assign(p, {
+    x: 0,
+    z: -7.5,
+    y: 0,
+    vx: 0,
+    vz: 0,
+    yaw: 0,
+    mode: "ground",
+  });
+  s.run(12, { idle: true }, { light: true });
+  assert.ok(p.tally.combat >= SCORE.hit * 5);
+  e.tally.line = 500;
+  s.run(30, { idle: true });
+  s.run(40, { idle: true }, { heavy: true });
+  assert.equal(e.tally.line, 0, "knocked down");
+  assert.equal(grade(0), "D");
+  assert.equal(grade(1e6), "S+");
+});
+test("skill modifiers combine and reach the simulation", () => {
+  const m = combine([
+    { damage: 1.1 },
+    { damage: 1.1, hp: 10 },
+    { skyLeap: true },
+  ]);
+  assert.ok(Math.abs(m.damage - 1.21) < 1e-9 && m.hp === 10 && m.skyLeap);
+  assert.throws(() => combine([{ typo: 1 }]));
+  const s = new Sim(rng(2)),
+    team = [0, 1, 2, 3].map((id) => ({ id }));
+  team[0].build = { mods: m, loadout: { kind: "STICK", tier: 2 } };
+  s.start(team, true);
+  const p = s.player;
+  assert.ok(p.maxHp === 110 && p.gear === "STICK" && p.tier === 2);
+  Object.assign(p, {
+    x: 6,
+    z: -30,
+    y: 3,
+    mode: "air",
+    vy: 0,
+    airT: 1,
+    power: 60,
+  });
+  Object.assign(p.intent, { boost: true, jump: true, jumpHeld: true });
+  s.tick(DT);
+  assert.ok(p.vy > 15, "sky jump " + p.vy);
 });

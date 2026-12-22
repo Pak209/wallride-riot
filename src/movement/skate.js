@@ -9,6 +9,8 @@ import {
   POWER,
   FLOW,
   PAD,
+  LEAP,
+  ITEM,
 } from "../core/config.js";
 import {
   sin,
@@ -65,7 +67,11 @@ const gain = (a, n, dt) => {
     a.power + n * dt * (1 + a.flow * FLOW.power) * a.comeback,
   );
 };
-const topSpeed = (a) => a.prof.top * (1 + a.flow * FLOW.speed);
+const topSpeed = (a) =>
+  a.prof.top * (1 + a.flow * FLOW.speed) * (a.turboT > 0 ? ITEM.turbo : 1);
+// Boost is free and never rests while turbo wheels are running.
+export const canBoost = (a) =>
+  a.turboT > 0 || (a.power > 1 && !(a.boostCool > 0));
 
 // Bends momentum toward the skates. Turning redirects speed instead of deleting
 // it; only momentum opposing the skates is really lost.
@@ -104,7 +110,22 @@ export function jump(a, sim, vy = AIR.jump) {
   a.y += 0.02;
   a.jumping = true;
   a.jumpBuf = a.coyote = 0;
+  a.leapT = LEAP.window;
+  a.leapHeld = 0;
   sim.emit("jump", a);
+}
+// The boosted jump throws a skater most of the way up a building.
+function leap(a, sim, trick) {
+  a.power = max(0, a.power - LEAP.cost);
+  a.boostCool = max(0.4, LEAP.cooldown - a.mods.leapCool);
+  a.vy = LEAP.speed * a.mods.leap;
+  a.leapT = 0;
+  a.jumpBuf = 0;
+  a.jumping = false;
+  a.padT = 0;
+  a.flip = 0.6;
+  addFlow(a, sim, trick);
+  sim.emit("leap", a);
 }
 function airDash(a, I, sim) {
   a.padT = 0;
@@ -204,7 +225,7 @@ function wallMove(a, I, dt, sim) {
     tz = a.wnx;
   a.wall -= dt;
   a.wallAge += dt;
-  const boost = I.boost && a.power > 1;
+  const boost = I.boost && canBoost(a);
   // Turning rotates momentum on the wall: steer into it to climb.
   const th = -a.turn * WALL.steer * dt,
     c = cos(th),
@@ -398,7 +419,7 @@ function offRail(a, vy) {
 function grindMove(a, I, dt, sim) {
   const r = a.rail,
     d = sign(a.rv);
-  const boost = I.boost && a.power > 1;
+  const boost = I.boost && canBoost(a);
   const goal = (boost ? RAIL.boost : RAIL.speed) * topSpeed(a);
   if (abs(a.rv) < goal) a.rv += d * RAIL.accel * dt;
   a.rv -= r.dy * 14 * dt;
@@ -461,13 +482,14 @@ export function touchDown(a, sim, impact) {
   a.dashT = 0;
   a.transfer = 0;
   a.rise = 0;
+  a.skyUsed = false;
   sim.emit("land", a, null, impact);
   if (a.tumble) sim.knockDown(a);
 }
 function groundMove(a, I, dt, sim, control) {
   const p = a.prof;
   let sp = hypot(a.vx, a.vz);
-  const boost = control && I.boost && a.power > 1 && !I.brake;
+  const boost = control && I.boost && canBoost(a) && !I.brake;
   if (control) {
     if (boost && !a.boosting && a.igniteT <= 0) {
       a.igniteT = 0.9;
@@ -522,7 +544,11 @@ function groundMove(a, I, dt, sim, control) {
         a.vz *= k;
       } else {
         const target =
-          (boost ? MOVE.boost : I.push ? MOVE.push : MOVE.coast) * topSpeed(a);
+          (boost
+            ? MOVE.boost * a.mods.boost
+            : I.push
+              ? MOVE.push
+              : MOVE.coast) * topSpeed(a);
         drive(a, target, MOVE.accel * p.accel * (boost ? 1.3 : 1), dt);
       }
     }
@@ -571,6 +597,15 @@ function airMove(a, I, dt, sim, control) {
   a.rise = 0;
   if (control) {
     applyGrip(a, a.dashT > 0 || a.padT > 0 ? 0 : AIR.grip, dt);
+    const ready = I.boost && canBoost(a) && !(a.boostCool > 0);
+    if (a.leapT > 0 && a.jumping && I.jumpHeld && ready) {
+      a.leapHeld += dt;
+      if (a.leapHeld >= LEAP.hold) leap(a, sim, "Boosted jump");
+    }
+    if (a.jumpBuf && a.mods.skyLeap && ready && !a.skyUsed && a.coyote <= 0) {
+      a.skyUsed = true;
+      leap(a, sim, "Sky jump");
+    }
     if (a.jumping && !I.jumpHeld && a.vy > 0) {
       a.vy *= AIR.cut;
       a.jumping = false;
@@ -764,12 +799,13 @@ export function moveActor(a, I, dt, sim) {
     I.boost &&
     control &&
     speedOf(a) > 5 &&
-    a.power > 1 &&
+    !a.turboT &&
+    canBoost(a) &&
     a.mode !== "air" &&
     !I.brake
   )
     a.power = max(0, a.power - POWER.boost * a.prof.boostCost * dt);
-  gain(a, POWER.trickle, dt);
+  gain(a, POWER.trickle + (a.energyT > 0 ? ITEM.energyGain : 0), dt);
   if (a.mode === "ground" && !a.sliding) {
     a.flowT -= dt;
     if (a.flowT <= 0 && a.flow) {

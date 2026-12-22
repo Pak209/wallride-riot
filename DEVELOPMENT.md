@@ -16,9 +16,13 @@
 | --- | --- |
 | `src/core/sim.js` | Match state and the 60 Hz tick. No DOM or Three.js |
 | `src/core/config.js` | Every tuning number |
-| `src/core/world.js` | District layout: solids, ramps, rails, pads, tags, gates |
+| `src/core/world.js` | District layout: solids, ramps, rails, pads, tags, gates, loot spots |
 | `src/core/nav.js` | Bot route map, built from the layout at load |
 | `src/core/goals.js` | Turf tags and the practice run |
+| `src/core/score.js` | Points, lines, grades. Listens to simulation events |
+| `src/items/bag.js` | Weapons and power-ups data, tiers, the five-slot bag |
+| `src/progress/` | Skills, shop catalogue, saves, modifiers. Pure, tested without a browser |
+| `src/ui/hub.js` | Locker, skill tree and shop screens |
 | `src/core/input.js` | Keyboard, mouse, gamepad to intent |
 | `src/movement/skate.js` | Ground, air, wall, rail, dodge |
 | `src/combat/` | Attack data and rules |
@@ -26,7 +30,7 @@
 | `src/animation/` | Poses, blending, model retargeting, clip adapter, mesh merging |
 | `src/characters/` | Embedded skater models and cel shading |
 | `models/`, `tools/` | Packed GLBs and the script that packs them |
-| `src/camera/`, `src/effects/` | Camera, particles, sound; `city.js` draws the district |
+| `src/camera/`, `src/effects/` | Camera, particles, sound; `city.js` draws the district, `loot.js` pickups and held weapons |
 | `game.js` | Menus, HUD, turning events into feedback |
 | `art.js` | Skater skeletons, weapons, lights |
 

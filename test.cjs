@@ -24,7 +24,7 @@ const { chromium } = require("playwright"),
       await page.selectOption("select", String(i));
       await page.click("#practice");
       await page.waitForFunction(
-        () => document.querySelector("#weapon").textContent.includes("BAT"),
+        () => document.querySelector("#weapon").textContent.includes("Bat"),
         null,
         { timeout: 9000 },
       );
@@ -115,12 +115,63 @@ const { chromium } = require("playwright"),
       () => (window.fake.buttons[0] = { pressed: true, value: 1 }),
     );
     await reach(() => riot.player.mode === "air", "pad jump");
-    await page.evaluate(() => riot.start(false));
+    await page.evaluate(() => (navigator.getGamepads = () => []));
+    // Shift and Space together, held, is the boosted jump.
+    await put({ x: 6, z: -8, yaw: 0, speed: 12, power: 80, boostCool: 0 });
+    await page.keyboard.down("Shift");
+    await page.keyboard.down("Space");
+    await reach(() => riot.player.vy > 12, "boosted jump");
+    await page.keyboard.up("Space");
+    await page.keyboard.up("Shift");
+    assert.ok(await read(() => riot.player.boostCool > 1.5), "boost rests");
+    // Skating over a power-up fills the bag; its number key uses it.
+    await page.evaluate(() => {
+      const d = riot.sim.drops.find((d) => d.spot.kind === "item");
+      riot.player.bag[3] = riot.player.bag[4] = null; // earlier steps may have filled it
+      Object.assign(d, { type: "SHIELD", tier: 1, fresh: false, ready: 0 });
+    });
+    await put({ x: -7, z: -12, yaw: 0, speed: 12 });
+    await reach(() => riot.player.bag[3]?.kind === "SHIELD", "pickup");
+    await page.keyboard.press("4");
+    await reach(() => riot.player.shield > 30, "power-up");
+    await page.keyboard.press("1");
+    await reach(() => riot.player.hand === -1, "weapon put away");
+    // The bag opens from the keyboard.
+    await page.keyboard.press("b");
+    assert.equal(await read(() => riot.state), "pause");
+    assert.equal(await page.locator("#bag > div").count(), 5);
+    await page.click("#home");
+    // Locker: learn, buy, equip, and keep it all after a reload.
+    await page.evaluate(() => (riot.save.volts = 1000));
+    await page.click("#locker");
+    await page.click('[data-tab="skills"]');
+    await page.click('[data-key="ride.wheels"]');
+    await page.click(".go");
+    await page.click('[data-tab="shop"]');
+    await page.click('[data-key="weapon:STICK"]');
+    await page.click(".go");
+    await page.click('[data-key="finish:gold"]');
+    assert.ok(await page.locator(".go").isDisabled(), "too expensive");
+    await page.reload();
+    await page.click("#play");
+    const kept = await read(() => ({
+      volts: riot.save.volts,
+      gear: riot.player.gear,
+      accel: riot.player.mods.accel,
+    }));
+    assert.deepEqual(kept, { volts: 500, gear: "STICK", accel: 1.12 });
     await page.waitForTimeout(1500);
     assert.equal(await read(() => riot.state), "play");
+    // Winning pays out and shows the report.
+    await page.evaluate(() => {
+      for (const a of riot.sim.team.slice(1)) a.hp = 0;
+    });
+    await reach(() => riot.state === "result", "result");
+    assert.ok((await read(() => riot.save.volts)) > 620, "round reward");
+    assert.ok((await page.textContent("#report")).includes("volts"));
     assert.deepEqual(errors, []);
     console.log(
-      "Browser: roster, pickups, boost, wallride, launch, grind, combo, gamepad and match passed",
+      "Browser: roster, pickups, boost, wallride, launch, grind, combo, gamepad, boosted jump, bag, locker, saving and match passed",
     );
   } finally {
     await browser.close();

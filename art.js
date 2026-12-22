@@ -138,13 +138,66 @@ export function weapon(kind) {
         1,
         new T.CylinderGeometry(0.115, 0.115, 0.055),
       );
-  } else
+  } else if (kind === "BOOMERANG") {
     for (const s of [-1, 1]) {
       shape(g, 0x00dafa, s * 0.26, 0.24, 0, 0.17, 0.81, 0.1).rotation.z =
         -s * 0.82;
       shape(g, cream, s * 0.46, 0.43, 0, 0.18, 0.12, 0.11).rotation.z =
         -s * 0.82;
     }
+  } else if (kind === "KNUCKLES") {
+    shape(g, ink, 0, 0, 0, 0.16, 0.12, 0.3);
+    shape(g, 0xffd23a, 0, 0.12, 0, 0.2, 0.14, 0.36);
+    for (let i = -1; i < 3; i++)
+      shape(g, 0x35e6ff, 0, 0.22, i * 0.09 - 0.045, 0.1, 0.09, 0.06);
+  } else if (kind === "STICK") {
+    shape(g, ink, 0, -0.12, 0, 0.06, 0.42, 0.06);
+    shape(g, 0xb7ff3c, 0, 0.7, 0, 0.05, 1.3, 0.05);
+    shape(g, cream, 0, 0.5, 0, 0.065, 0.1, 0.065);
+    shape(g, ink, 0, 1.36, 0.17, 0.05, 0.13, 0.46).rotation.x = -0.25;
+    shape(g, 0xff2470, 0, 1.4, 0.3, 0.06, 0.13, 0.12).rotation.x = -0.25;
+  } else if (kind === "SLINGSHOT") {
+    shape(g, 0x8b4a26, 0, 0.02, 0, 0.09, 0.42, 0.09);
+    shape(g, ink, 0, -0.06, 0, 0.1, 0.2, 0.1);
+    for (const s of [-1, 1]) {
+      shape(g, 0x8b4a26, s * 0.11, 0.34, 0, 0.08, 0.34, 0.08).rotation.z =
+        -s * 0.5;
+      shape(g, 0xff4920, s * 0.12, 0.47, -0.13, 0.03, 0.03, 0.32).rotation.y =
+        s * 0.7;
+    }
+    shape(g, ink, 0, 0.47, -0.26, 0.12, 0.08, 0.05);
+  } else if (kind === "MEDKIT") {
+    shape(g, cream, 0, 0.3, 0, 0.62, 0.46, 0.26);
+    shape(g, ink, 0, 0.58, 0, 0.24, 0.1, 0.08);
+    for (const z of [-0.135, 0.135]) {
+      shape(g, 0x2fd07a, 0, 0.3, z, 0.3, 0.1, 0.02);
+      shape(g, 0x2fd07a, 0, 0.3, z, 0.1, 0.3, 0.02);
+    }
+  } else if (kind === "ENERGY") {
+    const can = (c, y, r, h) =>
+      shape(g, c, 0, y, 0, r, h, r, new T.CylinderGeometry(1, 1, 1, 14));
+    can(0x3a5bff, 0.32, 0.2, 0.52);
+    can(gold, 0.32, 0.205, 0.16);
+    can(cream, 0.6, 0.17, 0.05);
+    can(cream, 0.04, 0.17, 0.05);
+  } else if (kind === "TURBO") {
+    const wheel = new T.CylinderGeometry(1, 1, 1, 16);
+    for (const x of [-0.17, 0.17]) {
+      shape(g, 0xff5a1f, x, 0.32, 0, 0.27, 0.14, 0.27, wheel).rotation.z =
+        pi / 2;
+      shape(g, cream, x, 0.32, 0, 0.13, 0.17, 0.13, wheel).rotation.z = pi / 2;
+    }
+  } else if (kind === "SHIELD") {
+    shape(g, 0x35c9ff, 0, 0.42, 0, 0.56, 0.36, 0.14);
+    const tip = shape(g, 0x35c9ff, 0, 0.2, 0, 0.4, 0.4, 0.14);
+    tip.rotation.z = pi / 4;
+    shape(g, cream, 0, 0.36, 0.05, 0.12, 0.44, 0.1);
+    shape(g, cream, 0, 0.36, -0.05, 0.12, 0.44, 0.1);
+  } else if (kind === "RAGE") {
+    const roll = new T.TorusGeometry(0.22, 0.11, 8, 18);
+    shape(g, 0xff2470, 0, 0.34, 0, 1, 1, 1.5, roll);
+    shape(g, cream, 0.26, 0.12, 0, 0.3, 0.05, 0.3).rotation.z = -0.5;
+  }
   return g;
 }
 // Dusk light: cool from the sky, warm from the horizon. The city itself is in

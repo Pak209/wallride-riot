@@ -16,7 +16,9 @@ import {
 } from "../core/math.js";
 import { boxes, rails, wedges, groundAt, LIMIT } from "../core/world.js";
 import { route, way } from "../core/nav.js";
-import { COMBAT } from "../core/config.js";
+import { COMBAT, BAG, TIERS } from "../core/config.js";
+import { WEAPON, isWeapon } from "../items/bag.js";
+import { clearance } from "../core/world.js";
 export const PERSONALITY = {
   rusher: {
     range: 3.4,
@@ -101,7 +103,12 @@ function clear(I) {
     I.gear =
     I.reverse =
     I.idle =
+    I.next =
+    I.quick =
+    I.drop =
+    I.swap =
       false;
+  I.slot = 0;
 }
 function pickTarget(a, sim) {
   let best = null,
@@ -119,6 +126,46 @@ function pickTarget(a, sim) {
   }
   return best;
 }
+// The best weapon for this distance: heavy hands up close, throws from afar.
+function arm(a, d, I) {
+  if (a.shot.live || a.move) return;
+  let best = -1,
+    score = 0;
+  for (let i = 0; i < BAG.weapons; i++) {
+    const s = a.bag[i];
+    if (!s || s.uses <= 0) continue;
+    const w = WEAPON[s.kind],
+      far = w.reach > 10;
+    const v =
+      w.power *
+      TIERS[s.tier].damage *
+      (d > 7 ? (far ? 3 : 0.5) : far ? 0.5 : 1);
+    const k = i === a.hand ? v * 1.5 : v; // no fidgeting between two
+    if (k > score) ((score = k), (best = i));
+  }
+  if (best >= 0 && best !== a.hand) I.slot = best + 1;
+}
+// Uses a power-up when it helps, not when it is found.
+function consume(a, n, d, I) {
+  for (let i = BAG.weapons; i < BAG.weapons + BAG.items; i++) {
+    const s = a.bag[i];
+    if (!s) continue;
+    const fight = n.mode === "attack" && d < 9;
+    if (
+      (s.kind === "MEDKIT" && a.hp < a.maxHp * 0.55) ||
+      (s.kind === "ENERGY" && a.power < 35) ||
+      (s.kind === "TURBO" && d > 9) ||
+      (s.kind === "SHIELD" && fight && a.hp < a.maxHp * 0.85 && !a.shield) ||
+      (s.kind === "RAGE" && fight)
+    )
+      return void (I.slot = i + 1);
+  }
+}
+const wants = (a, g) => {
+  if (!isWeapon(g.type)) return !a.bag[3] || !a.bag[4];
+  if (!a.bag[1] || !a.bag[2]) return true;
+  return a.bag[1].tier < g.tier && a.bag[1].kind === g.type;
+};
 export function botIntent(a, I, sim, dt) {
   clear(I);
   const n = a.brain,
@@ -158,7 +205,8 @@ export function botIntent(a, I, sim, dt) {
     if (a.hp < p.retreat && x < 0.55 && d < 9)
       ((n.mode = "route"), (n.modeT = 1.8));
     else if (!allowed) ((n.mode = "circle"), (n.modeT = 0.9));
-    else if (!a.gear && x < 0.35) ((n.mode = "gear"), (n.modeT = 2.2));
+    else if (x < (a.gear ? 0.2 : 0.4) && d > 5)
+      ((n.mode = "gear"), (n.modeT = 6), (n.drop = null));
     else if (d > 7 && x < p.route * 0.4 + (a.power < 40 ? 0.35 : 0))
       ((n.mode = "route"), (n.modeT = 4));
     else if (d > 7 && x < p.route * 0.4 + 0.2)
@@ -181,16 +229,23 @@ export function botIntent(a, I, sim, dt) {
     goal.x = b.x + sin(t) * 8.5;
     goal.z = b.z + cos(t) * 8.5;
   } else if (n.mode === "gear") {
-    let bd = 26;
-    for (const g of sim.drops)
-      if (
-        sim.time >= g.ready &&
-        g.y < a.y + 1.5 &&
-        hypot(g.x, g.z) < zone &&
-        dist(a, g) < bd
-      )
-        ((bd = dist(a, g)), (goal.x = g.x), (goal.y = g.y), (goal.z = g.z));
-    if (a.gear || bd === 26) n.modeT = 0;
+    // Rooftops hold the good loot, so height is worth a detour.
+    if (!n.drop || sim.time < n.drop.ready) {
+      let bd = 34;
+      const had = n.drop;
+      n.drop = null;
+      if (!had)
+        for (const g of sim.drops) {
+          if (sim.time < g.ready || !wants(a, g) || hypot(g.x, g.z) > zone)
+            continue;
+          const dd = dist(a, g) + max(0, g.y - a.y) * 1.2 - g.grade * 5;
+          if (dd < bd) ((bd = dd), (n.drop = g));
+        }
+    }
+    const g = n.drop;
+    if (g) ((goal.x = g.x), (goal.y = g.y), (goal.z = g.z));
+    else n.modeT = 0;
+    I.boost = a.power > 40 && d > 5;
   } else if (n.mode === "route") {
     // Commit to one line: reach its start, then follow it to the end.
     if (!n.run) {
@@ -260,7 +315,7 @@ export function botIntent(a, I, sim, dt) {
   if (direct) {
     n.wx = goal.x;
     n.wz = goal.z;
-    n.leap = false;
+    n.leap = n.boost = false;
     n.navT = 0;
   } else if ((n.navT -= dt) <= 0) {
     n.navT = 0.1;
@@ -268,12 +323,25 @@ export function botIntent(a, I, sim, dt) {
       n.wx = way.x;
       n.wz = way.z;
       n.leap = way.leap;
-    } else ((n.wx = goal.x), (n.wz = goal.z), (n.leap = false));
+      n.boost = way.boost;
+    } else ((n.wx = goal.x), (n.wz = goal.z), (n.leap = n.boost = false));
   }
   let want = atan2(n.wx - a.x, n.wz - a.z);
   if (a.mode === "ground") {
     const s = sin(a.yaw),
       c = cos(a.yaw);
+    // The route goes up a building: boosted jump at its foot.
+    if (
+      n.boost &&
+      a.boostCool <= 0 &&
+      a.power > 18 &&
+      a.speed > 4 &&
+      abs(wrap(want - a.yaw)) < 0.6
+    ) {
+      I.jump = I.jumpHeld = true;
+      n.holdT = 0.45;
+      n.riseT = 0.4;
+    }
     // Leave a ledge at full speed when the route crosses a gap.
     if (n.leap && abs(wrap(want - a.yaw)) < 0.5) {
       const edge = groundAt(a.x + s * 1.6, a.z + c * 1.6, a.y);
@@ -295,6 +363,14 @@ export function botIntent(a, I, sim, dt) {
       if (wall && (n.mode !== "attack" || d > 8))
         ((I.jump = I.jumpHeld = true), (n.holdT = 0.6 + R() * 0.5));
     }
+  }
+  // Ordinary hops must not turn into boosted ones by accident.
+  if (n.riseT > 0) ((n.riseT -= dt), (I.boost = true));
+  else if (I.jumpHeld && a.mode !== "wall" && a.mode !== "grind")
+    I.boost = false;
+  if (think) {
+    arm(a, d, I);
+    if (!I.slot) consume(a, n, d, I);
   }
   // Wedged in a corner: back out towards the open floor for a moment.
   const pinned = a.mode === "ground" && a.speed < 1.5 && !a.stun && !a.down;
@@ -377,7 +453,7 @@ export function botIntent(a, I, sim, dt) {
     const near = countNear(a, sim, 5);
     if (near > 1 && a.power >= COMBAT.spinCost + 20 && R() < 0.5) I.spin = true;
     else if (a.power > 75 && R() < 0.35) I.signature = true;
-    else if (a.gear === "BAT" && R() < 0.65) I.gear = true;
+    else if (a.gear && WEAPON[a.gear].heavy && R() < 0.55) I.gear = true;
     else if (R() < p.heavy)
       ((I.heavy = I.heavyHeld = true), (n.chargeT = R() * 0.45));
     else I.light = true;
@@ -390,6 +466,15 @@ export function botIntent(a, I, sim, dt) {
     R() < 0.45
   )
     ((I.gear = true), (n.wait = sim.time + 1.2));
+  else if (
+    a.gear === "SLINGSHOT" &&
+    d > 6 &&
+    d < 26 &&
+    facing < 0.35 &&
+    R() < 0.35 &&
+    clearance(a.x, a.y + 1.2, a.z, b.x, b.y + 1.2, b.z, 0) > 0.95
+  )
+    ((I.gear = true), (n.wait = sim.time + 0.9 - lv.aggression * 0.3));
   else if (
     a.mode === "air" &&
     a.y > 1.6 &&
@@ -433,5 +518,8 @@ export const newBrain = () => ({
   wx: 0,
   wz: 0,
   leap: false,
+  boost: false,
+  riseT: 0,
+  drop: null,
   tag: null,
 });

@@ -206,6 +206,16 @@ const wind = {
     lkn: 1.1,
   }),
   toss: P({ cy: 1.1, rax: -0.5, raz: 1.5, rel: -1.1, hy: 0.4 }),
+  sling: P({
+    cy: 0.75,
+    cx: 0.2,
+    lax: -1.6,
+    lel: -0.05,
+    rax: -1.35,
+    raz: 0.95,
+    rel: -2.3,
+    hy: 0.4,
+  }),
   weave: P({ crouch: 0.6, cx: 0.75, rel: -2.2, lel: -2.2, cz: 0.4 }),
 };
 const strike = {
@@ -439,6 +449,16 @@ const strike = {
     hy: -0.4,
     lax: 0.6,
   }),
+  sling: P({
+    cy: 0.85,
+    cx: 0.15,
+    lax: -1.6,
+    lel: -0.02,
+    rax: -0.5,
+    raz: 1.5,
+    rel: -1.2,
+    hy: 0.4,
+  }),
   weave: P({
     crouch: 0.6,
     cx: 0.8,
@@ -469,7 +489,7 @@ export function stateOf(a) {
   if (a.stun > 0) return "hit";
   if (a.dodgeT > 0) return "dodge";
   if (a.move) {
-    if (a.move.id === "toss") return "weaponThrow";
+    if (a.move.id === "toss" || a.move.shoot) return "weaponThrow";
     if (a.move.gear) return "weaponSwing";
     return a.move.id;
   }
