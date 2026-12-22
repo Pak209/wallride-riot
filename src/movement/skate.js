@@ -17,7 +17,14 @@ import {
   damp,
   wrap,
 } from "../core/math.js";
-import { groundAt, rampAt, collide, rails } from "../core/world.js";
+import {
+  groundAt,
+  baseAt,
+  topOf,
+  blocker,
+  collide,
+  rails,
+} from "../core/world.js";
 
 export const speedOf = (a) =>
   a.mode === "grind"
@@ -217,6 +224,11 @@ function wallMove(a, I, dt, sim) {
     return kick(a, sim);
   }
   if (a.wall <= 0) return detach(a, 3.5);
+  const solid = a.wallBox;
+  if (solid && solid.wedge) {
+    a.wallTop = topOf(solid, a.z);
+    if (a.y > a.wallTop + 0.15 && a.vy <= 0) return detach(a, 0);
+  }
   // Over the top: grind the coping, vault the deck or pop off the lip.
   if (a.y >= a.wallTop - 0.05 && a.vy > 0) {
     if (!a.wallBox) {
@@ -260,6 +272,25 @@ function wallMove(a, I, dt, sim) {
   if (b) {
     if (a.wnx) a.x = b.x + a.wnx * (b.hx + 0.45);
     else a.z = b.z + a.wnz * (b.hz + 0.45);
+    // Another solid across the path is an inner corner: carry on along it.
+    const n = blocker(a, b);
+    if (n) {
+      const old = abs(a.wt),
+        go = a.wnx ? tz * a.wt : tx * a.wt,
+        s = -sign(go);
+      a.vx = a.wnx * old;
+      a.vz = a.wnz * old;
+      if (a.wnx) a.z = n.z + s * (n.hz + 0.45);
+      else a.x = n.x + s * (n.hx + 0.45);
+      const c = {
+        nx: a.wnx ? 0 : s,
+        nz: a.wnx ? s : 0,
+        top: n.top,
+        box: n,
+        id: n.id * 4 + (a.wnx ? (s > 0 ? 12 : 13) : s > 0 ? 10 : 11),
+      };
+      return attach(a, c, I, sim, old);
+    }
     if (a.wnx ? abs(a.z - b.z) > b.hz + 0.3 : abs(a.x - b.x) > b.hx + 0.3) {
       detach(a, 0);
       a.vy = max(a.vy, 3.5);
@@ -486,17 +517,10 @@ function groundMove(a, I, dt, sim, control) {
   }
   a.boosting = boost;
   // Slopes: gravity feeds momentum downhill.
-  const ox = a.x,
-    oz = a.z,
-    oy = a.y;
+  const oy = a.y;
   a.x += a.vx * dt;
   a.z += a.vz * dt;
-  let h = groundAt(a.x, a.z, a.y);
-  if (rampAt(a.x, a.z) > a.y + 0.6) {
-    a.x = ox; // side of a ramp
-    a.vx *= 0.2;
-    h = groundAt(a.x, a.z, a.y);
-  }
+  const h = groundAt(a.x, a.z, a.y);
   const ballistic = oy + a.rise * dt - 0.5 * AIR.gravityUp * dt * dt;
   if ((a.rise > 2 && ballistic > h + 0.015) || oy - h > 0.5) {
     const up = max(0, a.rise);
@@ -511,7 +535,7 @@ function groundMove(a, I, dt, sim, control) {
     return;
   }
   const step = h - oy;
-  a.rise = clamp(step / dt, -hypot(a.vx, a.vz) * 0.5, hypot(a.vx, a.vz) * 0.5); // ramps are 0.4 steep
+  a.rise = clamp(step / dt, -hypot(a.vx, a.vz), hypot(a.vx, a.vz)); // nothing is steeper than 1 in 1
   a.y = h;
   sp = hypot(a.vx, a.vz);
   if (step && sp > 1) {
@@ -553,13 +577,18 @@ function airMove(a, I, dt, sim, control) {
   a.z += a.vz * dt;
   const oy = a.y;
   a.y += a.vy * dt;
-  if (rampAt(a.x, a.z) > oy + 0.6) {
-    a.x -= a.vx * dt;
-    a.vx *= 0.2;
-  }
   const h = groundAt(a.x, a.z, max(oy, a.y));
   if (a.y <= h && a.vy <= 0) {
     const impact = -a.vy;
+    // A body knocked into a bank slides up it and into the wall.
+    if (a.tumble && h > 0.1 && h === baseAt(a.x, a.z)) {
+      const climb = (baseAt(a.x + a.vx * 0.05, a.z + a.vz * 0.05) - h) / 0.05;
+      if (climb > 1) {
+        a.y = h + 0.01;
+        a.vy = climb;
+        return;
+      }
+    }
     // Landing on a downslope keeps some of the fall as speed.
     const ahead = groundAt(a.x + a.vx * 0.03, a.z + a.vz * 0.03, h);
     if (ahead < h - 0.02) {
@@ -644,9 +673,14 @@ export function moveActor(a, I, dt, sim) {
       const grab =
         a.mode === "air"
           ? (into > 0 || I.jumpHeld) && a.vy > -24
-          : I.jumpHeld || (I.boost && into > total * 0.35);
-      if (free && fresh && grab && into > -2) attach(a, c, I, sim);
-      else if (c.touch && into > 0) {
+          : I.jumpHeld ||
+            (I.boost && into > total * 0.35) ||
+            // Rolling up a bank carries straight on into the wall.
+            (!I.brake && a.rise > WALL.bankRise && baseAt(a.x, a.z) > 0.6);
+      if (free && fresh && grab && into > -2) {
+        if (a.mode === "ground") a.vy = max(0, a.rise);
+        attach(a, c, I, sim);
+      } else if (c.touch && into > 0) {
         if (a.tumble && into > sim.splatSpeed) sim.wallSplat(a, c);
         else {
           // Glance along the wall and keep most of the speed.

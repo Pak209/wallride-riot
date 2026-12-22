@@ -9,7 +9,7 @@ import {
   angle,
   wrap,
 } from "../core/math.js";
-import { boxes } from "../core/world.js";
+import { boxes, slopeTop, groundAt } from "../core/world.js";
 import { hit } from "../combat/combat.js";
 export const GEAR = { BAT: "BAT", RING: "BOOMERANG" };
 export const WEAPON = {
@@ -38,11 +38,17 @@ export const DROPS = [
   [0, 4, "BOOMERANG"],
   [-7, -9, "BOOMERANG"],
   [7, -9, "BOOMERANG"],
-  [-14, 10, "BAT"],
-  [14, 10, "BAT"],
-  [0, 24, "BAT"],
-  [0, -24, "BOOMERANG"],
+  [-12.5, 8, "BAT"],
+  [12.5, 8, "BAT"],
+  // High spots reward a climb.
+  [0, 31, "BAT"],
+  [0, -31, "BOOMERANG"],
+  [18, 19, "BOOMERANG"],
+  [-18, -19, "BOOMERANG"],
+  [18, -19, "BAT"],
+  [-18, 19, "BAT"],
 ];
+export const dropHeight = (x, z) => groundAt(x, z, 99);
 export const newShot = () => ({
   live: false,
   back: false,
@@ -90,7 +96,8 @@ export function weaponTick(sim, dt) {
         !(a.move && a.move.gear) &&
         a.gear !== d.type &&
         dist(d, a) < 1.35 &&
-        a.y < 1.4
+        a.y > d.y - 0.5 &&
+        a.y < d.y + 1.4
       ) {
         a.gear = d.type;
         a.uses = WEAPON[d.type].uses;
@@ -108,7 +115,8 @@ export function weaponTick(sim, dt) {
     }
     const w = WEAPON.BOOMERANG;
     q.age += dt;
-    let blocked = max(abs(q.x), abs(q.z)) > 35;
+    let blocked =
+      max(abs(q.x), abs(q.z)) > 35 || slopeTop(q.x, q.z) > q.y + 1.2;
     for (const b of boxes)
       if (q.y + 1 < b.top && abs(q.x - b.x) < b.hx && abs(q.z - b.z) < b.hz)
         blocked = true;

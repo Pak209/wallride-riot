@@ -13,7 +13,7 @@ import {
   dist,
   angle,
 } from "../core/math.js";
-import { clearance } from "../core/world.js";
+import { clearance, slopeTop } from "../core/world.js";
 export class ChaseCamera {
   constructor(camera) {
     this.camera = camera;
@@ -79,8 +79,8 @@ export class ChaseCamera {
       wz = -c * d;
     if (p.mode === "wall") ((wx += p.wnx * 2.6), (wz += p.wnz * 2.6));
     const cx = x + wx,
-      cy = max(0.5, this.y + high),
-      cz = z + wz;
+      cz = z + wz,
+      cy = max(slopeTop(cx, cz) + 0.7, this.y + high);
     const t = max(0.18, clearance(x, hy, z, cx, cy, cz));
     this.clear = t < this.clear ? t : damp(this.clear, t, 4, dt);
     const cam = this.camera;

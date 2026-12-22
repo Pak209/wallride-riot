@@ -11,7 +11,7 @@ import {
   knockDown,
   release,
 } from "../combat/combat.js";
-import { weaponTick, DROPS, newShot } from "../weapons/weapons.js";
+import { weaponTick, DROPS, dropHeight, newShot } from "../weapons/weapons.js";
 import { botIntent, newBrain } from "../ai/ai.js";
 
 export const newIntent = () => ({
@@ -70,7 +70,13 @@ export class Sim {
     this.team = [];
     this.events = [];
     this.pool = [];
-    this.drops = DROPS.map(([x, z, type]) => ({ x, z, type, ready: 0 }));
+    this.drops = DROPS.map(([x, z, type]) => ({
+      x,
+      y: dropHeight(x, z),
+      z,
+      type,
+      ready: 0,
+    }));
     this.splatSpeed = COMBAT.splatSpeed;
     this.engageMove = engageMove;
     this.cancelAttack = cancelAttack;

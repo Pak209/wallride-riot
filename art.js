@@ -159,17 +159,6 @@ for (let s of [-1, 1]) {
   shape(scene, gold, s * 10, 0.84, 0, 0.19, 0.04, 20);
   for (let z = -9; z <= 9; z += 3)
     shape(scene, ink, s * 10, 0.38, z, 0.1, 0.75, 0.1);
-  for (let d of [-1, 1])
-    shape(
-      scene,
-      d > 0 ? 0xe84222 : ink,
-      s * 20,
-      0.9,
-      d * 2.5,
-      6,
-      0.2,
-      5.38,
-    ).rotation.x = d * Math.atan(0.4);
 }
 const canvas = document.createElement("canvas");
 canvas.width = 1024;
@@ -185,9 +174,12 @@ for (let i = 0; i < 4; i++) {
   const side = group(scene);
   side.rotation.y = (pi * i) / 2;
   for (let j = -27; j <= 27; j += 18)
-    add(side, new T.Mesh(new T.PlaneGeometry(18, 4), wall), j, 2, -36);
-  for (let j = -36; j <= 36; j += 6) shape(side, ink, j, 3, -36, 0.11, 6, 0.12);
-  for (let j = 4; j <= 6; j++) shape(side, ink, 0, j, -36, 72, 0.09, 0.09);
+    add(side, new T.Mesh(new T.PlaneGeometry(18, 4), wall), j, 4.2, -36);
+  shape(side, 0x2b2947, 0, 1.1, -36, 72, 2.2, 0.06);
+  for (let j = -36; j <= 36; j += 6)
+    shape(side, ink, j, 4.3, -36, 0.11, 8.6, 0.12);
+  for (const y of [6.2, 7, 7.8, 8.6])
+    shape(side, ink, 0, y, -36, 72, 0.09, 0.09);
   for (let j = -6; j <= 6; j++) {
     const h = 9 + (((j + 8) * 17 + i * 5) % 14);
     const facade = document.createElement("canvas");

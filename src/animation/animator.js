@@ -1,5 +1,6 @@
 // Blends poses over time and applies them to the procedural rig from art.js.
 import * as T from "three";
+import { groundAt } from "../core/world.js";
 import { mergeJoints } from "./merge.js";
 import { J, JOINTS, targetPose } from "./poses.js";
 import {
@@ -48,12 +49,17 @@ export class Animator {
       if (fwd.lengthSq() < 1) fwd.set(0, 1, 0);
     } else {
       up.set(0, 1, 0);
-      if (a.mode === "ground" && a.rise)
+      if (a.mode === "ground") {
+        const h = groundAt(a.x, a.z, a.y);
         up.set(
-          -sin(a.yaw) * a.rise,
-          max(6, a.speed),
-          -cos(a.yaw) * a.rise,
-        ).normalize();
+          (h - groundAt(a.x + 0.2, a.z, a.y + 0.2)) / 0.2,
+          1,
+          (h - groundAt(a.x, a.z + 0.2, a.y + 0.2)) / 0.2,
+        );
+        // Ledges are not slopes.
+        if (abs(up.x) > 1 || abs(up.z) > 1) up.set(0, 1, 0);
+        up.normalize();
+      }
       fwd.set(sin(a.yaw), 0, cos(a.yaw));
     }
     side.crossVectors(up, fwd).normalize();

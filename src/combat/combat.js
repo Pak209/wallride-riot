@@ -309,6 +309,8 @@ function choose(a, key, I, sim) {
       return "shoulder";
     if (abs(I.steer) > 0.6 && a.step === 0 && I.aim == null && a.comboT <= 0)
       return "side";
+    // Air hits count past three, so a string that lands starts over.
+    if (a.step > 2) a.step = 0;
     const id = ["light1", "light2", a.prof.third][a.step];
     a.step = (a.step + 1) % 3;
     a.stepT = 0.6;

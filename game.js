@@ -81,7 +81,7 @@ let p,
   clock = 0;
 const zone = hoop(scene, 0xff3922, 1, 0.011);
 const drops = sim.drops.map((d) => {
-  const g = group(scene, d.x, 0.04, d.z),
+  const g = group(scene, d.x, d.y + 0.04, d.z),
     item = add(g, weapon(d.type));
   hoop(g, d.type === "BAT" ? 0xff4821 : 0x00faff, 1, 0.12);
   return { d, g, item };

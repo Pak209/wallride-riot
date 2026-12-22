@@ -14,7 +14,7 @@ import {
   atan2,
   max,
 } from "../core/math.js";
-import { boxes, rails } from "../core/world.js";
+import { boxes, rails, wedges, wedgeTop } from "../core/world.js";
 import { COMBAT } from "../core/config.js";
 export const PERSONALITY = {
   rusher: {
@@ -55,6 +55,65 @@ export const PERSONALITY = {
   },
 };
 const goal = { x: 0, z: 0 };
+// Lines worth skating when a bot wants speed and power: rails that start low,
+// ramps onto the rooftops and decks, and the kickers into the alleys.
+const RUNS = [];
+for (const q of rails)
+  for (const e of [0, 1]) {
+    if ((e ? q.by : q.ay) > 2) continue;
+    const s = e ? 1 : -1;
+    RUNS.push({
+      x: (e ? q.bx : q.ax) + s * q.dx * 3,
+      z: (e ? q.bz : q.az) + s * q.dz * 3,
+      ex: e ? q.ax : q.bx,
+      ez: e ? q.az : q.bz,
+    });
+  }
+for (const w of wedges)
+  RUNS.push({
+    x: w.x,
+    z: w.z - w.s * (w.hz + 1.5),
+    ex: w.x,
+    ez: w.z + w.s * (w.hz + 6),
+  });
+// The rooftops and their ramps split the floor into a court and two sides,
+// joined at the middle and at both far ends.
+const side = (x) => (x < -14 ? -1 : x > 14 ? 1 : 0);
+function route(a, y) {
+  const high = y > 2.5 && a.y < 1.5;
+  if (high && abs(goal.x) > 13 && abs(goal.x) < 23) {
+    // Someone is on a roof: take its ramp.
+    const x = 18 * sign(goal.x),
+      s = sign(goal.z);
+    if (abs(a.x - x) > 2.5 || a.z * s < 1) ((goal.x = x), (goal.z = s * 1.5));
+    return;
+  }
+  if (high && abs(goal.x) < 8 && abs(goal.z) > 27) {
+    const s = sign(goal.z);
+    if (abs(a.x) > 5.5 && a.z * s > 19.5) ((goal.x = 0), (goal.z = s * 19));
+    return;
+  }
+  if (a.y > 2.5) return;
+  const from = side(a.x),
+    to = side(goal.x);
+  if (from === to) return;
+  const wall = 18 * (from || to),
+    t = (wall - a.x) / (goal.x - a.x || 1),
+    z = a.z + (goal.z - a.z) * t;
+  if (abs(z) < 2.5 || abs(z) > 26) return;
+  let best = 0,
+    cost = 1e9;
+  for (const g of [0, 27.5, -27.5]) {
+    const c = hypot(wall - a.x, g - a.z) + hypot(goal.x - wall, goal.z - g);
+    if (c < cost) ((cost = c), (best = g));
+  }
+  // Line up with the gap first, then go through it.
+  goal.x =
+    abs(a.z - best) < 2
+      ? wall + 6 * (to || -from)
+      : wall - 6 * (from ? -from : to);
+  goal.z = best;
+}
 function clear(I) {
   I.steer = 0;
   I.look = 0;
@@ -123,6 +182,7 @@ export function botIntent(a, I, sim, dt) {
       pressing++;
   const allowed = b !== sim.player || pressing < lv.attackers;
   if (think && n.modeT <= 0) {
+    n.run = null;
     const x = R();
     n.side = R() < 0.5 ? -1 : 1;
     if (a.hp < p.retreat && x < 0.55 && d < 9)
@@ -146,25 +206,31 @@ export function botIntent(a, I, sim, dt) {
   } else if (n.mode === "gear") {
     let bd = 26;
     for (const g of sim.drops)
-      if (sim.time >= g.ready && hypot(g.x, g.z) < zone && dist(a, g) < bd)
+      if (
+        sim.time >= g.ready &&
+        g.y < a.y + 1.5 &&
+        hypot(g.x, g.z) < zone &&
+        dist(a, g) < bd
+      )
         ((bd = dist(a, g)), (goal.x = g.x), (goal.z = g.z));
     if (a.gear || bd === 26) n.modeT = 0;
   } else if (n.mode === "route") {
-    // Skate a rail or wall lane for power and speed.
-    let bd = 24;
-    for (const q of rails) {
-      if (q.ay > 2) continue;
-      for (const e of [0, 1]) {
-        const ex = e ? q.bx + q.dx * 3 : q.ax - q.dx * 3,
-          ez = e ? q.bz + q.dz * 3 : q.az - q.dz * 3;
-        const dd = hypot(ex - a.x, ez - a.z);
-        if (dd < bd && hypot(ex, ez) < zone)
-          ((bd = dd), (goal.x = ex), (goal.z = ez), (n.rail = q), (n.end = e));
+    // Commit to one line: reach its start, then follow it to the end.
+    if (!n.run) {
+      let bd = 26;
+      for (const q of RUNS) {
+        const dd = hypot(q.x - a.x, q.z - a.z) * (0.6 + R() * 0.8);
+        if (dd < bd && hypot(q.x, q.z) < zone && hypot(q.ex, q.ez) < zone)
+          ((bd = dd), (n.run = q), (n.onRun = false));
       }
     }
-    if (n.rail && bd < 2.6) {
-      goal.x = n.end ? n.rail.ax : n.rail.bx;
-      goal.z = n.end ? n.rail.az : n.rail.bz;
+    const q = n.run;
+    if (!q) n.modeT = 0;
+    else {
+      if (hypot(q.x - a.x, q.z - a.z) < 2.2) n.onRun = true;
+      goal.x = n.onRun ? q.ex : q.x;
+      goal.z = n.onRun ? q.ez : q.z;
+      if (n.onRun && hypot(q.ex - a.x, q.ez - a.z) < 3) n.modeT = 0;
     }
     I.boost = a.power > 30;
   } else {
@@ -179,6 +245,8 @@ export function botIntent(a, I, sim, dt) {
     }
     I.boost = d > 8 && a.power > 25 && lv.aggression > 0.4;
   }
+  if (n.mode !== "route" || !n.onRun)
+    route(a, n.mode === "attack" && r <= zone ? b.y : 0);
   let want = atan2(goal.x - a.x, goal.z - a.z);
   // Steer around solids; sometimes run up them.
   if (a.mode === "ground") {
@@ -188,13 +256,27 @@ export function botIntent(a, I, sim, dt) {
       if (
         abs(px - q.x) < q.hx + 1.2 &&
         abs(pz - q.z) < q.hz + 1.2 &&
-        a.y < q.top - 0.5
+        a.y < q.top - 0.5 &&
+        !(a.y > 0.2 && q.kind !== "slab" && abs(a.x - q.x) < q.hx - 0.5) // on its ramp
       ) {
         if (think && R() < p.route * 0.6 && a.speed > 11)
           ((I.jump = I.jumpHeld = true), (n.holdT = 0.75));
         else if (q.hx < q.hz) want = goal.z > a.z ? 0 : PI;
         else want = goal.x > a.x ? PI / 2 : -PI / 2;
       }
+    for (const w of wedges) {
+      const ahead = clamp(pz, w.z - w.hz, w.z + w.hz);
+      if (
+        abs(px - w.x) < w.hx + 0.8 &&
+        abs(pz - w.z) < w.hz &&
+        abs(a.x - w.x) > w.hx &&
+        wedgeTop(w, ahead) > a.y + 0.7
+      ) {
+        if (think && R() < p.route * 0.5 && a.speed > 11)
+          ((I.jump = I.jumpHeld = true), (n.holdT = 0.75));
+        else want = w.s > 0 ? PI : 0; // round the low end
+      }
+    }
     if (
       think &&
       n.mode !== "attack" &&
@@ -203,6 +285,14 @@ export function botIntent(a, I, sim, dt) {
       R() < p.route
     )
       ((I.jump = I.jumpHeld = true), (n.holdT = 0.6 + R() * 0.5));
+  }
+  // Wedged in a corner: back out towards the open floor for a moment.
+  const pinned = a.mode === "ground" && a.speed < 1.5 && !a.stun && !a.down;
+  n.pinT = pinned && !a.move ? n.pinT + dt : 0;
+  if (n.pinT > 0.2) n.awayT = 0.6;
+  if (n.awayT > 0) {
+    n.awayT -= dt;
+    want = atan2(a.x * 0.5 + sign(a.x) * 6 - a.x, a.z * 0.55 - a.z);
   }
   const off = wrap(want - a.yaw);
   I.steer = clamp(off * 2.4, -1, 1);
@@ -214,7 +304,14 @@ export function botIntent(a, I, sim, dt) {
     R() < 0.6
   )
     I.reverse = true;
-  if (a.mode === "wall" && !I.jumpHeld && think && R() < 0.3) I.jump = true;
+  // Fighters leave a wall soon; others ride it out.
+  if (
+    a.mode === "wall" &&
+    !I.jumpHeld &&
+    think &&
+    R() < (n.mode === "attack" ? 0.55 : 0.2)
+  )
+    I.jump = true;
   if (a.mode === "grind" && d < 6 && think && R() < 0.5)
     I.jump = I.jumpHeld = true;
 
@@ -314,6 +411,8 @@ export const newBrain = () => ({
   parryAt: 0,
   guardT: 0,
   read: -1,
-  rail: null,
-  end: 0,
+  run: null,
+  onRun: false,
+  pinT: 0,
+  awayT: 0,
 });

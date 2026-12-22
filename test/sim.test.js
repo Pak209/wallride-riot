@@ -43,20 +43,20 @@ function game({ training = true, id = 0, at, yaw = 0, speed = 0, foe } = {}) {
 const flat = (a) => Math.hypot(a.vx, a.vz);
 
 test("acceleration is snappy and braking stops within half a second or so", () => {
-  const { s, p } = game({ at: [15, -30] });
+  const { s, p } = game({ at: [6, -27] });
   s.run(33, { push: true });
   assert.ok(flat(p) > 14, "got " + flat(p));
   s.run(36, { brake: true });
   assert.ok(flat(p) < 1.2, "got " + flat(p));
 });
 test("a hard carve redirects momentum instead of deleting it", () => {
-  const { s, p } = game({ at: [15, -20], speed: 16 });
+  const { s, p } = game({ at: [6, -20], speed: 16 });
   s.run(36, { push: true, steer: 1 });
   assert.ok(Math.abs(p.yaw) > 1.4, "turned " + p.yaw);
   assert.ok(flat(p) > 13.5, "kept " + flat(p));
 });
 test("powerslide drifts, then release bursts past cruise speed", () => {
-  const { s, p } = game({ at: [-15, -20], speed: 18 });
+  const { s, p } = game({ at: [-6, -20], speed: 18 });
   s.run(28, { push: true, brake: true, steer: 1 });
   assert.ok(p.sliding);
   const drift = Math.abs(
@@ -71,13 +71,13 @@ test("powerslide drifts, then release bursts past cruise speed", () => {
   assert.ok(flat(p) > 19, "exit " + flat(p));
 });
 test("quick reverse flips direction and keeps speed", () => {
-  const { s, p } = game({ at: [15, 0], speed: 16 });
+  const { s, p } = game({ at: [6, 0], speed: 16 });
   s.run(3, { push: true }, { reverse: true });
   assert.ok(p.vz < -13, "vz " + p.vz);
 });
 test("jump height is variable, with buffering and coyote time", () => {
   const peak = (hold) => {
-    const { s, p } = game({ at: [15, -20], speed: 10 });
+    const { s, p } = game({ at: [6, -20], speed: 10 });
     let top = 0;
     for (let i = 0; i < 50; i++) {
       s.run(1, { jumpHeld: i < hold }, { jump: i === 0 });
@@ -89,14 +89,14 @@ test("jump height is variable, with buffering and coyote time", () => {
     peak(40) > 1.6 && peak(3) < peak(40) * 0.6,
     peak(3) + " vs " + peak(40),
   );
-  const { s, p } = game({ at: [15, -20], speed: 10 });
+  const { s, p } = game({ at: [6, -20], speed: 10 });
   p.mode = "air";
   p.y = 0.12;
   p.vy = -3;
   p.dashes = 0;
   s.run(6, { jumpHeld: true }, { jump: true });
   assert.ok(p.vy > 3, "buffered jump fires on landing");
-  const c = game({ at: [15, -20], speed: 10 });
+  const c = game({ at: [6, -20], speed: 10 });
   c.p.mode = "air";
   c.p.y = 1;
   c.p.vy = -0.5;
@@ -105,7 +105,7 @@ test("jump height is variable, with buffering and coyote time", () => {
   assert.ok(c.p.vy > 7, "coyote jump");
 });
 test("air dash adds to momentum and Juno has two", () => {
-  const { s, p } = game({ id: 2, at: [15, -25], speed: 16 });
+  const { s, p } = game({ id: 2, at: [6, -25], speed: 16 });
   s.run(8, { jumpHeld: true }, { jump: true });
   const v = flat(p);
   s.run(2, {}, { jump: true });
@@ -116,7 +116,7 @@ test("air dash adds to momentum and Juno has two", () => {
   assert.equal(s.log.filter((x) => x === "dash").length, 2);
 });
 test("ramp launches carry speed into the air", () => {
-  const { s, p } = game({ at: [20, -12], speed: 18 });
+  const { s, p } = game({ at: [26, -12], speed: 18 });
   let top = 0;
   for (let i = 0; i < 60; i++)
     (s.run(1, { boost: true }), (top = Math.max(top, p.y)));
@@ -180,6 +180,33 @@ test("coping rail links onto the connecting line", () => {
   s.run(70, { push: true });
   assert.ok(s.log.includes("trick:Grind"), s.log.join());
   assert.ok(s.log.includes("trick:Line link"), s.log.join());
+});
+test("rolling up the bank becomes a wallride without pressing jump", () => {
+  const { s, p } = game({ at: [27, -2], yaw: 1.1, speed: 17 });
+  let rode = 0;
+  for (let i = 0; i < 90; i++) {
+    s.run(1, { push: true });
+    if (p.mode === "wall") rode++;
+  }
+  assert.ok(rode > 20, "wall ticks " + rode);
+});
+test("ramps carry a skater onto every rooftop and deck", () => {
+  for (const [x, z, yaw, top] of [
+    [18, 1, 0, 4.4],
+    [-18, 1, 0, 4.4],
+    [18, -1, Math.PI, 4.4],
+    [-18, -1, Math.PI, 4.4],
+    [0, 19, 0, 3],
+    [0, -19, Math.PI, 3],
+  ]) {
+    const { s, p } = game({ at: [x, z], yaw, speed: 10, foe: [8, 0] });
+    let on = false;
+    for (let i = 0; i < 150 && !on; i++) {
+      s.run(1, { push: true });
+      on = p.mode === "ground" && Math.abs(p.y - top) < 0.01;
+    }
+    assert.ok(on, "top of " + [x, z] + " ended " + [p.x, p.y, p.z]);
+  }
 });
 test("nobody can end up inside a solid or outside the arena", () => {
   const r = rng(99);
@@ -253,6 +280,13 @@ test("launcher, jump follow-up and air hits juggle", () => {
   for (let i = 0; i < 40; i++)
     s.run(1, { jumpHeld: true }, { light: i % 7 === 0 });
   assert.ok(p.bestCombo >= 3, "juggle " + p.bestCombo);
+});
+test("landing after a long air string can attack again", () => {
+  const { s, p } = game({ at: [0, -7.5], speed: 1 });
+  p.step = 4;
+  p.stepT = 0.6;
+  s.run(3, {}, { light: true });
+  assert.equal(p.move && p.move.id, "light1");
 });
 test("shoulder check, dive kick, wall elbow and slide wave all connect", () => {
   let g = game({ at: [0, -12], speed: 22 });
@@ -340,17 +374,15 @@ test("bat sweeps every rival in front for 19", () => {
   for (const b of s.team.slice(1)) ((b.bot = false), (b.maxHp = b.hp = 100));
   weaponTick(s, 0);
   assert.equal(p.gear, "BAT");
-  s.team
-    .slice(1)
-    .forEach((b, i) =>
-      Object.assign(b, {
-        x: (i - 1) * 1.3,
-        z: -7,
-        vx: 0,
-        vz: 0,
-        intent: { ...newIntent(), idle: true },
-      }),
-    );
+  s.team.slice(1).forEach((b, i) =>
+    Object.assign(b, {
+      x: (i - 1) * 1.3,
+      z: -7,
+      vx: 0,
+      vz: 0,
+      intent: { ...newIntent(), idle: true },
+    }),
+  );
   s.run(9, { idle: true }, { gear: true });
   assert.deepEqual(
     s.team.slice(1).map((b) => b.hp),

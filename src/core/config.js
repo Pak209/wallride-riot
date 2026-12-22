@@ -45,6 +45,7 @@ export const WALL = {
   min: 7,
   time: 1.6,
   reach: 0.9, // grab distance while jump is held
+  bankRise: 2.4, // climb rate on a bank that rolls into a wallride
   climb: 0.85, // head-on speed turned into climb
   climbMax: 14,
   minLift: 3.6,
