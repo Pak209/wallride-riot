@@ -22,7 +22,7 @@ import {
   INTENT_SIZE,
 } from "./wire.js";
 
-export const PROTOCOL = 1; // raise when packets or rules change
+export const PROTOCOL = 2; // raise when packets or rules change
 const parse = (m) => {
   try {
     const o = JSON.parse(m);
@@ -334,7 +334,7 @@ export class Guest {
     } else if (m.t === "ev" && this.playing && Array.isArray(m.list))
       for (const r of m.list) {
         const e = readEvent(this.sim, r);
-        if (e.a && !(e.a === this.me && AHEAD.has(e.type))) this.on.event(e);
+        if (!(e.a && e.a === this.me && AHEAD.has(e.type))) this.on.event(e);
       }
   }
   packet(bytes, last = false) {

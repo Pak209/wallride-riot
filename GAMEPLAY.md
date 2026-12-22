@@ -6,25 +6,29 @@ All numbers are in `src/core/config.js`; per-skater multipliers are in `src/char
 
 | Action | Keyboard / mouse | Gamepad (standard layout) |
 | --- | --- | --- |
-| Steer | A / D, arrows or mouse | Left stick, camera-relative |
-| Push / boost | W / Shift | Full stick / RT |
-| Brake and guard | S | LT |
-| Powerslide | S + A or D, release S for a burst | LT + stick |
-| Quick reverse | S, S | Flick stick backwards |
+| Skate | W A S D, relative to the camera | Left stick |
+| Look | Mouse | Right stick |
+| Stop | Let go | Let go |
+| Boost | Shift | RT |
+| Brake and guard | Hold F | LT |
+| Powerslide | F + a new direction, release F for a burst | LT + stick |
+| Quick turn | Press the opposite way | Flick stick backwards |
 | Jump / air dash | Space / Space again | A |
 | Wallride | Touch a wall in the air, hold Space near one, or boost into one | Same |
-| Climb | Steer into the wall | Same |
+| Climb | Skate into the wall | Same |
 | Wall kick | Release Space, or press it if hands-free | A |
-| Rail transfer | Space + A or D | A + stick |
+| Rail transfer | Space + a direction | A + stick |
 | Light / heavy | Click or Z / right click or X (hold to charge) | X / Y |
-| Dodge / parry | C / F | B / LB |
-| Shockwave / signature | Q / R | D-pad down / D-pad up |
+| Dodge / parry | C / tap F | B / LB |
+| Shockwave / signature | Q / R | D-pad up / left stick click |
 | Boosted jump | Hold Shift + Space | RT + A, held |
 | Use weapon, recall ring | E | RB |
 | Pick weapon (again to put away) / next | 1 2 3 / wheel | - / D-pad left |
 | Use power-up | 4 5 | D-pad right |
-| Swap with the ground / drop / bag | V / G / B | L3 / - / Start |
-| Lock on / pause | Tab / Esc | R3 / Start |
+| Swap with the ground / drop / bag | V / G / B | D-pad down / - / Start |
+| Lock on / pause | Tab / Esc | Right stick click / Start |
+
+Classic steering (A and D turn the skater, S brakes, S S reverses) and camera speed are under Controls & credits in the menu and the pause screen.
 
 ## Movement
 
@@ -36,7 +40,7 @@ Velocity is stored separately from heading. Grip pulls one toward the other, so 
 - **Walls:** momentum continues on the wall in two dimensions. Head-on speed becomes climb, and riding down becomes ground speed. A different wall before landing is a chain, which adds speed and refreshes the timer.
 - **Over the top:** the perimeter pops you off its lip, slabs start a grind, decks vault you on top.
 - **Flow (x1 to x5):** each different trick raises top speed and power gain. Repeating the same trick does not. It fades on flat ground.
-- **Forgiveness:** 0.11 s coyote time, 0.13 s jump buffer, variable jump height.
+- **Forgiveness:** 0.13 s coyote time, 0.16 s jump buffer, variable jump height.
 
 - **Boosted jump:** about 8 m, enough for most roofs. Costs 12 power, then boost rests for 2.5 s.
 
@@ -86,6 +90,16 @@ Tricks build a line, shown under the score, multiplied by flow. It is banked aft
 ## Playing with friends
 
 Choose Play with friends. The host invites each friend with a code and pastes the reply they send back. Up to four players; bots can fill open places. The host picks arena, bot level and Even match, which ignores skills and upgrades. The match goes on while someone pauses. Matches pay volts and XP as usual.
+
+## Rushes
+
+About every 11 s something new appears to chase and fight over, 10 s into the match at the earliest. A 3 s warning comes first, and a marker on the screen shows the way and the distance.
+
+- **Drones (28 s):** three couriers. Any blow, boomerang or pellet hurts them. A volt drone pays 45 volts, a supply drone a rare or better item, and one in four rushes has a gold drone with 120 volts and double points.
+- **Race (32 s):** up to five rings in order. Each gives a push, some turbo, 14 power, 5 XP and points. The first through all of them wins 70 volts and 60 XP.
+- **Crown (24 s):** the holder earns points, 2 volts and 2 XP a second. Any clean hit takes it. Whoever has it at the end wins 60 volts and 50 XP.
+
+Winning a race or the crown fills the power bar and doubles points for 12 s. More points mean more XP and volts. Rivals go for whoever is winning.
 
 ## Ways to win
 

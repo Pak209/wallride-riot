@@ -1,7 +1,7 @@
 // Points. Listens to the events the simulation already emits, so no rule has
 // to know about scoring. Tricks build a line that is multiplied by flow and
 // banked on a calm landing; being knocked down loses it. Hits pay at once.
-import { SCORE, TRICKS } from "./config.js";
+import { SCORE, TRICKS, REWARD_HYPE } from "./config.js";
 import { max } from "./math.js";
 
 export const newTally = () => ({
@@ -22,9 +22,14 @@ export const newTally = () => ({
   top: 0,
   bestLine: 0,
   chain: 0,
+  purse: 0, // volts picked up on the way
+  xp: 0, // extra XP from rushes
+  rushes: 0,
 });
 export const total = (t) => Math.round(t.trick + t.combat + t.goal + t.bonus);
-function pay(sim, a, kind, label, n) {
+// Hype doubles everything but the closing bonuses.
+export function pay(sim, a, kind, label, n) {
+  if (a.hypeT > 0 && kind !== "bonus") n *= REWARD_HYPE;
   n = Math.round(n);
   if (!n) return;
   a.tally[kind] += n;
@@ -126,15 +131,15 @@ export function scoreTick(sim, a, dt) {
     bank(sim, a);
 }
 // Closing bonuses, paid once when the match ends.
-export function settle(sim, a, won) {
+export function settle(sim, a) {
   if (a.hp > 0) {
     endChain(sim, a);
     bank(sim, a);
     pay(sim, a, "bonus", "Health", Math.ceil(a.hp) * SCORE.health);
   }
-  if (won) pay(sim, a, "bonus", "Victory", SCORE.win);
   pay(sim, a, "bonus", "Time", (a.hp > 0 ? sim.time : a.outAt) * SCORE.alive);
 }
+export const payWin = (sim, a) => pay(sim, a, "bonus", "Victory", SCORE.win);
 // 1 for the winner, then whoever is still rolling by score, then the others by
 // how long they lasted.
 export function placeOf(sim, a) {

@@ -1,5 +1,16 @@
 # Changelog
 
+## Snappier movement and rushes (branch `claude/gameplay-overhaul`)
+
+- Steering points where you want to go, relative to the camera, on keys and stick. The mouse and right stick turn the camera freely. Classic steering is still in the menu.
+- Timing, at cruising speed for Vale: turn 90 degrees 550 to 167 ms; turn round 1,700 to 17 ms; standing to 12 m/s 400 to 200 ms. Letting go now rolls to a stop in 1.2 s; it was 1.8 s. Braking is unchanged.
+- Boost, wall kicks, rail jumps and swings with nobody in reach go where the stick points. Coyote time 0.11 to 0.13 s, jump buffer 0.13 to 0.16 s. No attack timings changed.
+- Controller: signature is now the left stick click, shockwave D-pad up, swap D-pad down. Hints on screen name the buttons of what you are holding.
+- Rushes: drones to smash, rings to race through and a crown to hold. See GAMEPLAY.md.
+- Bots defend against any attacker, not only the rival they are chasing. Bot matches are about a quarter longer and score more.
+- Online protocol is now 2: everyone in a room needs this version.
+- Fixed: at time-out a rival could end up with more points than the winner.
+
 ## Arenas, paths, looks and friends (branch `claude/gameplay-overhaul`)
 
 - Three new arenas: Storm drain, Cloud shrine and Iron harbor. Pick one in the menu.

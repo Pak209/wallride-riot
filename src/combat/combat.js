@@ -23,7 +23,8 @@ import {
   spendGear,
   tierDamage,
 } from "../weapons/weapons.js";
-import { ITEM } from "../core/config.js";
+import { ITEM, RUSH, TIERS } from "../core/config.js";
+import { strikeDrones, droneNear } from "../core/rush.js";
 
 const alive = (a, b) => b !== a && b.hp > 0;
 // Best target by distance and by where the player is pointing.
@@ -64,6 +65,15 @@ export function startMove(a, id, sim, I) {
     (mv.gear && !mv.close) || mv.plunge || mv.wave || id === "spin"
       ? null
       : acquire(a, sim, I);
+  const aim = I && I.aim != null ? I.aim : a.yaw;
+  let prey = mv.plunge || mv.wave ? null : droneNear(sim, a, RUSH.assist, aim);
+  if (prey && a.tgt) {
+    if (a.tgt !== a.lock && dist(a, prey) < dist(a, a.tgt)) a.tgt = null;
+    else prey = null;
+  }
+  // With nobody in reach, a swing goes where the stick points.
+  if (!a.tgt && I && I.aim != null && (a.mode === "ground" || a.mode === "air"))
+    a.yaw = I.aim;
   a.engage =
     a.tgt && !mv.drive && !mv.rise && a.mode !== "wall" && a.mode !== "grind"
       ? 1
@@ -77,6 +87,16 @@ export function startMove(a, id, sim, I) {
   if ((mv.gear || mv.shoot) && a.mode !== "wall" && a.mode !== "grind") {
     const t = acquire(a, sim, I);
     if (t) a.yaw = wrap(a.yaw + clamp(wrap(angle(a, t) - a.yaw), -0.6, 0.6));
+  }
+  // A drone is nearer than any rival: leap at it.
+  if (prey && (a.mode === "ground" || a.mode === "air")) {
+    const far = dist(a, prey),
+      sp = clamp((far - 1) / max(mv.w, 0.06), 6, COMBAT.lunge);
+    a.yaw = angle(a, prey);
+    if (!mv.gear || mv.close || far > mv.reach) {
+      a.vx = sin(a.yaw) * sp;
+      a.vz = cos(a.yaw) * sp;
+    }
   }
   if (mv.drive) {
     const sp = max(a.speed * mv.drive, 19);
@@ -388,8 +408,16 @@ export function combatTick(a, I, dt, sim) {
   a.bankSpeed = max(a.engaged ? a.bank : 0, a.speed);
   if (a.parry > 0) a.parryAge += dt;
   // Movement cancels: skating out of an exchange always works.
-  if (a.engage && !a.move && (I.boost || I.jump || abs(I.steer) > 0.7))
+  const away =
+    I.aim != null && (!a.tgt || abs(wrap(I.aim - angle(a, a.tgt))) > 1);
+  if (
+    a.engage &&
+    !a.move &&
+    (I.boost || I.jump || abs(I.steer) > 0.7 || away)
+  ) {
+    if (away) a.yaw = I.aim;
     release(a);
+  }
   if (
     a.move &&
     a.landed &&
@@ -510,6 +538,9 @@ function attackTick(a, I, dt, sim) {
         if (!mv.all) break;
       }
     }
+    const tool = mv.gear ? TIERS[a.tier].damage : 1;
+    if (strikeDrones(sim, a, a.x, a.y, a.z, reach, mv.dmg * tool, mv.arc, a))
+      any = a.landed = true;
     if (any) {
       if (mv.gear && !(sim.random() < a.mods.thrift)) spendGear(a, sim);
       if (mv.plunge) {

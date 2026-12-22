@@ -5,7 +5,7 @@
 //   npm run playtest -- --matches 10 --style masher --seed 5 --map drain
 // Without --map, matches take turns on every arena.
 import { Sim, newIntent } from "../src/core/sim.js";
-import { DIFFICULTY, MATCH, COMBAT, POWER } from "../src/core/config.js";
+import { DIFFICULTY, MATCH, COMBAT, POWER, RUSH } from "../src/core/config.js";
 import {
   boxes,
   wedges,
@@ -18,6 +18,8 @@ import {
   MAPS,
   useMap,
 } from "../src/core/world.js";
+import { rushGoal, ringCount, KINDS } from "../src/core/rush.js";
+import { route, way } from "../src/core/nav.js";
 import { botIntent } from "../src/ai/ai.js";
 import { treeOf, pathsOf } from "../src/progress/skills.js";
 import { combine } from "../src/progress/mods.js";
@@ -94,6 +96,22 @@ export const STYLES = {
     I.signature = r() < 0.004;
     I.spin = r() < 0.004;
     I.quick = r() < 0.01;
+  },
+  // Drops everything for the drones, rings and crown, steering by stick.
+  chaser: (r) => (a, I, sim) => {
+    botIntent(a, I, sim, DT);
+    const g = rushGoal(sim, a);
+    if (!g) return;
+    Object.assign(I, newIntent());
+    // Around the scenery, by the same route map the bots use.
+    if (g.d > 5 && route(a, g.x, g.y, g.z))
+      I.aim = atan2(way.x - a.x, way.z - a.z);
+    else I.aim = atan2(g.x - a.x, g.z - a.z);
+    I.push = true;
+    I.boost = g.d > 7;
+    I.jump = g.y > a.y + 2.2 && r() < 0.08;
+    I.jumpHeld = g.y > a.y + 2.2;
+    if (g.d < 6 && sim.rush.kind !== 2) I.light = r() < 0.2;
   },
   // Stands still and is beaten up: damage and knockouts with no defence.
   dummy: () => (a, I) => Object.assign(I, newIntent(), { idle: true }),
@@ -215,8 +233,29 @@ export class Referee {
     this.due = [];
     this.was = this.team.map((a) => [a.x, a.y, a.z, a.mode, a.railId]);
   }
+  // Drones stay in the arena and out of the floor, nobody is stuck with an
+  // impossible rush, and hype never outlasts its time.
+  rush() {
+    const r = this.sim.rush;
+    if (r.kind && r.left < -0.1) this.flag("rush never ended", KINDS[r.kind]);
+    if (r.kind === 3 && r.holder && !r.holder.hp && r.left < 0)
+      this.flag("a knocked-out skater keeps the crown", "");
+    if (r.kind === 2 && ringCount(r) < RUSH.fewest)
+      this.flag("race too short", `${ringCount(r)} rings`);
+    for (const d of r.drones)
+      if (d.live) {
+        const at = [d.x, d.y, d.z].map((v) => v.toFixed(1)).join();
+        if (![d.x, d.y, d.z, d.yaw].every(Number.isFinite))
+          this.flag("drone position is not a number", at);
+        if (max(abs(d.x), abs(d.z)) > LIMIT) this.flag("drone left", at);
+        if (d.y < baseAt(d.x, d.z)) this.flag("drone under the ground", at);
+      }
+    for (const a of this.sim.team)
+      if (a.hypeT > RUSH.hype) this.flag("hype too long", `${a.hypeT}`);
+  }
   after() {
     const { team, was } = this;
+    this.rush();
     for (let i = 0; i < this.due.length; i += 3) {
       let any = false;
       for (let k = 0; k < this.struck.length; k += 2)
@@ -316,15 +355,19 @@ export class Referee {
         kos: p.kos,
         place,
         won: sim.won,
+        purse: p.tally.purse,
+        xp: p.tally.xp,
       }),
       volts =
         Math.round(p.score / R.score) +
         p.kos * R.ko +
+        p.tally.purse +
         (sim.won ? R.win : R.place[place - 1]),
       xp =
         R.xpBase +
         Math.round(p.score / R.xpScore) +
         p.kos * R.xpKo +
+        p.tally.xp +
         (sim.won ? R.xpWin : 0);
     const a = old.avatars[id],
       b = save.avatars[id],

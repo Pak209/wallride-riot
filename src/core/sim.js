@@ -20,8 +20,9 @@ import {
 } from "../weapons/weapons.js";
 import { bagTick, fillBag } from "../items/bag.js";
 import { BASE, applyMods } from "../progress/mods.js";
-import { newTally, scoreEvent, scoreTick, settle } from "./score.js";
+import { newTally, scoreEvent, scoreTick, settle, payWin } from "./score.js";
 import { botIntent, newBrain } from "../ai/ai.js";
+import { newRush, rushTick, rushEvent } from "./rush.js";
 import { newGoals, turfTick, raceTick } from "./goals.js";
 
 export const newIntent = () => ({
@@ -44,6 +45,7 @@ export const newIntent = () => ({
   reverse: false,
   lock: false,
   idle: false,
+  rest: false, // no direction held: roll out to a stop
   slot: 0, // 1 to 5: pick a weapon or use an item
   next: false,
   quick: false,
@@ -114,7 +116,9 @@ export class Sim {
     e.data = data;
     e.n = n;
     this.events.push(e);
-    if (type !== "points") scoreEvent(this, type, a, b, data, n);
+    if (type === "points") return;
+    scoreEvent(this, type, a, b, data, n);
+    rushEvent(this, type, a, b);
   }
   drain(fn) {
     for (let i = 0; i < this.events.length; i++) {
@@ -138,6 +142,7 @@ export class Sim {
     const best = this.goals && this.goals.map === map ? this.goals.best : 0;
     this.goals = newGoals();
     this.goals.best = best;
+    this.rush = newRush();
     this.goals.map = map; // lap records belong to one arena
     this.byTurf = false;
     if (this.map !== map) {
@@ -179,6 +184,9 @@ export class Sim {
         slideT: 0,
         slideDir: 0,
         pinT: 0,
+        ring: 0, // rings passed in the race that is on
+        crownT: 0,
+        hypeT: 0, // double points
         wall: 0,
         wallId: -1,
         wallAge: 0,
@@ -295,6 +303,7 @@ export class Sim {
       if (d && !d.hp) d.hp = d.maxHp;
       return;
     }
+    rushTick(this, dt);
     const turf = turfTick(this, dt);
     if (this.remote) return;
     let left = 0,
@@ -314,14 +323,19 @@ export class Sim {
     } else if (left <= 1) this.finish(best);
     else if (played && !people) this.finish(null);
     // Out of time: the highest score among those still rolling wins.
-    else if (this.time >= MATCH.time) this.finish(best);
+    else if (this.time >= MATCH.time) this.finish(best, true);
   }
   // `winner` is null when everyone who was playing is out.
-  finish(winner) {
+  // `onPoints`: lines and closing bonuses are counted before it is decided,
+  // so nobody can end up with more points than the winner.
+  finish(winner, onPoints = false) {
     this.over = true;
+    for (const a of this.team) settle(this, a);
+    if (onPoints)
+      for (const a of this.team) if (a.hp && a.score > winner.score) winner = a;
     this.winner = winner;
     this.won = winner === this.player;
-    for (const a of this.team) settle(this, a, a === winner);
+    if (winner) payWin(this, winner);
     this.emit("over", this.player);
   }
   actor(a, dt) {

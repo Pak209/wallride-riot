@@ -228,16 +228,23 @@ export function rivalBuild(s, id, random) {
   };
 }
 // Pays out a finished match. Returns what to show on the results screen.
-export function reward(s, id, { score, kos, place, won }) {
+// `purse` and `xp` are what a skater picked up during rushes.
+export function reward(
+  s,
+  id,
+  { score, kos, place, won, purse = 0, xp: extra = 0 },
+) {
   const a = s.avatars[id],
     volts =
       Math.round(score / REWARD.score) +
       kos * REWARD.ko +
+      purse +
       (won ? REWARD.win : REWARD.place[place - 1] || 0),
     xp =
       REWARD.xpBase +
       Math.round(score / REWARD.xpScore) +
       kos * REWARD.xpKo +
+      extra +
       (won ? REWARD.xpWin : 0);
   s.volts += volts;
   s.matches++;

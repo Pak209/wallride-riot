@@ -6,7 +6,14 @@ import juno from "./juno.png";
 import vale from "./vale.png";
 import { Sim } from "./src/core/sim.js";
 import { groundAt, gates, LIMIT, MAPS, map, useMap } from "./src/core/world.js";
-import { DIFFICULTY, MATCH, COMBAT, TURF, TIERS } from "./src/core/config.js";
+import {
+  DIFFICULTY,
+  MATCH,
+  COMBAT,
+  TURF,
+  TIERS,
+  RUSH,
+} from "./src/core/config.js";
 import { Input } from "./src/core/input.js";
 import { ChaseCamera } from "./src/camera/camera.js";
 import { Animator } from "./src/animation/animator.js";
@@ -15,6 +22,8 @@ import { loadModel, FINISHES, glint } from "./src/characters/models.js";
 import { Effects } from "./src/effects/fx.js";
 import { Sound } from "./src/effects/audio.js";
 import { mergeJoints } from "./src/animation/merge.js";
+import { RushFx, RING, CROWN } from "./src/effects/rush.js";
+import { rushGoal, ringCount, ringAt, DRONES } from "./src/core/rush.js";
 import { buildCity } from "./src/effects/city.js";
 import { held } from "./src/core/goals.js";
 import { Loot, hex } from "./src/effects/loot.js";
@@ -61,6 +70,25 @@ pick.onchange = () => {
   $("img").src = [kiri, bo, juno, vale][i];
 };
 pick.onchange();
+// Steering and camera speed, remembered on this computer.
+const [steering, camSpeed] = document.querySelectorAll("#feel select");
+try {
+  steering.value = localStorage.getItem("wallride-riot-steering") || "modern";
+  camSpeed.value = localStorage.getItem("wallride-riot-camera") || "1";
+} catch {}
+if (steering.selectedIndex < 0) steering.selectedIndex = 0;
+if (camSpeed.selectedIndex < 0) camSpeed.selectedIndex = 1;
+const setFeel = () => {
+  input.modern = steering.value === "modern";
+  input.speed = +camSpeed.value;
+};
+steering.onchange = camSpeed.onchange = () => {
+  setFeel();
+  try {
+    localStorage.setItem("wallride-riot-steering", steering.value);
+    localStorage.setItem("wallride-riot-camera", camSpeed.value);
+  } catch {}
+};
 const arena = $("#arena select");
 for (const m of MAPS) arena.add(new Option(m.name, m.id));
 arena.onchange = () => {
@@ -166,6 +194,7 @@ const itemFx = new ItemFx(scene, fx, roster);
 const itemsReady = loadItems()
   .then((m) => loot.adopt(m))
   .catch((e) => console.warn("Item models unavailable: " + e.message));
+const rushFx = new RushFx(scene);
 const lockRing = hoop(scene, 0xffffff, 1.05, 0.09);
 mergeJoints(scene); // fences, rooftops and weapons
 const texts = new Map();
@@ -479,6 +508,8 @@ function settleUp() {
     kos: p.kos,
     place: placeOf(sim, p),
     won: sim.won,
+    purse: p.tally.purse,
+    xp: p.tally.xp,
   });
   earned.saved = Save.store(disk, save);
 }
@@ -496,13 +527,14 @@ function drawReport() {
     };
   row("Tricks", t.trick.toLocaleString("en-US"));
   row("Combat", t.combat.toLocaleString("en-US"));
-  row("Tags", t.goal.toLocaleString("en-US"));
+  row("Tags and rushes", t.goal.toLocaleString("en-US"));
   row("Performance", t.bonus.toLocaleString("en-US"));
   row(
     "Total",
     p.score.toLocaleString("en-US") + (r.record ? " / New best" : ""),
   );
   row("Best line", t.bestLine.toLocaleString("en-US"));
+  if (t.purse) row("Volts picked up", t.purse.toLocaleString("en-US"));
   row("Top speed", Math.round(t.top * 3.6) + " km/h");
   const add = (text, strong) => {
     const d = line("div", "");
@@ -534,6 +566,12 @@ function stop(t, rate = 0) {
   freeze = max(freeze, t);
   if (rate) ((slow = rate), (slowRate = 0.28));
 }
+const HYPE = 0xff5ad0,
+  RUSH_CALL = {
+    drones: "Drones! Smash them",
+    race: "Race! First through the rings",
+    crown: "Grab the crown and keep it",
+  };
 const HANDLERS = {
   hit({ a, b, data: mv, n }) {
     const mine = a === p || b === p,
@@ -821,6 +859,62 @@ const HANDLERS = {
     sound.tone(300, 900, 0.5, 0.2, "sawtooth");
   },
   turfLost: ({ a }) => say(a === p ? "Turf broken" : "Turf saved", 1),
+  rush({ data }) {
+    say(RUSH_CALL[data], 1.8);
+    sound.tone(392, 784, 0.16, 0.16, "square");
+    sound.tone(587, 1174, 0.3, 0.16, "square", 0.16);
+  },
+  rushEnd: ({ data }) =>
+    say(data === "drones" ? "The drones got away" : "Nobody won", 1),
+  rushWon({ a, data, n }) {
+    fx.ring(a.x, a.y + 1, a.z, HYPE, 6, 0.5);
+    fx.burst(a.x, a.y + 1.2, a.z, HYPE, 40, 12, 0, 6, 0);
+    if (a !== p) return say((a.who || names[a.id]) + " won it", 1);
+    say(data + " won! +" + n + " volts, points x2", 1.8);
+    chase.hit(0.3);
+    input.rumble(0.6, 0.8, 260);
+    sound.tone(659, 659, 0.12, 0.14, "square");
+    sound.tone(880, 880, 0.12, 0.14, "square", 0.12);
+    sound.tone(1318, 1318, 0.3, 0.14, "square", 0.24);
+  },
+  zap({ a, data: d }) {
+    fx.impact(d.x, d.y, d.z, 0xffffff, 1.1, 0.13);
+    fx.burst(d.x, d.y, d.z, CROWN, 12, 8);
+    if (near(a)) (sound.hit(0.4), sound.tone(1500, 700, 0.07, 0.1, "square"));
+    if (a === p) (stop(0.045), chase.hit(0.3), input.rumble(0.4, 0.5, 70));
+  },
+  scrap({ a, data: d, n }) {
+    const q = DRONES[n];
+    fx.impact(d.x, d.y, d.z, q.color, 2.6, 0.28);
+    fx.ring(d.x, d.y, d.z, q.color, 4.5, 0.4);
+    fx.burst(d.x, d.y, d.z, q.color, 40, 11, 0, 5, 0);
+    if (near(a)) (sound.hit(0.8), sound.tone(1200, 1800, 0.2, 0.12, "square"));
+    if (a !== p) return;
+    stop(0.08);
+    chase.hit(0.5, 0.4);
+    input.rumble(0.7, 0.6, 140);
+    say(q.name + " +" + RUSH.prize[n].volts + " volts", 1.1);
+  },
+  ring({ a, data, n }) {
+    fx.ring(a.x, a.y + 1, a.z, RING, 4.5, 0.35, sin(a.yaw), cos(a.yaw));
+    if (a !== p) return;
+    fx.burst(a.x, a.y + 1, a.z, RING, 18, 8);
+    chase.hit(0.2);
+    input.rumble(0.3, 0.5, 80);
+    sound.tone(520 + data * 90, 1040 + data * 180, 0.14, 0.15);
+    if (data < n) say("Ring " + data + " of " + n, 0.7);
+  },
+  crown({ a, b }) {
+    fx.ring(a.x, a.y + 2, a.z, CROWN, 4, 0.4);
+    fx.burst(a.x, a.y + 2, a.z, CROWN, 24, 8);
+    if (a === p) {
+      say(b ? "Crown stolen!" : "You have the crown", 1);
+      sound.tone(700, 1400, 0.2, 0.15, "square");
+    } else if (b === p) {
+      say("Crown lost! Hit back", 1);
+      sound.tone(500, 210, 0.2, 0.14);
+    }
+  },
   gate({ a, n }) {
     fx.ring(a.x, a.y + 1, a.z, 0xb6ff3c, 4, 0.35, sin(a.yaw), cos(a.yaw));
     say(n ? n.toFixed(1) + " sec" : "Run started", 0.8);
@@ -1065,6 +1159,7 @@ function render(dt, alpha) {
   }
   loot.update(sim, clock, camera.position);
   if (city) city.update(sim, clock, practice, camera.position);
+  rushFx.update(sim, clock, p);
   zone.visible = curtain.visible = !practice;
   zone.scale.setScalar(sim.zone);
   curtain.scale.set(sim.zone, 1, sim.zone);
@@ -1076,11 +1171,11 @@ function render(dt, alpha) {
   // Out of an online match early: follow whoever is still rolling.
   const eye =
     p.hp || p.ko > 0 || !room ? p : sim.team.find((a) => a.hp > 0) || p;
-  chase.update(eye, eye.rx, eye.ry, eye.rz, dt, input.lookY * -0.0016);
-  input.lookY = 0;
+  chase.update(eye, eye.rx, eye.ry, eye.rz, dt, input.look(dt), input.modern);
   fx.update(freeze > 0 ? dt * 0.25 : dt, sim.team, p, camera);
   itemFx.update(freeze > 0 ? dt * 0.25 : dt, sim.team, loot.held, camera);
   drawBars();
+  drawMark();
   renderer.render(scene, camera);
   drawHud();
   sound.ride(p, p.hp > 0 && state === "play");
@@ -1088,6 +1183,74 @@ function render(dt, alpha) {
 function groundUnder(a) {
   return groundAt(a.rx, a.rz, a.ry + 0.1);
 }
+// A label on the nearest thing to chase. Off the screen, it waits at the edge
+// nearest to it.
+function drawMark() {
+  const el = $("#mark"),
+    r = sim.rush,
+    g = p.hp && r && r.kind ? rushGoal(sim, p) : null;
+  if (el.hidden !== !g) el.hidden = !g;
+  if (!g) return;
+  v.set(g.x, g.y + 1.3, g.z).applyMatrix4(camera.matrixWorldInverse);
+  const behind = v.z > 0;
+  v.applyMatrix4(camera.projectionMatrix);
+  let x = behind ? -v.x : v.x,
+    y = behind ? -v.y : v.y,
+    side = "";
+  if (behind || Math.abs(x) > 0.9) {
+    side = x < 0 ? "< " : "";
+    x = x < 0 ? -0.9 : 0.9;
+    y = T.MathUtils.clamp(behind ? -0.1 : y, -0.5, 0.45);
+  } else y = T.MathUtils.clamp(y, -0.6, 0.62);
+  el.style.left = 50 * (1 + x) + "%";
+  el.style.top = 50 * (1 - y) + "%";
+  el.style.setProperty(
+    "--c",
+    r.kind === 1
+      ? hex(DRONES[g.thing.type].color)
+      : hex(r.kind === 2 ? RING : CROWN),
+  );
+  put(
+    "#mark",
+    side + Math.round(g.d) + " m" + (!side && x === 0.9 ? " >" : ""),
+  );
+}
+function rushText() {
+  const r = sim.rush;
+  if (!r || !r.kind) return "";
+  const t =
+    r.kind === 1
+      ? "Drones left " + r.drones.filter((d) => d.live).length
+      : r.kind === 2
+        ? "Ring " + min(p.ring + 1, ringCount(r)) + " of " + ringCount(r)
+        : r.holder === p
+          ? "Keep the crown"
+          : r.holder
+            ? "Hit " + (r.holder.who || names[r.holder.id].split(" ")[0])
+            : "Get the crown";
+  return (
+    t + "　 /　" + (r.wait > 0 ? "Starts in " + ceil(r.wait) : ceil(r.left))
+  );
+}
+// The name of a control on whatever the player is holding.
+const KEYS = {
+    jump: ["Space", "A"],
+    boost: ["Shift", "RT"],
+    guard: ["F", "LT"],
+    heavy: ["X", "Y"],
+    light: ["Click", "X"],
+    lock: ["Tab", "Right stick"],
+    swap: ["V", "D-pad down"],
+    gear: ["E", "RB"],
+    dodge: ["C", "B"],
+    parry: ["F", "LB"],
+    spin: ["Q", "D-pad up"],
+    special: ["R", "Left stick"],
+  },
+  key = (k) =>
+    k === "guard" && !input.modern && !input.usingPad
+      ? "S"
+      : KEYS[k][input.usingPad ? 1 : 0];
 function drawBagBar() {
   let t = "" + p.hand;
   for (const s of p.bag)
@@ -1161,6 +1324,9 @@ function drawHud() {
       ? Math.round(p.tally.line) + " x" + p.tally.mult
       : "",
   );
+  put("#rush", rushText());
+  put("#hype", p.hypeT > 0 ? "Points x2　 " + ceil(p.hypeT) : "");
+  $("#hud").classList.toggle("hyped", p.hypeT > 0);
   while (feed.length && clock - feed[feed.length - 1].at > 2.6)
     (feed.pop(), drawFeed());
   const left = max(0, MATCH.time - floor(sim.time));
@@ -1185,9 +1351,9 @@ function drawHud() {
     p.shot.live
       ? p.shot.back
         ? "Returning"
-        : "E / Recall"
+        : key("gear") + " / Recall"
       : p.gear
-        ? "E / " + nameOf(p.gear) + " ×" + p.uses
+        ? key("gear") + " / " + nameOf(p.gear) + " ×" + p.uses
         : p.bag[p.hand] && p.bag[p.hand].cool > 0
           ? nameOf(p.bag[p.hand].kind) + " in " + ceil(p.bag[p.hand].cool)
           : "Bare hands",
@@ -1203,25 +1369,34 @@ function drawHud() {
   );
   put(
     "#skills",
-    "C " +
+    key("dodge") +
+      " " +
       (p.fade ? p.fade.toFixed(1) : "Dodge") +
-      "　 F Parry　 Q Spin　 R Special　 /　" +
+      "　 " +
+      key("parry") +
+      " Parry　 " +
+      key("spin") +
+      " Spin　 " +
+      key("special") +
+      " Special　 /　" +
       floor(p.power) +
       " MP",
   );
   put(
     "#hint",
     p.near && p.mode === "ground"
-      ? "Bag full　 /　 V to swap for " +
+      ? "Bag full　 /　 " +
+          key("swap") +
+          " to swap for " +
           TIERS[p.near.tier].name +
           " " +
           nameOf(p.near.type)
       : p.mode === "wall"
         ? p.wallHold
-          ? "Release Space to launch"
-          : "Space to kick off　 /　 Steer to climb"
+          ? "Release " + key("jump") + " to launch"
+          : key("jump") + " to kick off　 /　 Steer to climb"
         : p.mode === "grind"
-          ? "Space to jump　 /　 Space + A or D to transfer"
+          ? key("jump") + " to jump off, toward your direction"
           : sim.goals.leader
             ? (sim.goals.leader === p
                 ? "Hold your turf "
@@ -1232,12 +1407,26 @@ function drawHud() {
               : p.counter > 0
                 ? "Attack now to counter"
                 : p.sliding
-                  ? "Release S to burst　 /　 Click for slide wave"
+                  ? "Release " +
+                    key("guard") +
+                    " to burst　 /　 " +
+                    key("light") +
+                    " for slide wave"
                   : p.mode === "air"
-                    ? "Space air dash　 /　 X dive kick　 /　 Touch a wall to ride"
+                    ? key("jump") +
+                      " air dash　 /　 " +
+                      key("heavy") +
+                      " dive kick　 /　 Touch a wall to ride"
                     : p.lock
-                      ? "Locked on · Tab to release"
-                      : "Shift boost　 /　 Hold Shift + Space boosted jump　 /　 S + A or D powerslide　 /　 S S reverse",
+                      ? "Locked on · " + key("lock") + " to release"
+                      : key("boost") +
+                        " boost　 /　 " +
+                        key("boost") +
+                        " + " +
+                        key("jump") +
+                        " boosted jump　 /　 Hold " +
+                        key("guard") +
+                        " and turn to powerslide",
   );
 }
 // Which way to the next gate, relative to the camera.
@@ -1422,6 +1611,7 @@ try {
 } catch {}
 if (arena.selectedIndex < 0) arena.selectedIndex = 0;
 arena.onchange();
+setFeel();
 overlay("menu");
 renderer.compile(scene, camera); // avoids a hitch on the first hit
 requestAnimationFrame(loop);
@@ -1447,6 +1637,7 @@ if (typeof DEBUG !== "undefined" && DEBUG)
       return room;
     },
     setMap,
+    nextRing: () => ringAt(sim.rush, p.ring),
     get player() {
       return p;
     },

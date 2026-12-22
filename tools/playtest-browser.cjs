@@ -47,7 +47,7 @@ async function play(browser, id) {
       let off = 0,
         far = 99;
       if (foe) {
-        const t = Math.atan2(foe.x - p.x, foe.z - p.z) - p.yaw;
+        const t = Math.atan2(foe.x - p.x, foe.z - p.z) - riot.chase.yaw;
         off = Math.atan2(Math.sin(t), Math.cos(t));
         far = Math.hypot(foe.x - p.x, foe.z - p.z);
       }
@@ -76,9 +76,12 @@ async function play(browser, id) {
       problems.push(`health shows ${shown}, is ${Math.ceil(s.hp)}`);
     if (s.state === "play" && Math.abs(s.bar - s.hp) > 1)
       problems.push(`health bar shows ${s.bar}, is ${s.hp}`);
-    await hold("w", true);
-    await hold("a", s.off > 0.15);
-    await hold("d", s.off < -0.15);
+    // Keys point relative to the camera, so choose the nearest of eight.
+    const way = Math.round(s.off / (Math.PI / 4));
+    await hold("w", Math.abs(way) < 2);
+    await hold("s", Math.abs(way) > 2);
+    await hold("a", way > 0 && way < 4);
+    await hold("d", way < 0 && way > -4);
     await hold("Shift", s.far > 10);
     if (s.far < 5)
       await page.keyboard.press(["z", "z", "x", "e", "f"][looks % 5]);
@@ -115,6 +118,7 @@ async function play(browser, id) {
       volts =
         Math.round(p.score / 100) +
         p.kos * 25 +
+        p.tally.purse +
         (riot.sim.won ? 120 : [0, 60, 30, 0][place - 1]);
     return {
       won: riot.sim.won,

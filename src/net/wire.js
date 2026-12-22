@@ -3,6 +3,7 @@
 // not. Fields come from a freshly started match, so new ones join by themselves.
 import { Sim, newIntent } from "../core/sim.js";
 import { boxes, rails } from "../core/world.js";
+import { newRush } from "../core/rush.js";
 import { MOVES } from "../combat/moves.js";
 import { WEAPON, ITEMS } from "../items/bag.js";
 import { RING_MOVE, PELLET_MOVE } from "../weapons/weapons.js";
@@ -75,6 +76,8 @@ function schema() {
   });
 }
 const MODES = ["ground", "air", "wall", "grind"];
+const RUSH_NUMS = ["kind", "wait", "left", "next", "x", "y", "z", "safe"],
+  DRONE_NUMS = Object.keys(newRush().drones[0]).filter((k) => k !== "live");
 const ACTORS = ["tgt", "lastHit", "lock"];
 // One reader and one writer share this walk, so they cannot disagree.
 function walk(sim, io) {
@@ -142,6 +145,17 @@ function walk(sim, io) {
       writeIntent(a.intent, five);
       for (let i = 0; i < INTENT_SIZE; i++) io.n(five[i]);
     }
+  }
+  const r = sim.rush;
+  for (const k of RUSH_NUMS) num(r, k);
+  who(r, "holder");
+  for (let i = 0; i < r.path.length; i++) {
+    const g = io.n(r.path[i] + 1);
+    if (io.reading) r.path[i] = g - 1;
+  }
+  for (const d of r.drones) {
+    bool(d, "live");
+    if (d.live) for (const k of DRONE_NUMS) num(d, k);
   }
   for (const q of sim.pellets) {
     bool(q, "live");

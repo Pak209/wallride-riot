@@ -24,6 +24,7 @@ import {
   onMap,
 } from "../core/world.js";
 import { route, way } from "../core/nav.js";
+import { rushGoal } from "../core/rush.js";
 import { COMBAT, BAG, TIERS } from "../core/config.js";
 import { WEAPON, isWeapon } from "../items/bag.js";
 import { clearance } from "../core/world.js";
@@ -114,6 +115,7 @@ function clear(I) {
     I.gear =
     I.reverse =
     I.idle =
+    I.rest =
     I.next =
     I.quick =
     I.drop =
@@ -131,7 +133,10 @@ function pickTarget(a, sim) {
       dist(a, b) +
       b.hp * 0.08 -
       (a.lastHit === b ? 7 : 0) -
-      (b === a.brain.target ? 3 : 0) +
+      (b === a.brain.target ? 3 : 0) -
+      // Whoever holds the crown or just won a rush has everybody after them.
+      (b.hypeT > 0 ? 8 : 0) -
+      (sim.rush.holder === b ? 10 : 0) +
       abs(b.y - a.y) * 0.8;
     if (s < score) ((score = s), (best = b));
   }
@@ -224,6 +229,17 @@ export function botIntent(a, I, sim, dt) {
       ((n.mode = "tag"), (n.modeT = 6));
     else ((n.mode = "attack"), (n.modeT = 2.4 + R() * 2));
   }
+  // A rush draws most of them away from what they were doing.
+  const rush = sim.rush && sim.rush.kind ? rushGoal(sim, a) : null;
+  if (rush && think && n.rushed !== sim.rush.count) {
+    n.rushed = sim.rush.count;
+    n.keen = R() < 0.45 + lv.aggression * 0.25;
+  }
+  if (rush && n.keen && a.hp > p.retreat && !(n.mode === "attack" && d < 7))
+    ((n.mode = "rush"), (n.modeT = 0.5));
+  else if (n.mode === "rush")
+    // It is over: settle it with whoever is close.
+    ((n.mode = "attack"), (n.modeT = 5));
   if (n.mode === "attack" && !allowed) n.mode = "circle";
   // Everybody turns on a skater who is about to win on turf.
   const chief = sim.goals.leader;
@@ -235,6 +251,19 @@ export function botIntent(a, I, sim, dt) {
   if (r > zone) {
     goal.x = goal.y = goal.z = 0;
     I.boost = r > zone + 2 && a.power > 10;
+  } else if (n.mode === "rush" && rush) {
+    goal.x = rush.x;
+    goal.y =
+      sim.rush.kind === 3 && sim.rush.holder
+        ? sim.rush.holder.y
+        : groundAt(rush.x, rush.z, rush.y + 0.5);
+    goal.z = rush.z;
+    I.boost = rush.d > 6 && a.power > 25;
+    const kind = sim.rush.kind;
+    if (kind === 1 && rush.d < 5 && think && !sim.rush.wait) I.light = true;
+    // Rings hang at head height or higher.
+    if (kind === 2 && rush.d < 7 && rush.y > a.y + 2.4 && a.mode === "ground")
+      ((I.jump = I.jumpHeld = true), (n.holdT = 0.4));
   } else if (n.mode === "circle") {
     const t = angle(b, a) + n.side * 0.8;
     goal.x = b.x + sin(t) * 8.5;
@@ -416,17 +445,26 @@ export function botIntent(a, I, sim, dt) {
     I.jump = I.jumpHeld = true;
 
   // Defence reacts to the attacker's windup, at human-like delay.
-  const threat =
-    b.move &&
-    b.mt < b.move.w &&
-    b.move.w > lv.react * 0.35 &&
-    d < b.move.reach + 2.5 &&
-    abs(wrap(angle(b, a) - b.yaw)) < 1.4;
-  if (threat && n.read !== b.moveCount) {
-    n.read = b.moveCount;
+  // It may come from anybody, not only from the rival being chased.
+  let foe = null;
+  for (const o of sim.team)
+    if (
+      o !== a &&
+      o.hp &&
+      o.move &&
+      o.mt < o.move.w &&
+      o.move.w > lv.react * 0.35 &&
+      dist(a, o) < o.move.reach + 2.5 &&
+      abs(wrap(angle(o, a) - o.yaw)) < 1.4 &&
+      (!foe || o === b)
+    )
+      foe = o;
+  const seen = foe ? foe.moveCount * 8 + foe.id : 0;
+  if (foe && n.read !== seen) {
+    n.read = seen;
     const x = R();
     if (x < lv.parry)
-      n.parryAt = max(0.01, b.move.w - b.mt - 0.02 - R() * 0.12);
+      n.parryAt = max(0.01, foe.move.w - foe.mt - 0.02 - R() * 0.12);
     else if (x < lv.parry + p.dodge * lv.aggression * 0.6 && a.power > 25)
       ((I.dodge = true), (I.steer = n.side));
     else if (x < lv.parry + p.dodge * 0.6 + p.guard) n.guardT = 0.45;
@@ -513,6 +551,8 @@ export const newBrain = () => ({
   modeT: 0,
   mode: "attack",
   side: 1,
+  rushed: 0,
+  keen: false,
   target: null,
   wait: 1.2,
   holdT: 0,

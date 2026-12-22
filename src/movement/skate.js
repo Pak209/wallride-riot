@@ -77,6 +77,8 @@ export const canBoost = (a) =>
 
 // Bends momentum toward the skates. Turning redirects speed instead of deleting
 // it; only momentum opposing the skates is really lost.
+// A direction from the stick or the keys, if the skater is steered that way.
+const aimed = (I) => I.aim != null;
 function applyGrip(a, grip, dt) {
   const sp = hypot(a.vx, a.vz);
   if (sp < 0.05) return;
@@ -133,8 +135,7 @@ function airDash(a, I, sim) {
   a.padT = 0;
   a.dashes--;
   a.jumpBuf = 0;
-  const steer =
-    I.aim == null ? I.steer * 1.05 : clamp(wrap(I.aim - a.yaw), -2.4, 2.4);
+  const steer = aimed(I) ? wrap(I.aim - a.yaw) : I.steer * 1.05;
   a.yaw = wrap(a.yaw + steer);
   const sp = clamp(hypot(a.vx, a.vz) + AIR.dash, AIR.dashMin, MOVE.maxSpeed);
   setHeading(a, sp);
@@ -159,7 +160,7 @@ function dodge(a, I, sim) {
   a.dodgeSide = abs(sin(off)) > 0.4 ? sign(sin(off)) : 0;
   a.dodgeX = sin(a.yaw + off) * DODGE.speed;
   a.dodgeZ = cos(a.yaw + off) * DODGE.speed;
-  if (a.mode === "wall") kick(a, sim);
+  if (a.mode === "wall") kick(a, sim, null);
   sim.emit("dodge", a);
 }
 
@@ -214,13 +215,24 @@ function detach(a, push) {
   a.wallCool = WALL.cooldown;
   if (hypot(a.vx, a.vz) > 2) a.yaw = atan2(a.vx, a.vz);
 }
-function kick(a, sim) {
+function kick(a, sim, I) {
   const headOn = abs(a.wt) < 5,
     up = max(0, a.vy);
   detach(a, headOn ? WALL.kickHeadOn : WALL.kick);
   a.vy = WALL.kickUp + up * 0.3;
   a.kickT = 0.55;
   a.flip = headOn ? 0.55 : 0;
+  // Leaves toward the stick, as long as that is away from the wall.
+  if (I && aimed(I)) {
+    const x = sin(I.aim),
+      z = cos(I.aim),
+      out = x * a.wnx + z * a.wnz;
+    if (out > -0.35) {
+      const sp = max(hypot(a.vx, a.vz), WALL.kick);
+      a.yaw = atan2(x + a.wnx * 0.45, z + a.wnz * 0.45);
+      setHeading(a, sp);
+    }
+  }
   sim.emit("kick", a);
 }
 function wallMove(a, I, dt, sim) {
@@ -263,11 +275,11 @@ function wallMove(a, I, dt, sim) {
   a.yaw = wrap(a.yaw + wrap(want - a.yaw) * (1 - exp(-14 * dt)));
   if (!I.jumpHeld && a.wallHold) {
     a.wallHold = false;
-    if (a.wallAge >= WALL.tap) return kick(a, sim);
+    if (a.wallAge >= WALL.tap) return kick(a, sim, I);
   }
   if (a.jumpBuf && a.wallAge > 0.05 && !a.wallHold) {
     a.jumpBuf = 0;
-    return kick(a, sim);
+    return kick(a, sim, I);
   }
   if (a.wall <= 0) return detach(a, 3.5);
   const solid = a.wallBox;
@@ -452,7 +464,8 @@ function grindMove(a, I, dt, sim) {
   a.yaw = wrap(a.yaw + wrap(want - a.yaw) * (1 - exp(-20 * dt)));
   gain(a, POWER.grind * a.mods.linePower, dt);
   if (a.jumpBuf) {
-    const side = abs(I.steer) > 0.25 ? sign(I.steer) : 0;
+    const off = aimed(I) ? wrap(I.aim - want) : I.steer,
+      side = abs(off) > (aimed(I) ? 0.5 : 0.25) ? sign(off) : 0;
     offRail(a, 0);
     a.yaw = want;
     if (side) {
@@ -517,8 +530,28 @@ function groundMove(a, I, dt, sim, control) {
   if (control) {
     if (boost && !a.boosting && a.igniteT <= 0) {
       a.igniteT = 0.9;
+      // A burst goes where the stick points, at once.
+      if (aimed(I) && !a.engage) {
+        a.yaw = I.aim;
+        setHeading(a, sp);
+      }
       drive(a, sp + MOVE.igniteKick, 999, dt);
       sim.emit("boost", a);
+    }
+    if (
+      aimed(I) &&
+      !a.sliding &&
+      !I.brake &&
+      !a.move &&
+      sp > 5 &&
+      a.reverseT <= 0 &&
+      abs(wrap(I.aim - atan2(a.vx, a.vz))) > MOVE.cut
+    ) {
+      a.yaw = I.aim;
+      sp *= MOVE.cutKeep;
+      setHeading(a, sp);
+      a.reverseT = MOVE.cutRest;
+      sim.emit("reverse", a);
     }
     if (I.reverse && sp > 4 && a.reverseT <= 0) {
       a.yaw = wrap(a.yaw + PI);
@@ -528,7 +561,9 @@ function groundMove(a, I, dt, sim, control) {
       a.sliding = false;
       sim.emit("reverse", a);
     }
-    const wants = I.brake && abs(I.steer) > 0.25 && !a.move;
+    // With the stick, a slide lasts as long as the brake is held.
+    const wants =
+      I.brake && !a.move && (abs(I.steer) > 0.25 || (a.sliding && aimed(I)));
     if (!a.sliding && wants && sp > MOVE.slideMin) {
       a.sliding = true;
       a.slideT = 0;
@@ -556,7 +591,13 @@ function groundMove(a, I, dt, sim, control) {
         a.vz *= exp(-MOVE.slideDrag * dt);
       }
     }
-    applyGrip(a, a.sliding ? MOVE.slideGrip : MOVE.grip * p.grip, dt);
+    applyGrip(
+      a,
+      a.sliding
+        ? MOVE.slideGrip
+        : (aimed(I) ? MOVE.aimGrip : MOVE.grip) * p.grip,
+      dt,
+    );
     if (!a.sliding) {
       if (I.brake) {
         const k = exp(-MOVE.brake * dt);
@@ -566,6 +607,10 @@ function groundMove(a, I, dt, sim, control) {
         const k = exp(-3 * dt);
         a.vx *= k;
         a.vz *= k;
+      } else if (I.rest && !boost) {
+        const k = sp < MOVE.glideStop ? exp(-9 * dt) : exp(-MOVE.glide * dt);
+        a.vx *= k;
+        a.vz *= k;
       } else {
         const target =
           (boost
@@ -573,7 +618,8 @@ function groundMove(a, I, dt, sim, control) {
             : I.push
               ? MOVE.push
               : MOVE.coast) * topSpeed(a);
-        drive(a, target, MOVE.accel * p.accel * (boost ? 1.3 : 1), dt);
+        const low = sp < MOVE.lowSpeed ? MOVE.accelLow : 1;
+        drive(a, target, MOVE.accel * low * p.accel * (boost ? 1.3 : 1), dt);
       }
     }
   } else {
@@ -584,7 +630,13 @@ function groundMove(a, I, dt, sim, control) {
   a.boosting = boost;
   // Skating into a corner with nowhere to go: turn about and push off.
   const stuck =
-    control && !I.brake && !I.idle && !a.move && !a.engage && sp < MOVE.pinned;
+    control &&
+    !I.brake &&
+    !I.idle &&
+    !I.rest &&
+    !a.move &&
+    !a.engage &&
+    sp < MOVE.pinned;
   a.pinT = stuck ? a.pinT + dt : 0;
   if (a.pinT > MOVE.pinTime) {
     a.pinT = 0;
@@ -630,7 +682,11 @@ function airMove(a, I, dt, sim, control) {
   a.boosting = false;
   a.rise = 0;
   if (control) {
-    applyGrip(a, a.dashT > 0 || a.padT > 0 ? 0 : AIR.grip, dt);
+    applyGrip(
+      a,
+      a.dashT > 0 || a.padT > 0 ? 0 : aimed(I) ? AIR.aimGrip : AIR.grip,
+      dt,
+    );
     const ready = I.boost && canBoost(a) && !(a.boostCool > 0);
     if (a.leapT > 0 && a.jumping && I.jumpHeld && ready) {
       a.leapHeld += dt;
@@ -744,7 +800,17 @@ export function moveActor(a, I, dt, sim) {
         : a.sliding
           ? MOVE.slideTurn
           : lerp(MOVE.turnSlow, MOVE.turnFast, clamp(sp / MOVE.boost, 0, 1));
-    a.yaw = wrap(a.yaw + a.turn * rate * a.prof.turn * dt + I.look);
+    if (aimed(I)) {
+      const top =
+          a.mode === "air"
+            ? AIR.aim
+            : a.sliding
+              ? MOVE.aimSlide
+              : lerp(MOVE.aimSlow, MOVE.aimFast, clamp(sp / MOVE.boost, 0, 1)),
+        most = top * a.prof.turn * dt,
+        off = wrap(I.aim - a.yaw) * (1 - exp(-MOVE.aimSnap * dt));
+      a.yaw = wrap(a.yaw + clamp(off, -most, most));
+    } else a.yaw = wrap(a.yaw + a.turn * rate * a.prof.turn * dt + I.look);
   } else if (a.mode === "wall") a.turn = clamp(a.turn + I.look * 12, -1.3, 1.3);
   a.airT = a.mode === "air" ? a.airT + dt : 0;
   if (control && a.mode === "ground" && !a.padT && !a.engage) launch(a, sim);

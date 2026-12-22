@@ -3,11 +3,24 @@ export const MOVE = {
   coast: 12, // no input: always rolling
   push: 15.5, // W
   boost: 23, // Shift
-  accel: 30, // below target speed
-  igniteKick: 4, // instant speed when boost starts
+  accel: 42, // below target speed
+  accelLow: 1.5, // extra push below `lowSpeed`
+  lowSpeed: 10,
+  glide: 1.5, // no direction held: rate of rolling out to a stop
+  glideStop: 3, // slower than this, stop at once
+  igniteKick: 6, // instant speed when boost starts
   overspeedDrag: 0.5, // per second, only on speed above target: tricks stay fast
   maxSpeed: 36,
   brake: 7, // exponential rate, stops in about half a second
+  // Skating where the stick points: turn rates, and how eagerly it gets there.
+  aimSlow: 18,
+  aimFast: 11,
+  aimSnap: 26,
+  aimGrip: 24,
+  aimSlide: 7,
+  cut: 2.1, // a stick pulled further back than this plants and turns at once
+  cutKeep: 0.86,
+  cutRest: 0.22,
   turnSlow: 4.4,
   turnFast: 2.7,
   steerResponse: 24,
@@ -33,10 +46,12 @@ export const AIR = {
   gravityUp: 22,
   gravityDown: 31,
   cut: 0.48, // vertical speed kept when jump is released early
-  coyote: 0.11,
-  buffer: 0.13,
+  coyote: 0.13,
+  buffer: 0.16,
   steer: 3.6,
   grip: 4.2,
+  aim: 8, // turn rate toward the stick
+  aimGrip: 6.5,
   dash: 9, // added to current speed
   dashMin: 20,
   dashLift: 2.4,
@@ -147,6 +162,49 @@ export const MATCH = {
 // Hold `need` tags for `hold` seconds to win without a knockout.
 export const TURF = { need: 5, hold: 12, radius: 2.4, power: 30, heal: 10 };
 export const RACE = { radius: 3.4, power: 12 };
+// Rushes: drones, races and the crown. See src/core/rush.js.
+export const RUSH = {
+  first: 10, // seconds into the match
+  gap: 11, // rest between two rushes
+  warn: 3,
+  time: [0, 28, 32, 24], // drones, race, crown
+  hype: 12, // seconds of double points for the winner
+  // Drones
+  drones: 3,
+  droneHp: 24,
+  gold: 0.25, // chance that one of them is gold
+  hover: 1.9,
+  size: 0.9,
+  cruise: 9,
+  flee: 15, // slower than a boosting skater
+  scare: 11, // metres
+  assist: 6.5, // swings home in from this far
+  assistArc: 1.5, // and this far to either side
+  chip: 3, // volts for each hit
+  prize: [
+    { volts: 45, xp: 20, score: 500 },
+    { volts: 15, xp: 20, score: 400 },
+    { volts: 120, xp: 50, score: 1000 },
+  ],
+  heal: 20,
+  // Race
+  rings: 5,
+  fewest: 3,
+  ringSize: 3.8,
+  ringTurbo: 1.6,
+  ringPower: 14,
+  ringXp: 5,
+  ringScore: 60, // times its place in the line
+  surge: 5,
+  race: { volts: 70, xp: 60, score: 900 },
+  // Crown
+  grab: 1.9,
+  safe: 0.9, // no stealing back for this long
+  holdVolts: 2, // each second
+  holdXp: 2,
+  holdScore: 60,
+  crown: { volts: 60, xp: 50, score: 700 },
+};
 // `hold`: share of the flight that ignores steering. An air dash breaks out.
 export const PAD = { hold: 1, power: 6 };
 export const CAMERA = {
@@ -161,6 +219,15 @@ export const CAMERA = {
   roll: 0.055,
   wallRoll: 0.2,
   mouse: 0.0034,
+  // The camera is the player's own. It only drifts back behind the skater
+  // after `free` seconds without being touched.
+  free: 1.3,
+  recenter: 1.35,
+  behind: 2.25, // skating toward the lens does not swing it round
+  lockOn: 7,
+  stick: 3.6, // radians per second at full tilt
+  stickUp: 2,
+  stickCurve: 1.8,
   shake: 1,
 };
 export const DIFFICULTY = {
@@ -229,6 +296,7 @@ export const SCORE = {
   health: 10, // per HP left
   grades: [3000, 7000, 13000, 22000, 35000], // C B A S S+
 };
+export const REWARD_HYPE = 2; // points while hyped, and so XP and volts too
 export const TRICKS = {
   Grind: 60,
   "Rail transfer": 160,

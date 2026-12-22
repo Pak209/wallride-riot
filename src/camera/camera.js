@@ -32,12 +32,15 @@ export class ChaseCamera {
     this.fight = 0;
     this.side = 1;
     this.fx = this.fz = 0;
+    this.free = 0; // seconds left before the camera may move by itself
   }
   hit(shake, punch = 0) {
     this.shake = max(this.shake, shake);
     this.punch = max(this.punch, punch);
   }
-  update(p, x, y, z, dt, look) {
+  // `view` is how far the player turned it this frame. `own` is false in the
+  // classic scheme, where it always stays behind the skater.
+  update(p, x, y, z, dt, view, own) {
     const C = CAMERA,
       foe = p.engaged && p.tgt && p.tgt.hp ? p.tgt : p.lock;
     let want = p.yaw;
@@ -49,16 +52,24 @@ export class ChaseCamera {
     // Fights are framed from the side so strikes are not hidden by backs.
     if (p.engaged && foe) want += this.side * 0.75;
     else if (abs(p.turn) > 0.3) this.side = p.turn > 0 ? 1 : -1;
+    this.free = view.used ? C.free : max(0, this.free - dt);
+    if (own && p.lock && p.lock.hp) want = angle(p, p.lock);
     const off = wrap(want - this.yaw);
-    const rate =
-      foe && p.engaged
+    const rate = own
+      ? p.lock && p.lock.hp
+        ? C.lockOn
+        : this.free > 0 || abs(off) > C.behind || p.speed < 3
+          ? 0
+          : C.recenter * (p.mode === "wall" || p.mode === "grind" ? 2 : 1)
+      : foe && p.engaged
         ? 5.5
         : p.sliding
           ? 4
           : lerp(C.follow, C.followTurn, min(1, abs(off)));
     this.yaw = wrap(this.yaw + off * (1 - exp(-rate * dt)));
-    this.pitch = clamp(this.pitch + look, -0.45, 0.5);
-    this.pitch = damp(this.pitch, 0, 0.8, dt);
+    if (own) this.yaw = wrap(this.yaw + view.x);
+    this.pitch = clamp(this.pitch + view.y, -0.45, 0.5);
+    if (!this.free) this.pitch = damp(this.pitch, 0, own ? 1.6 : 0.8, dt);
     const fast = clamp((p.speed - 13) / 13, 0, 1);
     this.dist = damp(this.dist, lerp(C.distance, C.distanceFast, fast), 5, dt);
     // Vertical follow is loose near the ground and tight on big moves.

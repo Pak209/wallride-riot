@@ -9,6 +9,6 @@ Read README.md. Run npm ci and npm test before changing gameplay. Work on a feat
 - game.js owns menus, HUD and feedback. art.js builds skater skeletons, weapons and lights; src/effects/city.js draws the arena.
 - index.html is the template. build.cjs embeds all assets into the portable HTML. Edit the sources and regenerate the demo.
 - test/ has headless checks; test.cjs plays the built demo in a browser.
-- npm run playtest plays 200 bot matches and checks every tick; run it after changing movement, combat, rewards or an arena. npm run playtest:online does the same for online matches. .claude/agents/playtester.md does a full pass.
+- npm run playtest plays 240 bot matches and checks every tick; run it after changing movement, combat, rewards or an arena. npm run playtest:online does the same for online matches. .claude/agents/playtester.md does a full pass.
 
 Keep movement quick and combat melee-focused. Preserve guard, parry, input buffering, wall launches, rail grinds and both boomerang passes. No guns. The four PNGs are menu portraits made by tools/portraits.cjs. The skaters are the GLBs in models/, packed with tools/pack-model.mjs and posed by src/animation/retarget.js; the procedural rigs supply the motion and are the fallback. The ten items are models/items.glb, packed with tools/pack-items.mjs, with portraits in items/. Do not spend credits for routine builds.

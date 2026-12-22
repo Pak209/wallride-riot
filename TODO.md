@@ -3,6 +3,8 @@
 ## Dan
 
 - [ ] **Dial in movement.** Keep playtesting and note what feels off: speed, turning, jump height, wallrides, rails, camera. Every number is in `src/core/config.js`, so changes are quick.
+- [ ] Say if turning is now too sharp or still too slow, and if the camera speed feels right.
+- [ ] Try all three rushes. Too many, too few, or the right prizes?
 - [ ] Try a real gamepad. Only simulated pads have been tested.
 - [ ] Check prices and level speed after a few matches. Too fast, too slow, or right?
 
@@ -11,6 +13,8 @@
 
 ## Done
 
+- [x] Snappier movement: skate where you point, free camera
+- [x] Something to chase each half minute: drones, races and the crown
 - [x] Three more arenas
 - [x] Two specialist paths in every skill branch
 - [x] More looks, auras, hit colours, titles, Deluxe and Ultra versions

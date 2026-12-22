@@ -25,6 +25,7 @@
 | `src/ui/lobby.js` | Room screen |
 | `src/core/nav.js` | Bot route map, built once per arena |
 | `src/core/goals.js` | Turf tags and the practice run |
+| `src/core/rush.js` | Drones, races and the crown |
 | `src/core/score.js` | Points, lines, grades. Listens to simulation events |
 | `src/items/bag.js` | Weapons and power-ups data, tiers, the five-slot bag |
 | `src/progress/` | Skills, shop catalogue, saves, modifiers. Pure, tested without a browser |
@@ -36,8 +37,8 @@
 | `src/animation/` | Poses, blending, model retargeting, clip adapter, mesh merging |
 | `src/characters/` | Embedded skater models and cel shading |
 | `models/`, `items/` | Packed GLBs; item portraits |
-| `tools/` | Scripts that pack models, and the playtest agent (`playtest.mjs` rules, `playtest-browser.cjs` screen) |
-| `src/camera/`, `src/effects/` | Camera, particles, sound; `city.js` draws the arena in the style `themes.js` gives it, with textures from `paint.js`; `loot.js` pickups and held weapons, `item-fx.js` what items look like in use, built from `shapes.js` |
+| `tools/` | Scripts that pack models, and the playtest agent (`playtest.mjs` rules, `feel.mjs` response times in ms, `playtest-browser.cjs` screen) |
+| `src/camera/`, `src/effects/` | Camera, particles, sound; `city.js` draws the arena in the style `themes.js` gives it, with textures from `paint.js`; `rush.js` drones, rings and crown; `loot.js` pickups and held weapons, `item-fx.js` what items look like in use, built from `shapes.js` |
 | `game.js` | Menus, HUD, turning events into feedback |
 | `art.js` | Skater skeletons, weapons, lights |
 

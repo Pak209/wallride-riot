@@ -56,7 +56,9 @@ export const play = (...levels) =>
         "grind",
         "pad",
         "tag",
-        "parry",
+        // Easy bots try to parry but land one in ten matches at best, so for
+        // them the attempt counts.
+        levels.includes("easy") ? "guard" : "parry",
         "dodge",
         "pickup",
         "throw",
@@ -65,6 +67,10 @@ export const play = (...levels) =>
         "leap",
         "use",
         "shoot",
+        "scrap",
+        "ring",
+        "crown",
+        "rushWon",
       ])
         assert.ok(used[k] > 0, "bots never used " + k);
       assert.ok(MOVE.maxSpeed > 30);

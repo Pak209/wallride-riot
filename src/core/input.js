@@ -10,10 +10,10 @@ const PAD = {
   5: "gear",
   8: "pause",
   9: "pause",
-  10: "swap",
+  10: "signature",
   11: "lock",
-  12: "signature",
-  13: "spin",
+  12: "spin",
+  13: "swap",
   14: "next",
   15: "quick",
 };
@@ -25,6 +25,12 @@ export class Input {
     this.lookX = this.lookY = 0;
     this.lastBrake = -9;
     this.usingPad = false;
+    // Modern: skate where the keys or stick point, seen from a free camera.
+    // Classic: A and D turn the skater, who never stops rolling.
+    this.modern = true;
+    this.speed = 1; // camera speed chosen by the player
+    this.guardT = 0;
+    this.view = { x: 0, y: 0, used: false };
   }
   down(code) {
     this.keys.add(code);
@@ -55,6 +61,33 @@ export class Input {
     }
     if (hypot(g.axes[0], g.axes[1]) > 0.35) this.usingPad = true;
   }
+  // How far the camera turns this frame. Read once per drawn frame, so it
+  // moves as smoothly as the screen can show it.
+  look(dt) {
+    const v = this.view,
+      m = CAMERA.mouse * this.speed;
+    v.x = this.modern ? -this.lookX * m : 0;
+    v.y = -this.lookY * 0.0016 * this.speed;
+    if (this.modern) this.lookX = 0;
+    this.lookY = 0;
+    const g = this.raw;
+    if (g) {
+      const x = g.axes[2],
+        y = g.axes[3],
+        tilt = hypot(x, y);
+      if (tilt > 0.12) {
+        // Slow near the middle for aiming, quick at the edge.
+        const k =
+          (Math.min(1, (tilt - 0.12) / 0.83) ** CAMERA.stickCurve / tilt) *
+          this.speed *
+          dt;
+        if (this.modern) v.x -= x * k * CAMERA.stick;
+        v.y -= y * k * CAMERA.stickUp;
+      }
+    }
+    v.used = !!(v.x || v.y);
+    return v;
+  }
   // Fills `I` for this fixed step. `camYaw` makes the stick camera-relative.
   read(I, a, camYaw, now) {
     const k = this.keys,
@@ -65,8 +98,24 @@ export class Input {
       (h("KeyA") || h("ArrowLeft") ? 1 : 0) -
       (h("KeyD") || h("ArrowRight") ? 1 : 0);
     I.aim = null;
+    I.rest = false;
     I.push = h("KeyW") || h("ArrowUp");
     I.brake = h("KeyS") || h("ArrowDown");
+    if (this.modern) {
+      const back = I.brake ? 1 : 0,
+        ahead = I.push ? 1 : 0;
+      if (I.steer || back !== ahead) {
+        I.aim = wrap(camYaw + atan2(I.steer, ahead - back));
+        I.push = true;
+      } else {
+        I.rest = true;
+        I.push = false;
+      }
+      I.steer = 0;
+      // F parries when pressed and guards while it stays down.
+      this.guardT = h("KeyF") ? this.guardT + 1 / 60 : 0;
+      I.brake = this.guardT > 0.14;
+    }
     I.boost = h("ShiftLeft") || h("ShiftRight");
     I.jump = p("Space") || p("pad:jump");
     I.jumpHeld = h("Space");
@@ -84,42 +133,37 @@ export class Input {
     I.next = p("wheel") || p("pad:next");
     I.quick = p("pad:quick");
     I.drop = p("KeyG");
-    I.swap = h("KeyV") || p("KeyV") || !!this.pad[10];
+    I.swap = h("KeyV") || p("KeyV") || !!this.pad[13];
     I.reverse = false;
-    if (p("KeyS") || p("ArrowDown")) {
+    if (!this.modern && (p("KeyS") || p("ArrowDown"))) {
       if (now - this.lastBrake < MOVE.reverseTap) I.reverse = true;
       this.lastBrake = now;
     }
-    I.look = -this.lookX * CAMERA.mouse;
-    this.lookX = 0;
+    I.look = 0;
+    if (!this.modern) {
+      I.look = -this.lookX * CAMERA.mouse * this.speed;
+      this.lookX = 0;
+    }
     const g = this.raw;
     if (g) {
       const x = g.axes[0],
         y = g.axes[1],
         m = hypot(x, y);
-      if (m > 0.28) {
+      if (m > 0.22) {
         I.aim = wrap(camYaw - atan2(x, -y));
-        I.push = m > 0.85;
-        // Pulling hard against your momentum whips the skates around.
-        if (
-          m > 0.8 &&
-          a.speed > 8 &&
-          a.mode === "ground" &&
-          !a.sliding &&
-          abs(wrap(I.aim - atan2(a.vx, a.vz))) > 2.5
-        )
-          I.reverse = true;
+        I.push = m > 0.6;
+        I.rest = false;
       }
       const b = (i) => g.buttons[i] && g.buttons[i].value > 0.3;
       I.boost ||= b(7);
       I.brake ||= b(6);
       I.jumpHeld ||= b(0);
       I.heavyHeld ||= b(3);
-      if (I.brake && I.aim != null)
-        I.steer = Math.max(-1, Math.min(1, wrap(I.aim - a.yaw) * 1.6));
-      if (abs(g.axes[2]) > 0.15) I.look -= g.axes[2] * 0.05;
-      if (abs(g.axes[3]) > 0.15) this.lookY += g.axes[3] * 6;
+      if (abs(g.axes[2]) > 0.15 && !this.modern) I.look -= g.axes[2] * 0.05;
     }
+    // Braking with a direction held is a powerslide.
+    if (I.brake && I.aim != null)
+      I.steer = Math.max(-1, Math.min(1, wrap(I.aim - a.yaw) * 1.6));
     t.clear();
   }
   rumble(strong, weak, ms) {

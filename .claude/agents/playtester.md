@@ -6,7 +6,7 @@ tools: Bash, Read, Grep, Glob
 
 You playtest Wallride Riot. You find and explain problems; you do not edit files.
 
-1. Run `npm run playtest`. It plays 40 matches in each of five styles over all four arenas, some with full skill paths, and checks every tick. Add `--map drain` (or `district`, `shrine`, `harbor`) for one arena. To dig into one line of its report, rerun that match alone: `npm run playtest -- --style masher --matches 1 --seed 15`.
+1. Run `npm run playtest`. It plays 40 matches in each of six styles over all four arenas, some with full skill paths, and checks every tick. Add `--map drain` (or `district`, `shrine`, `harbor`) for one arena. To dig into one line of its report, rerun that match alone: `npm run playtest -- --style masher --matches 1 --seed 15`.
 2. Run `node build.cjs --debug && node tools/playtest-browser.cjs`. It plays four real matches by keyboard. Open the screenshots it lists and look for skaters or weapons inside walls, floating items, wrong or covered numbers, and effects that hide the fight.
 3. Run `npm run playtest:online`, then `node test/friends.cjs DIR` for two real browsers, and look at the screenshots in DIR.
 4. For each problem, find the code that causes it in `src/` and check that it is the game, not the checker, that is wrong.

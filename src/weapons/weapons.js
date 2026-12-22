@@ -13,6 +13,7 @@ import {
   wrap,
 } from "../core/math.js";
 import { boxes, slopeTop, groundAt, LIMIT, loot } from "../core/world.js";
+import { strikeDrones } from "../core/rush.js";
 import { hit } from "../combat/combat.js";
 import {
   WEAPON,
@@ -66,6 +67,7 @@ export const newShot = () => ({
   yaw: 0,
   age: 0,
   seen: 0,
+  hitMask: 0,
   tier: 0,
   turned: false,
   target: null,
@@ -215,6 +217,20 @@ function pelletTick(q, sim, dt) {
       sim.emit("pelletEnd", a, null, q);
       return;
     }
+    if (
+      strikeDrones(
+        sim,
+        a,
+        q.x,
+        q.y - 1,
+        q.z,
+        0.4,
+        w.power * TIERS[q.tier].damage,
+      )
+    ) {
+      q.live = false;
+      return;
+    }
     for (const b of sim.team) {
       if (
         b === a ||
@@ -273,6 +289,19 @@ function ringTick(a, sim, dt) {
   q.x += sin(yaw) * v;
   q.z += cos(yaw) * v;
   q.y = damp(q.y, q.back ? a.y : q.target ? q.target.y : q.y, 10, dt);
+  q.hitMask = q.seen;
+  strikeDrones(
+    sim,
+    a,
+    q.x,
+    q.y,
+    q.z,
+    0.8,
+    w.power * TIERS[q.tier].damage,
+    7,
+    q,
+  );
+  q.seen = q.hitMask;
   for (const b of sim.team)
     if (
       b !== a &&
