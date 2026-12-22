@@ -19,7 +19,7 @@
 - Draw calls peak around 185 in a four-skater match; the PRD budget is 150. Most of the rest is one texture per building in `art.js`.
 - `GltfAnimator` is tested with a synthetic skeleton only. The shipped models use `RetargetAnimator`.
 - The models have no finger bones, so hands stay open around weapons.
-- Menu portraits still show the earlier Meshy previews.
+- Bo, Juno and Vale were auto-rigged back to front. `RetargetAnimator` detects this from the mesh and swaps sides.
 - Gamepad is tested with simulated input, not a physical pad.
 - Nobody has judged feel by hand yet; numbers come from tests and staged screenshots.
 - `?difficulty=` is the only way to change difficulty.

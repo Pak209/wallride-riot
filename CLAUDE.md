@@ -8,4 +8,4 @@ Read README.md. Run npm ci and npm test before changing gameplay. Work on a feat
 - index.html is the template. build.cjs embeds all assets into the portable HTML. Edit the sources and regenerate the demo.
 - test/ has headless checks; test.cjs plays the built demo in a browser.
 
-Keep movement quick and combat melee-focused. Preserve guard, parry, input buffering, wall launches, rail grinds and both boomerang passes. No guns. The four PNGs are Meshy previews. The skaters are the GLBs in models/, packed with tools/pack-model.mjs and posed by src/animation/retarget.js; the procedural rigs supply the motion and are the fallback. Do not spend credits for routine builds.
+Keep movement quick and combat melee-focused. Preserve guard, parry, input buffering, wall launches, rail grinds and both boomerang passes. No guns. The four PNGs are menu portraits made by tools/portraits.cjs. The skaters are the GLBs in models/, packed with tools/pack-model.mjs and posed by src/animation/retarget.js; the procedural rigs supply the motion and are the fallback. Do not spend credits for routine builds.

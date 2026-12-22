@@ -58,7 +58,30 @@ const mirror = (n) =>
         ? "l" + n.slice(1)
         : n;
 
-export function mapBones(model) {
+// Boots reach further forward than shins, so the mesh itself shows its front.
+// Returns +1 or -1 along z for a standing model whose arms span x.
+export function meshFront(model) {
+  const box = new T.Box3().setFromObject(model, true),
+    tall = box.max.y - box.min.y;
+  const boot = [Infinity, -Infinity],
+    shin = [Infinity, -Infinity];
+  model.traverse((o) => {
+    if (!o.isMesh) return;
+    for (let i = 0; i < o.geometry.attributes.position.count; i++) {
+      o.getVertexPosition(i, v1).applyMatrix4(o.matrixWorld);
+      const h = (v1.y - box.min.y) / tall;
+      const part =
+        h > 0.03 && h < 0.09 ? boot : h > 0.2 && h < 0.24 ? shin : null;
+      if (!part) continue;
+      part[0] = Math.min(part[0], v1.z);
+      part[1] = Math.max(part[1], v1.z);
+    }
+  });
+  return boot[0] + boot[1] > shin[0] + shin[1] ? 1 : -1;
+}
+
+// `reversed` swaps the sides of a rig that was fitted back to front.
+export function mapBones(model, reversed = false) {
   const names = new Map();
   model.traverse((o) => o.isBone && names.set(clean(o.name), o));
   const pick = (list, what) => {
@@ -71,7 +94,7 @@ export function mapBones(model) {
     const limb = { s };
     for (const k in LIMB)
       limb[k] = pick(
-        s < 0 ? LIMB[k] : LIMB[k].map(mirror),
+        s < 0 !== reversed ? LIMB[k] : LIMB[k].map(mirror),
         (s < 0 ? "right " : "left ") + k,
       );
     out.sides.push(limb);
@@ -107,11 +130,20 @@ export class RetargetAnimator extends Animator {
     stand.add(model);
     this.stand = stand;
     model.updateMatrixWorld(true);
-    // Exporters disagree on which way is forward; the left arm belongs at +x.
-    const arms = mapBones(model).sides;
-    arms[1].arm.getWorldPosition(v1).sub(arms[0].arm.getWorldPosition(v2));
-    model.rotation.y += Math.atan2(v1.z, v1.x);
-    model.updateMatrixWorld(true);
+    // Turn the model so its left arm is at +x. Auto-riggers sometimes fit the
+    // skeleton back to front; the mesh then shows its back and the sides swap.
+    const square = () => {
+      const [r, l] = mapBones(model, this.reversed).sides;
+      l.arm.getWorldPosition(v1).sub(r.arm.getWorldPosition(v2));
+      model.rotation.y += Math.atan2(v1.z, v1.x);
+      model.updateMatrixWorld(true);
+    };
+    this.reversed = false;
+    square();
+    if (meshFront(model) < 0) {
+      this.reversed = true;
+      square();
+    }
     const box = new T.Box3().setFromObject(model, true);
     const k = height / (box.max.y - box.min.y);
     model.scale.multiplyScalar(k);
@@ -123,7 +155,7 @@ export class RetargetAnimator extends Animator {
     a.root.quaternion.identity();
     a.root.updateMatrixWorld(true);
 
-    const b = (this.bones = mapBones(model));
+    const b = (this.bones = mapBones(model, this.reversed));
     this.links = [];
     const link = (bone, driver, child, from = null, mix = 1) => {
       const rest = bone.getWorldQuaternion(new T.Quaternion());

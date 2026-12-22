@@ -6,7 +6,7 @@
 - Combat rewritten with windup, contact and recovery: strings, launchers, juggles, dives, slams, charged heavies, counters, finishers, wall splats, techs, signature moves.
 - Weapons work for every skater, have limited uses, and the bat has a charged swing.
 - Bots share player controls and physics, with four personalities and three difficulty levels.
-- Rigged 3D models for all four skaters, embedded in the build, with cel shading and rim light. No gameplay timing changed.
+- Rigged 3D models for all four skaters, embedded in the build, with cel shading and rim light. Menu portraits are rendered from them. No gameplay timing changed.
 - New pose library and blending; adapter for rigged GLB models.
 - Speed-driven camera with collision, fight framing and roll. Hit-stop, slow motion, sparks, trails, speed lines and synthesised sound.
 - Arena gained four slabs, two decks and connecting rails.

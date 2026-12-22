@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { RetargetAnimator, mapBones } from "../src/animation/retarget.js";
+import { RetargetAnimator, meshFront } from "../src/animation/retarget.js";
 import { Sim } from "../src/core/sim.js";
 
 const names = ["kiri", "bo", "juno", "vale"];
@@ -43,11 +43,12 @@ for (const [id, name] of names.entries()) {
       id: sim.player.id,
     });
     const anim = new RetargetAnimator(a, await load(name), 2);
-    const b = mapBones(anim.model),
+    // Checked by eye: only Kiri was rigged facing the way the body does.
+    assert.equal(anim.reversed, id > 0, "reversed rig detected");
+    assert.equal(meshFront(anim.model), 1, "body faces forward");
+    const b = anim.bones,
       right = b.sides[0],
       left = b.sides[1];
-    const toe = right.foot.children[0];
-    assert.ok(pos(toe).z > pos(right.foot).z, "toes point forward");
     const run = (n) => {
       for (let i = 0; i < n; i++) {
         sim.tick(1 / 60);
