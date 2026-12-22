@@ -53,6 +53,7 @@ export const newDrops = () =>
     grade: spot.grade,
     type: spot.kind,
     tier: 0,
+    luck: 1,
     ready: 0,
     fresh: true, // roll new contents before it is shown
   }));
@@ -153,6 +154,11 @@ export function solidAt(x, y, z) {
       return true;
   return false;
 }
+// No room for this, and none of the same kind to compare it with.
+const full = (a, d) =>
+  isWeapon(d.type)
+    ? a.bag[1] && a.bag[2] && !a.bag.some((s) => s && s.kind === d.type)
+    : a.bag[3] && a.bag[4];
 export function weaponTick(sim, dt) {
   for (const d of sim.drops) {
     if (sim.time < d.ready) continue;
@@ -160,6 +166,7 @@ export function weaponTick(sim, dt) {
       const r = roll(d.spot, sim.random);
       d.type = r.type;
       d.tier = r.tier;
+      d.luck = sim.random(); // one draw per find, so waiting on it is no help
       d.fresh = false;
     }
     for (const a of sim.team) {
@@ -171,10 +178,10 @@ export function weaponTick(sim, dt) {
       )
         continue;
       const tier = d.tier;
-      if (a.mods.lucky && tier < 4 && sim.random() < a.mods.lucky) d.tier++;
+      if (tier < 4 && d.luck < a.mods.lucky) d.tier++;
       if (!take(a, d, a.intent.swap, sim)) {
         d.tier = tier;
-        a.near = d; // offered to the HUD: hold swap to trade
+        if (full(a, d)) a.near = d; // offered to the HUD: hold swap to trade
         continue;
       }
       d.ready = sim.time + LOOT.respawn[d.grade];

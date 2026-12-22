@@ -1,7 +1,7 @@
 // Fixed-step match simulation. No DOM and no Three.js, so it runs in Node.
 import { MATCH, DIFFICULTY, COMBAT, POWER } from "./config.js";
 import { max, hypot, PI, dist } from "./math.js";
-import { collide, slopeAt } from "./world.js";
+import { collide, slopeAt, spawns, map } from "./world.js";
 import { PROFILES } from "../characters/profiles.js";
 import { moveActor } from "../movement/skate.js";
 import {
@@ -96,6 +96,7 @@ export class Sim {
     this.team = [];
     this.events = [];
     this.pool = [];
+    this.map = map;
     this.drops = newDrops();
     this.pellets = newPellets();
     this.splatSpeed = COMBAT.splatSpeed;
@@ -128,13 +129,19 @@ export class Sim {
     this.time = 0;
     this.zone = MATCH.zoneStart;
     this.over = false;
+    this.winner = null;
     this.team = actors;
     this.player = actors[0];
     this.events.length = 0;
-    const best = this.goals ? this.goals.best : 0;
+    const best = this.goals && this.goals.map === map ? this.goals.best : 0;
     this.goals = newGoals();
     this.goals.best = best;
+    this.goals.map = map; // lap records belong to one arena
     this.byTurf = false;
+    if (this.map !== map) {
+      this.map = map;
+      this.drops.splice(0, this.drops.length, ...newDrops());
+    }
     for (const d of this.drops) ((d.ready = 0), (d.fresh = true));
     for (const q of this.pellets) q.live = false;
     actors.forEach((a, i) => {
@@ -144,10 +151,10 @@ export class Sim {
         prof,
         mods,
         bot: allBots || i > 0,
-        x: training ? 0 : [0, -7, 7, 0][i],
-        z: training && i ? -5 : [-13, 2, 4, 12][i],
+        x: training ? spawns[0].x : spawns[i].x,
+        z: training && i ? spawns[0].z + 8 : spawns[i].z,
         yaw: i ? PI : 0,
-        y: 0,
+        y: spawns[training ? 0 : i].y,
         vx: 0,
         vy: 0,
         vz: 0,
@@ -169,6 +176,7 @@ export class Sim {
         sliding: false,
         slideT: 0,
         slideDir: 0,
+        pinT: 0,
         wall: 0,
         wallId: -1,
         wallAge: 0,
@@ -285,25 +293,32 @@ export class Sim {
       if (d && !d.hp) d.hp = d.maxHp;
       return;
     }
-    const p = this.player,
-      turf = turfTick(this, dt),
-      left = this.team.filter((a) => a.hp > 0).length;
+    const turf = turfTick(this, dt);
+    let left = 0,
+      people = 0,
+      played = 0,
+      best = null;
+    for (const a of this.team) {
+      if (!a.bot) played++;
+      if (!a.hp) continue;
+      left++;
+      if (!a.bot) people++;
+      if (!best || a.score > best.score) best = a;
+    }
     if (turf) {
       this.byTurf = true;
-      this.finish(turf === p);
-    } else if (!p.hp && !p.bot) this.finish(false);
-    else if (left <= 1) this.finish(p.hp > 0);
-    else if (this.time >= MATCH.time)
-      // Out of time: the highest score among those still rolling wins.
-      this.finish(
-        p.hp > 0 &&
-          !this.team.some((b) => b !== p && b.hp > 0 && b.score > p.score),
-      );
+      this.finish(turf);
+    } else if (left <= 1) this.finish(best);
+    else if (played && !people) this.finish(null);
+    // Out of time: the highest score among those still rolling wins.
+    else if (this.time >= MATCH.time) this.finish(best);
   }
-  finish(won) {
+  // `winner` is null when everyone who was playing is out.
+  finish(winner) {
     this.over = true;
-    this.won = won;
-    for (const a of this.team) settle(this, a, a === this.player && won);
+    this.winner = winner;
+    this.won = winner === this.player;
+    for (const a of this.team) settle(this, a, a === winner);
     this.emit("over", this.player);
   }
   actor(a, dt) {

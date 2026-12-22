@@ -38,6 +38,7 @@ export class Input {
     this.keys.clear();
     this.tap.clear();
     this.lookX = this.lookY = 0;
+    this.lastBrake = -9; // match time starts over
   }
   poll() {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];

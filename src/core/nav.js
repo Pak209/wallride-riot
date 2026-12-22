@@ -12,14 +12,15 @@ import {
   groundAt,
   ceilingAt,
   pads,
+  onMap,
 } from "./world.js";
 const CELL = 2,
   N = floor((LIMIT * 2) / CELL),
-  STEP = 1,
+  STEP = 1.8, // rise of the steepest ramp over one cell
   LEAP = 4, // cells a roof-to-roof jump may cross
   BOOST = 7.2; // highest ledge a boosted jump is trusted with
-const cells = Array.from({ length: N * N }, () => []);
-export const nodes = [];
+let cells = [];
+export let nodes = [];
 const centre = (i) => -LIMIT + CELL / 2 + i * CELL;
 const index = (v) => clamp(floor((v + LIMIT) / CELL), 0, N - 1);
 
@@ -41,29 +42,6 @@ function blocked(x, z, y, r = 0.5) {
       return true;
   return false;
 }
-for (let j = 0; j < N; j++)
-  for (let i = 0; i < N; i++) {
-    const x = centre(i),
-      z = centre(j),
-      found = [baseAt(x, z)];
-    for (const w of wedges)
-      if (abs(x - w.x) < w.hx && abs(z - w.z) < w.hz)
-        found.push(wedgeTop(w, x, z));
-    for (const b of boxes)
-      if (
-        b.hx > 0.6 &&
-        b.hz > 0.6 &&
-        abs(x - b.x) < b.hx &&
-        abs(z - b.z) < b.hz
-      )
-        found.push(b.top);
-    for (const y of found)
-      if (!blocked(x, z, y)) {
-        const n = { id: nodes.length, i, j, x, y, z, into: [] };
-        nodes.push(n);
-        cells[j * N + i].push(n);
-      }
-  }
 // Can a skater roll from a to b without jumping?
 function rolls(ax, ay, az, bx, by, bz) {
   const d = hypot(bx - ax, bz - az),
@@ -79,49 +57,6 @@ function rolls(ax, ay, az, bx, by, bz) {
   return abs(y - by) < 0.6;
 }
 const link = (a, b, cost, kind) => b.into.push({ from: a, cost, kind });
-for (const a of nodes)
-  for (let dj = -1; dj <= 1; dj++)
-    for (let di = -1; di <= 1; di++) {
-      if (!di && !dj) continue;
-      const i = a.i + di,
-        j = a.j + dj;
-      if (i < 0 || j < 0 || i >= N || j >= N) continue;
-      for (const b of cells[j * N + i])
-        if (b.y - a.y <= STEP && rolls(a.x, a.y, a.z, b.x, b.y, b.z))
-          link(a, b, di && dj ? 1.4 : 1, "roll");
-      if (di && dj) continue;
-      // Boosted jumps up the face of a building.
-      for (let k = 1; k <= 3; k++) {
-        const li = a.i + di * k,
-          lj = a.j + dj * k;
-        if (li < 0 || lj < 0 || li >= N || lj >= N) break;
-        for (const b of cells[lj * N + li])
-          if (
-            b.y - a.y > 1.3 &&
-            b.y - a.y <= BOOST &&
-            ceilingAt(a.x, a.z, a.y) > 90 &&
-            ceilingAt(b.x, b.z, a.y) > 90 &&
-            groundAt((a.x + b.x) / 2, (a.z + b.z) / 2, 99) <= b.y
-          )
-            link(a, b, 7 + k, "boost");
-      }
-      // Leaps between ledges, over the street below.
-      if (a.y < 2) continue;
-      for (let k = 2; k <= LEAP; k++) {
-        const li = a.i + di * k,
-          lj = a.j + dj * k;
-        if (li < 0 || lj < 0 || li >= N || lj >= N) break;
-        for (const b of cells[lj * N + li])
-          if (
-            b.y > 2 &&
-            b.y - a.y < 1.3 &&
-            a.y - b.y < 4 &&
-            groundAt((a.x + b.x) / 2, (a.z + b.z) / 2, a.y) < b.y - 1 &&
-            !blocked((a.x + b.x) / 2, (a.z + b.z) / 2, a.y + 1)
-          )
-            link(a, b, k, "leap");
-      }
-    }
 export function nodeAt(x, y, z) {
   const ci = index(x),
     cj = index(z);
@@ -139,15 +74,94 @@ export function nodeAt(x, y, z) {
       }
   return best;
 }
-for (const p of pads) {
-  const a = nodeAt(p.x, p.y, p.z),
-    b = nodeAt(p.tx, p.ty, p.tz);
-  link(a, b, 5, p);
+// Builds the route map of the current arena, or brings back one made before.
+let out = [],
+  fields = new Map();
+const made = new Map();
+function build() {
+  for (let j = 0; j < N; j++)
+    for (let i = 0; i < N; i++) {
+      const x = centre(i),
+        z = centre(j),
+        found = [baseAt(x, z)];
+      for (const w of wedges)
+        if (abs(x - w.x) < w.hx && abs(z - w.z) < w.hz)
+          found.push(wedgeTop(w, x, z));
+      for (const b of boxes)
+        if (
+          b.hx > 0.6 &&
+          b.hz > 0.6 &&
+          abs(x - b.x) < b.hx &&
+          abs(z - b.z) < b.hz
+        )
+          found.push(b.top);
+      for (const y of found)
+        if (!blocked(x, z, y)) {
+          const n = { id: nodes.length, i, j, x, y, z, into: [] };
+          nodes.push(n);
+          cells[j * N + i].push(n);
+        }
+    }
+  for (const a of nodes)
+    for (let dj = -1; dj <= 1; dj++)
+      for (let di = -1; di <= 1; di++) {
+        if (!di && !dj) continue;
+        const i = a.i + di,
+          j = a.j + dj;
+        if (i < 0 || j < 0 || i >= N || j >= N) continue;
+        for (const b of cells[j * N + i])
+          if (b.y - a.y <= STEP && rolls(a.x, a.y, a.z, b.x, b.y, b.z))
+            link(a, b, di && dj ? 1.4 : 1, "roll");
+        if (di && dj) continue;
+        // Boosted jumps up the face of a building.
+        for (let k = 1; k <= 3; k++) {
+          const li = a.i + di * k,
+            lj = a.j + dj * k;
+          if (li < 0 || lj < 0 || li >= N || lj >= N) break;
+          for (const b of cells[lj * N + li])
+            if (
+              b.y - a.y > 1.3 &&
+              b.y - a.y <= BOOST &&
+              ceilingAt(a.x, a.z, a.y) > 90 &&
+              ceilingAt(b.x, b.z, a.y) > 90 &&
+              groundAt((a.x + b.x) / 2, (a.z + b.z) / 2, 99) <= b.y
+            )
+              link(a, b, 7 + k, "boost");
+        }
+        // Leaps between ledges, over the street below.
+        if (a.y < 2) continue;
+        for (let k = 2; k <= LEAP; k++) {
+          const li = a.i + di * k,
+            lj = a.j + dj * k;
+          if (li < 0 || lj < 0 || li >= N || lj >= N) break;
+          for (const b of cells[lj * N + li])
+            if (
+              b.y > 2 &&
+              b.y - a.y < 1.3 &&
+              a.y - b.y < 4 &&
+              groundAt((a.x + b.x) / 2, (a.z + b.z) / 2, a.y) < b.y - 1 &&
+              !blocked((a.x + b.x) / 2, (a.z + b.z) / 2, a.y + 1)
+            )
+              link(a, b, k, "leap");
+        }
+      }
+  for (const p of pads) {
+    const a = nodeAt(p.x, p.y, p.z),
+      b = nodeAt(p.tx, p.ty, p.tz);
+    link(a, b, 5, p);
+  }
+  out = nodes.map(() => []);
+  for (const n of nodes) for (const e of n.into) out[e.from.id].push([n, e]);
 }
-const out = nodes.map(() => []);
-for (const n of nodes) for (const e of n.into) out[e.from.id].push([n, e]);
-
-const fields = new Map();
+onMap((map) => {
+  const old = made.get(map.id);
+  if (old) return void ({ cells, nodes, out, fields } = old);
+  cells = Array.from({ length: N * N }, () => []);
+  nodes = [];
+  fields = new Map();
+  build();
+  made.set(map.id, { cells, nodes, out, fields });
+});
 export function fieldTo(goal) {
   let f = fields.get(goal.id);
   if (f) return f;

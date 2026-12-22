@@ -1,6 +1,7 @@
-// Draws the night district from the collision data in core/world.js, so art can
-// change freely here as long as it stays aligned with it. Everything static is
-// merged or instanced: the whole city costs about twenty draw calls.
+// Draws the current arena from the collision data in core/world.js, so art can
+// change freely as long as it stays aligned with it. Colours and scenery come
+// from themes.js. Everything static is merged or instanced: a whole arena
+// costs about thirty draw calls.
 import * as T from "three";
 import {
   boxes,
@@ -15,380 +16,25 @@ import {
   PERIMETER_TOP,
 } from "../core/world.js";
 import { RACE } from "../core/config.js";
-const { abs, sin, cos, max, min, PI, round, hypot, atan2 } = Math;
-const INK = 0x17132b,
-  CREAM = 0xffefcc,
-  GOLD = 0xffbb19,
-  HOT = 0xff2f7d,
-  CYAN = 0x19e3f2,
-  VIOLET = 0x9a5cff,
-  LIME = 0xb6ff3c;
-const NEON = [GOLD, CYAN, HOT, VIOLET];
-const FONT = "race, 'Arial Black', Impact, sans-serif";
+import { THEMES } from "./themes.js";
+import {
+  INK,
+  CREAM,
+  CYAN,
+  LIME,
+  paint,
+  rnd,
+  reseed,
+  Quads,
+  Cubes,
+  glow,
+} from "./paint.js";
+const { sin, cos, max, min, PI, round, hypot, atan2 } = Math;
 
-function paint(w, h, draw, repeat = true) {
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  draw(c.getContext("2d"), w, h);
-  const t = new T.CanvasTexture(c);
-  if (repeat) t.wrapS = t.wrapT = T.RepeatWrapping;
-  t.colorSpace = T.SRGBColorSpace;
-  t.anisotropy = 8;
-  return t;
-}
-const css = (c) => "#" + c.toString(16).padStart(6, "0");
-// Small repeatable random numbers, so the city looks the same every time.
-let seed = 7;
-const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-
-// Two storeys of windows, 8 m wide and 8 m tall per repeat.
-const facade = (wall, trim, lit) =>
-  paint(512, 512, (g) => {
-    g.fillStyle = wall;
-    g.fillRect(0, 0, 512, 512);
-    for (let i = 0; i < 260; i++) {
-      g.fillStyle = `rgba(0,0,0,${0.03 + rnd() * 0.06})`;
-      g.fillRect(rnd() * 512, rnd() * 512, 20 + rnd() * 50, 6);
-    }
-    for (let r = 0; r < 2; r++) {
-      g.fillStyle = trim;
-      g.fillRect(0, r * 256, 512, 16);
-      g.fillStyle = "rgba(0,0,0,.35)";
-      g.fillRect(0, r * 256 + 16, 512, 8);
-      for (let c = 0; c < 4; c++) {
-        const x = c * 128 + 24,
-          y = r * 256 + 62,
-          on = rnd() < 0.55;
-        g.fillStyle = "#120e22";
-        g.fillRect(x - 6, y - 6, 92, 138);
-        const k = g.createLinearGradient(0, y, 0, y + 126);
-        if (on) {
-          const l = lit[(rnd() * lit.length) | 0];
-          k.addColorStop(0, "#fff6d8");
-          k.addColorStop(0.35, l);
-          k.addColorStop(1, l);
-        } else {
-          k.addColorStop(0, "#4a4380");
-          k.addColorStop(1, "#272148");
-        }
-        g.fillStyle = k;
-        g.fillRect(x, y, 80, 126);
-        g.fillStyle = "#120e22";
-        g.fillRect(x + 37, y, 6, 126);
-        g.fillRect(x, y + 58, 80, 6);
-        if (on && rnd() < 0.4) {
-          g.fillStyle = "rgba(20,14,34,.55)"; // half-drawn blind
-          g.fillRect(x, y, 80, 30 + rnd() * 40);
-        }
-        g.fillStyle = trim;
-        g.fillRect(x - 10, y + 132, 100, 10);
-      }
-    }
-  });
-const chevrons = () =>
-  paint(512, 128, (g) => {
-    g.fillStyle = "#1b1740";
-    g.fillRect(0, 0, 512, 128);
-    for (let x = 0; x < 512; x += 64) {
-      g.fillStyle = x % 128 ? "#ff2f7d" : "#ffbb19";
-      g.beginPath();
-      g.moveTo(x, 24);
-      g.lineTo(x + 24, 24);
-      g.lineTo(x + 48, 64);
-      g.lineTo(x + 24, 104);
-      g.lineTo(x, 104);
-      g.lineTo(x + 24, 64);
-      g.fill();
-    }
-    g.fillStyle = "#ffefcc";
-    g.fillRect(0, 0, 512, 9);
-    g.fillRect(0, 119, 512, 9);
-  });
-const roadUp = () =>
-  paint(256, 256, (g) => {
-    g.fillStyle = "#3a3358";
-    g.fillRect(0, 0, 256, 256);
-    g.fillStyle = "#ffbb19";
-    g.beginPath();
-    g.moveTo(128, 50);
-    g.lineTo(206, 128);
-    g.lineTo(206, 182);
-    g.lineTo(128, 104);
-    g.lineTo(50, 182);
-    g.lineTo(50, 128);
-    g.fill();
-    g.fillStyle = "#19e3f2";
-    g.fillRect(0, 0, 8, 256);
-    g.fillRect(248, 0, 8, 256);
-  });
-// Two rows of four signs.
-const SIGNS = [
-  "RIOT",
-  "NIGHT LINE",
-  "KICK HOUSE",
-  "NOODLES",
-  "ROLL 24H",
-  "SKY DOJO",
-  "CROWN",
-  "WHEELS",
-];
-const signs = () =>
-  paint(
-    2048,
-    512,
-    (g) => {
-      SIGNS.forEach((s, i) => {
-        const x = (i % 4) * 512,
-          y = i < 4 ? 0 : 256,
-          c = css(NEON[(i * 3 + 1) % 4]);
-        g.fillStyle = "#140f2a";
-        g.fillRect(x, y, 512, 256);
-        g.strokeStyle = c;
-        g.lineWidth = 14;
-        g.strokeRect(x + 22, y + 22, 468, 212);
-        g.font = "italic 900 120px " + FONT;
-        g.textAlign = "center";
-        g.textBaseline = "middle";
-        g.shadowColor = c;
-        g.shadowBlur = 34;
-        g.fillStyle = "#fff8e6";
-        g.fillText(s, x + 256, y + 134, 410);
-        g.shadowBlur = 0;
-      });
-    },
-    false,
-  );
-const banner = () =>
-  paint(2048, 256, (g) => {
-    const k = g.createLinearGradient(0, 0, 2048, 0);
-    ["#5a2a86", "#b52a6e", "#e8543a", "#b52a6e", "#5a2a86"].forEach((c, i) =>
-      k.addColorStop(i / 4, c),
-    );
-    g.fillStyle = k;
-    g.fillRect(0, 0, 2048, 256);
-    // Spray-paint blobs and drips under the lettering.
-    for (let i = 0; i < 46; i++) {
-      const x = rnd() * 2048,
-        y = 40 + rnd() * 190,
-        r = 14 + rnd() * 46;
-      g.fillStyle = css(NEON[(rnd() * 4) | 0]) + "66";
-      g.beginPath();
-      g.arc(x, y, r, 0, 7);
-      g.fill();
-      g.fillRect(x - 3, y, 6, r + rnd() * 70);
-    }
-    g.font = "italic 900 170px " + FONT;
-    g.textBaseline = "middle";
-    g.lineJoin = "round";
-    [
-      ["WALLRIDE", 60],
-      ["RIOT", 1130],
-      ["///", 1720],
-    ].forEach(([s, x]) => {
-      g.strokeStyle = "#17132b";
-      g.lineWidth = 34;
-      g.strokeText(s, x, 134);
-      g.fillStyle = "#ffefcc";
-      g.fillText(s, x, 134);
-    });
-  });
-// The street plan: asphalt, lanes, crossings, pavements and the plaza mural.
-const streetPlan = () =>
-  paint(
-    2048,
-    2048,
-    (g, S) => {
-      const k = S / (LIMIT * 2),
-        X = (x) => (x + LIMIT) * k,
-        rect = (x0, x1, z0, z1) =>
-          g.fillRect(X(x0), X(z0), (x1 - x0) * k, (z1 - z0) * k);
-      g.fillStyle = "#4b4270";
-      g.fillRect(0, 0, S, S);
-      for (let i = 0; i < 5200; i++) {
-        g.fillStyle =
-          rnd() < 0.5 ? "rgba(255,220,255,.05)" : "rgba(10,5,30,.09)";
-        g.fillRect(rnd() * S, rnd() * S, 3 + rnd() * 9, 2 + rnd() * 5);
-      }
-      // Pavement round every block.
-      for (const b of [...boxes, ...wedges]) {
-        if (b.base || b.kind === "pillar") continue;
-        const m = b.kind === "slab" || b.kind === "kicker" ? 0.6 : 1.3;
-        g.fillStyle = "#8d7a9c";
-        rect(b.x - b.hx - m, b.x + b.hx + m, b.z - b.hz - m, b.z + b.hz + m);
-      }
-      g.strokeStyle = "rgba(255,239,204,.8)";
-      g.lineWidth = 0.18 * k;
-      g.setLineDash([1.6 * k, 1.6 * k]);
-      const line = (a, b, c, d) => {
-        g.beginPath();
-        g.moveTo(X(a), X(b));
-        g.lineTo(X(c), X(d));
-        g.stroke();
-      };
-      for (const z of [21.5, 40.6, -40.2]) line(-41, z, 41, z);
-      for (const x of [-23.5, 24.5]) line(x, 20, x, 40);
-      for (const x of [-22, 12.6, 28.5]) line(x, -40, x, -21);
-      for (const x of [-33.2, 33.2]) line(x, -10, x, 12);
-      g.setLineDash([]);
-      // Crossings into the plaza.
-      g.fillStyle = "#ffefcc";
-      for (let i = -5; i <= 5; i++) {
-        rect(i * 1.3 - 0.35, i * 1.3 + 0.35, 12.2, 13.6);
-        rect(i * 1.3 - 0.35, i * 1.3 + 0.35, -17.4, -15.4);
-      }
-      // Plaza mural.
-      const c = X(0),
-        disc = (r, f) => {
-          g.fillStyle = f;
-          g.beginPath();
-          g.arc(c, c, r * k, 0, 7);
-          g.fill();
-        };
-      disc(12, "#2c2550");
-      disc(11.6, "#e8543a");
-      disc(10.9, "#ffbb19");
-      disc(10.5, "#d8405f");
-      for (let i = 0; i < 24; i++) {
-        g.fillStyle = i % 2 ? "#c7355a" : "#e8543a";
-        g.beginPath();
-        g.moveTo(c, c);
-        g.arc(c, c, 10.5 * k, (i * PI) / 12, ((i + 1) * PI) / 12);
-        g.fill();
-      }
-      disc(5.6, "#2c2550");
-      disc(5.2, "#ffefcc");
-      disc(4.8, "#5a2a86");
-      g.save();
-      g.translate(c, c);
-      g.rotate(PI); // reads upright from the south, where matches start
-      g.font = `italic 900 ${3.4 * k}px ` + FONT;
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.lineWidth = 0.5 * k;
-      g.strokeStyle = "#17132b";
-      g.strokeText("RIOT", 0, 0);
-      g.fillStyle = "#ffbb19";
-      g.fillText("RIOT", 0, 0);
-      g.restore();
-    },
-    false,
-  );
-const roofPlan = () =>
-  paint(512, 512, (g) => {
-    g.fillStyle = "#6a5c8c";
-    g.fillRect(0, 0, 512, 512);
-    g.strokeStyle = "rgba(20,12,45,.35)";
-    g.lineWidth = 4;
-    for (let i = 0; i <= 512; i += 128) {
-      g.strokeRect(i, -5, 128, 522);
-      g.strokeRect(-5, i, 522, 128);
-    }
-    for (let i = 0; i < 160; i++) {
-      g.fillStyle = "rgba(255,230,255,.06)";
-      g.fillRect(rnd() * 512, rnd() * 512, 30, 5);
-    }
-  });
-
-// Collects quads as four corners, UV repeats and a tint.
-class Quads {
-  constructor() {
-    this.p = [];
-    this.uv = [];
-    this.c = [];
-  }
-  add(a, b, c, d, u = 1, v = 1, tint = 0xffffff, dim = 1, u0 = 0, v0 = 0) {
-    this.p.push(...a, ...b, ...c, ...a, ...c, ...d);
-    this.uv.push(u0, v0, u, v0, u, v, u0, v0, u, v, u0, v);
-    const k = new T.Color(tint),
-      lo = k.clone().multiplyScalar(dim);
-    for (const q of [lo, lo, k, lo, k, k]) this.c.push(q.r, q.g, q.b);
-  }
-  // Four outer sides of an axis-aligned block, `out` metres off its faces.
-  sides(b, y0, y1, out, scale, tall, tint, dim = 1) {
-    const x0 = b.x - b.hx - out,
-      x1 = b.x + b.hx + out,
-      z0 = b.z - b.hz - out,
-      z1 = b.z + b.hz + out,
-      shade = (k) => new T.Color(tint).multiplyScalar(k).getHex();
-    const go = (a, c, k) =>
-      this.add(
-        [a[0], y0, a[1]],
-        [c[0], y0, c[1]],
-        [c[0], y1, c[1]],
-        [a[0], y1, a[1]],
-        max(1, round(hypot(c[0] - a[0], c[1] - a[1]) / scale)),
-        (y1 - y0) / tall,
-        shade(k),
-        dim,
-      );
-    go([x0, z1], [x1, z1], 0.82);
-    go([x1, z0], [x0, z0], 1);
-    go([x1, z1], [x1, z0], 0.92);
-    go([x0, z0], [x0, z1], 0.72);
-  }
-  mesh(scene, material) {
-    const g = new T.BufferGeometry();
-    g.setAttribute("position", new T.Float32BufferAttribute(this.p, 3));
-    g.setAttribute("uv", new T.Float32BufferAttribute(this.uv, 2));
-    g.setAttribute("color", new T.Float32BufferAttribute(this.c, 3));
-    g.computeVertexNormals();
-    material.vertexColors = true;
-    const m = new T.Mesh(g, material);
-    scene.add(m);
-    return m;
-  }
-}
-// Collects tinted cubes for one instanced mesh.
-class Cubes {
-  constructor() {
-    this.m = [];
-    this.c = [];
-  }
-  add(color, x, y, z, w, h, d, rot) {
-    this.m.push(
-      new T.Matrix4().compose(
-        new T.Vector3(x, y, z),
-        rot ? rot.clone() : new T.Quaternion(),
-        new T.Vector3(w, h, d),
-      ),
-    );
-    this.c.push(new T.Color(color));
-  }
-  mesh(scene, material, geometry = new T.BoxGeometry()) {
-    const i = new T.InstancedMesh(geometry, material, this.m.length);
-    this.m.forEach((m, k) => {
-      i.setMatrixAt(k, m);
-      i.setColorAt(k, this.c[k]);
-    });
-    i.computeBoundingSphere();
-    scene.add(i);
-    return i;
-  }
-}
-const glow = (o) =>
-  new T.MeshBasicMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: T.AdditiveBlending,
-    side: T.DoubleSide,
-    fog: false,
-    ...o,
-  });
-
-function sky(scene) {
-  scene.background = new T.Color(0x2a1a52);
-  scene.fog = new T.Fog(0x6b3b7d, 60, 190);
+function sky(scene, K) {
   const g = new T.SphereGeometry(230, 32, 24),
     c = [],
-    stops = [
-      [-1, 0x7a3a78],
-      [0, 0xff8a5c],
-      [0.1, 0xf2557e],
-      [0.24, 0x8a3a94],
-      [0.5, 0x3c2570],
-      [1, 0x1a1440],
-    ].map(([h, k]) => [h, new T.Color(k)]),
+    stops = K.stops.map(([h, k]) => [h, new T.Color(k)]),
     p = g.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const h = p.getY(i) / 230;
@@ -412,7 +58,7 @@ function sky(scene) {
     ),
   );
   const s = [];
-  for (let i = 0; i < 420; i++) {
+  for (let i = 0; i < K.stars; i++) {
     const a = rnd() * PI * 2,
       e = 0.28 + rnd() * 1.2;
     s.push(220 * cos(e) * sin(a), 220 * sin(e), 220 * cos(e) * cos(a));
@@ -430,16 +76,17 @@ function sky(scene) {
       }),
     ),
   );
-  // One huge moon behind the tower: north is always readable.
+  // One huge moon or sun to the north, so directions are always readable.
+  const D = K.disc;
   const moon = new T.Mesh(
     new T.CircleGeometry(1, 48),
     new T.MeshBasicMaterial({
       fog: false,
       map: paint(256, 256, (g) => {
-        g.fillStyle = "#ffe9c2";
+        g.fillStyle = D.color;
         g.fillRect(0, 0, 256, 256);
         for (let i = 0; i < 14; i++) {
-          g.fillStyle = "rgba(240,170,130,.35)";
+          g.fillStyle = D.spot;
           g.beginPath();
           g.arc(rnd() * 256, rnd() * 256, 8 + rnd() * 26, 0, 7);
           g.fill();
@@ -447,32 +94,48 @@ function sky(scene) {
       }),
     }),
   );
-  moon.scale.setScalar(34);
-  moon.position.set(-38, 74, 200);
+  moon.scale.setScalar(D.size);
+  moon.position.set(...D.at);
   moon.lookAt(0, 0, 0);
   const halo = new T.Mesh(
     new T.RingGeometry(1, 1.5, 48),
-    glow({ color: 0xff9a6a, opacity: 0.22 }),
+    glow({ color: D.halo, opacity: 0.22 }),
   );
-  halo.scale.setScalar(34);
+  halo.scale.setScalar(D.size);
   halo.position.copy(moon.position);
   halo.lookAt(0, 0, 0);
   scene.add(moon, halo);
 }
 
-export function buildCity(scene) {
-  sky(scene);
+// Draws one arena in the chosen theme. Returns `update`, called every drawn
+// frame with the live match, and `dispose`, which frees it for the next arena.
+export function buildCity(root, map) {
+  const theme = THEMES[map.id],
+    NEON = theme.neon,
+    scene = new T.Group(),
+    two = T.DoubleSide;
+  root.add(scene);
+  reseed();
+  root.background = new T.Color(theme.sky.background);
+  root.fog = new T.Fog(...theme.sky.fog);
+  sky(scene, theme.sky);
+  const [skyC, groundC, amount, sunC, sun] = theme.light,
+    key = new T.DirectionalLight(sunC, sun);
+  key.position.set(8, 12, -6);
+  scene.add(new T.HemisphereLight(skyC, groundC, amount), key);
   const ride = new Quads(),
     ramps = new Quads(),
+    tiled = new Quads(),
     roofs = new Quads(),
     banks = new Quads(),
     board = new Quads(),
     ads = new Quads(),
+    crates = new Quads(),
+    hull = new Quads(),
     walls = [0, 1, 2, 3].map(() => new Quads()),
     solid = new Cubes(),
     neon = new Cubes(),
     pools = new Cubes();
-  const ROOF = [0x9d7fc4, 0x7fa3c9, 0xc98aa0, 0xb79a7a];
   const sign = (i, a, b, y0, y1) => {
     const u = (i % 4) / 4,
       v = i < 4 ? 0.5 : 0;
@@ -499,34 +162,52 @@ export function buildCity(scene) {
   // ------------------------------------------------------------- buildings
   boxes.forEach((b, i) => {
     const tint = NEON[i % 4];
-    if (b.kind === "pillar") {
-      solid.add(0x57497d, b.x, b.top / 2, b.z, b.hx * 2, b.top, b.hz * 2);
-      neon.add(CYAN, b.x, 2.4, b.z, b.hx * 2 + 0.06, 0.12, b.hz * 2 + 0.06);
+    const mid = (b.top + b.base) / 2,
+      tall = b.top - b.base,
+      block = (color, grow = 0) =>
+        solid.add(color, b.x, mid, b.z, b.hx * 2 + grow, tall, b.hz * 2 + grow);
+    if (b.kind === "pillar" || b.kind === "post") {
+      block(theme.deck[1]);
+      if (b.kind === "pillar")
+        neon.add(
+          NEON[1],
+          b.x,
+          2.4,
+          b.z,
+          b.hx * 2 + 0.06,
+          0.12,
+          b.hz * 2 + 0.06,
+        );
+      return;
+    }
+    if (b.kind === "torii") {
+      // A curved top beam over a straight one.
+      block(theme.deck[1]);
+      solid.add(INK, b.x, b.top - 0.02, b.z, b.hx * 2 + 0.7, 0.16, 1.15);
+      solid.add(
+        theme.deck[0],
+        b.x,
+        b.base - 0.75,
+        b.z,
+        b.hx * 2 - 1.6,
+        0.34,
+        0.4,
+      );
+      neon.add(NEON[0], b.x, b.base + 0.4, b.z, 1.3, 0.62, 1.06);
+      return;
+    }
+    if (b.kind === "gantry") {
+      block(theme.deck[1]);
+      edges(b, b.base + 0.06, NEON[0], 0.1);
       return;
     }
     if (b.kind === "overpass" || b.kind === "pier") {
-      solid.add(
-        0x4a3f6e,
-        b.x,
-        (b.top + b.base) / 2,
-        b.z,
-        b.hx * 2,
-        b.top - b.base,
-        b.hz * 2,
-      );
+      block(theme.deck[0]);
       return;
     }
     if (b.kind === "slab" || b.kind === "billboard") {
-      solid.add(
-        INK,
-        b.x,
-        (b.top + b.base) / 2,
-        b.z,
-        b.hx * 2,
-        b.top - b.base,
-        b.hz * 2,
-      );
-      const y0 = b.base + 0.15,
+      block(theme.slab || INK);
+      const y0 = max(b.base, baseAt(b.x, b.z)) + 0.15,
         y1 = b.top - 0.15;
       for (const s of [-1, 1]) {
         const x = b.x + s * (b.hx + 0.02);
@@ -540,9 +221,9 @@ export function buildCity(scene) {
           0xffffff,
         );
       }
-      edges(b, b.top - 0.04, b.kind === "slab" ? GOLD : CYAN);
+      edges(b, b.top - 0.04, b.kind === "slab" ? NEON[0] : NEON[1]);
       if (b.base) {
-        edges(b, b.base + 0.04, HOT);
+        edges(b, b.base + 0.04, NEON[2]);
         for (const s of [-1, 1])
           solid.add(
             INK,
@@ -556,9 +237,36 @@ export function buildCity(scene) {
       }
       return;
     }
-    // Real buildings: windows above, a painted band at riding height.
-    walls[i % 4].sides(b, 0, b.top, 0.01, 8, 8, 0xffffff, 0.5);
-    ride.sides(b, 0.9, min(2.5, b.top - 0.6), 0.05, 8, 1.6, 0xffffff);
+    const foot = baseAt(b.x, b.z - b.hz);
+    if (b.kind === "container") {
+      // Stacked boxes, each its own colour.
+      const n = round(b.top / 2.8);
+      for (let k = 0; k < n; k++)
+        crates.sides(
+          b,
+          (b.top * k) / n,
+          (b.top * (k + 1)) / n - 0.05,
+          0.01,
+          12,
+          b.top / n,
+          theme.crates[(i * 5 + k * 2) % theme.crates.length],
+          0.8,
+        );
+    } else if (b.kind === "hull")
+      hull.sides(b, 0, b.top, 0.01, 6, 6, 0xffffff, 1);
+    else {
+      // Real buildings: windows above, a painted band at riding height.
+      walls[i % 4].sides(b, 0, b.top, 0.01, 8, 8, 0xffffff, 0.5);
+      ride.sides(
+        b,
+        foot + 0.9,
+        min(foot + 2.5, b.top - 0.6),
+        0.05,
+        8,
+        1.6,
+        0xffffff,
+      );
+    }
     const y = b.top + 0.012;
     roofs.add(
       [b.x - b.hx, y, b.z + b.hz],
@@ -567,35 +275,96 @@ export function buildCity(scene) {
       [b.x - b.hx, y, b.z - b.hz],
       b.hx / 2,
       b.hz / 2,
-      ROOF[i % 4],
+      b.kind === "container"
+        ? theme.crates[
+            (i * 5 + round(b.top / 2.8) * 2 - 2) % theme.crates.length
+          ]
+        : theme.roofs[i % 4],
     );
     edges(b, b.top - 0.04, tint, 0.16);
+    if (b.kind === "hall" || b.kind === "pagoda") {
+      // Eaves: a dark rim, gold tips and rafters under the edge.
+      for (const s of [-1, 1]) {
+        solid.add(
+          0x22565a,
+          b.x + s * (b.hx + 0.14),
+          b.top - 0.18,
+          b.z,
+          0.3,
+          0.26,
+          b.hz * 2 + 0.6,
+        );
+        solid.add(
+          0x22565a,
+          b.x,
+          b.top - 0.18,
+          b.z + s * (b.hz + 0.14),
+          b.hx * 2 + 0.6,
+          0.26,
+          0.3,
+        );
+        for (const e of [-1, 1])
+          neon.add(
+            NEON[0],
+            b.x + s * (b.hx + 0.2),
+            b.top + 0.06,
+            b.z + e * (b.hz + 0.2),
+            0.34,
+            0.34,
+            0.34,
+          );
+      }
+    }
+    if (
+      b.kind === "container" ||
+      b.kind === "hull" ||
+      b.kind === "hall" ||
+      b.kind === "pagoda"
+    )
+      return;
     // Signs sit flush above riding height on tall fronts.
-    if (b.top > 5.5) {
+    if (b.top - foot > 5.5) {
       const w = min(b.hx * 0.8, 4),
         y1 = b.top - 0.5,
-        y0 = max(3, y1 - w * 0.95);
+        y0 = max(foot + 3, y1 - w * 0.95);
       const zf = b.z - b.hz - 0.07,
         zb = b.z + b.hz + 0.07;
       sign(i % 8, [b.x + w, zf], [b.x - w, zf], y0, y1);
       sign((i + 3) % 8, [b.x - w, zb], [b.x + w, zb], y0, y1);
     }
   });
-  // Overpass deck: lanes and a lit edge on both sides.
-  roofs.add(
-    [-30, 5.415, 19],
-    [30, 5.415, 19],
-    [30, 5.415, 14],
-    [-30, 5.415, 14],
-    15,
-    1.25,
-    0x8a7bb0,
-  );
-  for (let x = -27; x <= 27; x += 6)
-    solid.add(GOLD, x, 5.42, 16.5, 2.6, 0.02, 0.16);
-  for (const z of [13.97, 19.03]) neon.add(HOT, 0, 5.1, z, 60, 0.16, 0.06);
-  for (let x = -24; x <= 24; x += 8)
-    neon.add(0xbfe9ff, x, 4.77, 16.5, 2.4, 0.05, 0.3); // lights underneath
+  // Bridge decks: lanes and a lit edge on both sides.
+  for (const b of boxes) {
+    if (b.kind !== "overpass") continue;
+    const ends = boxes.filter((p) => p.kind === "pier" && p.z === b.z),
+      x0 = min(b.x - b.hx, ...ends.map((p) => p.x - p.hx)),
+      x1 = max(b.x + b.hx, ...ends.map((p) => p.x + p.hx)),
+      w = x1 - x0,
+      y = b.top + 0.015;
+    roofs.add(
+      [x0, y, b.z + b.hz],
+      [x1, y, b.z + b.hz],
+      [x1, y, b.z - b.hz],
+      [x0, y, b.z - b.hz],
+      w / 4,
+      b.hz / 2,
+      theme.roofs[0],
+    );
+    for (let x = x0 + 3; x < x1 - 2; x += 6)
+      solid.add(NEON[0], x, y + 0.005, b.z, 2.6, 0.02, 0.16);
+    for (const s of [-1, 1])
+      neon.add(
+        NEON[2],
+        (x0 + x1) / 2,
+        (b.top + b.base) / 2,
+        b.z + s * (b.hz + 0.03),
+        w,
+        0.16,
+        0.06,
+      );
+    for (let x = b.x - b.hx + 4; x < b.x + b.hx - 1; x += 8)
+      neon.add(0xbfe9ff, x, b.base - 0.03, b.z, 2.4, 0.05, 0.3); // lights underneath
+  }
 
   // ------------------------------------------------------------- ramps
   for (const w of wedges) {
@@ -608,7 +377,7 @@ export function buildCity(scene) {
       alongX ? [w.x + l, y, w.z + c] : [w.x + c, y, w.z + l];
     const lo = -w.s * half,
       hi = w.s * half;
-    ramps.add(
+    (w.kind === "roof" ? tiled : ramps).add(
       at(lo, -side, e),
       at(lo, side, e),
       at(hi, side, w.top + e),
@@ -637,14 +406,15 @@ export function buildCity(scene) {
           ),
         ),
         m = at(0, c, w.top / 2);
-      neon.add(CYAN, m[0], m[1], m[2], 0.12, 0.12, len, tilt);
+      neon.add(NEON[1], m[0], m[1], m[2], 0.12, 0.12, len, tilt);
     }
   }
 
   // ------------------------------------------------------------- perimeter
   const N = 9,
     edge = LIMIT + 0.45;
-  for (let k = 0; k < N; k++) {
+  // A floor with its own shape carries the banks in one mesh instead.
+  for (let k = 0; k < N && !map.terrain; k++) {
     const d0 = BANK.from + ((edge - BANK.from) * k) / N,
       d1 = BANK.from + ((edge - BANK.from) * (k + 1)) / N,
       h0 = baseAt(d0, 0) + 0.015,
@@ -664,11 +434,12 @@ export function buildCity(scene) {
         at(-d1, d1, h1),
         1,
         1,
-        k === N - 1 ? CYAN : k === 4 ? GOLD : k % 2 ? 0x6e5f98 : 0x7c6ca6,
+        k === N - 1 ? NEON[1] : k === 4 ? NEON[0] : theme.banks[k % 2 ? 0 : 1],
       );
     }
   }
   const FAR = [0, 1, 2, 3].map(() => new Quads());
+  const low = map.terrain ? 0 : 2.3;
   for (let s = 0; s < 4; s++) {
     const at = (u, d) =>
       [
@@ -681,8 +452,8 @@ export function buildCity(scene) {
       const a = at(edge - (k * edge) / 2, edge),
         b = at(edge - ((k + 1) * edge) / 2, edge);
       board.add(
-        [a[0], 2.3, a[1]],
-        [b[0], 2.3, b[1]],
+        [a[0], low, a[1]],
+        [b[0], low, b[1]],
         [b[0], PERIMETER_TOP, b[1]],
         [a[0], PERIMETER_TOP, a[1]],
       );
@@ -690,9 +461,9 @@ export function buildCity(scene) {
     const c = at(0, edge),
       flat = s % 2 === 0;
     for (const [y, col] of [
-      [PERIMETER_TOP, HOT],
-      [PERIMETER_TOP + 1.4, 0x3b3160],
-      [PERIMETER_TOP + 2.8, 0x3b3160],
+      [PERIMETER_TOP, NEON[2]],
+      [PERIMETER_TOP + 1.4, theme.steel],
+      [PERIMETER_TOP + 2.8, theme.steel],
     ])
       (y === PERIMETER_TOP ? neon : solid).add(
         col,
@@ -705,34 +476,8 @@ export function buildCity(scene) {
       );
     for (let u = -48; u <= 48; u += 8) {
       const q = at(u, edge);
-      solid.add(0x3b3160, q[0], PERIMETER_TOP + 1.4, q[1], 0.12, 2.8, 0.12);
+      solid.add(theme.steel, q[0], PERIMETER_TOP + 1.4, q[1], 0.12, 2.8, 0.12);
     }
-    // Two rows of city behind the wall, taller at the back.
-    for (let row = 0; row < 2; row++)
-      for (let u = -76; u <= 76; u += row ? 15 : 11.5) {
-        const w = (row ? 6.5 : 5) + rnd() * 1.4,
-          h = (row ? 30 : 15) + rnd() * (row ? 26 : 15),
-          q = at(u + rnd() * 2, row ? 82 : 61);
-        const b = { x: q[0], z: q[1], hx: w, hz: w };
-        const kind = (rnd() * 4) | 0;
-        FAR[kind].sides(b, 0, h, 0, 8, 8, row ? 0x9a86c8 : 0xe8d4f0, 0.75);
-        solid.add(0x2a2148, b.x, h + 0.3, b.z, w * 2 + 0.5, 0.6, w * 2 + 0.5);
-        if (rnd() < 0.5)
-          neon.add(
-            NEON[(rnd() * 4) | 0],
-            b.x,
-            h + 0.1,
-            b.z,
-            w * 2 + 0.3,
-            0.25,
-            w * 2 + 0.3,
-          );
-        else {
-          solid.add(0x2a2148, b.x, h + 2.4, b.z, 3, 3.4, 3);
-          solid.add(0x2a2148, b.x + 2, h + 4, b.z, 0.2, 8, 0.2);
-          neon.add(0xff3a3a, b.x + 2, h + 8, b.z, 0.5, 0.5, 0.5);
-        }
-      }
   }
 
   // ------------------------------------------------------------- rails
@@ -750,7 +495,7 @@ export function buildCity(scene) {
     const [x, y, z] = at(0.5);
     const thin = r.kind === "cable" ? 0.11 : 0.16;
     neon.add(
-      r.kind === "cable" ? LIME : GOLD,
+      r.kind === "cable" ? (theme.cable ?? LIME) : NEON[0],
       x,
       y - 0.03,
       z,
@@ -763,7 +508,7 @@ export function buildCity(scene) {
       solid.add(INK, x, y - 0.14, z, 0.16, 0.14, r.len, q);
       for (let k = 0; k <= 6; k++) {
         const p = at(0.03 + (k * 0.94) / 6);
-        solid.add(INK, p[0], p[1] / 2 - 0.05, p[2], 0.1, p[1], 0.1);
+        solid.add(INK, p[0], p[1] - 0.45, p[2], 0.1, 0.9, 0.1);
       }
     } else if (r.kind === "coping") {
       for (let k = 0; k <= 4; k++) {
@@ -775,157 +520,99 @@ export function buildCity(scene) {
       const n = Math.floor(r.len / 2.6);
       for (let k = 1; k < n; k++) {
         const p = at(k / n);
-        neon.add(
-          [GOLD, HOT, CYAN][k % 3],
-          p[0],
-          p[1] - 0.45,
-          p[2],
-          0.3,
-          0.42,
-          0.3,
-        );
+        neon.add(NEON[k % 3], p[0], p[1] - 0.45, p[2], 0.3, 0.42, 0.3);
       }
     }
   }
 
-  // ------------------------------------------------------------- dressing
-  // Lamps stand where nobody skates into them: hard against walls.
-  for (const [x, z] of [
-    [-22.5, 13.4],
-    [22.5, 13.4],
-    [-7, 25.6],
-    [7, 25.6],
-    [-20, -26.6],
-    [13.6, -23.6],
-    [-6, -29.6],
-    [28.6, -21.6],
-    [-24.5, 23.6],
-    [25, 23.6],
-    [35.6, -14.4],
-    [-35.6, 10.4],
-  ]) {
-    solid.add(INK, x, 2.3, z, 0.12, 4.6, 0.12);
-    neon.add(0xffe2a8, x, 4.7, z, 0.5, 0.26, 0.5);
-    pools.add(0xff9d4a, x, 0.03, z, 4.6, 1, 4.6);
-  }
-  for (const x of [-20, 20]) pools.add(0xd83a86, x, 0.032, 0, 4, 1, 11);
-  for (const x of [-16, 0, 16]) pools.add(0x59b8e8, x, 0.031, 16.5, 5, 1, 4);
-  // Rooftop clutter hugs the edges furthest from the lines.
-  for (const [x, y, z, w, h, l] of [
-    [-37.2, 8.4, 25, 1.2, 1, 1.4],
-    [37.2, 5, 37.2, 1.2, 1.1, 1.2],
-    [5.2, 10, 38.2, 1.2, 1.2, 1.2],
-    [-5.2, 10, 38.2, 1.2, 1.2, 1.2],
-    [37.3, 9, -37.3, 1.1, 1.3, 1.1],
-    [-36.3, 4.4, -37.3, 1.1, 1, 1.1],
-  ]) {
-    solid.add(0x8f82b5, x, y + h / 2, z, w, h, l);
-    solid.add(0x2a2148, x, y + h + 0.04, z, w * 0.7, 0.08, l * 0.7);
-  }
-
-  // ------------------------------------------------------------- the crown
-  const crown = new T.Group();
-  crown.position.set(0, 23, 38.4);
-  scene.add(crown);
-  for (let k = 0; k < 3; k++) {
-    const ring = new T.Mesh(
-      new T.TorusGeometry(2.6 - k * 0.7, 0.13, 8, 36),
-      new T.MeshBasicMaterial({ color: [GOLD, HOT, CYAN][k], fog: false }),
-    );
-    ring.rotation.x = k * 0.9;
-    crown.add(ring);
-  }
-  solid.add(INK, 0, 18.5, 38.6, 0.35, 8, 0.35);
-  const beam = new T.Mesh(
-    new T.CylinderGeometry(1.4, 3.4, 60, 24, 1, true),
-    glow({ color: 0xffb45c, opacity: 0.13 }),
-  );
-  beam.position.set(0, 52, 38.4);
-  scene.add(beam);
-
-  // A train circles behind the wall so the city is never still.
-  const train = new T.Group(),
-    cars = new Cubes(),
-    lights = new Cubes();
-  for (let k = 0; k < 4; k++) {
-    cars.add(0xe9dcff, k * 11 - 16, 0, 0, 10.4, 2.8, 2.6);
-    lights.add(0xffe2a0, k * 11 - 16, 0.35, 0, 9.4, 1, 2.7);
-    lights.add(HOT, k * 11 - 16, -0.8, 0, 10.4, 0.2, 2.7);
-  }
-  cars.mesh(train, new T.MeshStandardMaterial());
-  lights.mesh(train, new T.MeshBasicMaterial());
-  scene.add(train);
-  for (const s of [-1, 1]) {
-    solid.add(0x2f2650, 0, 12.2, s * 53, 190, 0.7, 3.4);
-    for (let x = -88; x <= 88; x += 16)
-      solid.add(0x2f2650, x, 6, s * 53, 0.9, 12, 0.9);
-  }
+  // ------------------------------------------------------------- scenery
+  const animate = theme.scenery({
+    theme,
+    scene,
+    solid,
+    neon,
+    pools,
+    far: FAR,
+    at: (s, u, d) =>
+      [
+        [u, d],
+        [d, -u],
+        [-u, -d],
+        [-d, u],
+      ][s],
+  });
 
   // ------------------------------------------------------------- meshes
-  const lit = ["#ffcf70", "#ff9d5c", "#ffb0a0", "#8fe6ff"];
-  const maps = [
-    facade("#a34a5e", "#e0787a", lit),
-    facade("#4b4a92", "#7f8ad0", lit),
-    facade("#8a5a86", "#d08ab4", lit),
-    facade("#b5694c", "#f0a86c", lit),
-  ];
-  const two = T.DoubleSide;
-  walls.forEach((w, i) =>
-    w.mesh(scene, new T.MeshBasicMaterial({ map: maps[i], side: two })),
-  );
-  FAR.forEach((w, i) =>
-    w.mesh(scene, new T.MeshBasicMaterial({ map: maps[i], side: two })),
-  );
-  ride.mesh(scene, new T.MeshBasicMaterial({ map: chevrons(), side: two }));
-  ramps.mesh(scene, new T.MeshBasicMaterial({ map: roadUp(), side: two }));
-  roofs.mesh(scene, new T.MeshBasicMaterial({ map: roofPlan(), side: two }));
-  banks.mesh(scene, new T.MeshBasicMaterial({ side: two }));
-  board.mesh(scene, new T.MeshBasicMaterial({ map: banner(), side: two }));
-  ads.mesh(scene, new T.MeshBasicMaterial({ map: signs(), side: two }));
+  const flat = (texture) =>
+      new T.MeshBasicMaterial({ map: texture, side: two }),
+    draw = (quads, material) => quads.p.length && quads.mesh(scene, material());
+  const maps = theme.facades();
+  walls.forEach((w, i) => draw(w, () => flat(maps[i])));
+  FAR.forEach((w, i) => draw(w, () => flat(maps[i])));
+  draw(ride, () => flat(theme.ride()));
+  draw(ramps, () => flat(theme.ramp()));
+  draw(tiled, () => flat(theme.tiles()));
+  draw(crates, () => flat(theme.ribs()));
+  draw(hull, () => flat(theme.plates()));
+  draw(roofs, () => flat(theme.roof()));
+  draw(banks, () => new T.MeshBasicMaterial({ side: two }));
+  draw(board, () => flat(theme.board()));
+  draw(ads, () => flat(theme.signs()));
   solid.mesh(scene, new T.MeshStandardMaterial());
   neon.mesh(scene, new T.MeshBasicMaterial({ fog: false }));
   const disc = new T.CircleGeometry(1, 28).rotateX(-PI / 2);
-  pools.mesh(
-    scene,
-    glow({
-      opacity: 0.5,
-      map: paint(
-        128,
-        128,
-        (g) => {
-          const k = g.createRadialGradient(64, 64, 4, 64, 64, 64);
-          k.addColorStop(0, "#ffffff");
-          k.addColorStop(1, "#000000");
-          g.fillStyle = k;
-          g.fillRect(0, 0, 128, 128);
-        },
-        false,
-      ),
-    }),
-    disc,
-  );
-  const plan = streetPlan();
+  if (pools.m.length)
+    pools.mesh(
+      scene,
+      glow({
+        opacity: 0.5,
+        map: paint(
+          128,
+          128,
+          (g) => {
+            const k = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+            k.addColorStop(0, "#ffffff");
+            k.addColorStop(1, "#000000");
+            g.fillStyle = k;
+            g.fillRect(0, 0, 128, 128);
+          },
+          false,
+        ),
+      }),
+      disc,
+    );
+  const plan = theme.floor();
   plan.flipY = false;
-  const floor = new T.Mesh(
-    new T.PlaneGeometry(LIMIT * 2, LIMIT * 2).rotateX(-PI / 2),
-    new T.MeshBasicMaterial({ map: plan }),
-  );
+  const floor = new T.Mesh(ground(map), new T.MeshBasicMaterial({ map: plan }));
   // Match the canvas: +z runs down the picture.
   const uv = floor.geometry.attributes.uv,
-    pos = floor.geometry.attributes.position;
-  for (let i = 0; i < uv.count; i++)
-    uv.setXY(
-      i,
-      pos.getX(i) / (LIMIT * 2) + 0.5,
-      pos.getZ(i) / (LIMIT * 2) + 0.5,
-    );
+    pos = floor.geometry.attributes.position,
+    // Slopes facing away from the sun are a little darker.
+    shade = new Float32Array(pos.count * 3).fill(1);
+  for (let i = 0; i < uv.count; i++) {
+    const x = pos.getX(i),
+      z = pos.getZ(i);
+    uv.setXY(i, x / (LIMIT * 2) + 0.5, z / (LIMIT * 2) + 0.5);
+    if (map.terrain) {
+      const fall =
+        (baseAt(x + 0.4, z) - baseAt(x - 0.4, z)) * 0.28 +
+        (baseAt(x, z + 0.4) - baseAt(x, z - 0.4)) * 0.16;
+      shade.fill(
+        1 - max(0, min(0.4, 0.16 * (fall !== 0) + fall)),
+        i * 3,
+        i * 3 + 3,
+      );
+    }
+  }
+  floor.geometry.setAttribute("color", new T.BufferAttribute(shade, 3));
+  floor.material.vertexColors = true;
   scene.add(floor);
-  const ground = new T.Mesh(
+  const beyond = new T.Mesh(
     new T.PlaneGeometry(420, 420).rotateX(-PI / 2),
-    new T.MeshBasicMaterial({ color: 0x35295a }),
+    new T.MeshBasicMaterial({ color: theme.ground }),
   );
-  ground.position.y = -0.15;
-  scene.add(ground);
+  beyond.position.y = -0.15;
+  scene.add(beyond);
 
   // ------------------------------------------------------------- live parts
   const padMap = paint(
@@ -1018,16 +705,9 @@ export function buildCity(scene) {
   gate.add(hoop, post);
   scene.add(gate);
 
-  // Called every drawn frame with the live match.
-  return function update(sim, clock, practice, eye) {
-    crown.rotation.y = clock * 0.6;
+  function update(sim, clock, practice, eye) {
+    if (animate) animate(clock);
     padGlow.opacity = 0.16 + 0.08 * sin(clock * 6);
-    const lap = (clock * 17) % 460;
-    train.position.set(
-      lap < 230 ? lap - 115 : 345 - lap,
-      14.2,
-      lap < 230 ? 53 : -53,
-    );
     for (const v of tagViews) {
       const live = sim.goals && !practice;
       v.g.visible = !!live;
@@ -1046,5 +726,49 @@ export function buildCity(scene) {
       hoop.rotation.y = atan2(eye.x - n.x, eye.z - n.z);
       hoop.scale.setScalar(1 + 0.05 * sin(clock * 7));
     }
-  };
+  }
+  function dispose() {
+    root.remove(scene);
+    scene.traverse((o) => {
+      if (o.geometry) o.geometry.dispose();
+      if (o.isInstancedMesh) o.dispose();
+      const m = o.material;
+      if (m) (m.map && m.map.dispose(), m.dispose());
+    });
+  }
+  return { update, dispose };
+}
+// The floor. Maps with their own terrain say where the mesh needs vertices.
+function ground(map) {
+  if (!map.terrain)
+    return new T.PlaneGeometry(LIMIT * 2, LIMIT * 2).rotateX(-PI / 2);
+  const rim = [LIMIT, 46.5, 45.4, 44.2, 43, 42],
+    lines = (grid) =>
+      [
+        ...new Set([
+          ...rim,
+          ...rim.map((v) => -v),
+          ...(grid || [-28, -14, 0, 14, 28]),
+        ]),
+      ].sort((a, b) => a - b),
+    both = map.grid && [...map.grid, ...map.grid.map((v) => -v)],
+    xs = lines(both),
+    zs = lines(map.gridZ),
+    p = [],
+    ix = [];
+  for (const z of zs) for (const x of xs) p.push(x, baseAt(x, z), z);
+  for (let j = 0; j < zs.length - 1; j++)
+    for (let i = 0; i < xs.length - 1; i++) {
+      const a = j * xs.length + i,
+        b = a + xs.length;
+      ix.push(a, b, a + 1, a + 1, b, b + 1);
+    }
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.Float32BufferAttribute(p, 3));
+  g.setAttribute(
+    "uv",
+    new T.Float32BufferAttribute(new Float32Array((p.length / 3) * 2), 2),
+  );
+  g.setIndex(ix);
+  return g;
 }

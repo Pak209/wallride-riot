@@ -161,6 +161,11 @@ function hurt(b, dmg, sim) {
   }
   b.hp = max(0, b.hp - (dmg - soak));
 }
+function credit(a) {
+  a.kos++;
+  // A pellet can land after its owner is out; that must not revive them.
+  if (a.hp > 0) a.hp = min(a.maxHp, a.hp + a.mods.drain);
+}
 export function hit(a, b, mv, sim, opt) {
   const power = opt ? opt.power : 1;
   if (b.inv > 0) {
@@ -273,9 +278,7 @@ export function hit(a, b, mv, sim, opt) {
     }
   }
   if (!b.hp) {
-    a.kos++;
-    // A pellet can land after its owner is out; that must not revive them.
-    if (a.hp > 0) a.hp = min(a.maxHp, a.hp + a.mods.drain);
+    credit(a);
     b.koDir = dir;
   }
   sim.emit(b.hp ? "hit" : "ko", a, b, mv, dmg);
@@ -283,7 +286,7 @@ export function hit(a, b, mv, sim, opt) {
 }
 export function wallSplat(b, c, sim) {
   hurt(b, COMBAT.splatDamage, sim);
-  if (!b.hp && b.lastHit) b.lastHit.kos++;
+  if (!b.hp && b.lastHit) credit(b.lastHit);
   b.vx = c.nx * 1.5;
   b.vz = c.nz * 1.5;
   b.vy = 1.5;

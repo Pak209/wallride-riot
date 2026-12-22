@@ -14,7 +14,15 @@ import {
   atan2,
   max,
 } from "../core/math.js";
-import { boxes, rails, wedges, groundAt, LIMIT } from "../core/world.js";
+import {
+  boxes,
+  rails,
+  wedges,
+  groundAt,
+  baseAt,
+  LIMIT,
+  onMap,
+} from "../core/world.js";
 import { route, way } from "../core/nav.js";
 import { COMBAT, BAG, TIERS } from "../core/config.js";
 import { WEAPON, isWeapon } from "../items/bag.js";
@@ -61,31 +69,34 @@ const goal = { x: 0, y: 0, z: 0 };
 // Lines worth skating when a bot wants speed and power: every rail from
 // either end, and the kickers.
 const RUNS = [];
-for (const q of rails)
-  for (const e of [0, 1]) {
-    const s = e ? 1 : -1,
-      y0 = e ? q.by : q.ay,
-      y1 = e ? q.ay : q.by;
-    if (y1 > y0 + 1) continue; // rails are not ridden uphill
-    RUNS.push({
-      x: (e ? q.bx : q.ax) + s * q.dx * (y0 < 2 ? 3 : 0),
-      y: y0,
-      z: (e ? q.bz : q.az) + s * q.dz * (y0 < 2 ? 3 : 0),
-      ex: e ? q.ax : q.bx,
-      ey: y1,
-      ez: e ? q.az : q.bz,
-    });
-  }
-for (const w of wedges)
-  if (w.kind === "kicker")
-    RUNS.push({
-      x: w.x,
-      y: 0,
-      z: w.z - w.s * (w.hz + 1.5),
-      ex: w.x,
-      ey: 0,
-      ez: w.z + w.s * (w.hz + 8),
-    });
+onMap(() => {
+  RUNS.length = 0;
+  for (const q of rails)
+    for (const e of [0, 1]) {
+      const s = e ? 1 : -1,
+        y0 = e ? q.by : q.ay,
+        y1 = e ? q.ay : q.by;
+      if (y1 > y0 + 1) continue; // rails are not ridden uphill
+      RUNS.push({
+        x: (e ? q.bx : q.ax) + s * q.dx * (q.kind === "street" ? 3 : 0),
+        y: y0,
+        z: (e ? q.bz : q.az) + s * q.dz * (q.kind === "street" ? 3 : 0),
+        ex: e ? q.ax : q.bx,
+        ey: y1,
+        ez: e ? q.az : q.bz,
+      });
+    }
+  for (const w of wedges)
+    if (w.kind === "kicker")
+      RUNS.push({
+        x: w.x,
+        y: baseAt(w.x, w.z),
+        z: w.z - w.s * (w.hz + 1.5),
+        ex: w.x,
+        ey: baseAt(w.x, w.z),
+        ez: w.z + w.s * (w.hz + 8),
+      });
+});
 function clear(I) {
   I.steer = 0;
   I.look = 0;
@@ -285,7 +296,7 @@ export function botIntent(a, I, sim, dt) {
     if (!t) n.modeT = 0;
     else {
       goal.x = t.x;
-      goal.y = t.kind === "wall" ? 0 : t.y;
+      goal.y = t.kind === "wall" ? baseAt(t.x, t.z) : t.y;
       goal.z = t.z;
       if (t.kind === "wall") {
         // Run in along the wall, then jump onto it.

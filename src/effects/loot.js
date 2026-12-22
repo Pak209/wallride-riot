@@ -4,6 +4,7 @@ import * as T from "three";
 import { weapon } from "../../art.js";
 import { mergeJoints } from "../animation/merge.js";
 import { TIERS } from "../core/config.js";
+import { MAPS } from "../core/world.js";
 import { WEAPON, ITEMS } from "../items/bag.js";
 import { sin, hypot, min, max, PI, clamp } from "../core/math.js";
 import { itemMaterial } from "./item-models.js";
@@ -70,7 +71,7 @@ export class Loot {
     this.flying = Array.from({ length: 8 }, () => ({ t: 1, a: null }));
     this.geo = {};
     this.items = {};
-    const n = drops.length;
+    const n = max(...MAPS.map((m) => m.loot.length));
     const inst = (geo, mat, count) => {
       const m = new T.InstancedMesh(geo, mat, count);
       m.frustumCulled = false;

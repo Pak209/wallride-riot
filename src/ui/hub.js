@@ -58,7 +58,9 @@ export class Hub {
   get avatar() {
     return this.host.save.avatars[this.id];
   }
+  // What was on offer has changed, so nothing stays selected after a purchase.
   commit(note) {
+    this.chosen = null;
     this.note = this.host.commit()
       ? note
       : note + " · This browser is blocking saves";

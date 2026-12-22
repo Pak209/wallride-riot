@@ -31,6 +31,7 @@ import {
 import {
   groundAt,
   slopeAt,
+  slopeTop,
   baseAt,
   topOf,
   ceilingAt,
@@ -248,6 +249,13 @@ function wallMove(a, I, dt, sim) {
   a.x += tx * a.wt * dt;
   a.z += tz * a.wt * dt;
   a.y += a.vy * dt;
+  // The side of a ramp that leans on this wall ends the ride.
+  if (slopeTop(a.x, a.z) > max(oy, a.y) + 0.6) {
+    a.x -= tx * a.wt * dt;
+    a.z -= tz * a.wt * dt;
+    a.wt *= -0.2;
+    return detach(a, 4);
+  }
   gain(a, POWER.wall, dt);
   const want =
     abs(a.wt) > 3 ? atan2(tx * a.wt, tz * a.wt) : atan2(-a.wnx, -a.wnz);
@@ -570,6 +578,16 @@ function groundMove(a, I, dt, sim, control) {
     a.vz *= k;
   }
   a.boosting = boost;
+  // Skating into a corner with nowhere to go: turn about and push off.
+  const stuck =
+    control && !I.brake && !I.idle && !a.move && !a.engage && sp < MOVE.pinned;
+  a.pinT = stuck ? a.pinT + dt : 0;
+  if (a.pinT > MOVE.pinTime) {
+    a.pinT = 0;
+    a.yaw = wrap(a.yaw + PI);
+    setHeading(a, MOVE.pinPush);
+    sim.emit("reverse", a);
+  }
   // Slopes: gravity feeds momentum downhill.
   const oy = a.y;
   a.x += a.vx * dt;

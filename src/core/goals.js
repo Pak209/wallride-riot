@@ -67,9 +67,10 @@ export function raceTick(sim, dt) {
   const last = g.gate === gates.length - 1;
   g.gate = (g.gate + 1) % gates.length;
   a.power = min(POWER.max, a.power + RACE.power);
-  sim.emit(last ? "lap" : "gate", a, null, null, g.lap);
+  const record = last && (!g.best || g.lap < g.best);
+  sim.emit(last ? "lap" : "gate", a, null, record, g.lap);
   if (last) {
-    if (!g.best || g.lap < g.best) g.best = g.lap;
+    if (record) g.best = g.lap;
     g.racing = false;
   }
 }

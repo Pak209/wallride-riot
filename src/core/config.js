@@ -22,6 +22,9 @@ export const MOVE = {
   slideBurstMax: 8,
   reverseTap: 0.28, // double-tap window
   reverseKeep: 0.92,
+  pinned: 1.5, // slower than this against a wall for `pinTime` turns you round
+  pinTime: 0.3,
+  pinPush: 7,
   slopePull: 13, // downhill gain, uphill cost
   stunFriction: 2.4,
 };

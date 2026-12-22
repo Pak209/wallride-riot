@@ -104,15 +104,14 @@ async function play(browser, id) {
       text = document.querySelector("#report")?.innerText || "",
       n = (x) => x.toLocaleString("en-US"),
       stored = JSON.parse(localStorage.getItem("wallride-riot-save"));
-    const place = riot.sim.won
-        ? 1
-        : Math.max(
-            2,
-            1 +
-              riot.sim.team.filter(
-                (a) => a !== p && (a.hp > 0 || a.outAt > p.outAt),
-              ).length,
-          ),
+    const m = riot.sim,
+      order = [...m.team].sort(
+        (a, b) =>
+          (b === m.winner) - (a === m.winner) ||
+          (b.hp > 0) - (a.hp > 0) ||
+          (a.hp > 0 ? b.score - a.score : b.outAt - a.outAt),
+      ),
+      place = m.won ? 1 : Math.max(2, 1 + order.indexOf(p)),
       volts =
         Math.round(p.score / 100) +
         p.kos * 25 +

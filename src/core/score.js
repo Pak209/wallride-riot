@@ -135,6 +135,17 @@ export function settle(sim, a, won) {
   if (won) pay(sim, a, "bonus", "Victory", SCORE.win);
   pay(sim, a, "bonus", "Time", (a.hp > 0 ? sim.time : a.outAt) * SCORE.alive);
 }
+// 1 for the winner, then whoever is still rolling by score, then the others by
+// how long they lasted.
+export function placeOf(sim, a) {
+  if (a === sim.winner) return 1;
+  const ahead = (b) =>
+    b === sim.winner ||
+    (b.hp > 0
+      ? !(a.hp > 0) || b.score > a.score
+      : !(a.hp > 0) && b.outAt > a.outAt);
+  return max(2, 1 + sim.team.filter((b) => b !== a && ahead(b)).length);
+}
 export const GRADES = ["D", "C", "B", "A", "S", "S+"];
 export function grade(score) {
   let g = 0;

@@ -5,7 +5,7 @@ import bo from "./bo.png";
 import juno from "./juno.png";
 import vale from "./vale.png";
 import { Sim } from "./src/core/sim.js";
-import { groundAt, gates, LIMIT } from "./src/core/world.js";
+import { groundAt, gates, LIMIT, MAPS, map, useMap } from "./src/core/world.js";
 import { DIFFICULTY, MATCH, COMBAT, TURF, TIERS } from "./src/core/config.js";
 import { Input } from "./src/core/input.js";
 import { ChaseCamera } from "./src/camera/camera.js";
@@ -24,7 +24,7 @@ import { ICONS } from "./src/ui/icons.js";
 import { USE_TIME } from "./src/animation/poses.js";
 import { Hub } from "./src/ui/hub.js";
 import { nameOf, equip, drop, useItem, isWeapon } from "./src/items/bag.js";
-import { grade } from "./src/core/score.js";
+import { grade, placeOf } from "./src/core/score.js";
 import * as Save from "./src/progress/save.js";
 import { COSMETICS } from "./src/progress/catalog.js";
 const $ = (q) => document.querySelector(q),
@@ -41,7 +41,7 @@ onresize();
 const names = ["Kiri Vance", "Bo Mardell", "Juno Reyes", "Vale Sato"],
   colors = [gold, 0xff2470, 0x12cddf, 0x9751eb];
 const roster = colors.map((c, i) => skater(i, c)),
-  pick = $("select");
+  pick = $("#pick select");
 names.forEach((n, i) => pick.add(new Option(n, i)));
 pick.onchange = () => {
   const i = +pick.value;
@@ -58,6 +58,15 @@ pick.onchange = () => {
   $("img").src = [kiri, bo, juno, vale][i];
 };
 pick.onchange();
+const arena = $("#arena select");
+for (const m of MAPS) arena.add(new Option(m.name, m.id));
+arena.onchange = () => {
+  setMap(arena.value);
+  put("#arena span", map.text);
+  try {
+    localStorage.setItem("wallride-riot-arena", map.id);
+  } catch {} // private windows: just not remembered
+};
 const { sin, cos, max, min, floor, ceil } = Math;
 const disk = () => localStorage,
   save = Save.load(disk);
@@ -91,15 +100,30 @@ const modelsReady = Promise.all(
     }
   }),
 );
-let city = () => {};
 // Signs are painted with the game's font, so wait for it.
+let city = null,
+  drawn = null,
+  fontReady = false;
+// Builds the scenery of the current arena, replacing the last one.
+function drawMap() {
+  if (drawn === map) return;
+  if (city) city.dispose();
+  drawn = map;
+  city = buildCity(scene, map);
+  renderer.compile(scene, camera);
+}
 const cityReady = document.fonts
   .load("italic 40px race")
   .catch(() => {})
   .then(() => {
-    city = buildCity(scene);
-    renderer.compile(scene, camera);
+    fontReady = true;
+    drawMap();
   });
+// Moves the game to another arena. Takes effect at the next start().
+function setMap(id) {
+  useMap(id);
+  if (fontReady) drawMap();
+}
 // ?difficulty=easy|normal|hard until the menu offers a choice.
 sim.level =
   DIFFICULTY[new URLSearchParams(location.search).get("difficulty")] ||
@@ -114,6 +138,20 @@ let p,
   endT = 0,
   clock = 0;
 const zone = hoop(scene, 0xff3922, 1, 0.011);
+// The ring is hidden by slopes, so a faint wall of light shows it too.
+const curtain = new T.Mesh(
+  new T.CylinderGeometry(1, 1, 30, 72, 1, true).translate(0, 15, 0),
+  new T.MeshBasicMaterial({
+    color: 0xff3922,
+    transparent: true,
+    opacity: 0.1,
+    side: T.DoubleSide,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    fog: false,
+  }),
+);
+scene.add(curtain);
 const loot = new Loot(scene, sim.drops, roster);
 const itemFx = new ItemFx(scene, fx, roster);
 const itemsReady = loadItems()
@@ -146,6 +184,7 @@ function overlay(m) {
   $("#home").hidden = m === "menu";
   $("#pick").hidden = m !== "menu";
   $("#practice").hidden = m === "pause";
+  $("#arena").hidden = m === "pause";
   $("#locker").hidden = m === "pause";
   $("#hub").hidden = m !== "hub";
   if (m === "hub") $("#menu").hidden = true;
@@ -160,7 +199,11 @@ function overlay(m) {
         ? "Paused"
         : sim.won
           ? "Victory"
-          : "Knockout";
+          : !p.hp
+            ? "Knockout"
+            : sim.byTurf
+              ? "Turf lost"
+              : "Time up";
   $("p").textContent =
     m === "result"
       ? (sim.byTurf && sim.won ? "Turf win / " : "") +
@@ -271,10 +314,10 @@ const hub = new Hub($("#hub"), {
 function stage() {
   start(true, true);
   Object.assign(p, {
-    x: -13.5,
-    y: 6.6,
-    z: 27.2,
-    yaw: 2.75,
+    x: map.stage[0],
+    y: groundAt(map.stage[0], map.stage[1], 99),
+    z: map.stage[1],
+    yaw: map.stage[2],
     speed: 0,
     vx: 0,
     vz: 0,
@@ -300,8 +343,8 @@ function renderHub(dt) {
   loot.hold(p, true, clock, dt);
   loot.held[p.id].rotation.set(0.2, 0.6, p.gear === "BOOMERANG" ? 0 : 0.35);
   loot.update(sim, clock, camera.position, false);
-  city(sim, clock, true, camera.position);
-  zone.visible = lockRing.visible = false;
+  if (city) city.update(sim, clock, true, camera.position);
+  zone.visible = curtain.visible = lockRing.visible = false;
   // The panel covers the left, so the skater stands right of centre.
   const wide = camera.aspect > 1.3;
   camera.position.set(p.x + 1.5, p.y + 1.45, p.z - 4.6);
@@ -373,13 +416,10 @@ function drawBag() {
 }
 function settleUp() {
   if (practice || earned) return;
-  const place =
-    1 +
-    sim.team.filter((a) => a !== p && (a.hp > 0 || a.outAt > p.outAt)).length;
   earned = Save.reward(save, p.id, {
     score: p.score,
     kos: p.kos,
-    place: sim.won ? 1 : max(2, place),
+    place: placeOf(sim, p),
     won: sim.won,
   });
   earned.saved = Save.store(disk, save);
@@ -723,9 +763,8 @@ const HANDLERS = {
     say(n ? n.toFixed(1) + " sec" : "Run started", 0.8);
     sound.tone(700, 1400, 0.12, 0.12);
   },
-  lap({ a, n }) {
+  lap({ a, n, data: record }) {
     fx.ring(a.x, a.y + 1, a.z, 0xffbb19, 7, 0.6);
-    const record = !sim.goals.best || n < sim.goals.best;
     say((record ? "Best lap " : "Lap ") + n.toFixed(1), 2);
     sound.tone(523, 1046, 0.3, 0.16);
   },
@@ -900,7 +939,7 @@ function render(dt, alpha) {
       a.kvy -= 24 * dt;
       a.rx = T.MathUtils.clamp(a.rx + a.kvx * dt, -LIMIT, LIMIT);
       a.rz = T.MathUtils.clamp(a.rz + a.kvz * dt, -LIMIT, LIMIT);
-      a.ry = max(0, a.ry + a.kvy * dt);
+      a.ry = max(groundUnder(a), a.ry + a.kvy * dt);
       a.flip = 0.6 - ((1.1 - a.ko) % 0.6);
     } else {
       const k = Math.hypot(a.x - a.px, a.z - a.pz) > 3 ? 1 : alpha;
@@ -926,9 +965,10 @@ function render(dt, alpha) {
     loot.hold(a, seen, clock, freeze > 0 ? 0 : dt);
   }
   loot.update(sim, clock, camera.position);
-  city(sim, clock, practice, camera.position);
-  zone.visible = !practice;
+  if (city) city.update(sim, clock, practice, camera.position);
+  zone.visible = curtain.visible = !practice;
   zone.scale.setScalar(sim.zone);
+  curtain.scale.set(sim.zone, 1, sim.zone);
   const mark = p.lock || (p.engaged && p.tgt && p.tgt.hp ? p.tgt : null);
   lockRing.visible = !!mark;
   if (mark)
@@ -1147,6 +1187,11 @@ function loop(now) {
   } else if (state === "hub") renderHub(dt);
   requestAnimationFrame(loop);
 }
+try {
+  arena.value = localStorage.getItem("wallride-riot-arena") || map.id;
+} catch {}
+if (arena.selectedIndex < 0) arena.selectedIndex = 0;
+arena.onchange();
 overlay("menu");
 renderer.compile(scene, camera); // avoids a hitch on the first hit
 requestAnimationFrame(loop);
@@ -1167,6 +1212,7 @@ if (typeof DEBUG !== "undefined" && DEBUG)
     overlay,
     save,
     openHub,
+    setMap,
     get player() {
       return p;
     },

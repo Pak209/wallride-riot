@@ -202,5 +202,3 @@ export function weapon(kind) {
 }
 // Dusk light: cool from the sky, warm from the horizon. The city itself is in
 // src/effects/city.js.
-scene.add(new T.HemisphereLight(0xe6dcff, 0xff9f86, 2));
-add(scene, new T.DirectionalLight(0xffd9a8, 2.1), 8, 12, -6);

@@ -2,7 +2,8 @@
 // that bodies stay out of walls, blows land fairly, and health, power, points
 // and rewards add up. Needs no browser.
 //   npm run playtest                      40 matches per style
-//   npm run playtest -- --matches 10 --style masher --seed 5
+//   npm run playtest -- --matches 10 --style masher --seed 5 --map drain
+// Without --map, matches take turns on every arena.
 import { Sim, newIntent } from "../src/core/sim.js";
 import { DIFFICULTY, MATCH, COMBAT, POWER } from "../src/core/config.js";
 import {
@@ -14,6 +15,8 @@ import {
   RADIUS,
   HEAD,
   LIMIT,
+  MAPS,
+  useMap,
 } from "../src/core/world.js";
 import { botIntent } from "../src/ai/ai.js";
 import { treeOf } from "../src/progress/skills.js";
@@ -198,7 +201,10 @@ export class Referee {
     const d = hypot(a.x - b.x, a.z - b.z);
     if (d > mv.reach * COMBAT.quake + 0.01)
       this.flag("hit out of reach", `${mv.id} from ${d.toFixed(1)} m`);
-    if (clearance(a.x, a.y + 1.1, a.z, b.x, b.y + 1.1, b.z, 0) < 1)
+    // The blow has already lifted its victim a little; judge it from before.
+    const from = (up) =>
+      clearance(a.x, a.y + 1.1, a.z, b.x, b.y + 1.1 - up, b.z, 0);
+    if (from(0) < 1 && from(0.03) < 1)
       this.flag(
         "hit through a wall",
         `${mv.id} by ${a.prof.name} at ${a.x.toFixed(1)}, ${a.z.toFixed(1)}`,
@@ -296,14 +302,14 @@ export class Referee {
     }
     // The payout, worked out again from the published rates.
     const R = Save.REWARD,
-      place = sim.won
-        ? 1
-        : max(
-            2,
-            1 +
-              team.filter((a) => a !== p && (a.hp > 0 || a.outAt > p.outAt))
-                .length,
-          ),
+      // Survivors by score, then the rest by how long they lasted.
+      order = [...team].sort(
+        (a, b) =>
+          (b === sim.winner) - (a === sim.winner) ||
+          (b.hp > 0) - (a.hp > 0) ||
+          (a.hp > 0 ? b.score - a.score : b.outAt - a.outAt),
+      ),
+      place = sim.won ? 1 : max(2, 1 + order.indexOf(p)),
       old = JSON.parse(JSON.stringify(save)),
       r = Save.reward(save, id, {
         score: p.score,
@@ -384,7 +390,9 @@ const everySkill = (id) =>
   combine(
     treeOf(id).flatMap((b) => b.skills.filter((q) => q.mod).map((q) => q.mod)),
   );
-export function playMatch(style, seed, report, save) {
+export function playMatch(style, seed, report, save, arena) {
+  arena ||= MAPS[(seed >> 1) % MAPS.length].id;
+  useMap(arena);
   const r = rng(seed * 97 + 11),
     sim = new Sim(rng(seed * 31 + 5)),
     id = seed % 4,
@@ -403,7 +411,7 @@ export function playMatch(style, seed, report, save) {
       },
     }));
   if (full) for (const a of team) a.build.mods = everySkill(a.id);
-  const ref = new Referee(sim, `${style} #${seed}`, report);
+  const ref = new Referee(sim, `${style} #${seed} ${arena}`, report);
   ref.watch(team);
   sim.start(team, false);
   ref.live = true;
@@ -427,14 +435,19 @@ export function playMatch(style, seed, report, save) {
     ...paid,
   };
 }
-export function run({ styles = Object.keys(STYLES), matches = 40, seed = 1 }) {
+export function run({
+  styles = Object.keys(STYLES),
+  matches = 40,
+  seed = 1,
+  map,
+}) {
   const report = newReport(),
     rows = [];
   for (const style of styles) {
     const save = Save.newSave(),
       all = [];
     for (let k = 0; k < matches; k++)
-      all.push(playMatch(style, seed + k, report, save));
+      all.push(playMatch(style, seed + k, report, save, map));
     const mean = (k) => all.reduce((n, m) => n + m[k], 0) / all.length;
     rows.push({
       style,
@@ -458,6 +471,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
     styles: arg("style")?.split(","),
     matches: +(arg("matches") ?? 40),
     seed: +(arg("seed") ?? 1),
+    map: arg("map"),
   });
   console.table(rows);
   console.log("Seen:", JSON.stringify(report.seen));
