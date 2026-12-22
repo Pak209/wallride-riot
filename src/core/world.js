@@ -6,11 +6,11 @@ import { AIR } from "./config.js";
 import { MAPS } from "../maps/index.js";
 export const RADIUS = 0.45;
 export const HEAD = 1.7; // clearance needed to pass under something
-export const LIMIT = 47.5;
+export const LIMIT = 68;
 export let PERIMETER_TOP = 9;
 let terrain = null; // a map may shape its own floor
 // Curved banks run along the whole perimeter and feed skaters into the wall.
-export const BANK = { from: 42, height: 2.4 };
+export const BANK = { from: LIMIT - 5.5, height: 2.4 };
 
 // ---------------------------------------------------------------- solids
 export const boxes = [];

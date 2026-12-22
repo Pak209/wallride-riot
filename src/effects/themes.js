@@ -1,7 +1,7 @@
 // The look of each arena: colours, sky, floor plan and scenery. Nothing here
 // affects play; layouts are in src/maps and shared drawing is in city.js.
 import * as T from "three";
-import { boxes, wedges, slopeTop, LIMIT } from "../core/world.js";
+import { boxes, wedges, slopeTop, LIMIT, BANK } from "../core/world.js";
 import {
   INK,
   CREAM,
@@ -29,8 +29,8 @@ const { sin, cos, max, min, PI, round, abs } = Math;
 // The street plan: asphalt, lanes, crossings, pavements and the plaza mural.
 const streetPlan = () =>
   paint(
-    2048,
-    2048,
+    3072,
+    3072,
     (g, S) => {
       const k = S / (LIMIT * 2),
         X = (x) => (x + LIMIT) * k,
@@ -63,6 +63,11 @@ const streetPlan = () =>
       for (const x of [-23.5, 24.5]) line(x, 20, x, 40);
       for (const x of [-22, 12.6, 28.5]) line(x, -40, x, -21);
       for (const x of [-33.2, 33.2]) line(x, -10, x, 12);
+      // The ring road.
+      for (const s of [-1, 1]) {
+        line(-ROAD, s * ROAD, ROAD, s * ROAD);
+        line(s * ROAD, -ROAD, s * ROAD, ROAD);
+      }
       g.setLineDash([]);
       // Crossings into the plaza.
       g.fillStyle = "#ffefcc";
@@ -126,10 +131,10 @@ function skyline(
   const { at, solid } = kit;
   for (let s = 0; s < 4; s++)
     for (let row = 0; row < 2; row++)
-      for (let u = -76; u <= 76; u += row ? 15 : 11.5) {
+      for (let u = -92; u <= 92; u += row ? 18 : 14) {
         const w = (row ? 6.5 : 5) + rnd() * 1.4,
           h = (row ? 30 : 15) + rnd() * (row ? 26 : 15),
-          q = at(s, u + rnd() * 2, row ? 82 : 61),
+          q = at(s, u + rnd() * 2, LIMIT + (row ? 34 : 13.5)),
           b = { x: q[0], z: q[1], hx: w, hz: w };
         kit.far[(rnd() * 4) | 0].sides(
           b,
@@ -164,7 +169,7 @@ const district = {
   neon: [GOLD, CYAN, HOT, VIOLET],
   sky: {
     background: 0x2a1a52,
-    fog: [0x6b3b7d, 60, 190],
+    fog: [0x6b3b7d, 75, 225],
     stops: [
       [-1, 0x7a3a78],
       [0, 0xff8a5c],
@@ -184,6 +189,9 @@ const district = {
   },
   light: [0xe6dcff, 0xff9f86, 2, 0xffd9a8, 2.1],
   ground: 0x35295a,
+  bulb: 0xffe2a0,
+  pool: 0xff9a4a,
+  leaves: [0x4a7a6a, 0x5f8f7a],
   steel: 0x3b3160,
   deck: [0x4a3f6e, 0x57497d],
   banks: [0x6e5f98, 0x7c6ca6],
@@ -270,9 +278,9 @@ const district = {
     lights.mesh(train, new T.MeshBasicMaterial());
     scene.add(train);
     for (const s of [-1, 1]) {
-      solid.add(0x2f2650, 0, 12.2, s * 53, 190, 0.7, 3.4);
-      for (let x = -88; x <= 88; x += 16)
-        solid.add(0x2f2650, x, 6, s * 53, 0.9, 12, 0.9);
+      solid.add(0x2f2650, 0, 12.2, s * (LIMIT + 6), 230, 0.7, 3.4);
+      for (let x = -104; x <= 104; x += 16)
+        solid.add(0x2f2650, x, 6, s * (LIMIT + 6), 0.9, 12, 0.9);
     }
 
     return (clock) => {
@@ -281,7 +289,7 @@ const district = {
       train.position.set(
         lap < 230 ? lap - 115 : 345 - lap,
         14.2,
-        lap < 230 ? 53 : -53,
+        (LIMIT + 6) * (lap < 230 ? 1 : -1),
       );
     };
   },
@@ -305,7 +313,7 @@ const drain = {
   neon: [0xff7a2a, 0x1fc7b6, 0xffd23a, 0xff4f6d],
   sky: {
     background: 0xf7b98a,
-    fog: [0xf3b48e, 70, 230],
+    fog: [0xf3b48e, 85, 265],
     stops: [
       [-1, 0xd98a6a],
       [0, 0xffd9a0],
@@ -325,6 +333,9 @@ const drain = {
   },
   light: [0xfff0dc, 0xc98a6a, 2.2, 0xffd59a, 2.6],
   ground: 0xb98a6c,
+  bulb: 0xfff3c4,
+  pool: 0xffd9a0,
+  leaves: [0x3f8a5a, 0x57a664],
   steel: 0x5b6a72,
   deck: [0x8d8f8c, 0x7a7c7a],
   banks: [0xb9b2a2, 0xaaa394],
@@ -363,6 +374,7 @@ const drain = {
   floor: () =>
     floorPlan((p) => {
       p.fill("#8b8478");
+      ringRoad(p, "#7d766c", "#fff3d8");
       // Canal: pale worn concrete with a dark wet line down the middle.
       p.rect("#cfc6b2", -19, 19, -LIMIT, LIMIT);
       for (const s of [-1, 1])
@@ -377,7 +389,7 @@ const drain = {
       p.rect("#8fb0ac", -2.6, 2.6, -LIMIT, LIMIT);
       p.rect("#6f9a98", -1.4, 1.4, -LIMIT, LIMIT);
       p.speckle(5200, "rgba(255,250,230,.09)", "rgba(70,60,45,.08)");
-      for (let z = -44; z <= 44; z += 5.5)
+      for (let z = -66; z <= 66; z += 5.5)
         p.line("rgba(90,80,65,.35)", 0.08, -19, z, 19, z);
       // Big murals on the canal sides, and one across the floor.
       const spray = ["#ff7a2a", "#1fc7b6", "#ffd23a", "#ff4f6d", "#fff3d8"];
@@ -394,7 +406,7 @@ const drain = {
       // Streets.
       for (const s of [-1, 1]) {
         p.rect("#fff3d8", s * 19.1 - 0.12, s * 19.1 + 0.12, -LIMIT, LIMIT);
-        p.line("#fff3d8", 0.2, s * 22.3, -40, s * 22.3, 40, 1.6);
+        p.line("#fff3d8", 0.2, s * 22.3, -62, s * 22.3, 62, 1.6);
         for (let i = 0; i < 5; i++)
           p.rect(
             "#fff3d8",
@@ -460,9 +472,9 @@ const drain = {
     }
     const trunk = [],
       leaf = new Cubes();
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < 24; i++) {
       const s = i % 4,
-        q = kit.at(s, -44 + ((i * 23) % 88), 51.5),
+        q = kit.at(s, -64 + ((i * 33) % 128), LIMIT + 4),
         h = 15 + rnd() * 5;
       solid.add(0x7a5a44, q[0], h / 2, q[1], 0.45, h, 0.45);
       trunk.push([q[0], h, q[1]]);
@@ -487,6 +499,18 @@ const drain = {
     leaf.mesh(scene, new T.MeshStandardMaterial());
   },
 };
+// The road between the inner arena and the outer blocks.
+const ROAD = 46;
+function ringRoad(p, base, lane) {
+  for (const s of [-1, 1]) {
+    p.rect(base, s * ROAD - 3.6, s * ROAD + 3.6, -ROAD - 3.6, ROAD + 3.6);
+    p.rect(base, -ROAD - 3.6, ROAD + 3.6, s * ROAD - 3.6, s * ROAD + 3.6);
+  }
+  for (const s of [-1, 1]) {
+    p.line(lane, 0.2, -ROAD, s * ROAD, ROAD, s * ROAD, 1.6);
+    p.line(lane, 0.2, s * ROAD, -ROAD, s * ROAD, ROAD, 1.6);
+  }
+}
 // Stripes where the perimeter bank begins and ends, for floors drawn as one map.
 function edging(p, [a, b, c]) {
   const ring = (color, d, w) => {
@@ -495,9 +519,9 @@ function edging(p, [a, b, c]) {
     p.rect(color, d, d + w, -d - w, d + w);
     p.rect(color, -d - w, -d, -d - w, d + w);
   };
-  ring(a, 42, 0.25);
-  ring(b, 44.4, 0.25);
-  ring(c, 47, 0.5);
+  ring(a, BANK.from, 0.25);
+  ring(b, BANK.from + 2.4, 0.25);
+  ring(c, LIMIT - 0.5, 0.5);
 }
 
 // ---------------------------------------------------------------- shrine
@@ -548,7 +572,7 @@ const shrine = {
   neon: [0xffc83a, 0xff5a3c, 0x37d6c0, 0xff8fb8],
   sky: {
     background: 0x9fd6ee,
-    fog: [0xd9ecf2, 75, 250],
+    fog: [0xd9ecf2, 90, 285],
     stops: [
       [-1, 0xf4f8f6],
       [0, 0xfff3e2],
@@ -568,6 +592,9 @@ const shrine = {
   },
   light: [0xf4fbff, 0xc9b48a, 2.4, 0xfff0cf, 2.7],
   ground: 0xe4eef0,
+  bulb: 0xffd98a,
+  pool: 0xffe6b0,
+  leaves: [0xff8fb8, 0xffc4d8],
   steel: 0xa8402f,
   deck: [0xb0432f, 0xc24a34],
   banks: [0x9aa592, 0x8c9886],
@@ -618,6 +645,7 @@ const shrine = {
     floorPlan((p) => {
       p.fill("#8fae72");
       p.speckle(6000, "rgba(210,235,150,.16)", "rgba(40,80,40,.13)");
+      ringRoad(p, "#c4bba6", "rgba(176,67,47,.75)");
       // Stone courtyard and the path up the hill.
       p.rect("#cfc7b4", -20, 20, -28.5, 14);
       p.rect("#c4bba6", -7, 7, -LIMIT, 36);
@@ -650,11 +678,11 @@ const shrine = {
       p.disc("#e5533a", 0, 0, 8.6);
       p.disc("#f3ead6", 0, 0, 5);
       p.text("RIOT", 0, 0, 3.4, "#e5533a", "#3a1a16");
-      for (let i = 0; i < 900; i++)
+      for (let i = 0; i < 1700; i++)
         p.disc(
           ["#ffb3cfcc", "#ff8fb8cc", "#ffe3eccc"][i % 3],
-          (rnd() - 0.5) * 88,
-          (rnd() - 0.5) * 88,
+          (rnd() - 0.5) * 128,
+          (rnd() - 0.5) * 128,
           0.08 + rnd() * 0.12,
         );
       for (const b of boxes)
@@ -676,7 +704,7 @@ const shrine = {
       cloud = new Cubes();
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * 2 * PI + rnd() * 0.2,
-        d = 120 + rnd() * 60,
+        d = 140 + rnd() * 50,
         h = 45 + rnd() * 60,
         w = 34 + rnd() * 26;
       peak.add(
@@ -711,7 +739,7 @@ const shrine = {
     );
     for (let i = 0; i < 90; i++) {
       const a = rnd() * 2 * PI,
-        d = 60 + rnd() * 70,
+        d = LIMIT * 1.42 + rnd() * 60,
         w = 7 + rnd() * 12;
       cloud.add(
         0xffffff,
@@ -746,8 +774,8 @@ const shrine = {
         }
       };
     for (let s = 0; s < 4; s++)
-      for (let u = -42; u <= 42; u += 14) {
-        const q = kit.at(s, u + rnd() * 5, 51.5);
+      for (let u = -62; u <= 62; u += 15.5) {
+        const q = kit.at(s, u + rnd() * 5, LIMIT + 4);
         tree(q[0], 9 + rnd() * 2, q[1], 1.9 + rnd() * 0.7);
       }
     for (const [x, z] of [
@@ -796,12 +824,12 @@ const shrine = {
         1.1 - k * 0.2,
       );
     // Petals drift across the arena.
-    const n = 220,
+    const n = 340,
       pos = new Float32Array(n * 3),
       home = Array.from({ length: n }, () => [
-        (rnd() - 0.5) * 92,
+        (rnd() - 0.5) * 132,
         rnd() * 24,
-        (rnd() - 0.5) * 92,
+        (rnd() - 0.5) * 132,
         rnd() * 7,
       ]),
       geo = new T.BufferGeometry();
@@ -816,7 +844,9 @@ const shrine = {
       for (let i = 0; i < n; i++) {
         const h = home[i];
         pos[i * 3] =
-          ((h[0] + clock * 1.6 + 1000 * 92 + 46) % 92) - 46 + sin(clock + h[3]);
+          ((h[0] + clock * 1.6 + 1000 * 132 + 66) % 132) -
+          66 +
+          sin(clock + h[3]);
         pos[i * 3 + 1] = 24 - ((24 - h[1] + clock * 1.1) % 24);
         pos[i * 3 + 2] = h[2] + cos(clock * 0.8 + h[3]) * 1.2;
       }
@@ -875,7 +905,7 @@ const harbor = {
   neon: [0xff9a1f, 0x2fe0c8, 0xffe14a, 0x4aa8ff],
   sky: {
     background: 0x0d2230,
-    fog: [0x1f4a5a, 55, 200],
+    fog: [0x1f4a5a, 70, 235],
     stops: [
       [-1, 0x12303c],
       [0, 0x3f8a8c],
@@ -895,6 +925,9 @@ const harbor = {
   },
   light: [0xe2f6ff, 0x5a93a0, 2.3, 0xffd2a0, 2.1],
   ground: 0x0f2c3a,
+  bulb: 0xfff0c0,
+  pool: 0xffb45c,
+  leaves: [0x3a6a5a, 0x4a7f6a],
   steel: 0x2b4552,
   deck: [0x3a5260, 0xe0812a],
   banks: [0x3c5563, 0x466372],
@@ -937,10 +970,11 @@ const harbor = {
     floorPlan((p) => {
       p.fill("#41596b");
       p.speckle(5600, "rgba(190,230,255,.05)", "rgba(0,10,20,.12)");
+      ringRoad(p, "#374c5c", "#ffe14a");
       // Puddles catch the crane lights.
-      for (let i = 0; i < 40; i++) {
-        const x = (rnd() - 0.5) * 80,
-          z = (rnd() - 0.5) * 80;
+      for (let i = 0; i < 80; i++) {
+        const x = (rnd() - 0.5) * 122,
+          z = (rnd() - 0.5) * 122;
         for (let k = 0; k < 4; k++)
           p.disc(
             "rgba(110,190,205,.10)",
@@ -1044,7 +1078,8 @@ const harbor = {
     hull.mesh(ship, new T.MeshStandardMaterial());
     lights.mesh(ship, new T.MeshBasicMaterial());
     scene.add(ship);
-    return (clock) => ship.position.set(((clock * 5) % 260) - 130, 10, 68);
+    return (clock) =>
+      ship.position.set(((clock * 5) % 300) - 150, 10, LIMIT + 20.5);
   },
 };
 export const THEMES = { district, drain, shrine, harbor };

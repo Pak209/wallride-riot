@@ -153,9 +153,11 @@ export const COMBAT = {
   lock: 25,
 };
 export const MATCH = {
-  time: 210,
-  zoneStart: 66,
-  zoneEnd: 22,
+  time: 240,
+  // The ring waits, then closes to about the size of the inner district.
+  zoneStart: 98,
+  zoneWait: 60,
+  zoneEnd: 42,
   zoneTime: 150,
   zoneDamage: 5,
 };

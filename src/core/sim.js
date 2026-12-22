@@ -276,7 +276,9 @@ export class Sim {
       this.zone = max(
         MATCH.zoneEnd,
         MATCH.zoneStart -
-          (this.time * (MATCH.zoneStart - MATCH.zoneEnd)) / MATCH.zoneTime,
+          (max(0, this.time - MATCH.zoneWait) *
+            (MATCH.zoneStart - MATCH.zoneEnd)) /
+            MATCH.zoneTime,
       );
     let low = 1e9;
     for (const a of this.team) if (a.hp && a.hp < low) low = a.hp;

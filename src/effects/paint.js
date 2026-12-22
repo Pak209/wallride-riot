@@ -287,7 +287,7 @@ export const glow = (o) =>
   });
 
 // A square plan of the whole floor. `draw` gets a pen that works in metres.
-export const floorPlan = (draw, S = 2048) =>
+export const floorPlan = (draw, S = 3072) =>
   paint(
     S,
     S,

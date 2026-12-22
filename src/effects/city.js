@@ -11,6 +11,7 @@ import {
   tags,
   gates,
   baseAt,
+  groundAt,
   BANK,
   LIMIT,
   PERIMETER_TOP,
@@ -474,7 +475,7 @@ export function buildCity(root, map) {
         0.12,
         flat ? 0.12 : edge * 2,
       );
-    for (let u = -48; u <= 48; u += 8) {
+    for (let u = -LIMIT; u <= LIMIT; u += 8.5) {
       const q = at(u, edge);
       solid.add(theme.steel, q[0], PERIMETER_TOP + 1.4, q[1], 0.12, 2.8, 0.12);
     }
@@ -542,6 +543,33 @@ export function buildCity(root, map) {
       ][s],
   });
 
+  // Small things a map puts about itself. They are looks only: nobody hits them.
+  for (const [kind, x, z] of map.props || []) {
+    const y = groundAt(x, z, 99);
+    if (kind === "lamp") {
+      solid.add(theme.steel, x, y + 2.3, z, 0.12, 4.6, 0.12);
+      neon.add(theme.bulb, x, y + 4.7, z, 0.5, 0.26, 0.5);
+      pools.add(theme.pool, x, y + 0.04, z, 4.6, 1, 4.6);
+    } else if (kind === "vent") {
+      solid.add(theme.steel, x, y + 0.5, z, 1.2, 1, 1.4);
+      solid.add(INK, x, y + 1.04, z, 0.85, 0.08, 1);
+    } else if (kind === "tank") {
+      for (const a of [-1, 1])
+        for (const b of [-1, 1])
+          solid.add(theme.steel, x + a, y + 1.5, z + b, 0.2, 3, 0.2);
+      solid.add(theme.roofs[1], x, y + 4.2, z, 3, 2.6, 3);
+      neon.add(NEON[2], x, y + 5.6, z, 3.1, 0.15, 3.1);
+    } else if (kind === "mast") {
+      solid.add(theme.steel, x, y + 4, z, 0.2, 8, 0.2);
+      neon.add(0xff3a3a, x, y + 8, z, 0.5, 0.5, 0.5);
+    } else if (kind === "tree") {
+      const [a, b] = theme.leaves;
+      solid.add(0x5a3a30, x, y + 1.6, z, 0.35, 3.2, 0.35);
+      solid.add(a, x, y + 3.7, z, 2.3, 1.5, 2.3);
+      solid.add(b, x + 0.4, y + 4.7, z - 0.3, 1.5, 1.1, 1.5);
+    }
+  }
+
   // ------------------------------------------------------------- meshes
   const flat = (texture) =>
       new T.MeshBasicMaterial({ map: texture, side: two }),
@@ -608,7 +636,7 @@ export function buildCity(root, map) {
   floor.material.vertexColors = true;
   scene.add(floor);
   const beyond = new T.Mesh(
-    new T.PlaneGeometry(420, 420).rotateX(-PI / 2),
+    new T.PlaneGeometry(460, 460).rotateX(-PI / 2),
     new T.MeshBasicMaterial({ color: theme.ground }),
   );
   beyond.position.y = -0.15;
@@ -742,13 +770,13 @@ export function buildCity(root, map) {
 function ground(map) {
   if (!map.terrain)
     return new T.PlaneGeometry(LIMIT * 2, LIMIT * 2).rotateX(-PI / 2);
-  const rim = [LIMIT, 46.5, 45.4, 44.2, 43, 42],
+  const rim = [5.5, 4.5, 3.4, 2.2, 1, 0].map((v) => BANK.from + v),
     lines = (grid) =>
       [
         ...new Set([
           ...rim,
           ...rim.map((v) => -v),
-          ...(grid || [-28, -14, 0, 14, 28]),
+          ...(grid || [-56, -42, -28, -14, 0, 14, 28, 42, 56]),
         ]),
       ].sort((a, b) => a - b),
     both = map.grid && [...map.grid, ...map.grid.map((v) => -v)],

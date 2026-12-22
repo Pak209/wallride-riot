@@ -13,14 +13,20 @@ for (const m of W.MAPS)
     const s0 = W.spawns[0],
       both = (what, x, y, z) => {
         assert.ok(
-          distanceTo(s0.x, s0.y, s0.z, x, y, z) < 200,
+          distanceTo(s0.x, s0.y, s0.z, x, y, z) < 300,
           what + " reached",
         );
-        assert.ok(distanceTo(x, y, z, s0.x, s0.y, s0.z) < 200, what + " left");
+        assert.ok(distanceTo(x, y, z, s0.x, s0.y, s0.z) < 300, what + " left");
       };
     assert.equal(W.tags.length, 7);
     assert.equal(W.tags.filter((t) => t.kind === "wall").length, 2);
     assert.equal(W.spawns.length, 4);
+    // The outer blocks are part of the arena, not an empty rim.
+    const outer = (l) => l.filter((q) => max(abs(q.x), abs(q.z)) > 43).length;
+    assert.ok(outer(W.boxes) >= 14, "outer blocks: " + outer(W.boxes));
+    assert.ok(outer(W.loot) >= 12, "outer loot: " + outer(W.loot));
+    assert.ok(outer(W.tags) >= 2, "outer tags: " + outer(W.tags));
+    assert.ok(outer(W.gates) >= 4, "outer gates: " + outer(W.gates));
     for (const l of W.loot) {
       const y = W.groundAt(l.x, l.z, 99),
         at = "loot " + [l.x, l.z];
@@ -103,7 +109,7 @@ for (const m of W.MAPS)
     }
     const f = fieldTo(nodeAt(s0.x, s0.y, s0.z));
     assert.ok(
-      nodes.length > 1500 && nodes.every((n) => f[n.id] < Infinity),
+      nodes.length > 3000 && nodes.every((n) => f[n.id] < Infinity),
       "no dead ends",
     );
   });
@@ -126,10 +132,15 @@ test("a skater who runs into a corner turns round", () => {
     true,
   );
   const p = s.player;
-  Object.assign(p, { x: 46, y: 2, z: 46, yaw: Math.PI / 4 });
+  Object.assign(p, {
+    x: W.LIMIT - 1.5,
+    y: 2,
+    z: W.LIMIT - 1.5,
+    yaw: Math.PI / 4,
+  });
   p.intent.push = true;
   for (let i = 0; i < 150; i++) s.tick(1 / 60);
-  assert.ok(hypot(p.x, p.z) < 60, "left the corner: " + [p.x, p.z]);
+  assert.ok(hypot(p.x, p.z) < W.LIMIT * 1.27, "left the corner: " + [p.x, p.z]);
 });
 test("a head that grazes a bridge is not shoved out from under it", () => {
   W.useMap("drain");
