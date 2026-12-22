@@ -30,6 +30,7 @@ import {
 } from "../core/math.js";
 import {
   groundAt,
+  slopeAt,
   baseAt,
   topOf,
   ceilingAt,
@@ -222,7 +223,8 @@ function kick(a, sim) {
 }
 function wallMove(a, I, dt, sim) {
   const tx = -a.wnz,
-    tz = a.wnx;
+    tz = a.wnx,
+    oy = a.y;
   a.wall -= dt;
   a.wallAge += dt;
   const boost = I.boost && canBoost(a);
@@ -304,6 +306,13 @@ function wallMove(a, I, dt, sim) {
     touchDown(a, sim, 3);
     return;
   }
+  // Banks rise under a skater riding low; decks overhead stop the climb.
+  a.y = max(a.y, slopeAt(a.x, a.z, a.y));
+  const roof = ceilingAt(a.x, a.z, oy) - HEAD;
+  if (a.y > roof) {
+    a.y = roof;
+    a.vy = min(0, a.vy);
+  }
   // Follow the surface, turn inner corners, fly off open ends.
   const b = a.wallBox;
   if (b) {
@@ -314,11 +323,14 @@ function wallMove(a, I, dt, sim) {
     if (n) {
       const old = abs(a.wt),
         go = a.wnx ? tz * a.wt : tx * a.wt,
-        s = -sign(go);
+        s = -sign(go),
+        to = a.wnx ? n.z + s * (n.hz + 0.45) : n.x + s * (n.hx + 0.45);
+      // Only a face right in front is a corner. Anything else is overhead.
+      if (abs(to - (a.wnx ? a.z : a.x)) > 1.2) return detach(a, 1);
       a.vx = a.wnx * old;
       a.vz = a.wnz * old;
-      if (a.wnx) a.z = n.z + s * (n.hz + 0.45);
-      else a.x = n.x + s * (n.hx + 0.45);
+      if (a.wnx) a.z = to;
+      else a.x = to;
       const c = {
         nx: a.wnx ? 0 : s,
         nz: a.wnx ? s : 0,
@@ -787,6 +799,8 @@ export function moveActor(a, I, dt, sim) {
         }
       }
     }
+    // Dodges, pushes and slow climbs must not sink into a bank or ramp.
+    a.y = max(a.y, slopeAt(a.x, a.z, a.y));
     if (
       control &&
       !a.engage &&

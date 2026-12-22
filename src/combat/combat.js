@@ -13,7 +13,7 @@ import {
   angle,
   damp,
 } from "../core/math.js";
-import { collide, groundAt } from "../core/world.js";
+import { groundAt, canReach } from "../core/world.js";
 import { addFlow, leaveGround, speedOf } from "../movement/skate.js";
 import { MOVES } from "./moves.js";
 import {
@@ -152,6 +152,15 @@ export function engageMove(a, dt) {
   return true;
 }
 
+// All damage from blows and walls goes through here: the shell takes it first.
+function hurt(b, dmg, sim) {
+  const soak = min(b.shield, dmg);
+  if (soak > 0) {
+    b.shield -= soak;
+    if (b.shield <= 0) sim.emit("shellBreak", b);
+  }
+  b.hp = max(0, b.hp - (dmg - soak));
+}
 export function hit(a, b, mv, sim, opt) {
   const power = opt ? opt.power : 1;
   if (b.inv > 0) {
@@ -197,13 +206,7 @@ export function hit(a, b, mv, sim, opt) {
     power *
     (a.bot ? sim.level.damage * (b.bot ? COMBAT.botVsBot : 1) : 1);
   dmg = max(1, Math.round(dmg * (guarded ? COMBAT.guardChip : 1)));
-  if (b.shield > 0) {
-    // The shell takes the damage; the blow still lands.
-    const soak = min(b.shield, dmg);
-    b.shield -= soak;
-    if (b.shield <= 0) sim.emit("shellBreak", b);
-    b.hp = max(0, b.hp - (dmg - soak));
-  } else b.hp = max(0, b.hp - dmg);
+  hurt(b, dmg, sim);
   const dir =
     mv.arc >= 3 || opt
       ? opt
@@ -216,7 +219,8 @@ export function hit(a, b, mv, sim, opt) {
   a.hitT = 0.5;
   a.bestCombo = max(a.bestCombo, a.combo);
   a.power = min(POWER.max, a.power + (mv.heavy ? 8 : 4) + a.mods.comboPower);
-  if (guarded) {
+  // A blow that empties the bar is a knockout even through a guard.
+  if (guarded && b.hp) {
     b.vx += sin(dir) * 5;
     b.vz += cos(dir) * 5;
     sim.emit("block", a, b, dmg);
@@ -270,14 +274,15 @@ export function hit(a, b, mv, sim, opt) {
   }
   if (!b.hp) {
     a.kos++;
-    a.hp = min(a.maxHp, a.hp + a.mods.drain);
+    // A pellet can land after its owner is out; that must not revive them.
+    if (a.hp > 0) a.hp = min(a.maxHp, a.hp + a.mods.drain);
     b.koDir = dir;
   }
   sim.emit(b.hp ? "hit" : "ko", a, b, mv, dmg);
   return true;
 }
 export function wallSplat(b, c, sim) {
-  b.hp = max(0, b.hp - COMBAT.splatDamage);
+  hurt(b, COMBAT.splatDamage, sim);
   if (!b.hp && b.lastHit) b.lastHit.kos++;
   b.vx = c.nx * 1.5;
   b.vz = c.nz * 1.5;
@@ -449,6 +454,8 @@ function attackTick(a, I, dt, sim) {
       sim.emit("contact", a, null, mv);
       if (mv.shoot) fireSling(a, sim);
     }
+    // Throws and shots hurt through what they launch, not by touch.
+    if (!mv.dmg) return void (a.mt >= mv.w + mv.a + mv.r && endMove(a));
     const reach =
       mv.id === "slam" && a.mods.slam ? mv.reach * COMBAT.quake : mv.reach;
     if (mv.multi) {
@@ -467,7 +474,8 @@ function attackTick(a, I, dt, sim) {
       if (
         d > reach ||
         abs(a.y - b.y) > (mv.plunge ? 2.6 : 2.3) ||
-        (d > 0.8 && abs(wrap(angle(a, b) - a.yaw)) > mv.arc)
+        (d > 0.8 && abs(wrap(angle(a, b) - a.yaw)) > mv.arc) ||
+        !canReach(a, b)
       )
         continue;
       a.hitMask |= 1 << b.id;

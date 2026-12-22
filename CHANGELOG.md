@@ -1,5 +1,20 @@
 # Changelog
 
+## Item looks and playtest agent (branch `claude/gameplay-overhaul`)
+
+- Item portraits made in Sorceress fill the bag, shop and loadout.
+- Each weapon has its own carry, windup, strike and follow-through. Power-ups are held up and used with their own gesture, without stopping the skater. Looks only: no move timing changed.
+- New effects: weapon ribbons, lightning, hearts, bolts, embers, skate flames, a hexagon shield that ripples when struck, slingshot bands, and pickups that pop in and fly to the skater.
+- Playtest agent: `npm run playtest` plays 200 matches in five styles and checks every tick; `npm run playtest:browser` plays four by keyboard. `.claude/agents/playtester.md` runs both.
+- Fixed, all found by playtesting:
+  - Riding up an overpass pillar threw the skater 20 to 48 m.
+  - Blows landed through walls.
+  - Shoves pushed skaters into walls and out of the arena, and banks swallowed their feet.
+  - A point-blank slingshot or boomerang throw also landed a hidden 1-damage hit.
+  - A knockout through a guard paid nothing and was not counted.
+  - Wall splats ignored the shield.
+  - A pellet landing after its owner was out could revive them.
+
 ## Items, score and progress (branch `claude/gameplay-overhaul`)
 
 - Boosted jump: hold boost and jump. Boost then rests for 2.5 s. A tapped jump is unchanged.

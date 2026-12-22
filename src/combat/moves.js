@@ -273,7 +273,6 @@ export const MOVES = {
   }),
   // Knuckles: point blank, the hardest hits in the game.
   knuckle: m("knuckle", {
-    pose: "cross",
     w: 0.1,
     a: 0.08,
     r: 0.2,
@@ -289,7 +288,6 @@ export const MOVES = {
     close: true,
   }),
   knuckleHeavy: m("knuckleHeavy", {
-    pose: "heavy",
     w: 0.28,
     a: 0.09,
     r: 0.34,
@@ -308,7 +306,6 @@ export const MOVES = {
   }),
   // Street stick: longest melee reach, lighter hits.
   stick: m("stick", {
-    pose: "bat",
     w: 0.1,
     a: 0.12,
     r: 0.2,
@@ -324,7 +321,6 @@ export const MOVES = {
     gear: true,
   }),
   stickHeavy: m("stickHeavy", {
-    pose: "batHeavy",
     w: 0.3,
     a: 0.12,
     r: 0.34,

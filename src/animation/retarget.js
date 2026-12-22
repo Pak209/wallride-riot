@@ -185,14 +185,19 @@ export class RetargetAnimator extends Animator {
     this.shin = at(l.knee).distanceTo(at(l.foot));
     this.ankle = at(l.foot).y;
     this.drop = at(b.hips).y - at(l.leg).y;
-    // Weapons follow the visible palm, a little past the wrist.
-    a.grip = new T.Object3D();
-    l.hand.add(a.grip);
-    a.grip.position.copy(
-      l.hand.worldToLocal(
-        at(l.hand).sub(at(l.elbow)).setLength(0.1).add(at(l.hand)),
-      ),
-    );
+    // Weapons and items follow the visible palm, a little past the wrist.
+    const palm = (l) => {
+      const grip = new T.Object3D();
+      l.hand.add(grip);
+      grip.position.copy(
+        l.hand.worldToLocal(
+          at(l.hand).sub(at(l.elbow)).setLength(0.1).add(at(l.hand)),
+        ),
+      );
+      return grip;
+    };
+    a.grip = palm(l);
+    a.gripL = palm(b.sides[1]);
   }
   update(dt, x, y, z, time) {
     super.update(dt, x, y, z, time);

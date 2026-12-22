@@ -179,7 +179,7 @@ export function weaponTick(sim, dt) {
       }
       d.ready = sim.time + LOOT.respawn[d.grade];
       d.fresh = true;
-      sim.emit("pickup", a, null, d.type, d.tier);
+      sim.emit("pickup", a, d, d.type, d.tier);
       break;
     }
   }

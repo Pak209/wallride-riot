@@ -244,8 +244,8 @@ export function slopeTop(x, z) {
       h = max(h, wedgeTop(w, x, z));
   return h;
 }
-// Ground under a skater whose feet are at height y.
-export function groundAt(x, z, y) {
+// Banks and ramps under a skater whose feet are at height y.
+export function slopeAt(x, z, y) {
   let h = baseAt(x, z);
   for (const w of wedges) {
     if (
@@ -256,6 +256,11 @@ export function groundAt(x, z, y) {
     const top = wedgeTop(w, x, z);
     if (top > h && y >= top - 0.6) h = top;
   }
+  return h;
+}
+// The same, with roofs and decks.
+export function groundAt(x, z, y) {
+  let h = slopeAt(x, z, y);
   for (const b of boxes)
     if (
       b.top > h &&
@@ -387,6 +392,9 @@ function slab(o, d, mn, mx) {
   hi = min(hi, t1);
   return lo <= hi;
 }
+// Can a blow pass between two bodies, or is something solid in the way?
+export const canReach = (a, b) =>
+  clearance(a.x, a.y + 1.1, a.z, b.x, b.y + 1.1, b.z, 0) >= 1;
 export function clearance(ax, ay, az, bx, by, bz, pad = 0.35) {
   let t = 1;
   const lim = LIMIT + 0.25;

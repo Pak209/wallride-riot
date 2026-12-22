@@ -14,7 +14,7 @@ export const MODELS = [
   { data: juno, height: 1.96 },
   { data: vale, height: 2.12 },
 ];
-const steps = new T.DataTexture(
+export const steps = new T.DataTexture(
   new Uint8Array([120, 190, 255]),
   3,
   1,

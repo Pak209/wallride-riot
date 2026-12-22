@@ -676,3 +676,113 @@ test("skill modifiers combine and reach the simulation", () => {
   s.tick(DT);
   assert.ok(p.vy > 15, "sky jump " + p.vy);
 });
+
+// Each of these was found by tools/playtest.mjs.
+test("riding up a pillar stops at the deck above it", () => {
+  const { s, p } = game({ at: [8.4, 13.2], yaw: 0, speed: 16 });
+  let far = 0;
+  for (let i = 0; i < 90; i++) {
+    const x = p.x,
+      z = p.z;
+    s.run(1, { push: true, boost: true, jumpHeld: true }, { jump: i === 1 });
+    far = Math.max(far, Math.hypot(p.x - x, p.z - z));
+  }
+  assert.ok(s.log.includes("wall"), "reached the pillar");
+  assert.ok(far < 1.3, "moved " + far.toFixed(1) + " m in one tick");
+});
+test("blows do not pass through walls", () => {
+  // A ride wall stands between x 29.5 and 30.5.
+  const { p, e, s } = game({ at: [28.6, 0], yaw: Math.PI / 2, foe: [31.2, 0] });
+  give(p, "STICK", 4);
+  const hp = e.hp;
+  s.run(50, { idle: true }, { gear: true });
+  assert.ok(s.log.includes("contact"), "swung");
+  assert.equal(e.hp, hp);
+});
+test("the shell also soaks a wall splat", () => {
+  const { p, e, s } = game({ at: [0, 0] });
+  e.lastHit = p;
+  e.shield = 20;
+  const hp = e.hp;
+  s.wallSplat(e, { nx: 1, nz: 0 });
+  assert.equal(e.hp, hp);
+  assert.equal(e.shield, 15);
+});
+test("a late pellet does not revive the skater who fired it", () => {
+  const { p, e, s } = game({ training: false, at: [0, -2], foe: [0, 3] });
+  for (const a of s.team) a.bot = false;
+  p.mods = combine([{ drain: 25 }]);
+  give(p, "SLINGSHOT");
+  s.run(1, { idle: true }, { gear: true });
+  e.x = 20; // out of the way until the pellet is up
+  for (let i = 0; i < 40 && !s.pellets.some((q) => q.live); i++) s.run(1);
+  assert.ok(
+    s.pellets.some((q) => q.live),
+    "fired",
+  );
+  p.hp = 0;
+  p.bot = true; // keeps the match going
+  Object.assign(e, { x: p.x, z: p.z + 4, hp: 1, inv: 0, parry: 0 });
+  for (const q of s.pellets)
+    if (q.live) Object.assign(q, { x: p.x, z: p.z + 2, vx: 0, vz: 48 });
+  for (let i = 0; i < 20; i++) weaponTick(s, DT);
+  assert.equal(e.hp, 0, "the pellet landed");
+  assert.equal(p.hp, 0);
+});
+test("a point-blank shot lands once", () => {
+  const { p, e, s } = game({ at: [0, -2], foe: [0, 0.4] });
+  give(p, "SLINGSHOT");
+  s.run(24, { idle: true }, { gear: true });
+  assert.equal(s.log.filter((k) => k === "hit").length, 1);
+  assert.ok(e.hp < e.maxHp);
+});
+test("chip damage that empties the bar is a knockout", () => {
+  const { p, e, s } = game({ training: false, at: [0, -1.4], foe: [0, 0] });
+  for (const a of s.team) a.bot = false;
+  Object.assign(e, { hp: 1, yaw: Math.PI });
+  for (let i = 0; i < 40 && e.hp; i++) {
+    e.intent.brake = true;
+    s.run(1, { idle: true }, i ? {} : { light: true });
+  }
+  assert.equal(e.hp, 0);
+  assert.equal(p.kos, 1);
+  assert.ok(s.log.includes("ko"));
+});
+test("power is spent and refused as the rules say", async () => {
+  const { DODGE, COMBAT } = await import("../src/core/config.js");
+  for (const [key, cost] of [
+    ["dodge", DODGE.cost],
+    ["spin", COMBAT.spinCost],
+    ["signature", COMBAT.signatureCost],
+  ]) {
+    const a = game({ at: [0, -5] });
+    a.p.power = cost + 10;
+    a.s.run(1, { idle: true }, { [key]: true });
+    assert.ok(Math.abs(a.p.power - 10) < 0.5, key + " left " + a.p.power);
+    const b = game({ at: [0, -5] });
+    b.p.power = cost - 1;
+    b.s.run(1, { idle: true }, { [key]: true });
+    assert.ok(b.p.power >= cost - 1 && !b.p.move && !b.p.dodgeT, key);
+  }
+  // Boost drains, stops when empty, and the bar trickles back.
+  const { p, s } = game({ at: [0, -5] });
+  p.power = 6;
+  let low = 9;
+  for (let i = 0; i < 60; i++) {
+    p.x = p.z = 0;
+    s.run(1, { push: true, boost: true });
+    low = Math.min(low, p.power);
+  }
+  assert.ok(low >= 0 && low < 2, "drained to " + low);
+  const at = p.power;
+  s.run(60, { idle: true });
+  assert.ok(p.power > at + 1, "recovers");
+});
+test("the playtest agent finds no problems", async () => {
+  const { run } = await import("../tools/playtest.mjs");
+  const { report } = run({ matches: 3 });
+  assert.deepEqual(
+    [...report.found].map(([k, f]) => [k, f.text[0]]),
+    [],
+  );
+});

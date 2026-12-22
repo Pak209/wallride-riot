@@ -7,6 +7,8 @@
     "test": "npm run test:sim && npm run test:browser",
     "test:sim": "node --test test/sim.test.js test/progress.test.js test/easy.test.js test/normal.test.js test/hard.test.js test/gltf.test.js test/retarget.test.js",
     "test:browser": "node build.cjs && node build.cjs --debug && node test.cjs",
+    "playtest": "node tools/playtest.mjs",
+    "playtest:browser": "node build.cjs --debug && node tools/playtest-browser.cjs",
     "shots": "node build.cjs --debug && node test/shots.cjs"
   },
   "repository": {

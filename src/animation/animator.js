@@ -40,6 +40,7 @@ export class Animator {
     const a = this.a,
       o = this.now,
       g = this.goal;
+    if (a.useT > 0) a.useT -= dt; // only drawn, so the rules never see it
     const k = 1 - exp(-targetPose(a, g, time) * dt);
     for (let i = 0; i < o.length; i++) o[i] += (g[i] - o[i]) * k;
     // Root: stand on whatever surface is being skated.
@@ -113,6 +114,7 @@ export class Animator {
             light3Kiri: 1,
             light3Vale: 1,
             batHeavy: 1,
+            stickHeavy: 1,
             finisher: 1,
           }[mv.id] || 0;
       spin = -turns * 2 * PI * (p < 1 ? 1 - (1 - p) * (1 - p) : 0);

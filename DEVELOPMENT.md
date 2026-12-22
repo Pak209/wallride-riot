@@ -29,8 +29,9 @@
 | `src/weapons/`, `src/ai/`, `src/characters/` | Weapons, bots, skater stats |
 | `src/animation/` | Poses, blending, model retargeting, clip adapter, mesh merging |
 | `src/characters/` | Embedded skater models and cel shading |
-| `models/`, `tools/` | Packed GLBs and the script that packs them |
-| `src/camera/`, `src/effects/` | Camera, particles, sound; `city.js` draws the district, `loot.js` pickups and held weapons |
+| `models/`, `items/` | Packed GLBs; item portraits |
+| `tools/` | Scripts that pack models, and the playtest agent (`playtest.mjs` rules, `playtest-browser.cjs` screen) |
+| `src/camera/`, `src/effects/` | Camera, particles, sound; `city.js` draws the district, `loot.js` pickups and held weapons, `item-fx.js` what items look like in use, built from `shapes.js` |
 | `game.js` | Menus, HUD, turning events into feedback |
 | `art.js` | Skater skeletons, weapons, lights |
 

@@ -5,26 +5,69 @@ import { weapon } from "../../art.js";
 import { mergeJoints } from "../animation/merge.js";
 import { TIERS } from "../core/config.js";
 import { WEAPON, ITEMS } from "../items/bag.js";
-import { sin, hypot, PI } from "../core/math.js";
+import { sin, hypot, min, max, PI, clamp } from "../core/math.js";
+import { itemMaterial } from "./item-models.js";
+import { USE_TIME } from "../animation/poses.js";
 const M = new T.Matrix4(),
   P = new T.Vector3(),
   Q = new T.Quaternion(),
   S = new T.Vector3(),
   E = new T.Euler(),
   C = new T.Color(),
+  A = new T.Vector3(),
+  B = new T.Vector3(),
   FWD = new T.Vector3(0, 0, 1);
 const kinds = [...Object.keys(WEAPON), ...Object.keys(ITEMS)];
 const colors = TIERS.map((t) => new T.Color(t.color));
+// Small shapes stay out of the distance; their beams still mark the spot.
+const FAR = 60,
+  FLY = 0.32; // seconds for a pickup to reach the skater
+// Overshoots, then settles at 1.
+const pop = (t) => {
+  if (t >= 1) return 1;
+  const k = t - 1;
+  return 1 + 2.7 * k * k * k + 1.7 * k * k;
+};
+// Beaten energy shell: bright at the rim, with a hexagon net that flares when
+// it is struck. The instance colour carries the strength of the flare.
+const shellMaterial = () =>
+  new T.ShaderMaterial({
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    side: T.DoubleSide,
+    uniforms: { time: { value: 0 } },
+    vertexShader: `varying vec3 n; varying vec3 v; varying vec3 p; varying float hit;
+      void main() {
+        vec4 w = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+        n = normalize(normalMatrix * mat3(instanceMatrix) * normal);
+        v = normalize(-w.xyz); p = position; hit = instanceColor.r;
+        gl_Position = projectionMatrix * w;
+      }`,
+    fragmentShader: `uniform float time; varying vec3 n; varying vec3 v; varying vec3 p; varying float hit;
+      float net(vec2 q) {
+        q.x *= 1.1547; q.y += mod(floor(q.x), 2.0) * 0.5;
+        q = abs(fract(q) - 0.5);
+        return abs(max(q.x * 1.5 + q.y, q.y * 2.0) - 1.0);
+      }
+      void main() {
+        float rim = pow(1.0 - abs(dot(n, v)), 2.4);
+        vec2 q = vec2(atan(p.x, p.z) * 2.86, p.y * 4.2);
+        float line = 1.0 - smoothstep(0.02, 0.16, net(q));
+        float sweep = smoothstep(0.75, 1.0, sin(p.y * 3.0 - time * 3.2));
+        float a = rim * 0.75 + line * (0.07 + sweep * 0.22 + hit * 0.8) + hit * 0.18;
+        gl_FragColor = vec4(mix(vec3(0.2, 0.68, 1.0), vec3(1.0), hit * 0.6 + rim * 0.25), a);
+      }`,
+  });
 export const hex = (n) => "#" + n.toString(16).padStart(6, "0");
 
 export class Loot {
   constructor(scene, drops, roster) {
     this.drops = drops;
-    this.material = new T.MeshStandardMaterial({
-      vertexColors: true,
-      emissive: 0xffffff,
-      emissiveIntensity: 0.06,
-    });
+    this.material = itemMaterial(null);
+    this.clock = 0;
+    // Items on their way into a bag: kind, start and who picked them up.
+    this.flying = Array.from({ length: 8 }, () => ({ t: 1, a: null }));
     this.geo = {};
     this.items = {};
     const n = drops.length;
@@ -39,7 +82,8 @@ export class Loot {
       const g = weapon(k);
       mergeJoints(g);
       this.geo[k] = g.children[0].geometry;
-      this.items[k] = inst(this.geo[k], this.material, n);
+      this.items[k] = inst(this.geo[k], this.material, n + 12);
+      for (let i = 0; i < n + 12; i++) this.items[k].setColorAt(i, C);
     }
     const glow = (opacity) =>
       new T.MeshBasicMaterial({
@@ -72,19 +116,57 @@ export class Loot {
       new T.MeshBasicMaterial(),
       24,
     );
-    this.shells = inst(new T.SphereGeometry(1.15, 18, 12), glow(0.09), 4);
+    this.shells = inst(new T.IcosahedronGeometry(1.18, 4), shellMaterial(), 4);
+    this.bands = inst(
+      new T.CylinderGeometry(0.018, 0.018, 1, 5).rotateX(PI / 2),
+      new T.MeshBasicMaterial({ color: 0xff4920 }),
+      8,
+    );
     for (let i = 0; i < n; i++)
       (this.rings.setColorAt(i, C), this.beams.setColorAt(i, C));
     for (let i = 0; i < 24; i++) this.pellets.setColorAt(i, C);
     for (let i = 0; i < 4; i++) this.shells.setColorAt(i, C.set(0x35c9ff));
     this.held = roster.map(() => {
-      const m = new T.Mesh(this.geo.BAT, this.material);
+      const m = new T.Mesh(this.geo.BAT, itemMaterial(null));
       m.visible = false;
+      m.kind = "";
+      m.drawn = 1;
       scene.add(m);
       return m;
     });
   }
+  // Swaps the simple shapes for the real models once they have loaded.
+  adopt({ geo, map }) {
+    this.material = itemMaterial(map);
+    for (const k of kinds) {
+      if (!geo[k]) continue;
+      this.geo[k] = this.items[k].geometry = geo[k];
+      this.items[k].material = this.material;
+    }
+    for (const m of this.held) {
+      m.material = itemMaterial(map);
+      m.kind = "";
+    }
+  }
+  collect(a, kind, tier, d) {
+    let f = this.flying[0];
+    for (const o of this.flying) if (o.t > f.t) f = o;
+    f.t = 0;
+    f.a = a;
+    f.kind = kind;
+    f.tier = tier;
+    f.x = d.x;
+    f.y = d.y + 0.6;
+    f.z = d.z;
+  }
+  place(kind, tier, x, y, z, scale) {
+    const m = this.items[kind];
+    m.setColorAt(m.count, colors[tier]);
+    m.setMatrixAt(m.count++, M.compose(P.set(x, y, z), Q, S.setScalar(scale)));
+  }
   update(sim, clock, eye, show = true) {
+    const dt = clamp(clock - this.clock, 0, 0.1);
+    this.clock = clock;
     for (const k of kinds) this.items[k].count = 0;
     let n = 0;
     if (show)
@@ -103,18 +185,83 @@ export class Loot {
         );
         this.beams.setColorAt(n, colors[d.tier]);
         n++;
-        if (hypot(d.x - eye.x, d.z - eye.z) < 3.2) continue; // never block the lens
-        const m = this.items[d.type];
-        m.setMatrixAt(
-          m.count++,
-          M.compose(
-            P.set(d.x, d.y + 0.62 + sin(clock * 4 + d.x) * 0.12, d.z),
-            Q.setFromEuler(E.set(0, clock * 1.8, d.type in WEAPON ? -0.5 : 0)),
-            S.setScalar(d.type in WEAPON ? 1.1 : 1.35),
+        const far = hypot(d.x - eye.x, d.z - eye.z);
+        if (far < 3.2 || far > FAR) continue; // never block the lens
+        const weapon = d.type in WEAPON,
+          grown = pop(clamp((sim.time - d.ready) * 2.6, 0, 1));
+        // Turn as it hangs, with a quick flourish now and then.
+        const t = clock * 1.4 + d.x,
+          kick = max(0, sin(clock * 0.9 + d.z) - 0.86) * 7;
+        Q.setFromEuler(
+          E.set(
+            sin(t * 1.3) * 0.12,
+            t + kick * kick * 1.6 + (1 - grown) * 6,
+            weapon ? -0.5 : sin(t * 0.9) * 0.1,
           ),
         );
+        this.place(
+          d.type,
+          d.tier,
+          d.x,
+          d.y + 0.62 + sin(clock * 2.6 + d.x) * 0.1,
+          d.z,
+          grown * (weapon ? 1.15 : 1.3) * (1 + kick * 0.12),
+        );
       }
-    for (const k of kinds) this.items[k].instanceMatrix.needsUpdate = true;
+    for (const f of this.flying) {
+      if (f.t >= 1) continue;
+      f.t = min(1, f.t + dt / FLY);
+      const k = f.t * f.t;
+      Q.setFromEuler(E.set(f.t * 5, f.t * 12, 0));
+      this.place(
+        f.kind,
+        f.tier,
+        f.x + (f.a.rx - f.x) * k,
+        f.y + (f.a.ry + 1.1 - f.y) * k + sin(f.t * PI) * 0.9,
+        f.z + (f.a.rz - f.z) * k,
+        1.3 * (1 - k * 0.85),
+      );
+    }
+    // A power-up in use is held up in the left hand until it bursts.
+    let n2 = 0;
+    for (const a of sim.team) {
+      if (a.hp > 0 && a.useT > 0) {
+        const p = 1 - a.useT / USE_TIME;
+        (a.gripL || a.limbs[1].hand).getWorldPosition(A);
+        Q.setFromEuler(
+          E.set(0, a.yaw + p * 5, a.useKind === "ENERGY" ? p * 2 : 0),
+        );
+        if (p < 0.62)
+          this.place(
+            a.useKind,
+            a.useTier,
+            A.x,
+            A.y - 0.1,
+            A.z,
+            0.75 * pop(min(1, p * 5)) * (p > 0.45 ? (0.62 - p) / 0.17 : 1),
+          );
+      }
+      // Slingshot bands run from the fork to the drawing hand.
+      const o = this.held[a.id],
+        mv = a.move;
+      if (o.visible && mv && mv.shoot && a.mt < mv.w + 0.03) {
+        (a.grip || a.limbs[0].hand).getWorldPosition(B);
+        for (const s of [-1, 1]) {
+          A.set(s * 0.2, 0.47, 0).applyMatrix4(o.matrixWorld);
+          P.copy(B).sub(A);
+          const long = P.length() || 0.01;
+          Q.setFromUnitVectors(FWD, P.divideScalar(long));
+          P.copy(A).add(B).multiplyScalar(0.5);
+          this.bands.setMatrixAt(n2++, M.compose(P, Q, S.set(1, 1, long)));
+        }
+      }
+    }
+    this.bands.count = n2;
+    this.bands.instanceMatrix.needsUpdate = true;
+    for (const k of kinds)
+      this.items[k].instanceMatrix.needsUpdate = this.items[
+        k
+      ].instanceColor.needsUpdate = true;
     for (const m of [this.rings, this.beams]) {
       m.count = n;
       m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true;
@@ -133,94 +280,82 @@ export class Loot {
     this.pellets.instanceMatrix.needsUpdate =
       this.pellets.instanceColor.needsUpdate = true;
     n = 0;
-    for (const a of sim.team)
-      if (a.hp > 0 && a.shield > 0)
-        this.shells.setMatrixAt(
-          n++,
-          M.compose(
-            P.set(a.rx, a.ry + 1, a.rz),
-            Q.identity(),
-            S.setScalar(1 + sin(clock * 6) * 0.03),
-          ),
-        );
+    this.shells.material.uniforms.time.value = clock;
+    for (const a of sim.team) {
+      a.shellHit = max(0, (a.shellHit || 0) - dt * 4);
+      if (!(a.hp > 0 && a.shield > 0)) {
+        a.shellT = 0;
+        continue;
+      }
+      a.shellT = min(1, (a.shellT || 0) + dt * 3.5);
+      this.shells.setColorAt(n, C.setRGB(a.shellHit, 0, 0));
+      this.shells.setMatrixAt(
+        n++,
+        M.compose(
+          P.set(a.rx, a.ry + 1, a.rz),
+          Q.setFromEuler(E.set(0, clock * 0.5, 0)),
+          S.setScalar(pop(a.shellT) * (1 + a.shellHit * 0.07)),
+        ),
+      );
+    }
+    this.shells.instanceColor.needsUpdate = true;
     this.shells.count = n;
     this.shells.instanceMatrix.needsUpdate = true;
   }
   // Weapons are carried by the hand so every swing pose moves them.
-  hold(a, seen, clock) {
+  hold(a, seen, clock, dt = 0) {
     const o = this.held[a.id],
-      kind = a.shot.live ? "BOOMERANG" : a.gear;
-    o.visible = !!(seen && kind);
-    if (!o.visible) return;
-    o.geometry = this.geo[kind];
-    o.scale.setScalar(!a.shot.live && kind === "KNUCKLES" ? 0.75 : 1);
+      kind = a.shot.live ? "BOOMERANG" : a.gear,
+      mv = a.move;
+    o.visible = !!(seen && kind) && !(a.useT > 0 && !mv);
+    if (!o.visible) return void (o.kind = "");
+    if (o.kind !== kind) {
+      o.kind = kind;
+      o.drawn = 0;
+      o.geometry = this.geo[kind];
+    }
+    o.drawn = min(1, o.drawn + dt * 5);
+    o.material.userData.tint.value.copy(
+      colors[a.shot.live ? a.shot.tier : a.tier],
+    );
+    const swing = mv && mv.gear;
+    o.material.userData.heat.value =
+      (a.rageT > 0 ? 0.5 : 0) + (swing ? 0.5 : 0) + (a.charge || 0) * 0.8;
     if (a.shot.live) {
-      o.position.set(a.shot.x, a.shot.y + 1, a.shot.z);
-      o.rotation.set(PI / 2, clock * 30, 0, "YXZ");
+      // Banks over as it turns for home.
+      o.scale.setScalar(1.25);
+      o.rotation.set(
+        PI / 2 + (a.shot.back ? -0.4 : 0.25),
+        clock * 32,
+        0,
+        "YXZ",
+      );
+      o.position.set(0, -0.28, 0).applyEuler(o.rotation);
+      o.position.x += a.shot.x;
+      o.position.y += a.shot.y + 1.1;
+      o.position.z += a.shot.z;
+      o.updateMatrixWorld();
       return;
     }
-    const hand = a.limbs[0].hand;
-    (a.grip || hand).getWorldPosition(o.position);
+    const left = kind === "SLINGSHOT",
+      hand = a.limbs[left ? 1 : 0].hand;
+    o.scale.setScalar(pop(o.drawn));
+    ((left ? a.gripL : a.grip) || hand).getWorldPosition(o.position);
     hand.getWorldQuaternion(o.quaternion);
-    if (kind === "KNUCKLES") o.rotateX(PI);
-    else if (kind === "SLINGSHOT") o.rotateX(a.move ? 1.4 : 1.2);
-    else o.rotateX(a.move && a.move.gear ? 2.7 : 1.75);
-  }
-  // Small pictures of every item for the bag, shop and loadout.
-  icons(renderer) {
-    const size = 192,
-      rt = new T.WebGLRenderTarget(size, size),
-      scene = new T.Scene(),
-      cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 20),
-      px = new Uint8Array(size * size * 4),
-      canvas = document.createElement("canvas"),
-      g = canvas.getContext("2d"),
-      out = {};
-    canvas.width = canvas.height = size;
-    scene.add(new T.HemisphereLight(0xffffff, 0x8877aa, 3));
-    const sun = new T.DirectionalLight(0xffffff, 2.5);
-    sun.position.set(3, 5, 6);
-    scene.add(sun);
-    renderer.setRenderTarget(rt);
-    const old = renderer.getClearAlpha();
-    renderer.setClearAlpha(0);
-    for (const k of kinds) {
-      const m = new T.Mesh(this.geo[k], this.material);
-      if (k in WEAPON)
-        m.rotation.set(
-          0.15,
-          k === "STICK" || k === "KNUCKLES" ? -1.1 : 0.35,
-          -0.75,
-        );
-      else m.rotation.set(0.3, 0.5, 0);
-      m.updateMatrixWorld();
-      const box = new T.Box3().setFromObject(m),
-        half = Math.max(box.max.x - box.min.x, box.max.y - box.min.y) * 0.54;
-      box.getCenter(P);
-      cam.left = cam.bottom = -half;
-      cam.right = cam.top = half;
-      cam.position.set(P.x, P.y, 10);
-      cam.updateProjectionMatrix();
-      scene.add(m);
-      renderer.clear();
-      renderer.render(scene, cam);
-      renderer.readRenderTargetPixels(rt, 0, 0, size, size, px);
-      scene.remove(m);
-      const img = g.createImageData(size, size);
-      for (let y = 0; y < size; y++)
-        for (let x = 0; x < size; x++) {
-          const i = (y * size + x) * 4,
-            j = ((size - 1 - y) * size + x) * 4;
-          for (let c = 0; c < 3; c++)
-            img.data[i + c] = 255 * Math.pow(px[j + c] / 255, 1 / 2.2);
-          img.data[i + 3] = px[j + 3];
-        }
-      g.putImageData(img, 0, 0);
-      out[k] = canvas.toDataURL();
-    }
-    renderer.setRenderTarget(null);
-    renderer.setClearAlpha(old);
-    rt.dispose();
-    return out;
+    const tilt =
+      kind === "KNUCKLES"
+        ? PI
+        : left
+          ? mv && mv.shoot
+            ? 1.55
+            : 1.2
+          : swing
+            ? 2.7
+            : kind === "BAT"
+              ? 2.5
+              : 1.75;
+    // Spins into the hand when it is drawn.
+    o.rotateX(tilt + (1 - o.drawn) * 5);
+    o.updateMatrixWorld();
   }
 }

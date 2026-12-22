@@ -18,6 +18,10 @@ import { mergeJoints } from "./src/animation/merge.js";
 import { buildCity } from "./src/effects/city.js";
 import { held } from "./src/core/goals.js";
 import { Loot, hex } from "./src/effects/loot.js";
+import { ItemFx, LOOK } from "./src/effects/item-fx.js";
+import { loadItems } from "./src/effects/item-models.js";
+import { ICONS } from "./src/ui/icons.js";
+import { USE_TIME } from "./src/animation/poses.js";
 import { Hub } from "./src/ui/hub.js";
 import { nameOf, equip, drop, useItem, isWeapon } from "./src/items/bag.js";
 import { grade } from "./src/core/score.js";
@@ -111,8 +115,10 @@ let p,
   clock = 0;
 const zone = hoop(scene, 0xff3922, 1, 0.011);
 const loot = new Loot(scene, sim.drops, roster);
-let icons = null;
-const getIcons = () => (icons ||= loot.icons(renderer));
+const itemFx = new ItemFx(scene, fx, roster);
+const itemsReady = loadItems()
+  .then((m) => loot.adopt(m))
+  .catch((e) => console.warn("Item models unavailable: " + e.message));
 const lockRing = hoop(scene, 0xffffff, 1.05, 0.09);
 mergeJoints(scene); // fences, rooftops and weapons
 const texts = new Map();
@@ -175,7 +181,7 @@ function start(training, quiet = false) {
   earned = null;
   for (const a of roster) {
     a.victory = false;
-    a.ko = 0;
+    a.ko = a.useT = a.shellHit = 0;
     a.build =
       a === p
         ? Save.buildFor(save, a.id)
@@ -190,6 +196,7 @@ function start(training, quiet = false) {
   bars = [...$("#bars").children].map((el) => ({ el, tag: "", hp: -1 }));
   for (const a of sim.team) ((a.rx = a.x), (a.ry = a.y), (a.rz = a.z));
   fx.reset(sim.team);
+  itemFx.reset();
   chase.reset(p.yaw);
   if (quiet) return;
   overlay("play");
@@ -246,7 +253,7 @@ const hub = new Hub($("#hub"), {
   names,
   colors,
   faces: [kiri, bo, juno, vale],
-  icons: getIcons,
+  icons: () => ICONS,
   commit() {
     const ok = Save.store(disk, save);
     stage();
@@ -290,7 +297,7 @@ function renderHub(dt) {
   anims[p.id].update(dt, p.x, p.y, p.z, clock);
   p.pad.position.set(p.x, p.y + 0.02, p.z);
   p.root.updateMatrixWorld(true);
-  loot.hold(p, true, clock);
+  loot.hold(p, true, clock, dt);
   loot.held[p.id].rotation.set(0.2, 0.6, p.gear === "BOOMERANG" ? 0 : 0.35);
   loot.update(sim, clock, camera.position, false);
   city(sim, clock, true, camera.position);
@@ -315,7 +322,7 @@ const line = (tag, text, cls = "") => {
 // The bag, managed while the match is paused.
 function drawBag() {
   const box = $("#bag"),
-    pics = getIcons();
+    pics = ICONS;
   box.replaceChildren(
     ...p.bag.map((s, i) => {
       const d = document.createElement("div");
@@ -437,6 +444,7 @@ const HANDLERS = {
       y = b.y + (mv.pose === "sweep" ? 0.5 : 1.3),
       z = b.z - cos(a.yaw) * 0.35;
     fx.impact(x, y, z, a.c, big ? 1.15 : 0.62, big ? 0.17 : 0.11);
+    itemFx.hit(a, b, mv, x, y, z);
     fx.burst(
       x,
       y,
@@ -538,21 +546,17 @@ const HANDLERS = {
   },
   contact({ a, data: mv }) {
     const wide = mv.arc > 3,
-      dir =
-        mv.pose === "cross" ||
-        mv.pose === "heavy" ||
-        mv.pose === "bat" ||
-        mv.pose === "batHeavy"
-          ? 1
-          : -1;
-    if (mv.dmg && mv.id !== "slam" && mv.id !== "spin") {
+      dir = mv.pose === "cross" || mv.pose === "heavy" || mv.gear ? 1 : -1;
+    itemFx.contact(a, mv);
+    // Weapons draw their own ribbon.
+    if (mv.dmg && !mv.gear && mv.id !== "slam" && mv.id !== "spin") {
       fx.arc(
         a,
-        mv.gear ? 0xffd27a : a.c,
+        a.c,
         min(mv.reach, 4.9) * 0.85,
         dir,
         mv.pose === "upper" ? 1.1 : dir * 0.22,
-        mv.heavy || mv.gear ? 0.19 : 0.13,
+        mv.heavy ? 0.19 : 0.13,
       );
       if (wide) fx.arc(a, 0xfffbe8, mv.reach * 0.7, -dir, 0.1, 0.2);
     }
@@ -726,7 +730,8 @@ const HANDLERS = {
     sound.tone(523, 1046, 0.3, 0.16);
   },
   tech: ({ a }) => a === p && (say("Tech"), sound.tone(500, 900, 0.1, 0.1)),
-  pickup({ a, data, n }) {
+  pickup({ a, data, n, b: d }) {
+    if (d) (loot.collect(a, data, n, d), itemFx.pickup(a, n, d));
     fx.ring(a.x, a.y + 0.8, a.z, TIERS[n].color, 2.2, 0.3);
     if (a !== p) return;
     sound.tone(660 + n * 90, 1320 + n * 180, 0.13, 0.14);
@@ -739,25 +744,21 @@ const HANDLERS = {
       (say(nameOf(data) + " ready"), sound.tone(520, 780, 0.12, 0.1));
   },
   use({ a, data, n }) {
-    const c = {
-      MEDKIT: 0x2fd07a,
-      ENERGY: 0x5a7bff,
-      TURBO: 0xff5a1f,
-      SHIELD: 0x35c9ff,
-      RAGE: 0xff2470,
-    }[data];
-    fx.ring(a.x, a.y + 0.2, a.z, c, 3, 0.4);
-    fx.ring(a.x, a.y + 1.4, a.z, c, 2, 0.3);
-    fx.burst(a.x, a.y + 0.8, a.z, c, 20, 6, 0, 5, 0);
+    a.useT = USE_TIME;
+    a.useKind = data;
+    a.useTier = n;
+    itemFx.use(a, data, n);
     if (a === p) (sound.tone(440, 1100, 0.22, 0.15), say(nameOf(data), 0.8));
   },
   ultimate: ({ a }) => fx.ring(a.x, a.y + 1, a.z, 0xffffff, 3.4, 0.4),
   shellBreak({ a }) {
-    fx.burst(a.x, a.y + 1, a.z, 0x9fe8ff, 22, 9);
+    itemFx.shellBreak(a);
+    fx.ring(a.x, a.y + 1, a.z, LOOK.SHIELD, 3, 0.3);
     if (near(a)) sound.hiss(3200, 0.2, 0.18, "highpass");
     if (a === p) say("Shell broken");
   },
   shoot({ a }) {
+    itemFx.shoot(a);
     fx.ring(
       a.x + sin(a.yaw) * 0.8,
       a.y + 1.2,
@@ -922,7 +923,7 @@ function render(dt, alpha) {
       a.pad.scale.setScalar(max(0.35, 1 - (a.ry - h) * 0.13));
     }
     a.root.updateMatrixWorld(true);
-    loot.hold(a, seen, clock);
+    loot.hold(a, seen, clock, freeze > 0 ? 0 : dt);
   }
   loot.update(sim, clock, camera.position);
   city(sim, clock, practice, camera.position);
@@ -936,6 +937,7 @@ function render(dt, alpha) {
   chase.update(p, p.rx, p.ry, p.rz, dt, input.lookY * -0.0016);
   input.lookY = 0;
   fx.update(freeze > 0 ? dt * 0.25 : dt, sim.team, p, camera);
+  itemFx.update(freeze > 0 ? dt * 0.25 : dt, sim.team, loot.held, camera);
   drawBars();
   renderer.render(scene, camera);
   drawHud();
@@ -950,7 +952,7 @@ function drawBagBar() {
     t += s ? "|" + s.kind + s.tier + "," + s.uses + "," + ceil(s.cool) : "|";
   if (t === bagText) return;
   bagText = t;
-  const pics = getIcons(),
+  const pics = ICONS,
     bar = $("#bagbar");
   while (bar.children.length < 5) {
     const b = document.createElement("b");
@@ -1151,8 +1153,10 @@ requestAnimationFrame(loop);
 // Test builds (build.cjs --debug) expose the live match.
 if (typeof DEBUG !== "undefined" && DEBUG)
   window.riot = {
-    modelsReady: Promise.all([modelsReady, cityReady]),
+    modelsReady: Promise.all([modelsReady, cityReady, itemsReady]),
     anims,
+    loot,
+    itemFx,
     sim,
     input,
     chase,

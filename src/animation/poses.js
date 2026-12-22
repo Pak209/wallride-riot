@@ -205,7 +205,71 @@ const wind = {
     llx: -0.8,
     lkn: 1.1,
   }),
-  toss: P({ cy: 1.1, rax: -0.5, raz: 1.5, rel: -1.1, hy: 0.4 }),
+  // Coil low, then drive the shocked fist through.
+  knuckle: P({
+    cy: 1.05,
+    cx: 0.45,
+    crouch: 0.3,
+    rax: 0.95,
+    rel: -2.2,
+    raz: 0.35,
+    lax: -1.35,
+    lel: -0.9,
+    hy: 0.4,
+    llx: -0.6,
+    lkn: 0.8,
+  }),
+  // Winds the whole body up for a rising haymaker.
+  knuckleHeavy: P({
+    cy: 1.35,
+    cx: 0.65,
+    crouch: 0.65,
+    rax: 1.25,
+    raz: 0.55,
+    rel: -1.5,
+    lax: -1.1,
+    lel: -1.6,
+    hy: 0.6,
+  }),
+  // Two hands, blade drawn back low like a slap shot.
+  stick: P({
+    cy: 1.3,
+    cx: 0.45,
+    crouch: 0.25,
+    rax: 0.55,
+    raz: 0.95,
+    rel: -0.35,
+    lax: -0.75,
+    laz: -0.35,
+    lel: -0.7,
+    hy: 0.45,
+    llx: -0.55,
+    lkn: 0.6,
+  }),
+  // Stick held wide and level before a full turn.
+  stickHeavy: P({
+    cy: 1.2,
+    cx: 0.3,
+    crouch: 0.5,
+    rax: -0.9,
+    raz: 1.45,
+    rel: -0.25,
+    lax: -1.1,
+    lel: -1.1,
+    hy: 0.7,
+  }),
+  toss: P({
+    cy: 1.25,
+    cx: -0.05,
+    rax: 0.35,
+    raz: 1.35,
+    rel: -1.2,
+    lax: -1.3,
+    lel: -0.2,
+    hy: 0.5,
+    llx: -0.7,
+    lkn: 0.7,
+  }),
   sling: P({
     cy: 0.75,
     cx: 0.2,
@@ -440,14 +504,75 @@ const strike = {
     rlx: 0.7,
     rkn: 0.3,
   }),
-  toss: P({
-    cy: -1.1,
-    cx: 0.4,
-    rax: -1.55,
-    raz: 0,
+  knuckle: P({
+    cy: -1.15,
+    cx: 0.7,
+    crouch: 0.35,
+    rax: -1.62,
+    rel: 0,
+    raz: -0.1,
+    lax: 0.55,
+    lel: -1.9,
+    hy: -0.5,
+    llx: -1.05,
+    lkn: 1.1,
+    rlx: 0.7,
+    rkn: 0.15,
+  }),
+  knuckleHeavy: P({
+    cy: -1,
+    cx: -0.3,
+    crouch: -0.2,
+    rax: -2.75,
+    rel: -0.3,
+    raz: 0.1,
+    lax: 0.9,
+    lel: -1,
+    hy: -0.6,
+    rlx: -0.9,
+    rkn: 1.5,
+    llx: 0.25,
+  }),
+  stick: P({
+    cy: -1.35,
+    cx: 0.55,
+    crouch: 0.35,
+    rax: -1,
+    raz: -0.35,
     rel: -0.05,
+    lax: -1.15,
+    laz: 0.25,
+    lel: -0.7,
+    hy: -0.65,
+    llx: -0.9,
+    lkn: 0.95,
+    rlx: 0.55,
+    rkn: 0.2,
+  }),
+  stickHeavy: P({
+    cy: -0.9,
+    cx: 0.4,
+    crouch: 0.7,
+    rax: -1.2,
+    raz: 1.1,
+    rel: 0,
+    lax: -1.2,
+    lel: -0.5,
     hy: -0.4,
-    lax: 0.6,
+    llz: 0.55,
+    rlz: 0.55,
+  }),
+  toss: P({
+    cy: -1.25,
+    cx: 0.55,
+    rax: -1.5,
+    raz: -0.35,
+    rel: 0,
+    hy: -0.55,
+    lax: 0.7,
+    laz: 0.6,
+    rlx: 0.6,
+    rkn: 0.9,
   }),
   sling: P({
     cy: 0.85,
@@ -469,6 +594,161 @@ const strike = {
     cz: -0.5,
   }),
 };
+// Where a weapon swing carries on to before the skater recovers.
+const follow = {
+  bat: P({
+    cy: -1.6,
+    cx: 0.25,
+    rax: -1.9,
+    raz: -0.95,
+    rel: -1.5,
+    lax: -1.7,
+    lel: -1.6,
+  }),
+  batHeavy: P({
+    cy: -1.9,
+    cx: 0.1,
+    rax: -2.3,
+    raz: -0.9,
+    rel: -1.7,
+    lax: -2,
+    lel: -1.6,
+  }),
+  stick: P({
+    cy: -1.7,
+    cx: 0.2,
+    rax: -2.1,
+    raz: -0.7,
+    rel: -0.6,
+    lax: -1.7,
+    lel: -1.2,
+  }),
+  stickHeavy: P({
+    cy: -1.3,
+    cx: 0.1,
+    rax: -2.4,
+    raz: 0.4,
+    rel: -0.7,
+    lax: -1.2,
+    lel: -1.1,
+  }),
+  knuckle: P({ cy: -0.9, cx: 0.55, rax: -1.3, rel: -1, lax: -0.7, lel: -2 }),
+  knuckleHeavy: P({
+    cy: -0.7,
+    cx: -0.15,
+    rax: -2.4,
+    rel: -1.4,
+    lax: 0.4,
+    lel: -1.6,
+  }),
+  toss: P({ cy: -1.3, cx: 0.45, rax: -0.7, raz: -0.6, rel: -0.5, lax: 0.4 }),
+};
+// How each weapon is carried between attacks.
+const CARRY = {
+  BAT: P({ rax: -0.35, rel: -2.05, raz: 0.3 }),
+  STICK: P({ rax: 0.35, rel: -0.7, raz: 0.5 }),
+  KNUCKLES: P({ rax: -0.75, rel: -1.95, raz: 0.15, lax: -0.6, lel: -1.9 }),
+  BOOMERANG: P({ rax: 0.15, rel: -1.1, raz: 0.45 }),
+  SLINGSHOT: P({ lax: -0.35, lel: -1.25, laz: 0.3 }),
+};
+// Using a power-up is played over the top half, so skating never stops.
+const USE = {
+  MEDKIT: [
+    P({
+      cx: 0.45,
+      lax: -1.15,
+      lel: -1.75,
+      laz: -0.3,
+      rax: -1.15,
+      rel: -1.75,
+      raz: -0.3,
+    }),
+    P({
+      cx: -0.35,
+      lax: -0.6,
+      lel: -0.5,
+      laz: 1.35,
+      rax: -0.6,
+      rel: -0.5,
+      raz: 1.35,
+    }),
+  ],
+  ENERGY: [
+    P({ cx: -0.2, lax: -1.95, lel: -2.15, laz: 0.15, rax: 0.2, rel: -1.4 }),
+    P({
+      cx: 0.1,
+      lax: 0.7,
+      lel: -0.3,
+      laz: 0.9,
+      rax: -2.7,
+      rel: -0.9,
+      raz: 0.3,
+    }),
+  ],
+  TURBO: [
+    P({
+      cx: 1.15,
+      crouch: 0.75,
+      lax: -0.75,
+      lel: -0.15,
+      rax: -0.75,
+      rel: -0.15,
+    }),
+    P({
+      cx: 0.7,
+      crouch: 0.35,
+      lax: 1.05,
+      lel: -0.15,
+      laz: 0.55,
+      rax: 1.05,
+      rel: -0.15,
+      raz: 0.55,
+    }),
+  ],
+  SHIELD: [
+    P({
+      cx: 0.5,
+      crouch: 0.35,
+      lax: -1.45,
+      lel: -1.55,
+      laz: -0.55,
+      rax: -1.45,
+      rel: -1.55,
+      raz: -0.55,
+    }),
+    P({
+      cx: -0.1,
+      lax: -0.35,
+      lel: -0.35,
+      laz: 1.2,
+      rax: -0.35,
+      rel: -0.35,
+      raz: 1.2,
+    }),
+  ],
+  RAGE: [
+    P({
+      cx: 0.4,
+      lax: -1.3,
+      lel: -1.7,
+      laz: -0.2,
+      rax: -1.05,
+      rel: -1.95,
+      raz: -0.35,
+    }),
+    P({
+      cx: -0.3,
+      crouch: 0.3,
+      lax: -0.35,
+      lel: -2.2,
+      laz: 0.95,
+      rax: -0.35,
+      rel: -2.2,
+      raz: 0.95,
+    }),
+  ],
+};
+export const USE_TIME = 0.62;
 const STANCE = [
   { lean: 0.62, wide: 0.17, crouch: 0.3, swing: 1.1 },
   { lean: 0.38, wide: 0.36, crouch: 0.2, swing: 0.75 },
@@ -602,6 +882,9 @@ export function targetPose(a, o, time) {
     add(o, "laz", a.land * 2.6);
     rate = 26;
   }
+  const held = a.gear && CARRY[a.gear];
+  if (held && !a.move && !a.shot.live && !a.stun && a.mode !== "wall")
+    overlay(o, held, a.mode === "ground" && !a.sliding ? 0.8 : 0.45);
   if (a.guard) (overlay(o, GUARD, 1), (rate = 26));
   if (a.parry > 0) (overlay(o, PARRY, 1), (rate = 45));
   if (a.catchT > 0 && !a.move) (overlay(o, CATCH, a.catchT * 4), (rate = 30));
@@ -610,6 +893,12 @@ export function targetPose(a, o, time) {
     add(o, "cz", -a.dodgeSide * 0.6);
     add(o, "hz", -a.dodgeSide * 0.35);
     rate = 32;
+  }
+  if (a.useT > 0 && !a.move && !a.stun) {
+    const [open, burst] = USE[a.useKind],
+      p = 1 - a.useT / USE_TIME;
+    overlay(o, p < 0.5 ? open : burst, p < 0.85 ? 1 : (1 - p) / 0.15);
+    rate = p < 0.5 ? 26 : 34;
   }
   const mv = a.move;
   if (mv) {
@@ -624,6 +913,8 @@ export function targetPose(a, o, time) {
     } else {
       const rec = clamp((a.mt - mv.w - mv.a) / mv.r, 0, 1);
       overlay(o, s, 1 - smooth(rec) * 0.85);
+      if (follow[mv.pose] && rec > 0)
+        overlay(o, follow[mv.pose], sin(min(1, rec * 1.15) * PI) * 0.9);
       rate = rec > 0 ? 15 : 60;
       if (mv.id === "weave") {
         const f = sin(a.mt * 60);

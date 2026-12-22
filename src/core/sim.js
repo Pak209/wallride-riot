@@ -1,6 +1,7 @@
 // Fixed-step match simulation. No DOM and no Three.js, so it runs in Node.
 import { MATCH, DIFFICULTY, COMBAT, POWER } from "./config.js";
 import { max, hypot, PI, dist } from "./math.js";
+import { collide, slopeAt } from "./world.js";
 import { PROFILES } from "../characters/profiles.js";
 import { moveActor } from "../movement/skate.js";
 import {
@@ -49,6 +50,11 @@ export const newIntent = () => ({
   drop: false,
   swap: false,
 });
+// After a push: out of walls and on top of banks.
+const settleBody = (a) => {
+  collide(a);
+  a.y = max(a.y, slopeAt(a.x, a.z, a.y));
+};
 const TIMERS = [
   "land",
   "bufT",
@@ -367,10 +373,17 @@ export class Sim {
         const nx = d > 0.01 ? (a.x - b.x) / d : 1,
           nz = d > 0.01 ? (a.z - b.z) / d : 0,
           k = (0.95 - d) * 0.5;
-        if (a.mode === "ground" || a.mode === "air")
-          ((a.x += nx * k), (a.z += nz * k));
-        if (b.mode === "ground" || b.mode === "air")
-          ((b.x -= nx * k), (b.z -= nz * k));
+        // Pushing apart must not push anyone into a wall.
+        if (a.mode === "ground" || a.mode === "air") {
+          a.x += nx * k;
+          a.z += nz * k;
+          settleBody(a);
+        }
+        if (b.mode === "ground" || b.mode === "air") {
+          b.x -= nx * k;
+          b.z -= nz * k;
+          settleBody(b);
+        }
       }
   }
 }
