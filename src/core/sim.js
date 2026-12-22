@@ -1,0 +1,326 @@
+// Fixed-step match simulation. No DOM and no Three.js, so it runs in Node.
+import { MATCH, DIFFICULTY, COMBAT, POWER } from "./config.js";
+import { max, hypot, PI, dist } from "./math.js";
+import { PROFILES } from "../characters/profiles.js";
+import { moveActor } from "../movement/skate.js";
+import {
+  combatTick,
+  engageMove,
+  cancelAttack,
+  wallSplat,
+  knockDown,
+  release,
+} from "../combat/combat.js";
+import { weaponTick, DROPS, newShot } from "../weapons/weapons.js";
+import { botIntent, newBrain } from "../ai/ai.js";
+
+export const newIntent = () => ({
+  steer: 0,
+  look: 0,
+  aim: null,
+  push: false,
+  boost: false,
+  brake: false,
+  jump: false,
+  jumpHeld: false,
+  light: false,
+  heavy: false,
+  heavyHeld: false,
+  dodge: false,
+  parry: false,
+  spin: false,
+  signature: false,
+  gear: false,
+  reverse: false,
+  lock: false,
+  idle: false,
+});
+const TIMERS = [
+  "land",
+  "bufT",
+  "stun",
+  "cool",
+  "fade",
+  "parry",
+  "inv",
+  "dodgeT",
+  "jumpBuf",
+  "coyote",
+  "wallCool",
+  "railCool",
+  "transfer",
+  "kickT",
+  "counter",
+  "comboT",
+  "hitT",
+  "stringT",
+  "stepT",
+  "slideFresh",
+  "reverseT",
+  "dashT",
+  "flip",
+  "splat",
+  "catchT",
+  "igniteT",
+];
+export class Sim {
+  constructor(random = Math.random) {
+    this.random = random;
+    this.level = DIFFICULTY.normal;
+    this.team = [];
+    this.events = [];
+    this.pool = [];
+    this.drops = DROPS.map(([x, z, type]) => ({ x, z, type, ready: 0 }));
+    this.splatSpeed = COMBAT.splatSpeed;
+    this.engageMove = engageMove;
+    this.cancelAttack = cancelAttack;
+    this.wallSplat = (a, c) => wallSplat(a, c, this);
+    this.knockDown = knockDown;
+  }
+  emit(type, a, b = null, data = null, n = 0) {
+    const e = this.pool.pop() || {};
+    e.type = type;
+    e.a = a;
+    e.b = b;
+    e.data = data;
+    e.n = n;
+    this.events.push(e);
+  }
+  drain(fn) {
+    for (let i = 0; i < this.events.length; i++) {
+      fn(this.events[i]);
+      this.pool.push(this.events[i]);
+    }
+    this.events.length = 0;
+  }
+  // `actors` are existing objects (with id) so visual rigs can be attached.
+  start(actors, training, allBots = false) {
+    this.practice = training;
+    this.time = 0;
+    this.zone = MATCH.zoneStart;
+    this.over = false;
+    this.team = actors;
+    this.player = actors[0];
+    this.events.length = 0;
+    for (const d of this.drops) d.ready = 0;
+    actors.forEach((a, i) => {
+      const prof = PROFILES[a.id];
+      Object.assign(a, {
+        prof,
+        bot: allBots || i > 0,
+        x: training ? 0 : [0, -7, 7, 0][i],
+        z: training && i ? -5 : [-13, 2, 4, 12][i],
+        yaw: i ? PI : 0,
+        y: 0,
+        vx: 0,
+        vy: 0,
+        vz: 0,
+        mx: 0,
+        mz: 0,
+        hp: training && i > 1 ? 0 : prof.hp,
+        maxHp: prof.hp,
+        power: POWER.start,
+        comeback: 1,
+        speed: 9,
+        phase: i,
+        turn: 0,
+        mode: "ground",
+        airT: 0,
+        rise: 0,
+        jumping: false,
+        dashes: prof.dashes,
+        boosting: false,
+        sliding: false,
+        slideT: 0,
+        slideDir: 0,
+        wall: 0,
+        wallId: -1,
+        wallAge: 0,
+        wallHold: false,
+        airWalls: 0,
+        wt: 0,
+        wnx: 0,
+        wnz: 0,
+        wallTop: 0,
+        wallBox: null,
+        rail: null,
+        railId: -1,
+        rs: 0,
+        rv: 0,
+        dodgeX: 0,
+        dodgeZ: 0,
+        dodgeSide: 0,
+        slipped: false,
+        flow: 0,
+        flowT: 0,
+        bestFlow: 0,
+        lastTrick: "",
+        move: null,
+        moveCount: 0,
+        mt: 0,
+        hitMask: 0,
+        landed: false,
+        charge: 0,
+        multi: 0,
+        buf: "",
+        step: 0,
+        tgt: null,
+        engage: 0,
+        engaged: false,
+        bank: 0,
+        bankSpeed: 0,
+        guard: false,
+        parryAge: 0,
+        down: 0,
+        downMax: 1,
+        tumble: false,
+        juggled: false,
+        stunMax: 1,
+        hurtSide: 0,
+        string: 0,
+        combo: 0,
+        bestCombo: 0,
+        lastHit: null,
+        lock: null,
+        koDir: 0,
+        kos: 0,
+        hits: 0,
+        gear: null,
+        uses: 0,
+        shot: newShot(),
+        brain: newBrain(),
+        intent: newIntent(),
+      });
+      for (const t of TIMERS) a[t] = 0;
+      a.vx = Math.sin(a.yaw) * a.speed * (training && i ? 0 : 1);
+      a.vz = Math.cos(a.yaw) * a.speed * (training && i ? 0 : 1);
+      a.px = a.x;
+      a.py = a.y;
+      a.pz = a.z;
+    });
+  }
+  others(a) {
+    return this.team
+      .filter((b) => b !== a && b.hp > 0)
+      .sort((b, c) => dist(a, b) - dist(a, c));
+  }
+  toggleLock(a) {
+    a.lock = a.lock
+      ? null
+      : this.others(a).find((b) => dist(a, b) < COMBAT.lock) || null;
+  }
+  tick(dt) {
+    if (this.over) return;
+    this.time += dt;
+    if (!this.practice)
+      this.zone = max(
+        MATCH.zoneEnd,
+        MATCH.zoneStart -
+          (this.time * (MATCH.zoneStart - MATCH.zoneEnd)) / MATCH.time,
+      );
+    let low = 1e9;
+    for (const a of this.team) if (a.hp && a.hp < low) low = a.hp;
+    for (const a of this.team) {
+      a.px = a.x;
+      a.py = a.y;
+      a.pz = a.z;
+      if (!a.hp) continue;
+      a.comeback = a.hp === low && !this.practice ? POWER.comeback : 1;
+      this.actor(a, dt);
+      if (!this.practice && hypot(a.x, a.z) > this.zone && a.hp) {
+        a.hp = max(0, a.hp - MATCH.zoneDamage * dt);
+        if (!a.hp) this.emit("zoneOut", a);
+      }
+    }
+    this.separate();
+    weaponTick(this, dt);
+    if (this.practice) {
+      const d = this.team[1];
+      if (d && !d.hp) d.hp = d.maxHp;
+      return;
+    }
+    const p = this.player,
+      left = this.team.filter((a) => a.hp > 0).length;
+    if (!p.hp && !p.bot) this.finish(false);
+    else if (left <= 1) this.finish(p.hp > 0);
+    else if (this.time >= MATCH.time)
+      this.finish(p.hp > 0 && !this.team.some((b) => b !== p && b.hp > p.hp));
+  }
+  finish(won) {
+    this.over = true;
+    this.won = won;
+    this.emit("over", this.player);
+  }
+  actor(a, dt) {
+    for (const t of TIMERS) if (a[t] > 0) a[t] = max(0, a[t] - dt);
+    if (!a.dodgeT) a.slipped = false;
+    if (!a.stringT) a.string = 0;
+    if (!a.stepT && !a.move) a.step = 0;
+    if (!a.comboT) a.combo = 0;
+    if (a.mode === "ground") a.juggled = false;
+    if (a.down > 0) {
+      a.down -= dt;
+      if (a.down <= 0) {
+        a.down = 0;
+        a.inv = max(a.inv, COMBAT.getUpSafe);
+      }
+    }
+    if (a.lock && (!a.lock.hp || dist(a, a.lock) > COMBAT.lock)) a.lock = null;
+    const I = a.intent;
+    if (a.bot) {
+      if (this.practice)
+        Object.assign(I, { idle: true, steer: 0, push: false });
+      else botIntent(a, I, this, dt);
+    }
+    // A quick jump press as you land turns a knockdown into a tech roll.
+    if (
+      a.down > 0 &&
+      a.downMax - a.down < 0.2 &&
+      (I.jump || I.dodge) &&
+      a.power >= 5
+    ) {
+      a.power -= 5;
+      a.down = 0;
+      a.inv = 0.35;
+      a.flip = 0.4;
+      a.vx *= 1.8;
+      a.vz *= 1.8;
+      I.jump = I.dodge = false;
+      this.emit("tech", a);
+    }
+    if (I.lock) this.toggleLock(a);
+    const was = a.move;
+    combatTick(a, I, dt, this);
+    if (a.move !== was) a.moveCount++;
+    moveActor(a, I, dt, this);
+    if (a.stun && a.engaged) release(a);
+  }
+  // Skaters are solid enough not to overlap.
+  separate() {
+    const t = this.team;
+    for (let i = 0; i < t.length; i++)
+      for (let j = i + 1; j < t.length; j++) {
+        const a = t[i],
+          b = t[j];
+        if (
+          !a.hp ||
+          !b.hp ||
+          a.dodgeT ||
+          b.dodgeT ||
+          a.down ||
+          b.down ||
+          Math.abs(a.y - b.y) > 1.5
+        )
+          continue;
+        const d = dist(a, b);
+        if (d > 0.95) continue;
+        const nx = d > 0.01 ? (a.x - b.x) / d : 1,
+          nz = d > 0.01 ? (a.z - b.z) / d : 0,
+          k = (0.95 - d) * 0.5;
+        if (a.mode === "ground" || a.mode === "air")
+          ((a.x += nx * k), (a.z += nz * k));
+        if (b.mode === "ground" || b.mode === "air")
+          ((b.x -= nx * k), (b.z -= nz * k));
+      }
+  }
+}
