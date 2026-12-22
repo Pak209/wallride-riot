@@ -1,9 +1,10 @@
 # Wallride Riot
 
-Import Wallride-Source.zip into the repository root before starting development. If game.js or kiri.glb is missing, ask for the source archive.
+Read README.md. Run npm ci and npm test before changing gameplay. Work on a feature branch and report test results, any untested changes, and timing changes.
 
-Run npm ci and node build.cjs. Open Wallride-Riot-Demo.html locally. With Chromium at /usr/bin/chromium run node combat-test.cjs, node roster-test.cjs and node test.cjs.
+- game.js owns controls, the 60 Hz simulation, opponents, combat, camera and HUD.
+- art.js builds the Three.js environment, skater skeletons, poses and weapons.
+- index.html is the template. build.cjs embeds all assets into the portable HTML. Edit the sources and regenerate the demo.
+- test.cjs plays the built demo in Chromium and checks deterministic scenarios against an instrumented build.
 
-Work on a feature branch. Start with movement and melee responsiveness in game.js. Preserve the fixed simulation step, wallrides, rail grinds, directional dodges, attack buffering and character-specific poses. Keep combat gun-free. Test bat multi-target swings, boomerang hits on both passes, and reset during a throw. Report test results and changes to timing.
-
-See ROSTER.md for Meshy rig status. Bo, Juno and Vale use temporary variants until their rigged GLBs are available. Keep the original Kiri rig and credits.
+Keep movement quick and combat melee-focused. Preserve guard, parry, input buffering, wall launches, rail grinds and both boomerang passes. No guns. The four PNGs are Meshy previews. Use the procedural rigs until approved character GLBs become available. Do not spend credits for routine builds.

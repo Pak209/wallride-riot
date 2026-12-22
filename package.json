@@ -1,0 +1,28 @@
+{
+  "name": "wallride-riot",
+  "version": "1.0.0",
+  "description": "Three.js inline skating and melee arena combat prototype. The last playtest covered four skater selections, wallrides, rail grinds, bat sweeps and a returning boomerang.",
+  "scripts": {
+    "test": "node build.cjs && node test.cjs",
+    "build": "node build.cjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Pak209/wallride-riot.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "UNLICENSED",
+  "type": "module",
+  "bugs": {
+    "url": "https://github.com/Pak209/wallride-riot/issues"
+  },
+  "homepage": "https://github.com/Pak209/wallride-riot#readme",
+  "dependencies": {
+    "@fontsource/barlow-condensed": "^5.3.1",
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3",
+    "three": "^0.170.0"
+  }
+}

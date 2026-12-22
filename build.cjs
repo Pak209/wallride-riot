@@ -1,0 +1,24 @@
+const fs = require("fs");
+const code = require("esbuild").buildSync({
+  entryPoints: ["game.js"],
+  bundle: true,
+  write: false,
+  minify: true,
+  loader: { ".png": "dataurl" },
+}).outputFiles[0].text;
+const data = (path, type) =>
+  "data:" + type + ";base64," + fs.readFileSync(path).toString("base64");
+fs.writeFileSync(
+  "Wallride-Riot-Demo.html",
+  fs
+    .readFileSync("index.html", "utf8")
+    .replace(
+      "FONT",
+      data(
+        "node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-800-italic.woff2",
+        "font/woff2",
+      ),
+    )
+    .replace("POSTER", data("poster.webp", "image/webp"))
+    .replace("GAMECODE", () => code),
+);

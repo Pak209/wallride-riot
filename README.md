@@ -1,15 +1,23 @@
 # Wallride Riot
 
-Three.js inline skating and melee arena combat prototype. The last playtest covered four skater selections, wallrides, rail grinds, bat sweeps and a returning boomerang.
+A desktop browser game about inline skating and melee combat. Choose Kiri, Bo, Juno or Vale. Survive a shrinking arena against three AI skaters or try Practice Yard with a stationary sparring partner.
 
-## Source recovery
+This reconstruction uses new arena and menu art and procedural articulated skaters. The character selector uses the saved Meshy previews. The original GLB exports are unavailable. No Meshy connection is needed to play.
 
-The handoff is incomplete until the game source and assets are restored. From a clean checkout, run the following with the trusted combat build archive.
+## Run
 
-```sh
-python3 import-source.py /path/to/Wallride-Source.zip
-npm ci
-node build.cjs
-```
+With Node 22 and npm, run `npm ci` and `npm run build`. Open `Wallride-Riot-Demo.html` in a desktop WebGL browser. All assets are embedded. If you downloaded the release ZIP the HTML is already built.
 
-Open Wallride-Riot-Demo.html in a desktop browser. See CLAUDE.md for tests and development priorities. The importer checks for the weapon update and refuses to overwrite existing files.
+Run `npm test` with Chromium at /usr/bin/chromium or set the CHROMIUM environment variable to its executable path.
+
+## Controls
+
+- Automatic cruise, W push, A/D steer, Shift boost, S guard, Tab target lock.
+- Space jumps. Tap again for an air dash or hold near a wall to ride and release to launch. Approach rails lengthwise to grind.
+- Z or left click for light attacks, X or right click for heavy. F parries, C dodges, Q unleashes a shockwave.
+- Roll over pickups, then use E to swing the bat or throw the returning boomerang.
+- Escape pauses. Use Title screen to switch skaters.
+
+## Credits
+
+Character previews created with Meshy AI (T2.5 and N1), CC BY 4.0 https://creativecommons.org/licenses/by/4.0/. Menu illustration generated for this rebuild. Three.js (MIT) and Barlow Condensed (OFL) notices are included in notices/.
