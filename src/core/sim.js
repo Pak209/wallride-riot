@@ -13,6 +13,7 @@ import {
 } from "../combat/combat.js";
 import { weaponTick, DROPS, dropHeight, newShot } from "../weapons/weapons.js";
 import { botIntent, newBrain } from "../ai/ai.js";
+import { newGoals, turfTick, raceTick } from "./goals.js";
 
 export const newIntent = () => ({
   steer: 0,
@@ -62,6 +63,7 @@ const TIMERS = [
   "splat",
   "catchT",
   "igniteT",
+  "padT",
 ];
 export class Sim {
   constructor(random = Math.random) {
@@ -108,6 +110,10 @@ export class Sim {
     this.team = actors;
     this.player = actors[0];
     this.events.length = 0;
+    const best = this.goals ? this.goals.best : 0;
+    this.goals = newGoals();
+    this.goals.best = best;
+    this.byTurf = false;
     for (const d of this.drops) d.ready = 0;
     actors.forEach((a, i) => {
       const prof = PROFILES[a.id];
@@ -222,7 +228,7 @@ export class Sim {
       this.zone = max(
         MATCH.zoneEnd,
         MATCH.zoneStart -
-          (this.time * (MATCH.zoneStart - MATCH.zoneEnd)) / MATCH.time,
+          (this.time * (MATCH.zoneStart - MATCH.zoneEnd)) / MATCH.zoneTime,
       );
     let low = 1e9;
     for (const a of this.team) if (a.hp && a.hp < low) low = a.hp;
@@ -241,13 +247,18 @@ export class Sim {
     this.separate();
     weaponTick(this, dt);
     if (this.practice) {
+      raceTick(this, dt);
       const d = this.team[1];
       if (d && !d.hp) d.hp = d.maxHp;
       return;
     }
     const p = this.player,
+      turf = turfTick(this, dt),
       left = this.team.filter((a) => a.hp > 0).length;
-    if (!p.hp && !p.bot) this.finish(false);
+    if (turf) {
+      this.byTurf = true;
+      this.finish(turf === p);
+    } else if (!p.hp && !p.bot) this.finish(false);
     else if (left <= 1) this.finish(p.hp > 0);
     else if (this.time >= MATCH.time)
       this.finish(p.hp > 0 && !this.team.some((b) => b !== p && b.hp > p.hp));

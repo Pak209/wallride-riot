@@ -1,6 +1,6 @@
 # Wallride Riot
 
-A desktop browser game about inline skating and melee combat. Choose Kiri, Bo, Juno or Vale. Survive a shrinking arena against three AI skaters or try Practice Yard with a stationary sparring partner.
+A desktop browser game about inline skating and melee combat. Choose Kiri, Bo, Juno or Vale. Fight three AI skaters across a night city district: outlast them, or hold five of the seven turf tags. Practice Yard has a sparring partner and a timed 13-gate run.
 
 The arena and menu art are new. The four skaters are rigged 3D models embedded in the HTML file, driven by the game's own pose library. The character selector shows portraits rendered from the same models. No connection is needed to play.
 

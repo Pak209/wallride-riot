@@ -1,6 +1,15 @@
 // Momentum skating. Velocity (vx, vy, vz) is the truth and `yaw` is where the
 // skates point; grip pulls one toward the other. Players and bots share this.
-import { MOVE, AIR, WALL, RAIL, DODGE, POWER, FLOW } from "../core/config.js";
+import {
+  MOVE,
+  AIR,
+  WALL,
+  RAIL,
+  DODGE,
+  POWER,
+  FLOW,
+  PAD,
+} from "../core/config.js";
 import {
   sin,
   cos,
@@ -21,6 +30,10 @@ import {
   groundAt,
   baseAt,
   topOf,
+  ceilingAt,
+  pads,
+  LIMIT,
+  HEAD,
   blocker,
   collide,
   rails,
@@ -94,6 +107,7 @@ export function jump(a, sim, vy = AIR.jump) {
   sim.emit("jump", a);
 }
 function airDash(a, I, sim) {
+  a.padT = 0;
   a.dashes--;
   a.jumpBuf = 0;
   const steer =
@@ -226,9 +240,11 @@ function wallMove(a, I, dt, sim) {
   if (a.wall <= 0) return detach(a, 3.5);
   const solid = a.wallBox;
   if (solid && solid.wedge) {
-    a.wallTop = topOf(solid, a.z);
+    a.wallTop = topOf(solid, a.x, a.z);
     if (a.y > a.wallTop + 0.15 && a.vy <= 0) return detach(a, 0);
   }
+  // Hanging billboards have a bottom edge to fall off.
+  if (solid && solid.base && a.y < solid.base - 1) return detach(a, 1);
   // Over the top: grind the coping, vault the deck or pop off the lip.
   if (a.y >= a.wallTop - 0.05 && a.vy > 0) {
     if (!a.wallBox) {
@@ -297,10 +313,10 @@ function wallMove(a, I, dt, sim) {
       return;
     }
   } else {
-    if (a.wnx) a.x = -a.wnx * 35.5;
-    else a.z = -a.wnz * 35.5;
+    if (a.wnx) a.x = -a.wnx * LIMIT;
+    else a.z = -a.wnz * LIMIT;
     const side = a.wnx ? abs(a.z) : abs(a.x);
-    if (side > 35.45) {
+    if (side > LIMIT - 0.05) {
       const old = abs(a.wt),
         nx = a.wnx,
         nz = a.wnz;
@@ -309,8 +325,8 @@ function wallMove(a, I, dt, sim) {
       const n = a.wnx
         ? { nx: 0, nz: -sign(a.z), id: a.z > 0 ? 2 : 3 }
         : { nx: -sign(a.x), nz: 0, id: a.x > 0 ? 0 : 1 };
-      a.x = clamp(a.x, -35.5, 35.5);
-      a.z = clamp(a.z, -35.5, 35.5);
+      a.x = clamp(a.x, -LIMIT, LIMIT);
+      a.z = clamp(a.z, -LIMIT, LIMIT);
       n.top = a.wallTop;
       n.box = null;
       attach(a, n, I, sim, old);
@@ -554,7 +570,7 @@ function airMove(a, I, dt, sim, control) {
   a.boosting = false;
   a.rise = 0;
   if (control) {
-    applyGrip(a, a.dashT > 0 ? 0 : AIR.grip, dt);
+    applyGrip(a, a.dashT > 0 || a.padT > 0 ? 0 : AIR.grip, dt);
     if (a.jumping && !I.jumpHeld && a.vy > 0) {
       a.vy *= AIR.cut;
       a.jumping = false;
@@ -603,9 +619,34 @@ function airMove(a, I, dt, sim, control) {
   }
 }
 
+// Launch pads throw a skater along a fixed arc to a roof.
+function launch(a, sim) {
+  for (const p of pads) {
+    if (hypot(a.x - p.x, a.z - p.z) > p.r || abs(a.y - p.y) > 0.5) continue;
+    leaveGround(a);
+    a.x = p.x;
+    a.z = p.z;
+    a.y = p.y + 0.02;
+    a.vx = p.vx;
+    a.vy = p.vy;
+    a.vz = p.vz;
+    a.yaw = atan2(p.vx, p.vz);
+    a.padT = p.time * PAD.hold;
+    a.coyote = a.jumpBuf = 0;
+    a.jumping = false;
+    a.dashes = a.prof.dashes;
+    a.flip = 0.6;
+    a.railCool = 0;
+    a.power = min(POWER.max, a.power + PAD.power);
+    addFlow(a, sim, "Launch");
+    sim.emit("pad", a);
+    return;
+  }
+}
 export function moveActor(a, I, dt, sim) {
   const ox = a.x,
-    oz = a.z;
+    oz = a.z,
+    oy = a.y;
   if (I.jump) a.jumpBuf = AIR.buffer;
   const control = !a.stun && !a.down;
   if (
@@ -636,6 +677,7 @@ export function moveActor(a, I, dt, sim) {
     a.yaw = wrap(a.yaw + a.turn * rate * a.prof.turn * dt + I.look);
   } else if (a.mode === "wall") a.turn = clamp(a.turn + I.look * 12, -1.3, 1.3);
   a.airT = a.mode === "air" ? a.airT + dt : 0;
+  if (control && a.mode === "ground" && !a.padT && !a.engage) launch(a, sim);
 
   if (a.engage && sim.engageMove(a, dt)) {
     /* combat is steering this tick */
@@ -646,6 +688,14 @@ export function moveActor(a, I, dt, sim) {
   else if (a.mode === "ground") groundMove(a, I, dt, sim, control);
   else airMove(a, I, dt, sim, control);
 
+  // Heads stop at the underside of bridges and billboards.
+  if (a.y > oy) {
+    const top = ceilingAt(a.x, a.z, oy) - HEAD;
+    if (a.y > top) {
+      a.y = max(top, oy - 0.05);
+      a.vy = min(0, a.vy);
+    }
+  }
   if (a.dodgeT > 0) {
     const k = a.dodgeT / DODGE.time;
     a.x += a.dodgeX * k * dt;
@@ -702,7 +752,12 @@ export function moveActor(a, I, dt, sim) {
         }
       }
     }
-    if (control && !a.engage && (a.mode === "ground" ? !I.brake : a.vy <= 2.5))
+    if (
+      control &&
+      !a.engage &&
+      !(a.padT > 0) &&
+      (a.mode === "ground" ? !I.brake : a.vy <= 2.5)
+    )
       tryRail(a, sim, a.transfer > 0 ? RAIL.transferSnap : RAIL.snap);
   }
   if (

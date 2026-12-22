@@ -9,14 +9,14 @@
 
 ## Yours to take
 
-1. **Terrain art.** `src/effects/terrain.js` is a plain stand-in for slabs, decks and rails. Restyle it freely, but keep shapes aligned with `src/core/world.js`.
+1. **District art.** `src/effects/city.js` draws everything from `src/core/world.js`: painted canvas textures, merged and instanced. Restyle it freely, but keep shapes aligned. Lamps and roof clutter have no collision.
 2. **HUD.** Values worth designing for: `p.flow`, `p.power`, `p.combo`, `p.uses`, `p.counter`, `p.fade`, `p.charge`.
 3. **Difficulty menu.** Set `sim.level = DIFFICULTY.easy | normal | hard`.
 4. **Skater models.** `src/characters/models.js` lists the GLBs and heights. `RetargetAnimator` copies the procedural skeleton's motion onto any humanoid rig, so new poses need no clips. `GltfAnimator` remains for clip-based models. Weapons follow `actor.grip`.
 
 ## Known issues and limits
 
-- Draw calls peak around 185 in a four-skater match; the PRD budget is 150. Most of the rest is one texture per building in `art.js`.
+- The menu picture still shows the old daytime skatepark.
 - `GltfAnimator` is tested with a synthetic skeleton only. The shipped models use `RetargetAnimator`.
 - The models have no finger bones, so hands stay open around weapons.
 - Bo, Juno and Vale were auto-rigged back to front. `RetargetAnimator` detects this from the mesh and swaps sides.
@@ -27,5 +27,4 @@
 ## Remaining
 
 - Foot placement, upper-body layers and additive hit reactions for GLB models.
-- Bot use of slabs and decks is opportunistic; they have no planned high routes.
 - More weapons, Overdrive, best of three, Street Circuit, key remapping, reduced shake option, music.

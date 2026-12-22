@@ -16,7 +16,9 @@
 | --- | --- |
 | `src/core/sim.js` | Match state and the 60 Hz tick. No DOM or Three.js |
 | `src/core/config.js` | Every tuning number |
-| `src/core/world.js` | Collision boxes and rails |
+| `src/core/world.js` | District layout: solids, ramps, rails, pads, tags, gates |
+| `src/core/nav.js` | Bot route map, built from the layout at load |
+| `src/core/goals.js` | Turf tags and the practice run |
 | `src/core/input.js` | Keyboard, mouse, gamepad to intent |
 | `src/movement/skate.js` | Ground, air, wall, rail, dodge |
 | `src/combat/` | Attack data and rules |
@@ -24,8 +26,8 @@
 | `src/animation/` | Poses, blending, model retargeting, clip adapter, mesh merging |
 | `src/characters/` | Embedded skater models and cel shading |
 | `models/`, `tools/` | Packed GLBs and the script that packs them |
-| `src/camera/`, `src/effects/` | Camera, particles, sound, stand-in terrain visuals |
+| `src/camera/`, `src/effects/` | Camera, particles, sound; `city.js` draws the district |
 | `game.js` | Menus, HUD, turning events into feedback |
-| `art.js` | Skater and arena art |
+| `art.js` | Skater skeletons, weapons, lights |
 
 The simulation emits events (`hit`, `wall`, `kick`...). `HANDLERS` in `game.js` turns them into effects, so presentation can change without touching rules. Rendering interpolates between ticks, so high refresh screens stay smooth.

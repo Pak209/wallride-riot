@@ -147,66 +147,7 @@ export function weapon(kind) {
     }
   return g;
 }
-scene.background = new T.Color(0x78cfff);
-scene.fog = new T.Fog(0xffdec4, 34, 100);
-scene.add(new T.HemisphereLight(0xfffaff, 0xffcfbf, 1.85));
-add(scene, new T.DirectionalLight(0xfff1d2, 2), 8, 12, 6);
-shape(scene, 0xe3af83, 0, -0.11, 0, 73, 0.22, 73);
-for (const r of [8, 8.5, 24, 24.2]) hoop(scene, cream, r, 0.095);
-shape(scene, 0xcc3728, 0, 0.01, 0, 7, 0.018, 7).rotation.y = 0.785;
-for (let s of [-1, 1]) {
-  shape(scene, ink, s * 10, 0.74, 0, 0.18, 0.18, 20);
-  shape(scene, gold, s * 10, 0.84, 0, 0.19, 0.04, 20);
-  for (let z = -9; z <= 9; z += 3)
-    shape(scene, ink, s * 10, 0.38, z, 0.1, 0.75, 0.1);
-}
-const canvas = document.createElement("canvas");
-canvas.width = 1024;
-canvas.height = 256;
-const ctx = canvas.getContext("2d");
-ctx.fillStyle = "#c5331b";
-ctx.fillRect(0, 0, 1024, 256);
-ctx.fillStyle = "#ffedbb";
-ctx.font = "italic 900 105px sans-serif";
-ctx.fillText("WALLRIDE  ///", 55, 168);
-const wall = new T.MeshBasicMaterial({ map: new T.CanvasTexture(canvas) });
-for (let i = 0; i < 4; i++) {
-  const side = group(scene);
-  side.rotation.y = (pi * i) / 2;
-  for (let j = -27; j <= 27; j += 18)
-    add(side, new T.Mesh(new T.PlaneGeometry(18, 4), wall), j, 4.2, -36);
-  shape(side, 0x2b2947, 0, 1.1, -36, 72, 2.2, 0.06);
-  for (let j = -36; j <= 36; j += 6)
-    shape(side, ink, j, 4.3, -36, 0.11, 8.6, 0.12);
-  for (const y of [6.2, 7, 7.8, 8.6])
-    shape(side, ink, 0, y, -36, 72, 0.09, 0.09);
-  for (let j = -6; j <= 6; j++) {
-    const h = 9 + (((j + 8) * 17 + i * 5) % 14);
-    const facade = document.createElement("canvas");
-    facade.width = 256;
-    facade.height = 512;
-    const c = facade.getContext("2d");
-    c.fillStyle = ["#bb5435", "#ffc777", "#7a595d", "#e58151"][(j + 6 + i) % 4];
-    c.fillRect(0, 0, 256, 512);
-    for (let y = 20; y < 490; y += 64)
-      for (let x = 12; x < 247; x += 49) {
-        c.fillStyle = "#292742";
-        c.fillRect(x, y, 31, 45);
-        c.fillStyle = "#ffa655";
-        c.fillRect(x, y, 31, 7);
-        c.fillStyle = "#f2c194";
-        c.fillRect(x - 3, y + 44, 37, 4);
-      }
-    const map = new T.CanvasTexture(facade);
-    map.colorSpace = T.SRGBColorSpace;
-    const b = add(
-      side,
-      new T.Mesh(cube, new T.MeshBasicMaterial({ map })),
-      j * 10,
-      h / 2,
-      -52,
-    );
-    b.scale.set(9.8, h, 9);
-    shape(side, ink, j * 10, h, -52, 10, 0.4, 9.5);
-  }
-}
+// Dusk light: cool from the sky, warm from the horizon. The city itself is in
+// src/effects/city.js.
+scene.add(new T.HemisphereLight(0xe6dcff, 0xff9f86, 2));
+add(scene, new T.DirectionalLight(0xffd9a8, 2.1), 8, 12, -6);

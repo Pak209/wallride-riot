@@ -26,11 +26,19 @@ All numbers are in `src/core/config.js`; per-skater multipliers are in `src/char
 
 Velocity is stored separately from heading. Grip pulls one toward the other, so turns redirect speed. Speed above the current target fades slowly, so tricks stay fast.
 
-- **Terrain loop:** ramp, slab wall, coping rail, connecting line, deck, perimeter wall. It can be ridden without touching the ground.
+- **District:** 95 m square. A plaza for fighting, an overpass above it, ten rooftops from 3 to 15 m, two wall-kick alleys, hanging billboards, and banks round the whole edge that roll straight into a wallride.
+- **Launch pads:** blue discs throw you along a fixed arc to a roof. Steering is ignored until you land; an air dash breaks out.
+- **Long line:** tower crown, cable, ride wall, cable, south roofs, in one grind.
 - **Walls:** momentum continues on the wall in two dimensions. Head-on speed becomes climb, and riding down becomes ground speed. A different wall before landing is a chain, which adds speed and refreshes the timer.
 - **Over the top:** the perimeter pops you off its lip, slabs start a grind, decks vault you on top.
 - **Flow (x1 to x5):** each different trick raises top speed and power gain. Repeating the same trick does not. It fades on flat ground.
 - **Forgiveness:** 0.11 s coyote time, 0.13 s jump buffer, variable jump height.
+
+## Ways to win
+
+- **Last standing:** the zone closes to a 22 m radius over 150 s; the match ends at 210 s.
+- **Turf:** touch a tag to claim it (+30 power, +10 HP). Hold five of seven for 12 s to win. Two tags are on ride walls and need a wallride. Tags free up when their owner is knocked out.
+- **Practice run:** follow the green light through 13 gates. The best lap is kept until the page closes.
 
 ## Combat
 
@@ -58,7 +66,7 @@ Attacks have windup, contact and recovery. An attack near a target lunges to it,
 
 ## Bots
 
-Bots fill in the same intent object as a player. Kiri rushes, Bo trades, Juno flanks, Vale jumps. One bot attacks the player at a time, two on hard. Add `?difficulty=easy` or `?difficulty=hard` to the file address until the menu has a choice.
+Bots fill in the same intent object as a player. Kiri rushes, Bo trades, Juno flanks, Vale jumps. One bot attacks the player at a time, two on hard. They follow a route map over roofs, ramps and pads, and gang up on a skater about to win on turf. Add `?difficulty=easy` or `?difficulty=hard` to the file address until the menu has a choice.
 
 ## Differences from the original PRD
 
@@ -69,4 +77,4 @@ Bots fill in the same intent object as a player. Kiri rushes, Bo trades, Juno fl
 | Wallride on marked strips | Any wall, automatic in the air | Fluid travel |
 | Cruise 14, boost 22, jump 7 | 12 / 15.5 / 23, jump 8.9 with stronger gravity | Snappier, less floaty |
 
-Air Gear and Shinobi Striker informed ideas only (automatic wall attach, wall chaining, braking as an attack). The PRD requires original IP, so do not use their names or terms.
+Air Gear and Shinobi Striker informed ideas only (automatic wall attach, wall chaining, braking as an attack, stacked city levels round a landmark, launch devices, territory and course contests). The PRD requires original IP, so do not use their names or terms.

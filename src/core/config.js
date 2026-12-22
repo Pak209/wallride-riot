@@ -122,7 +122,18 @@ export const COMBAT = {
   signatureCost: 40,
   lock: 25,
 };
-export const MATCH = { time: 180, zoneStart: 40, zoneEnd: 10, zoneDamage: 5 };
+export const MATCH = {
+  time: 210,
+  zoneStart: 66,
+  zoneEnd: 22,
+  zoneTime: 150,
+  zoneDamage: 5,
+};
+// Hold `need` tags for `hold` seconds to win without a knockout.
+export const TURF = { need: 5, hold: 12, radius: 2.4, power: 30, heal: 10 };
+export const RACE = { radius: 3.4, power: 12 };
+// `hold`: share of the flight that ignores steering. An air dash breaks out.
+export const PAD = { hold: 1, power: 6 };
 export const CAMERA = {
   distance: 4.7,
   distanceFast: 6.1,

@@ -6,7 +6,8 @@ import { DIFFICULTY, MOVE } from "../src/core/config.js";
 import { JOINTS, targetPose, stateOf } from "../src/animation/poses.js";
 import { FALLBACK } from "../src/animation/gltf.js";
 import { MOVES } from "../src/combat/moves.js";
-import { boxes, clearance } from "../src/core/world.js";
+import { boxes, clearance, pads, tags, gates } from "../src/core/world.js";
+import { distanceTo } from "../src/core/nav.js";
 import { weaponTick } from "../src/weapons/weapons.js";
 const DT = 1 / 60;
 function rng(seed) {
@@ -116,7 +117,7 @@ test("air dash adds to momentum and Juno has two", () => {
   assert.equal(s.log.filter((x) => x === "dash").length, 2);
 });
 test("ramp launches carry speed into the air", () => {
-  const { s, p } = game({ at: [26, -12], speed: 18 });
+  const { s, p } = game({ at: [25, -13], speed: 18 });
   let top = 0;
   for (let i = 0; i < 60; i++)
     (s.run(1, { boost: true }), (top = Math.max(top, p.y)));
@@ -124,7 +125,7 @@ test("ramp launches carry speed into the air", () => {
   assert.ok(top > 2.6, "top " + top);
 });
 test("held jump rides a wall and release launches off it", () => {
-  const { s, p } = game({ at: [35, -10], speed: 14 });
+  const { s, p } = game({ at: [47, -10], speed: 14 });
   s.run(14, { jumpHeld: true }, { jump: true });
   assert.equal(p.mode, "wall");
   s.run(1);
@@ -132,17 +133,17 @@ test("held jump rides a wall and release launches off it", () => {
   assert.ok(p.vx < -6 && p.vz > 10 && p.vy > 5);
 });
 test("airborne contact attaches by itself; head-on speed becomes climb", () => {
-  const { s, p } = game({ at: [31, -10], yaw: Math.PI / 2, speed: 18 });
+  const { s, p } = game({ at: [43.5, -20], yaw: Math.PI / 2, speed: 18 });
   s.run(40, { push: true, jumpHeld: false }, { jump: true, jumpHeld: true });
   assert.ok(s.log.includes("wall"));
-  const g = game({ at: [32, -10], yaw: Math.PI / 2, speed: 22 });
+  const g = game({ at: [43.5, -20], yaw: Math.PI / 2, speed: 22 });
   let top = 0;
   for (let i = 0; i < 50; i++)
     (g.s.run(1, { boost: true, push: true }), (top = Math.max(top, g.p.y)));
   assert.ok(top > 4.5, "boost climb " + top);
 });
 test("walls chain: kick from a slab to the perimeter without landing", () => {
-  const { s, p } = game({ at: [30.5, 12], speed: 18 });
+  const { s, p } = game({ at: [32, -11], speed: 18 });
   p.y = 1;
   p.mode = "air";
   p.vy = 4;
@@ -174,7 +175,7 @@ test("street rail grinds, keeps speed and transfers to a new line", () => {
   assert.ok(p.vx > 5 && p.vz > 10);
 });
 test("coping rail links onto the connecting line", () => {
-  const { s, p } = game({ at: [28.5, 20, 4.8], speed: 18 });
+  const { s, p } = game({ at: [30, 0, 5.2], speed: 18 });
   p.mode = "air";
   p.vy = -0.5;
   s.run(70, { push: true });
@@ -182,7 +183,7 @@ test("coping rail links onto the connecting line", () => {
   assert.ok(s.log.includes("trick:Line link"), s.log.join());
 });
 test("rolling up the bank becomes a wallride without pressing jump", () => {
-  const { s, p } = game({ at: [27, -2], yaw: 1.1, speed: 17 });
+  const { s, p } = game({ at: [40, -20], yaw: 1.1, speed: 17 });
   let rode = 0;
   for (let i = 0; i < 90; i++) {
     s.run(1, { push: true });
@@ -192,12 +193,10 @@ test("rolling up the bank becomes a wallride without pressing jump", () => {
 });
 test("ramps carry a skater onto every rooftop and deck", () => {
   for (const [x, z, yaw, top] of [
-    [18, 1, 0, 4.4],
-    [-18, 1, 0, 4.4],
-    [18, -1, Math.PI, 4.4],
-    [-18, -1, Math.PI, 4.4],
-    [0, 19, 0, 3],
-    [0, -19, Math.PI, 3],
+    [44, 16.5, -Math.PI / 2, 5.4],
+    [-44, 16.5, Math.PI / 2, 5.4],
+    [-31, -10, Math.PI, 4.4],
+    [4, -19, Math.PI, 3],
   ]) {
     const { s, p } = game({ at: [x, z], yaw, speed: 10, foe: [8, 0] });
     let on = false;
@@ -208,11 +207,74 @@ test("ramps carry a skater onto every rooftop and deck", () => {
     assert.ok(on, "top of " + [x, z] + " ended " + [p.x, p.y, p.z]);
   }
 });
+test("every launch pad lands on the roof it points at", () => {
+  for (const q of pads) {
+    const { s, p } = game({ at: [q.x, q.z, q.y], speed: 6, foe: [8, 0] });
+    s.run(1, { push: true });
+    assert.ok(s.log.includes("pad"), "fired " + q.id);
+    let high = 0;
+    for (let i = 0; i < 150 && p.mode === "air"; i++) {
+      s.run(1, { push: true, steer: i < 25 ? 1 : 0 }); // held steer must not spoil it
+      high = Math.max(high, p.y);
+    }
+    assert.ok(Math.abs(p.y - q.ty) < 0.3, q.id + " ended " + [p.x, p.y, p.z]);
+    assert.ok(high > q.ty + 1.5);
+  }
+});
+test("overpass can be skated over and under, and blocks jumps from below", () => {
+  const under = game({ at: [-3, 8], speed: 15 });
+  under.s.run(60, { push: true });
+  assert.ok(under.p.z > 19 && under.p.y < 0.1, "under " + under.p.z);
+  const over = game({ at: [-15, 16.5, 5.4], yaw: Math.PI / 2, speed: 15 });
+  over.s.run(60, { push: true });
+  assert.ok(over.p.y > 5.3 && over.p.x > -3, "over " + over.p.y);
+  const { s, p } = game({ at: [3, 15], speed: 6 });
+  let top = 0;
+  for (let i = 0; i < 40; i++) {
+    s.run(1, { jumpHeld: true }, { jump: i === 0 || i === 12 });
+    if (p.z < 19) top = Math.max(top, p.y);
+  }
+  assert.ok(top <= 3.2, "head stopped at " + top);
+});
+test("bots have a route to every tag, drop and gate, and back", () => {
+  const s = new Sim(rng(1));
+  for (const q of [...tags, ...gates, ...s.drops]) {
+    assert.ok(distanceTo(0, 0, 0, q.x, q.y, q.z) < 80, JSON.stringify(q));
+    assert.ok(distanceTo(q.x, q.y, q.z, 0, 0, 0) < 80, JSON.stringify(q));
+  }
+});
+test("holding five tags wins the match; losing one stops the count", () => {
+  const { s, p } = game({ training: false, at: [0, -13] });
+  for (const b of s.team.slice(1)) ((b.bot = false), (b.intent.idle = true));
+  p.hp = 50;
+  Object.assign(p, { x: 20.5, y: 6, z: -32.5, speed: 0, vx: 0, vz: 0 });
+  s.run(2, { idle: true });
+  assert.equal(s.goals.tags[6].owner, p);
+  assert.equal(p.hp, 60);
+  for (const t of s.goals.tags.slice(2)) t.owner = p;
+  s.run(60, { idle: true });
+  assert.ok(s.log.includes("turf") && s.goals.hold < 11.1);
+  s.goals.tags[2].owner = s.team[1];
+  s.run(2, { idle: true });
+  assert.ok(s.log.includes("turfLost") && !s.over);
+  s.goals.tags[2].owner = p;
+  s.run(60 * 12 + 3, { idle: true });
+  assert.ok(s.over && s.won && s.byTurf);
+});
+test("practice run counts gates in order and records a lap", () => {
+  const { s, p } = game({ foe: [30, -45] });
+  for (const q of gates) {
+    Object.assign(p, { x: q.x, y: q.y - 1, z: q.z, mode: "air", vy: 0 });
+    s.run(1, {});
+  }
+  assert.equal(s.log.filter((x) => x === "gate").length, gates.length - 1);
+  assert.ok(s.log.includes("lap") && s.goals.best > 0 && s.goals.gate === 0);
+});
 test("nobody can end up inside a solid or outside the arena", () => {
   const r = rng(99);
   for (let n = 0; n < 40; n++) {
     const { s, p } = game({
-      at: [r() * 50 - 25, r() * 8 - 4],
+      at: [r() * 18 - 9, r() * 20 - 10],
       yaw: r() * 6,
       speed: 20,
     });
@@ -232,10 +294,10 @@ test("nobody can end up inside a solid or outside the arena", () => {
         "finite",
       );
       assert.ok(
-        Math.abs(p.x) <= 36.3 &&
-          Math.abs(p.z) <= 36.3 &&
+        Math.abs(p.x) <= 48.3 &&
+          Math.abs(p.z) <= 48.3 &&
           p.y >= -0.01 &&
-          p.y < 16,
+          p.y < 26,
         "bounds " + [p.x, p.y, p.z],
       );
       for (const b of boxes)
@@ -243,7 +305,8 @@ test("nobody can end up inside a solid or outside the arena", () => {
           !(
             Math.abs(p.x - b.x) < b.hx &&
             Math.abs(p.z - b.z) < b.hz &&
-            p.y < b.top - 0.5
+            p.y < b.top - 0.5 &&
+            p.y > b.base - 1
           ),
           "inside " + b.id,
         );
@@ -346,10 +409,8 @@ test("dodge passes through an attack and earns a counter", () => {
   assert.equal(p.hp, p.maxHp);
 });
 test("knockback into a wall splats for bonus damage", () => {
-  const { s, e } = game({ at: [0, 26.5], speed: 20, foe: [15, 32] });
+  const { s, e } = game({ at: [43, 40], speed: 20, foe: [43, 44] });
   const p = s.player;
-  p.x = 15;
-  p.z = 28.5;
   s.run(40, { heavyHeld: false }, { heavy: true });
   assert.ok(s.log.includes("splat"), s.log.join());
   assert.ok(e.maxHp - e.hp >= 20);
@@ -405,7 +466,7 @@ test("boomerang hits out and back, is caught, and resets", () => {
 });
 
 test("camera never sees through a slab", () => {
-  assert.ok(clearance(26, 1.5, 19, 31, 1.5, 19) < 0.6);
+  assert.ok(clearance(27, 1.5, 2, 32, 1.5, 2) < 0.6);
   assert.equal(clearance(0, 1.5, 0, 3, 2, 3), 1);
 });
 test("every reachable state has a finite pose and a clip fallback", () => {
@@ -446,7 +507,7 @@ test("bot-only matches finish without soft locks at every difficulty", (t) => {
         true,
       );
       let still = 0;
-      while (!s.over && s.time < 185) {
+      while (!s.over && s.time < 215) {
         s.tick(DT);
         s.drain((e) => (used[e.type] = (used[e.type] || 0) + 1));
         for (const a of s.team) {
@@ -468,6 +529,8 @@ test("bot-only matches finish without soft locks at every difficulty", (t) => {
   for (const k of [
     "wall",
     "grind",
+    "pad",
+    "tag",
     "parry",
     "dodge",
     "pickup",

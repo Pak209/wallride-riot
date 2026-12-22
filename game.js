@@ -5,8 +5,8 @@ import bo from "./bo.png";
 import juno from "./juno.png";
 import vale from "./vale.png";
 import { Sim } from "./src/core/sim.js";
-import { groundAt } from "./src/core/world.js";
-import { DIFFICULTY, MATCH, COMBAT } from "./src/core/config.js";
+import { groundAt, gates, LIMIT } from "./src/core/world.js";
+import { DIFFICULTY, MATCH, COMBAT, TURF } from "./src/core/config.js";
 import { Input } from "./src/core/input.js";
 import { ChaseCamera } from "./src/camera/camera.js";
 import { Animator } from "./src/animation/animator.js";
@@ -15,11 +15,12 @@ import { loadModel } from "./src/characters/models.js";
 import { Effects } from "./src/effects/fx.js";
 import { Sound } from "./src/effects/audio.js";
 import { mergeJoints } from "./src/animation/merge.js";
-import { buildTerrain } from "./src/effects/terrain.js";
+import { buildCity } from "./src/effects/city.js";
+import { held } from "./src/core/goals.js";
 const $ = (q) => document.querySelector(q),
   canvas = $("canvas"),
   renderer = new T.WebGLRenderer({ canvas, antialias: true }),
-  camera = new T.PerspectiveCamera(62, 1, 0.04, 160);
+  camera = new T.PerspectiveCamera(62, 1, 0.05, 300);
 onresize = () => {
   renderer.setSize(innerWidth, innerHeight);
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
@@ -65,7 +66,15 @@ const modelsReady = Promise.all(
     }
   }),
 );
-buildTerrain(scene);
+let city = () => {};
+// Signs are painted with the game's font, so wait for it.
+const cityReady = document.fonts
+  .load("italic 40px race")
+  .catch(() => {})
+  .then(() => {
+    city = buildCity(scene);
+    renderer.compile(scene, camera);
+  });
 // ?difficulty=easy|normal|hard until the menu offers a choice.
 sim.level =
   DIFFICULTY[new URLSearchParams(location.search).get("difficulty")] ||
@@ -128,13 +137,14 @@ function overlay(m) {
           : "Knockout";
   $("p").textContent =
     m === "result"
-      ? p.kos +
+      ? (sim.byTurf ? "Turf win / " : "") +
+        p.kos +
         " KOs / " +
         p.bestCombo +
         " hit combo / " +
         Math.floor(sim.time) +
         " sec"
-      : "Street print　 /　 Last skater standing";
+      : "Last skater standing　 /　 or hold five tags";
   $("#play").textContent =
     m === "menu" ? "Enter arena　　 »" : m === "pause" ? "Resume" : "Rematch";
 }
@@ -150,7 +160,7 @@ function start(training) {
   fx.reset(sim.team);
   chase.reset(p.yaw);
   overlay("play");
-  say(training ? "Practice yard" : "Go!");
+  say(training ? "Follow the green light" : "Go!", 1.2);
   sound.start();
   sound.tone(530, 185, 0.13);
 }
@@ -455,6 +465,40 @@ const HANDLERS = {
       );
     if (notice <= 0.25 || !a.hitT) say(data, 0.55);
   },
+  pad({ a }) {
+    fx.ring(a.x, a.y + 0.3, a.z, 0x19e3f2, 3, 0.4);
+    fx.burst(a.x, a.y + 0.2, a.z, 0x9ff6ff, 16, 7, 0, 8, 0);
+    if (near(a)) sound.tone(220, 880, 0.28, 0.16, "triangle");
+    if (a === p) chase.hit(0.2);
+  },
+  tag({ a, b, data: t, n }) {
+    fx.ring(t.x, t.y + 0.6, t.z, a.c, 5, 0.5);
+    fx.burst(t.x, t.y + 0.8, t.z, a.c, 26, 9);
+    if (a === p) {
+      say("Tagged " + n + " of " + TURF.need, 1);
+      sound.tone(520, 1040, 0.16, 0.16, "square");
+      input.rumble(0.4, 0.4, 90);
+    } else if (b === p) {
+      say(names[a.id].split(" ")[0] + " stole your tag", 1);
+      sound.tone(500, 210, 0.2, 0.12);
+    }
+  },
+  turf({ a }) {
+    say(a === p ? "Hold your turf!" : "Stop " + names[a.id] + "!", 1.6);
+    sound.tone(300, 900, 0.5, 0.2, "sawtooth");
+  },
+  turfLost: ({ a }) => say(a === p ? "Turf broken" : "Turf saved", 1),
+  gate({ a, n }) {
+    fx.ring(a.x, a.y + 1, a.z, 0xb6ff3c, 4, 0.35, sin(a.yaw), cos(a.yaw));
+    say(n ? n.toFixed(1) + " sec" : "Run started", 0.8);
+    sound.tone(700, 1400, 0.12, 0.12);
+  },
+  lap({ a, n }) {
+    fx.ring(a.x, a.y + 1, a.z, 0xffbb19, 7, 0.6);
+    const record = !sim.goals.best || n < sim.goals.best;
+    say((record ? "Best lap " : "Lap ") + n.toFixed(1), 2);
+    sound.tone(523, 1046, 0.3, 0.16);
+  },
   tech: ({ a }) => a === p && (say("Tech"), sound.tone(500, 900, 0.1, 0.1)),
   pickup({ a, data }) {
     if (a === p) (sound.tone(660, 1320, 0.13, 0.14), say("E / " + data));
@@ -536,8 +580,8 @@ function render(dt, alpha) {
       // Knocked out skaters fly off before they vanish.
       a.ko -= dt;
       a.kvy -= 24 * dt;
-      a.rx = T.MathUtils.clamp(a.rx + a.kvx * dt, -35.4, 35.4);
-      a.rz = T.MathUtils.clamp(a.rz + a.kvz * dt, -35.4, 35.4);
+      a.rx = T.MathUtils.clamp(a.rx + a.kvx * dt, -LIMIT, LIMIT);
+      a.rz = T.MathUtils.clamp(a.rz + a.kvz * dt, -LIMIT, LIMIT);
       a.ry = max(0, a.ry + a.kvy * dt);
       a.flip = 0.6 - ((1.1 - a.ko) % 0.6);
     } else {
@@ -570,6 +614,7 @@ function render(dt, alpha) {
     item.rotation.set(0, clock * 2, -0.65);
     item.position.y = 0.71 + sin(clock * 5) * 0.15;
   }
+  city(sim, clock, practice, camera.position);
   zone.visible = !practice;
   zone.scale.setScalar(sim.zone);
   const mark = p.lock || (p.engaged && p.tgt && p.tgt.hp ? p.tgt : null);
@@ -645,13 +690,16 @@ function drawHud() {
   put(
     "#clock",
     practice
-      ? "Practice yard"
+      ? gateText()
       : floor(left / 60) +
           ":" +
           String(left % 60).padStart(2, "0") +
           "　 /　" +
           alive +
-          " rolling",
+          " rolling　 /　Tags " +
+          held(sim.goals, p) +
+          " of " +
+          TURF.need,
   );
   put(
     "#weapon",
@@ -685,17 +733,40 @@ function drawHud() {
         : "Space to kick off　 /　 Steer to climb"
       : p.mode === "grind"
         ? "Space to jump　 /　 Space + A or D to transfer"
-        : !practice && Math.hypot(p.x, p.z) > sim.zone
-          ? "Outside zone"
-          : p.counter > 0
-            ? "Attack now to counter"
-            : p.sliding
-              ? "Release S to burst　 /　 Click for slide wave"
-              : p.mode === "air"
-                ? "Space air dash　 /　 X dive kick　 /　 Touch a wall to ride"
-                : p.lock
-                  ? "Locked on · Tab to release"
-                  : "Shift boost　 /　 Space jump　 /　 S + A or D powerslide　 /　 S S reverse",
+        : sim.goals.leader
+          ? (sim.goals.leader === p
+              ? "Hold your turf "
+              : names[sim.goals.leader.id] + " wins in ") + ceil(sim.goals.hold)
+          : !practice && Math.hypot(p.x, p.z) > sim.zone
+            ? "Outside zone"
+            : p.counter > 0
+              ? "Attack now to counter"
+              : p.sliding
+                ? "Release S to burst　 /　 Click for slide wave"
+                : p.mode === "air"
+                  ? "Space air dash　 /　 X dive kick　 /　 Touch a wall to ride"
+                  : p.lock
+                    ? "Locked on · Tab to release"
+                    : "Shift boost　 /　 Space jump　 /　 S + A or D powerslide　 /　 S S reverse",
+  );
+}
+// Which way to the next gate, relative to the camera.
+function gateText() {
+  const g = sim.goals,
+    q = gates[g.gate],
+    off = Math.atan2(
+      sin(Math.atan2(q.x - p.x, q.z - p.z) - chase.yaw),
+      cos(Math.atan2(q.x - p.x, q.z - p.z) - chase.yaw),
+    ),
+    arrow = Math.abs(off) < 0.5 ? "^" : off > 0 ? "<" : ">";
+  return (
+    arrow +
+    "　Gate " +
+    (g.gate + 1) +
+    " of " +
+    gates.length +
+    (g.racing ? "　 /　" + g.lap.toFixed(1) : "") +
+    (g.best ? "　 /　Best " + g.best.toFixed(1) : "")
   );
 }
 let last = 0,
@@ -734,7 +805,7 @@ requestAnimationFrame(loop);
 // Test builds (build.cjs --debug) expose the live match.
 if (typeof DEBUG !== "undefined" && DEBUG)
   window.riot = {
-    modelsReady,
+    modelsReady: Promise.all([modelsReady, cityReady]),
     anims,
     sim,
     input,

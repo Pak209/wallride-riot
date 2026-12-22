@@ -55,6 +55,10 @@ const { chromium } = require("playwright"),
             move: null,
             engaged: false,
             engage: 0,
+            railCool: 0,
+            wallCool: 0,
+            stun: 0,
+            down: 0,
           },
           o,
         );
@@ -65,10 +69,10 @@ const { chromium } = require("playwright"),
     await page.click("#practice");
     await page.keyboard.down("w");
     await page.keyboard.down("Shift");
-    await put({ x: 6, z: -19, yaw: 0, speed: 10 });
+    await put({ x: 6, z: -14, yaw: 0, speed: 10 });
     await reach(() => riot.player.speed > 21, "boost");
     await page.keyboard.up("Shift");
-    await put({ x: 35, z: -20, yaw: 0, speed: 15 });
+    await put({ x: 47, z: -20, yaw: 0, speed: 15 });
     await page.keyboard.down("Space");
     await reach(() => riot.player.mode === "wall", "wallride");
     await page.waitForTimeout(200);
@@ -100,7 +104,7 @@ const { chromium } = require("playwright"),
       navigator.getGamepads = () => [window.fake];
       riot.input.usingPad = true;
     });
-    await put({ x: -6, z: -19, yaw: 0, speed: 12 });
+    await put({ x: -6, z: -12, yaw: 0, speed: 12 });
     await page.waitForTimeout(250);
     assert.ok(
       (await read(() => Math.sin(riot.player.yaw))) < -0.3,

@@ -1,0 +1,75 @@
+// Things to do besides fighting: turf tags in a match, a timed gate run in
+// practice. Pure simulation, no DOM or Three.js.
+import { TURF, RACE, POWER } from "./config.js";
+import { hypot, min, max } from "./math.js";
+import { tags, gates } from "./world.js";
+import { addFlow } from "../movement/skate.js";
+
+export const newGoals = () => ({
+  tags: tags.map((t) => ({ ...t, owner: null })),
+  leader: null, // skater holding enough tags to win
+  hold: 0,
+  gate: 0,
+  racing: false,
+  lap: 0,
+  best: 0,
+});
+export const held = (g, a) => {
+  let n = 0;
+  for (const t of g.tags) if (t.owner === a) n++;
+  return n;
+};
+export function touches(t, a) {
+  return (
+    hypot(a.x - t.x, a.z - t.z) < TURF.radius &&
+    a.y > t.y - 1.9 &&
+    a.y < t.y + 1.9 &&
+    (t.kind !== "wall" || a.mode === "wall" || a.mode === "air")
+  );
+}
+export function turfTick(sim, dt) {
+  const g = sim.goals;
+  for (const t of g.tags) {
+    if (t.owner && !t.owner.hp) t.owner = null; // turf dies with its skater
+    for (const a of sim.team) {
+      if (!a.hp || a.stun || a.down || t.owner === a || !touches(t, a))
+        continue;
+      const lost = t.owner;
+      t.owner = a;
+      a.power = min(POWER.max, a.power + TURF.power);
+      a.hp = min(a.maxHp, a.hp + TURF.heal);
+      addFlow(a, sim, "Tag");
+      sim.emit("tag", a, lost, t, held(g, a));
+      break;
+    }
+  }
+  let lead = null;
+  for (const a of sim.team) if (a.hp && held(g, a) >= TURF.need) lead = a;
+  if (lead !== g.leader) {
+    if (lead) sim.emit("turf", lead);
+    else if (g.leader) sim.emit("turfLost", g.leader);
+    g.leader = lead;
+    g.hold = TURF.hold;
+  }
+  if (lead && (g.hold = max(0, g.hold - dt)) === 0) return lead;
+  return null;
+}
+export function raceTick(sim, dt) {
+  const g = sim.goals,
+    a = sim.player,
+    q = gates[g.gate];
+  if (g.racing) g.lap += dt;
+  if (hypot(a.x - q.x, a.y + 1 - q.y, a.z - q.z) > RACE.radius) return;
+  if (!g.racing) {
+    g.racing = true;
+    g.lap = 0;
+  }
+  const last = g.gate === gates.length - 1;
+  g.gate = (g.gate + 1) % gates.length;
+  a.power = min(POWER.max, a.power + RACE.power);
+  sim.emit(last ? "lap" : "gate", a, null, null, g.lap);
+  if (last) {
+    if (!g.best || g.lap < g.best) g.best = g.lap;
+    g.racing = false;
+  }
+}
