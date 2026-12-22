@@ -5,8 +5,10 @@ import { Sim, newIntent } from "../src/core/sim.js";
 import { MOVE } from "../src/core/config.js";
 import { JOINTS, targetPose, stateOf } from "../src/animation/poses.js";
 import { FALLBACK } from "../src/animation/gltf.js";
+import { hit } from "../src/combat/combat.js";
 import { MOVES } from "../src/combat/moves.js";
 import { boxes, clearance, pads, tags, gates } from "../src/core/world.js";
+import { useMap } from "../src/core/world.js";
 import { distanceTo } from "../src/core/nav.js";
 import { weaponTick } from "../src/weapons/weapons.js";
 import {
@@ -19,13 +21,14 @@ import {
   roll,
 } from "../src/items/bag.js";
 import { combine } from "../src/progress/mods.js";
-import { grade } from "../src/core/score.js";
+import { grade, placeOf } from "../src/core/score.js";
 import { SCORE, TIERS } from "../src/core/config.js";
 const DT = 1 / 60;
 function rng(seed) {
   return () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
 }
 function game({ training = true, id = 0, at, yaw = 0, speed = 0, foe } = {}) {
+  useMap("district"); // other tests may have left another arena
   const s = new Sim(rng(7));
   const ids = [id, ...[0, 1, 2, 3].filter((i) => i !== id)];
   s.start(
@@ -784,5 +787,223 @@ test("the playtest agent finds no problems", async () => {
   assert.deepEqual(
     [...report.found].map(([k, f]) => [k, f.text[0]]),
     [],
+  );
+});
+
+// ---------------------------------------------------------- specialist paths
+// Runs the same scene without and with one modifier.
+const pair = (mod, scene) => [scene(combine([])), scene(combine([mod]))];
+const swing =
+  (move, set = () => {}) =>
+  (mods) => {
+    const { s, p, e } = game({ training: false, at: [0, 0], foe: [0, 2] });
+    for (const b of s.team.slice(2)) b.hp = 0;
+    p.mods = mods;
+    e.bot = false;
+    e.power = 50;
+    p.power = 50;
+    set(p, e, s);
+    const hp = e.hp;
+    p.hp = 50;
+    hit(p, e, MOVES[move], s);
+    return { lost: hp - e.hp, p, e, s };
+  };
+test("Breaker and Rail runner change the damage they say", () => {
+  const more = (mod, move, set, by) => {
+    const [a, b] = pair(mod, swing(move, set));
+    assert.ok(
+      Math.abs(b.lost / a.lost - by) < 0.16,
+      JSON.stringify(mod) + " " + a.lost + " > " + b.lost,
+    );
+  };
+  more({ heavy: 1.12 }, "heavy", undefined, 1.12);
+  more({ closer: 1.35 }, "heavy", (p, e) => (e.hp = 28), 1.35);
+  more({ closer: 1.35 }, "heavy", undefined, 1);
+  more({ riposte: 1.4 }, "counter", undefined, 1.4);
+  more({ airDamage: 1.15 }, "heavy", (p) => (p.mode = "air"), 1.15);
+  more({ weapon: 1.1 }, "bat", (p) => give(p, "BAT"), 1.1);
+  more(
+    { lastUse: 2 },
+    "bat",
+    (p) => {
+      give(p, "BAT");
+      p.bag[1].uses = 1;
+      sync(p);
+    },
+    2,
+  );
+  const guard = (p, e) => ((e.guard = true), (e.yaw = Math.PI));
+  more({ chip: 2 }, "light1", guard, 2);
+  more({ speedHit: 1.5 }, "heavy", (p) => (p.bankSpeed = 34), 1.6 / 1.4);
+  const [a, b] = pair({ guard: 0.5 }, (mods) => {
+    const r = swing("heavy", (p, e) => {
+      e.guard = true;
+      e.yaw = Math.PI;
+      e.mods = mods;
+    })(combine([]));
+    return r.lost;
+  });
+  assert.ok(b < a, a + " > " + b);
+});
+test("Counter, Arsenal and special paths pay out on contact", () => {
+  let [a, b] = pair(
+    { sap: 8 },
+    swing("bat", (p) => give(p, "BAT")),
+  );
+  assert.equal(a.e.power - b.e.power, 8);
+  const sig = game().p.prof.signature;
+  [a, b] = pair({ sigRefund: 20, sigHeal: 6, sigStun: 1.4 }, swing(sig));
+  assert.equal(b.p.power - a.p.power, 20);
+  assert.equal(b.p.hp - a.p.hp, 6);
+  assert.ok(b.e.stun > a.e.stun * 1.3, a.e.stun + " " + b.e.stun);
+  [a, b] = pair({ parryHeal: 10 }, (mods) => {
+    const { s, p, e } = game({ training: false, at: [0, 0], foe: [0, 2] });
+    e.mods = mods;
+    e.hp = 40;
+    e.parry = 0.1;
+    hit(p, e, MOVES.heavy, s);
+    return e.hp;
+  });
+  assert.equal(b - a, 10);
+  [a, b] = pair({ parry: 1.3 }, (mods) => {
+    const { s, p } = game({ at: [0, 0] });
+    p.mods = mods;
+    s.run(1, {}, { parry: true });
+    return p.parry;
+  });
+  assert.ok(b > a * 1.25);
+  [a, b] = pair({ splat: 2 }, (mods) => {
+    const { s, p, e } = game({ training: false });
+    p.mods = mods;
+    e.lastHit = p;
+    const hp = e.hp;
+    s.wallSplat(e, { nx: 1, nz: 0 });
+    return hp - e.hp;
+  });
+  assert.equal(b, a * 2);
+  [a, b] = pair({ sigSafe: 0.35 }, (mods) => {
+    const { s, p } = game({ at: [0, 0], speed: 10 });
+    p.mods = mods;
+    p.power = 100;
+    s.run(1, {}, { signature: true });
+    assert.equal(p.move.id, p.prof.signature);
+    return p.inv;
+  });
+  assert.ok(b > a + 0.2);
+});
+test("Chemist improves every power-up", () => {
+  const use = (kind) => (mods) => {
+    const { s, p } = game();
+    p.mods = mods;
+    p.hp = 30;
+    p.power = 10;
+    give(p, kind, 0, 3);
+    assert.ok(useItem(p, 3, s));
+    return p;
+  };
+  let [a, b] = pair({ itemHeal: 8, itemPower: 15 }, use("TURBO"));
+  assert.ok(b.hp - a.hp === 8 && b.power - a.power === 15);
+  [a, b] = pair({ shell: 1.4 }, use("SHIELD"));
+  assert.ok(Math.abs(b.shield / a.shield - 1.4) < 1e-9);
+  const kept = use("TURBO")(combine([{ serve: 1 }]));
+  assert.ok(kept.bag[3] && !a.bag[3]);
+});
+test("a light touch can save a use", () => {
+  const { s, p, e } = game({ training: false, at: [0, 0], foe: [0, 2] });
+  for (const thrift of [0, 1]) {
+    p.mods = combine([{ thrift }]);
+    give(p, "BAT");
+    e.hp = 100;
+    e.inv = 0;
+    Object.assign(e, { x: 0, z: 2, y: 0, down: 0, bot: false });
+    Object.assign(p, { x: 0, z: 0, y: 0, yaw: 0, move: null, cool: 0 });
+    const uses = p.uses;
+    s.run(40, { idle: true }, { gear: true });
+    assert.ok(e.hp < 100, "it connected");
+    assert.equal(uses - p.uses, thrift ? 0 : 1);
+  }
+});
+test("Skywalker and Rail runner change how skates move", () => {
+  const fall = (mods) => {
+    const { s, p } = game({ at: [0, -20, 12] });
+    p.mods = mods;
+    p.mode = "air";
+    s.run(30, { jumpHeld: true });
+    return p.y;
+  };
+  let [a, b] = pair({ glide: true }, fall);
+  assert.ok(b > a + 1, a + " " + b);
+  [a, b] = pair({ landPower: 8 }, (mods) => {
+    const { s, p } = game({ at: [0, -20, 9] });
+    p.mods = mods;
+    p.mode = "air";
+    p.power = 20;
+    s.run(90);
+    return p.power;
+  });
+  assert.ok(b > a + 7);
+  const grind = (mods) => {
+    const { s, p } = game({ at: [10, -9, 0.85], speed: 12 });
+    p.mods = mods;
+    p.power = 10;
+    s.run(40, { push: true });
+    assert.equal(p.mode, "grind");
+    return { v: Math.abs(p.rv), power: p.power, s, p };
+  };
+  [a, b] = pair({ grind: 1.15, linePower: 1.4, railTurbo: 2 }, grind);
+  assert.ok(b.v > a.v * 1.07 && b.power - 10 > (a.power - 10) * 1.1);
+  b.s.run(1, {}, { jump: true });
+  a.s.run(1, {}, { jump: true });
+  assert.ok(b.p.turboT > 1.9 && !a.p.turboT);
+  [a, b] = pair({ cloud: true }, (mods) => {
+    const { s, p } = game({ at: [47, -10], speed: 14 });
+    p.mods = mods;
+    p.boostCool = 2.4;
+    s.run(14, { jumpHeld: true }, { jump: true });
+    assert.equal(p.mode, "wall");
+    return p.boostCool;
+  });
+  assert.ok(b === 0 && a > 1);
+});
+// ------------------------------------------------------------ playtest finds
+test("a find is lucky or not once, however long you wait on it", () => {
+  let lucky = 0;
+  for (let n = 0; n < 60; n++) {
+    const { s, p } = game();
+    s.random = rng(n * 977 + 3);
+    p.mods = combine([{ lucky: 0.35 }]);
+    const d = s.drops[0];
+    Object.assign(p, { x: d.x, y: d.y, z: d.z });
+    d.fresh = false;
+    d.tier = 0;
+    d.type = "BAT";
+    d.luck = s.random();
+    p.bag[0] = null;
+    give(p, "BAT");
+    for (let i = 0; i < 60; i++) weaponTick(s, DT);
+    if (p.bag[1].tier) lucky++;
+  }
+  assert.ok(lucky > 8 && lucky < 36, lucky + " of 60");
+});
+test("the bag is only called full when it is", () => {
+  const { s, p } = game();
+  const d = s.drops[0];
+  Object.assign(p, { x: d.x, y: d.y, z: d.z });
+  Object.assign(d, { fresh: false, type: "BAT", tier: 0, ready: 0 });
+  p.bag[0] = newSlot(p, "BAT", 0, true);
+  weaponTick(s, DT);
+  assert.ok(!p.near && p.bag[0].uses === p.bag[0].max);
+});
+test("survivors are placed by score and a first lap is a record", () => {
+  const { s, p } = game({ training: false }),
+    [, b, c, d] = s.team;
+  Object.assign(c, { hp: 0, outAt: 20 });
+  Object.assign(d, { hp: 0, outAt: 30 });
+  p.score = 10;
+  b.score = 50;
+  s.finish(b);
+  assert.deepEqual(
+    [b, p, d, c].map((a) => placeOf(s, a)),
+    [1, 2, 3, 4],
   );
 });

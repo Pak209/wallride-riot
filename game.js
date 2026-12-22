@@ -11,7 +11,7 @@ import { Input } from "./src/core/input.js";
 import { ChaseCamera } from "./src/camera/camera.js";
 import { Animator } from "./src/animation/animator.js";
 import { RetargetAnimator } from "./src/animation/retarget.js";
-import { loadModel, FINISHES } from "./src/characters/models.js";
+import { loadModel, FINISHES, glint } from "./src/characters/models.js";
 import { Effects } from "./src/effects/fx.js";
 import { Sound } from "./src/effects/audio.js";
 import { mergeJoints } from "./src/animation/merge.js";
@@ -70,21 +70,27 @@ arena.onchange = () => {
 const { sin, cos, max, min, floor, ceil } = Math;
 const disk = () => localStorage,
   save = Save.load(disk);
-let koStyle = "pop",
-  earned = null;
+let earned = null;
 const sim = new Sim(),
   input = new Input(),
   sound = new Sound(),
   chase = new ChaseCamera(camera),
   fx = new Effects(scene, camera, colors),
   anims = roster.map((a) => new Animator(a));
-// Puts a skater's chosen look on. `look` overrides it while browsing the shop.
-const finishes = [];
-function dress(i, look = {}, plain = false) {
-  const a = plain ? {} : { ...save.avatars[i], ...look };
-  if (finishes[i]) finishes[i].value = max(0, FINISHES.indexOf(a.finish));
-  fx.trails[i].paint(COSMETICS.trail[a.trail || "own"].colors);
+// Puts a look on a skater. Rivals without one wear their own colours.
+const finishes = [],
+  looks = [];
+const PLAIN = Save.lookFor(Save.newSave(), 0);
+function dress(i, look = PLAIN) {
+  looks[i] = look;
+  if (finishes[i]) {
+    finishes[i].finish.value = max(0, FINISHES.indexOf(look.finish));
+    finishes[i].loud.value = look.loud.finish || 0;
+  }
+  fx.trails[i].paint(COSMETICS.trail[look.trail].colors, look.loud.trail);
+  fx.aura(i, COSMETICS.aura[look.aura], look.loud.aura);
 }
+const hitColor = (a) => COSMETICS.spark[looks[a.id].spark].color ?? a.c;
 // Rigged models replace the procedural bodies as each one finishes decoding.
 const modelsReady = Promise.all(
   roster.map(async (a, i) => {
@@ -92,8 +98,8 @@ const modelsReady = Promise.all(
       const m = await loadModel(i, colors[i]);
       if (m) {
         anims[i] = new RetargetAnimator(a, m.model, m.height);
-        finishes[i] = m.finish;
-        dress(i);
+        finishes[i] = m;
+        dress(i, looks[i]);
       }
     } catch (e) {
       console.warn("Model " + names[i] + " unavailable: " + e.message);
@@ -229,9 +235,8 @@ function start(training, quiet = false) {
       a === p
         ? Save.buildFor(save, a.id)
         : Save.rivalBuild(save, p.id, Math.random);
-    dress(a.id, {}, a !== p);
+    dress(a.id, a === p ? Save.lookFor(save, a.id) : PLAIN);
   }
-  koStyle = save.avatars[p.id].ko;
   feed.length = 0;
   drawFeed();
   sim.start([p, ...roster.filter((a) => a !== p)], training);
@@ -307,7 +312,7 @@ const hub = new Hub($("#hub"), {
     pick.onchange();
     stage();
   },
-  preview: (look) => dress(+pick.value, look),
+  preview: (look) => dress(+pick.value, Save.lookFor(save, +pick.value, look)),
   close: () => overlay("menu"),
 });
 // Stands the chosen skater on a rooftop so the locker shows the real thing.
@@ -336,10 +341,13 @@ function openHub(tab) {
 }
 function renderHub(dt) {
   clock += dt;
+  glint.value = clock;
   p.root.visible = p.pad.visible = true;
   anims[p.id].update(dt, p.x, p.y, p.z, clock);
   p.pad.position.set(p.x, p.y + 0.02, p.z);
   p.root.updateMatrixWorld(true);
+  fx.shed(p.id, p.x, p.y, p.z, dt);
+  fx.motes.update(dt, camera);
   loot.hold(p, true, clock, dt);
   loot.held[p.id].rotation.set(0.2, 0.6, p.gear === "BOOMERANG" ? 0 : 0.35);
   loot.update(sim, clock, camera.position, false);
@@ -483,13 +491,14 @@ const HANDLERS = {
     const x = b.x - sin(a.yaw) * 0.35,
       y = b.y + (mv.pose === "sweep" ? 0.5 : 1.3),
       z = b.z - cos(a.yaw) * 0.35;
-    fx.impact(x, y, z, a.c, big ? 1.15 : 0.62, big ? 0.17 : 0.11);
+    const color = hitColor(a);
+    fx.impact(x, y, z, color, big ? 1.15 : 0.62, big ? 0.17 : 0.11);
     itemFx.hit(a, b, mv, x, y, z);
     fx.burst(
       x,
       y,
       z,
-      a.c,
+      color,
       big ? 16 : 7,
       big ? 10 : 6,
       sin(a.yaw) * 5,
@@ -516,7 +525,7 @@ const HANDLERS = {
     fx.impact(b.x, b.y + 1.1, b.z, a.c, 3, 0.32);
     fx.ring(b.x, b.y + 1, b.z, a.c, 6, 0.5);
     fx.burst(b.x, b.y + 1, b.z, b.c, 34, 14);
-    if (a === p) KO_STYLE[koStyle]?.(b);
+    KO_STYLE[looks[a.id].ko]?.(b, 1 + looks[a.id].loud.ko * 0.45);
     if (near(b)) sound.hit(1);
     if (a === p || b === p) {
       stop(0.15, 0.42);
@@ -859,28 +868,58 @@ const feed = [];
 function drawFeed() {
   put("#feed", feed.map((f) => "+" + f.n + " " + f.label).join("\n"));
 }
-// Extra burst on the player's knockouts, chosen in the shop.
+// Extra burst on knockouts, chosen in the shop. `k` grows with its upgrades.
+const party = [0xff5ad0, 0x5ad0ff, 0x7dffb0, 0xffe45a, 0xff7a3a];
 const KO_STYLE = {
-  coins(b) {
-    fx.burst(b.x, b.y + 1, b.z, 0xffc62b, 46, 9, 0, 12, 0);
+  coins(b, k) {
+    fx.burst(b.x, b.y + 1, b.z, 0xffc62b, 46 * k, 9, 0, 12 * k, 0);
     sound.tone(1200, 1800, 0.25, 0.12, "square", 0.08);
   },
-  storm(b) {
+  storm(b, k) {
     for (let i = 0; i < 4; i++)
       fx.ring(
         b.x,
         b.y + 0.4 + i * 1.1,
         b.z,
         i % 2 ? 0x7a5cff : 0x19e3f2,
-        5 - i,
+        (5 - i) * k,
         0.35 + i * 0.1,
       );
-    fx.burst(b.x, b.y + 1, b.z, 0x8ff4ff, 30, 16);
+    fx.burst(b.x, b.y + 1, b.z, 0x8ff4ff, 30 * k, 16);
   },
-  shatter(b) {
-    fx.impact(b.x, b.y + 1.1, b.z, 0xffffff, 4.4, 0.36);
-    fx.burst(b.x, b.y + 1, b.z, 0xffffff, 40, 20);
-    fx.burst(b.x, b.y + 1, b.z, 0x9fb7ff, 24, 11);
+  petals(b, k) {
+    fx.burst(b.x, b.y + 1, b.z, 0xffb3cf, 40 * k, 8, 0, 7, 0);
+    fx.burst(b.x, b.y + 1, b.z, 0xff6fa4, 20 * k, 12, 0, 4, 0);
+    fx.ring(b.x, b.y + 0.3, b.z, 0xffd3e2, 5 * k, 0.6);
+  },
+  inferno(b, k) {
+    fx.burst(b.x, b.y + 0.4, b.z, 0xff4a0a, 40 * k, 7, 0, 15 * k, 0);
+    fx.burst(b.x, b.y + 0.4, b.z, 0xffd23a, 24 * k, 4, 0, 18 * k, 0);
+    fx.ring(b.x, b.y + 0.2, b.z, 0xff7a1e, 6 * k, 0.45);
+  },
+  confetti(b, k) {
+    for (const c of party)
+      fx.burst(b.x, b.y + 1.4, b.z, c, 13 * k, 12, 0, 8, 0);
+    sound.tone(784, 1568, 0.18, 0.1, "square", 0.05);
+  },
+  vortex(b, k) {
+    for (let i = 0; i < 5; i++)
+      fx.ring(
+        b.x,
+        b.y + 1.1,
+        b.z,
+        i % 2 ? 0x2a0f4a : 0xb04aff,
+        (1.6 + i * 1.1) * k,
+        0.25 + i * 0.12,
+        sin(i),
+        cos(i),
+      );
+    fx.burst(b.x, b.y + 1.1, b.z, 0xb04aff, 34 * k, 18);
+  },
+  shatter(b, k) {
+    fx.impact(b.x, b.y + 1.1, b.z, 0xffffff, 4.4 * k, 0.36);
+    fx.burst(b.x, b.y + 1, b.z, 0xffffff, 40 * k, 20);
+    fx.burst(b.x, b.y + 1, b.z, 0x9fb7ff, 24 * k, 11);
   },
 };
 function parried({ a, b }, perfect) {
@@ -931,6 +970,7 @@ function update(dt) {
 const v = new T.Vector3();
 function render(dt, alpha) {
   clock += dt;
+  glint.value = clock;
   if ((notice -= dt) <= 0) put("#msg", "");
   for (const a of sim.team) {
     if (!a.hp && a.ko > 0) {

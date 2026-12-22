@@ -2,12 +2,19 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as S from "../src/progress/save.js";
-import { treeOf, status } from "../src/progress/skills.js";
+import {
+  treeOf,
+  pathsOf,
+  allOf,
+  status,
+  FORK,
+} from "../src/progress/skills.js";
 import {
   COSMETICS,
   SKATES,
   WEAPON_PRICE,
   UPGRADE,
+  LOUD,
 } from "../src/progress/catalog.js";
 import { BASE } from "../src/progress/mods.js";
 import { WEAPON } from "../src/items/bag.js";
@@ -42,16 +49,17 @@ test("every tree is affordable, valid and uses each modifier somewhere", () => {
   const used = new Set();
   for (let id = 0; id < 4; id++) {
     let cost = 0;
-    for (const b of treeOf(id))
+    for (const b of allOf(id))
       for (const q of b.skills) {
-        cost += q.cost;
+        if (!b.root || (b.root && pathsOf(id, b.root)[0] === b)) cost += q.cost;
         for (const k in q.mod) (assert.ok(k in BASE, k), used.add(k));
         if (q.gives) {
           const [kind, c] = q.gives.split(":");
           assert.ok(COSMETICS[kind][c].skill, q.gives);
         }
       }
-    assert.ok(cost <= S.LEVEL_MAX && cost > 40, "tree costs " + cost);
+    // All branches and one path in each must fit the last level.
+    assert.ok(cost <= S.LEVEL_MAX && cost > 80, "tree costs " + cost);
   }
   for (const k in SKATES) for (const m in SKATES[k].mod) used.add(m);
   assert.deepEqual(
@@ -112,4 +120,53 @@ test("saves survive a round trip and damaged data is repaired", () => {
   };
   assert.deepEqual(S.load(no), S.newSave());
   assert.equal(S.store(no, s), false);
+});
+test("a branch forks into two paths and only one can be followed", () => {
+  const s = S.newSave(),
+    a = s.avatars[0],
+    ride = treeOf(0)[0],
+    [air, rail] = pathsOf(0, ride);
+  a.level = a.points = 60;
+  assert.equal(status(a, air, 0), "locked");
+  for (let i = 0; i < FORK; i++) assert.ok(S.learn(s, 0, ride, i));
+  assert.ok(S.learn(s, 0, air, 0) && S.learn(s, 0, air, 1));
+  assert.equal(status(a, rail, 0), "closed");
+  assert.ok(!S.learn(s, 0, rail, 0));
+  assert.ok(S.buildFor(s, 0).mods.glide);
+  assert.deepEqual(S.clean(JSON.parse(JSON.stringify(s))), s, "saves keep it");
+  // Both paths, or a path without its branch, cannot be loaded.
+  const cheat = JSON.parse(JSON.stringify(s));
+  cheat.avatars[0].skills.push("ride-rail.grease");
+  cheat.avatars[1] = { level: 60, skills: ["gear-chem.sip"] };
+  const t = S.clean(cheat);
+  assert.ok(!t.avatars[0].skills.includes("ride-rail.grease"));
+  assert.deepEqual(t.avatars[1].skills, []);
+  const points = a.points;
+  s.volts = S.REPATH - 1;
+  assert.ok(!S.leavePath(s, 0, air), "too dear");
+  s.volts = S.REPATH;
+  assert.ok(S.leavePath(s, 0, air) && s.volts === 0);
+  assert.equal(a.points, points + 4);
+  assert.equal(status(a, rail, 0), "ready");
+});
+test("looks can be made louder twice and reach what others see", () => {
+  const s = S.newSave();
+  s.volts = 1e5;
+  assert.equal(S.loudCost(s, "trail:ember"), null, "not owned");
+  assert.ok(
+    S.buyCosmetic(s, "trail", "ember") && S.wear(s, 0, "trail", "ember"),
+  );
+  const before = s.volts;
+  assert.ok(S.buyLoud(s, "trail:ember") && S.buyLoud(s, "trail:ember"));
+  assert.ok(!S.buyLoud(s, "trail:ember"), "ultra is the top");
+  assert.equal(before - s.volts, LOUD.price[0] + LOUD.price[1]);
+  assert.equal(S.loudCost(s, "title:rookie"), null, "titles stay plain");
+  assert.equal(S.loudCost(s, "aura:none"), null);
+  const look = S.lookFor(s, 0);
+  assert.ok(look.trail === "ember" && look.loud.trail === 2);
+  assert.equal(S.lookFor(s, 0, { trail: "nope" }).trail, "ember");
+  assert.deepEqual(S.clean(JSON.parse(JSON.stringify(s))), s);
+  assert.deepEqual(S.clean({ loud: { "trail:ember": 2, "ko:pop": 9 } }).loud, {
+    "ko:pop": 2,
+  });
 });

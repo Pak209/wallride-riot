@@ -42,6 +42,8 @@ export const AIR = {
   dashLift: 2.4,
   dashTime: 0.17,
   terminal: 34,
+  glide: 0.42, // share of gravity while gliding with the Glide skill
+  softFall: 13, // landing speed that counts as a height
   rampPop: 1.18,
 };
 // Boosted jump: hold boost and jump together. Then boost needs a rest.
@@ -129,6 +131,7 @@ export const COMBAT = {
   getUpSafe: 0.4,
   lockBreak: 6, // hits in one string before the victim bursts free
   finisherHp: 22,
+  closerHp: 0.3, // share of health where the Closer skill starts
   botVsBot: 0.55, // keeps rounds long enough for the player to matter
   spinCost: 35,
   signatureCost: 40,

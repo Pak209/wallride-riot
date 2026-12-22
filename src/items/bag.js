@@ -136,9 +136,12 @@ export function useItem(a, i, sim) {
   } else if (s.kind === "TURBO") {
     a.turboT = ITEM.turboTime * t;
     a.boostCool = 0;
-  } else if (s.kind === "SHIELD") a.shield = max(a.shield, ITEM.shield * p);
+  } else if (s.kind === "SHIELD")
+    a.shield = max(a.shield, ITEM.shield * p * a.mods.shell);
   else if (s.kind === "RAGE") a.rageT = ITEM.rageTime * t;
-  a.bag[i] = null;
+  a.hp = min(a.maxHp, a.hp + a.mods.itemHeal);
+  a.power = min(POWER.max, a.power + a.mods.itemPower);
+  if (!(sim && a.mods.serve && sim.random() < a.mods.serve)) a.bag[i] = null;
   if (sim) sim.emit("use", a, null, s.kind, s.tier);
   return true;
 }

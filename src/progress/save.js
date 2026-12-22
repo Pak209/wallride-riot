@@ -2,11 +2,11 @@
 // skills and outfit. Pure functions over one plain object, so it runs in
 // tests; the browser's storage is touched only by load() and store().
 import { WEAPON } from "../items/bag.js";
-import { COSMETICS, SKATES, WEAPON_PRICE, UPGRADE } from "./catalog.js";
-import { treeOf, status } from "./skills.js";
+import { COSMETICS, SKATES, WEAPON_PRICE, UPGRADE, LOUD } from "./catalog.js";
+import { allOf, isOpen, status } from "./skills.js";
 import { combine } from "./mods.js";
 export const KEY = "wallride-riot-save";
-export const LEVEL_MAX = 60;
+export const LEVEL_MAX = 100;
 export const REWARD = {
   score: 100, // points per volt
   ko: 25,
@@ -17,7 +17,9 @@ export const REWARD = {
   xpWin: 150,
   xpKo: 30,
 };
-export const need = (level) => 260 + level * 60; // XP from this level to the next
+// XP from this level to the next. It stops growing at level 30.
+export const need = (level) => 260 + Math.min(level, 30) * 60;
+export const REPATH = 300; // volts to leave a specialist path
 const newAvatar = () => ({
   level: 1,
   xp: 0,
@@ -28,13 +30,24 @@ const newAvatar = () => ({
   finish: "none",
   trail: "own",
   ko: "pop",
+  aura: "none",
+  spark: "own",
+  title: "rookie",
 });
 export const newSave = () => ({
   version: 1,
   volts: 200,
   weapons: { BAT: 0 }, // owned weapons and their tier
   skates: ["street"],
-  cosmetics: ["finish:none", "trail:own", "ko:pop"],
+  cosmetics: [
+    "finish:none",
+    "trail:own",
+    "ko:pop",
+    "aura:none",
+    "spark:own",
+    "title:rookie",
+  ],
+  loud: {}, // cosmetics made louder: 1 is deluxe, 2 is ultra
   avatars: [0, 1, 2, 3].map(newAvatar),
   matches: 0,
   wins: 0,
@@ -65,6 +78,12 @@ export function clean(raw) {
     )
       s.cosmetics.push(c);
   }
+  if (raw.loud && typeof raw.loud === "object")
+    for (const c of s.cosmetics)
+      if (own(raw.loud, c) && canLoud(c)) {
+        const n = whole(raw.loud[c], 0, LOUD.price.length, 0);
+        if (n) s.loud[c] = n;
+      }
   s.avatars.forEach((a, i) => {
     const r = Array.isArray(raw.avatars) && raw.avatars[i];
     if (!r || typeof r !== "object") return;
@@ -73,13 +92,15 @@ export function clean(raw) {
     // Points are worked out again from the level, so they can't drift.
     let spent = 0;
     const had = list(r.skills);
-    for (const b of treeOf(i))
+    for (const b of allOf(i)) {
+      if (!isOpen(a, b)) continue;
       for (const q of b.skills) {
         const id = b.id + "." + q.id;
         if (!had.includes(id) || spent + q.cost > a.level) break;
         spent += q.cost;
         a.skills.push(id);
       }
+    }
     a.points = a.level - spent;
     if (own(s.weapons, r.weapon)) a.weapon = r.weapon;
     if (s.skates.includes(r.skates)) a.skates = r.skates;
@@ -113,6 +134,15 @@ export function learn(s, id, branch, i) {
   if (q.gives && !s.cosmetics.includes(q.gives)) s.cosmetics.push(q.gives);
   return true;
 }
+// Unlearns a whole specialist path and gives its points back.
+export function leavePath(s, id, path) {
+  const a = s.avatars[id],
+    gone = path.skills.filter((q) => a.skills.includes(path.id + "." + q.id));
+  if (!path.root || !gone.length || !pay(s, REPATH)) return false;
+  a.skills = a.skills.filter((k) => !k.startsWith(path.id + "."));
+  for (const q of gone) a.points += q.cost;
+  return true;
+}
 const pay = (s, n) => (s.volts < n ? false : ((s.volts -= n), true));
 export const weaponCost = (s, kind) =>
   !own(s.weapons, kind)
@@ -137,6 +167,31 @@ export function buyCosmetic(s, kind, id) {
   s.cosmetics.push(key);
   return true;
 }
+const canLoud = (key) =>
+  LOUD.kinds.includes(key.split(":")[0]) && !key.endsWith(":none");
+export const loudness = (s, key) => (own(s.loud, key) ? s.loud[key] : 0);
+export const loudCost = (s, key) =>
+  s.cosmetics.includes(key) && canLoud(key)
+    ? (LOUD.price[loudness(s, key)] ?? null)
+    : null;
+// Makes an owned cosmetic brighter and bigger.
+export function buyLoud(s, key) {
+  const cost = loudCost(s, key);
+  if (cost === null || !pay(s, cost)) return false;
+  s.loud[key] = loudness(s, key) + 1;
+  return true;
+}
+// Everything others need to draw this skater the way its owner chose.
+export function lookFor(s, id, trying = {}) {
+  const look = { loud: {} };
+  for (const kind in COSMETICS) {
+    look[kind] = own(COSMETICS[kind], trying[kind])
+      ? trying[kind]
+      : s.avatars[id][kind];
+    look.loud[kind] = loudness(s, kind + ":" + look[kind]);
+  }
+  return look;
+}
 export function wear(s, id, kind, value) {
   const a = s.avatars[id],
     ok =
@@ -152,7 +207,7 @@ export function wear(s, id, kind, value) {
 export function buildFor(s, id) {
   const a = s.avatars[id],
     mods = [SKATES[a.skates].mod];
-  for (const b of treeOf(id))
+  for (const b of allOf(id))
     for (const q of b.skills)
       if (q.mod && a.skills.includes(b.id + "." + q.id)) mods.push(q.mod);
   return {

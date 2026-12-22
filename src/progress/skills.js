@@ -1,4 +1,6 @@
 // Skill trees. Three shared branches plus one that belongs to each skater.
+// Part way down, every branch forks into two specialist paths. A skater can
+// follow one of the two; going back on that choice costs volts.
 // A skill either changes numbers (`mod`), or unlocks a cosmetic (`gives`).
 const s = (id, name, text, cost, mod, gives = null) => ({
   id,
@@ -109,12 +111,152 @@ export const OWN = [
   own("Glide sweep", ["Updraft", "Special also resets dashes and boost"]),
   own("Twist kick", ["Encore", "Special also heals 12"]),
 ];
+const path = (id, name, text, skills) => ({ id, name, text, skills });
+const PATHS = {
+  ride: [
+    path("ride-air", "Skywalker", "Stay up longer and hit from above", [
+      s("glide", "Glide", "Hold Space while falling to float", 2, {
+        glide: true,
+      }),
+      s("hawk", "Hawk", "Hits in the air deal 15% more damage", 2, {
+        airDamage: 1.15,
+      }),
+      s("soft", "Soft wheels", "Landing from a height gives 8 power", 3, {
+        landPower: 8,
+      }),
+      s("cloud", "Cloud step", "A wallride makes boost ready again", 5, {
+        cloud: true,
+      }),
+    ]),
+    path("ride-rail", "Rail runner", "Turn speed into power", [
+      s("grease", "Greased", "Grind 15% faster", 2, { grind: 1.15 }),
+      s("spark", "Live wire", "Rails and walls give 40% more power", 2, {
+        linePower: 1.4,
+      }),
+      s("ram", "Freight train", "Speed adds 50% more to your hits", 3, {
+        speedHit: 1.5,
+      }),
+      s("exit", "Hot exit", "Jumping off a rail gives 2 seconds of turbo", 5, {
+        railTurbo: 2,
+      }),
+    ]),
+  ],
+  fight: [
+    path("fight-break", "Breaker", "Smash guards and finish fights", [
+      s("crush", "Guard crusher", "Blocked hits do double damage", 2, {
+        chip: 2,
+      }),
+      s("plaster", "Plasterer", "Wall splats do double damage", 2, {
+        splat: 2,
+      }),
+      s("anvil", "Anvil", "Heavy attacks deal 12% more damage", 3, {
+        heavy: 1.12,
+      }),
+      s("closer", "Closer", "35% more damage to rivals under 30% health", 5, {
+        closer: 1.35,
+      }),
+    ]),
+    path("fight-guard", "Counter", "Let them swing, then answer", [
+      s("window", "Steady eye", "Parry window is 30% longer", 2, {
+        parry: 1.3,
+      }),
+      s("brace", "Brace", "Take half the damage while guarding", 2, {
+        guard: 0.5,
+      }),
+      s("riposte", "Riposte", "Counters deal 40% more damage", 3, {
+        riposte: 1.4,
+      }),
+      s("mirror", "Mirror", "Every parry heals 10", 5, { parryHeal: 10 }),
+    ]),
+  ],
+  gear: [
+    path("gear-arms", "Arsenal", "Get more from every weapon", [
+      s("edge", "Sharp end", "Weapons deal 10% more damage", 2, {
+        weapon: 1.1,
+      }),
+      s("thrift", "Light touch", "25% of weapon hits cost no use", 2, {
+        thrift: 0.25,
+      }),
+      s("sap", "Power drain", "Weapon hits take 8 power from a rival", 3, {
+        sap: 8,
+      }),
+      s(
+        "last",
+        "Last swing",
+        "A close weapon's last use hits twice as hard",
+        5,
+        {
+          lastUse: 2,
+        },
+      ),
+    ]),
+    path("gear-chem", "Chemist", "Get more from every power-up", [
+      s("sip", "Refreshing", "Every power-up also heals 8", 2, { itemHeal: 8 }),
+      s("plate", "Thick shell", "Shells are 40% stronger", 2, { shell: 1.4 }),
+      s("fizz", "Fizz", "Every power-up also gives 15 power", 3, {
+        itemPower: 15,
+      }),
+      s("serve", "Second serving", "35% chance to keep a power-up you use", 5, {
+        serve: 0.35,
+      }),
+    ]),
+  ],
+};
+const ownPaths = (force, flow) => [
+  path("own-force", force, "A special that ends the argument", [
+    s("daze", "Big finish", "Special stuns rivals 40% longer", 3, {
+      sigStun: 1.4,
+    }),
+    s("refund", "Momentum", "Landing your special returns 20 power", 4, {
+      sigRefund: 20,
+    }),
+  ]),
+  path("own-flow", flow, "A special that keeps you standing", [
+    s("mend", "Second skin", "Landing your special heals 6", 3, {
+      sigHeal: 6,
+    }),
+    s(
+      "ghost",
+      "Untouchable",
+      "A third of a second more safety as your special starts",
+      4,
+      {
+        sigSafe: 0.35,
+      },
+    ),
+  ]),
+];
+const OWN_PATHS = [
+  ownPaths("Lightning", "Slip"),
+  ownPaths("Wrecking ball", "Iron wall"),
+  ownPaths("Whirlwind", "Feather"),
+  ownPaths("Showstopper", "Smoke"),
+];
+export const FORK = 3; // skills of a branch to learn before it forks
 export const treeOf = (id) => [...BRANCHES, OWN[id]];
+const forks = [0, 1, 2, 3].map((id) =>
+  treeOf(id).map((root) => {
+    const two = root.id === "own" ? OWN_PATHS[id] : PATHS[root.id];
+    const own = two.map((p) => ({ ...p, root }));
+    own[0].other = own[1];
+    own[1].other = own[0];
+    return own;
+  }),
+);
+export const pathsOf = (id, root) => forks[id][treeOf(id).indexOf(root)];
+// Branches first: a path is only open once its branch is far enough along.
+export const allOf = (id) => [...treeOf(id), ...forks[id].flat()];
+const has = (avatar, branch, i) =>
+  avatar.skills.includes(branch.id + "." + branch.skills[i].id);
+export const taken = (avatar, branch) => has(avatar, branch, 0);
+export const isOpen = (avatar, branch) =>
+  !branch.root ||
+  (has(avatar, branch.root, FORK - 1) && !taken(avatar, branch.other));
 // Skills in a branch open in order, so each branch is a path to its last one.
 export function status(avatar, branch, i) {
-  const q = branch.skills[i];
-  if (avatar.skills.includes(branch.id + "." + q.id)) return "owned";
-  if (i && !avatar.skills.includes(branch.id + "." + branch.skills[i - 1].id))
+  if (has(avatar, branch, i)) return "owned";
+  if (branch.root && taken(avatar, branch.other)) return "closed";
+  if (!isOpen(avatar, branch) || (i && !has(avatar, branch, i - 1)))
     return "locked";
-  return avatar.points >= q.cost ? "ready" : "short";
+  return avatar.points >= branch.skills[i].cost ? "ready" : "short";
 }

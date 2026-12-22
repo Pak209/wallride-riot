@@ -198,6 +198,7 @@ function attach(a, c, I, sim, corner) {
     a.wallAge = 0;
     a.wallHold = I.jumpHeld;
     a.dashes = a.prof.dashes;
+    if (a.mods.cloud) ((a.boostCool = 0), (a.skyUsed = false));
     addFlow(a, sim, a.airWalls > 1 ? "Wall chain x" + a.airWalls : "Wallride");
     sim.emit("wall", a);
   }
@@ -256,7 +257,7 @@ function wallMove(a, I, dt, sim) {
     a.wt *= -0.2;
     return detach(a, 4);
   }
-  gain(a, POWER.wall, dt);
+  gain(a, POWER.wall * a.mods.linePower, dt);
   const want =
     abs(a.wt) > 3 ? atan2(tx * a.wt, tz * a.wt) : atan2(-a.wnx, -a.wnz);
   a.yaw = wrap(a.yaw + wrap(want - a.yaw) * (1 - exp(-14 * dt)));
@@ -440,7 +441,7 @@ function grindMove(a, I, dt, sim) {
   const r = a.rail,
     d = sign(a.rv);
   const boost = I.boost && canBoost(a);
-  const goal = (boost ? RAIL.boost : RAIL.speed) * topSpeed(a);
+  const goal = (boost ? RAIL.boost : RAIL.speed) * topSpeed(a) * a.mods.grind;
   if (abs(a.rv) < goal) a.rv += d * RAIL.accel * dt;
   a.rv -= r.dy * 14 * dt;
   a.rs += a.rv * dt;
@@ -449,7 +450,7 @@ function grindMove(a, I, dt, sim) {
   a.z = r.az + r.dz * a.rs;
   const want = atan2(r.dx * d, r.dz * d);
   a.yaw = wrap(a.yaw + wrap(want - a.yaw) * (1 - exp(-20 * dt)));
-  gain(a, POWER.grind, dt);
+  gain(a, POWER.grind * a.mods.linePower, dt);
   if (a.jumpBuf) {
     const side = abs(I.steer) > 0.25 ? sign(I.steer) : 0;
     offRail(a, 0);
@@ -460,6 +461,7 @@ function grindMove(a, I, dt, sim) {
       a.yaw = atan2(a.vx, a.vz);
     }
     a.transfer = RAIL.transferTime;
+    a.turboT = max(a.turboT, a.mods.railTurbo);
     jump(a, sim, RAIL.jump);
     return;
   }
@@ -503,6 +505,8 @@ export function touchDown(a, sim, impact) {
   a.transfer = 0;
   a.rise = 0;
   a.skyUsed = false;
+  if (impact > AIR.softFall && !a.tumble)
+    a.power = min(POWER.max, a.power + a.mods.landPower);
   sim.emit("land", a, null, impact);
   if (a.tumble) sim.knockDown(a);
 }
@@ -652,7 +656,8 @@ function airMove(a, I, dt, sim, control) {
         ? AIR.gravityUp
         : a.juggled
           ? AIR.gravityUp
-          : AIR.gravityDown;
+          : AIR.gravityDown *
+            (a.mods.glide && control && I.jumpHeld ? AIR.glide : 1);
   a.vy = max(a.vy - g * dt, -AIR.terminal);
   a.x += a.vx * dt;
   a.z += a.vz * dt;

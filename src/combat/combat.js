@@ -188,29 +188,42 @@ export function hit(a, b, mv, sim, opt) {
     b.power = min(POWER.max, b.power + (perfect ? 25 : 15));
     b.counter = COMBAT.counterTime * b.mods.counter;
     b.cool = 0;
+    b.hp = min(b.maxHp, b.hp + b.mods.parryHeal);
     sim.emit(perfect ? "perfect" : "parry", b, a);
     return "parried";
   }
   const fast = opt
     ? 0
     : clamp((a.bankSpeed - COMBAT.speedDamageFrom) / 20, 0, 1) *
-      COMBAT.speedDamageMax;
+      COMBAT.speedDamageMax *
+      a.mods.speedHit;
   const charge = 1 + a.charge * 0.6;
   const crush = mv.heavy && (a.charge > 0.6 || a.bankSpeed > 19);
   const guarded = b.guard && facing && !crush;
+  const special = mv.id === a.prof.signature,
+    m = a.mods;
   let dmg =
     mv.dmg *
+    (a.mode === "air" ? m.airDamage : 1) *
+    (mv.heavy ? m.heavy : 1) *
+    (mv.id === "counter" ? m.riposte : 1) *
+    (mv.gear || opt ? m.weapon : 1) *
+    (mv.gear && !opt && a.uses === 1 ? m.lastUse : 1) *
+    (b.hp <= b.maxHp * COMBAT.closerHp ? m.closer : 1) *
     a.prof.damage *
     (mv.gear || opt ? 1 / a.prof.damage : 1) *
     (mv.gear ? tierDamage(a) : 1) *
     a.mods.damage *
-    (mv.id === a.prof.signature ? a.mods.sigPower : 1) *
+    (special ? m.sigPower : 1) *
     (a.rageT > 0 ? ITEM.rage : 1) *
     (1 + fast) *
     charge *
     power *
     (a.bot ? sim.level.damage * (b.bot ? COMBAT.botVsBot : 1) : 1);
-  dmg = max(1, Math.round(dmg * (guarded ? COMBAT.guardChip : 1)));
+  dmg = max(
+    1,
+    Math.round(dmg * (guarded ? COMBAT.guardChip * m.chip * b.mods.guard : 1)),
+  );
   hurt(b, dmg, sim);
   const dir =
     mv.arc >= 3 || opt
@@ -224,6 +237,12 @@ export function hit(a, b, mv, sim, opt) {
   a.hitT = 0.5;
   a.bestCombo = max(a.bestCombo, a.combo);
   a.power = min(POWER.max, a.power + (mv.heavy ? 8 : 4) + a.mods.comboPower);
+  // Paid once per special, on its first hit.
+  if (special && !a.landed) {
+    a.power = min(POWER.max, a.power + m.sigRefund);
+    if (a.hp > 0) a.hp = min(a.maxHp, a.hp + m.sigHeal);
+  }
+  if (mv.gear || opt) b.power = max(0, b.power - m.sap);
   // A blow that empties the bar is a knockout even through a guard.
   if (guarded && b.hp) {
     b.vx += sin(dir) * 5;
@@ -252,7 +271,10 @@ export function hit(a, b, mv, sim, opt) {
     const keep = mv.kb < COMBAT.tumble ? 0.25 : 0;
     b.vx = b.vx * keep + sin(dir) * push;
     b.vz = b.vz * keep + cos(dir) * push;
-    b.stun = max(b.stun, mv.stun * tired * (0.9 + charge * 0.1));
+    b.stun = max(
+      b.stun,
+      mv.stun * (special ? m.sigStun : 1) * tired * (0.9 + charge * 0.1),
+    );
     b.stunMax = b.stun;
     b.hurtSide = wrap(dir - b.yaw);
     b.tumble = b.tumble || mv.kb >= COMBAT.tumble || mv.up >= 7 || mv.up < 0;
@@ -285,7 +307,10 @@ export function hit(a, b, mv, sim, opt) {
   return true;
 }
 export function wallSplat(b, c, sim) {
-  hurt(b, COMBAT.splatDamage, sim);
+  const dmg =
+    COMBAT.splatDamage *
+    (b.lastHit && b.lastHit !== b ? b.lastHit.mods.splat : 1);
+  hurt(b, dmg, sim);
   if (!b.hp && b.lastHit) credit(b.lastHit);
   b.vx = c.nx * 1.5;
   b.vz = c.nz * 1.5;
@@ -294,13 +319,7 @@ export function wallSplat(b, c, sim) {
   b.splat = COMBAT.splatStun;
   b.tumble = true;
   b.yaw = Math.atan2(c.nx, c.nz);
-  sim.emit(
-    b.hp ? "splat" : "ko",
-    b.lastHit || b,
-    b,
-    MOVES.shove,
-    COMBAT.splatDamage,
-  );
+  sim.emit(b.hp ? "splat" : "ko", b.lastHit || b, b, MOVES.shove, dmg);
 }
 export function knockDown(a) {
   a.tumble = a.juggled = false;
@@ -392,7 +411,7 @@ export function combatTick(a, I, dt, sim) {
   const free = !a.stun && !a.down;
   if (free && !a.move && a.cool <= 0) {
     if (I.parry && a.mode !== "wall") {
-      a.parry = COMBAT.parry;
+      a.parry = COMBAT.parry * a.mods.parry;
       a.parryAge = 0;
       a.cool = COMBAT.parryRecover;
       sim.emit("guard", a);
@@ -408,6 +427,7 @@ export function combatTick(a, I, dt, sim) {
       a.power -= COMBAT.signatureCost - a.mods.sigCost;
       startMove(a, a.prof.signature, sim, I);
       addFlow(a, sim, a.prof.signatureName);
+      a.inv += a.mods.sigSafe;
       if (a.mods.ultimate) ultimate(a, sim);
     }
   }
@@ -491,7 +511,7 @@ function attackTick(a, I, dt, sim) {
       }
     }
     if (any) {
-      if (mv.gear) spendGear(a, sim);
+      if (mv.gear && !(sim.random() < a.mods.thrift)) spendGear(a, sim);
       if (mv.plunge) {
         a.vy = 9.5;
         a.dashes = a.prof.dashes;

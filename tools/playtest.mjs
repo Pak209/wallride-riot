@@ -19,7 +19,7 @@ import {
   useMap,
 } from "../src/core/world.js";
 import { botIntent } from "../src/ai/ai.js";
-import { treeOf } from "../src/progress/skills.js";
+import { treeOf, pathsOf } from "../src/progress/skills.js";
 import { combine } from "../src/progress/mods.js";
 import * as Save from "../src/progress/save.js";
 import { WEAPON } from "../src/items/bag.js";
@@ -386,9 +386,12 @@ export function newReport() {
     },
   };
 }
-const everySkill = (id) =>
+// Everything learnt, with one of the two paths in each branch.
+const everySkill = (id, side) =>
   combine(
-    treeOf(id).flatMap((b) => b.skills.filter((q) => q.mod).map((q) => q.mod)),
+    treeOf(id)
+      .flatMap((b) => [b, pathsOf(id, b)[side]])
+      .flatMap((b) => b.skills.filter((q) => q.mod).map((q) => q.mod)),
   );
 export function playMatch(style, seed, report, save, arena) {
   arena ||= MAPS[(seed >> 1) % MAPS.length].id;
@@ -410,7 +413,8 @@ export function playMatch(style, seed, report, save, arena) {
         },
       },
     }));
-  if (full) for (const a of team) a.build.mods = everySkill(a.id);
+  if (full)
+    for (const a of team) a.build.mods = everySkill(a.id, (seed >> 3) & 1);
   const ref = new Referee(sim, `${style} #${seed} ${arena}`, report);
   ref.watch(team);
   sim.start(team, false);

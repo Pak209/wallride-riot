@@ -68,6 +68,69 @@ class Sparks {
     this.mesh.instanceMatrix.needsUpdate = true;
   }
 }
+// Motes that drift round a skater wearing an aura. Flat squares, so a crowd of
+// them stays cheap.
+class Motes {
+  constructor(scene, n = 200) {
+    this.n = n;
+    this.i = 0;
+    this.d = new Float32Array(n * 9); // x y z vx vy vz life max size
+    this.mesh = new T.InstancedMesh(
+      new T.PlaneGeometry(),
+      new T.MeshBasicMaterial({ side: T.DoubleSide }),
+      n,
+    );
+    this.mesh.frustumCulled = false;
+    this.mesh.visible = false;
+    for (let i = 0; i < n; i++)
+      (this.mesh.setMatrixAt(i, HID), this.mesh.setColorAt(i, C.set(0xffffff)));
+    scene.add(this.mesh);
+  }
+  add(x, y, z, look, size) {
+    const i = this.i,
+      o = i * 9,
+      d = this.d,
+      t = Math.random() * 2 * PI,
+      s = look.spread;
+    this.i = (i + 1) % this.n;
+    d[o] = x + sin(t) * 0.55;
+    d[o + 1] = y + (look.rise < 0 ? 1.9 : 0.1) + Math.random() * 0.9;
+    d[o + 2] = z + cos(t) * 0.55;
+    d[o + 3] = cos(t) * s;
+    d[o + 4] = look.rise * (0.6 + Math.random() * 0.8);
+    d[o + 5] = -sin(t) * s;
+    d[o + 6] = d[o + 7] = 0.6 + Math.random() * 0.6;
+    d[o + 8] = size * (0.6 + Math.random() * 0.7);
+    this.mesh.setColorAt(i, C.set(look.colors[Math.random() < 0.5 ? 0 : 1]));
+    this.mesh.instanceColor.needsUpdate = true;
+    this.mesh.visible = true;
+  }
+  update(dt, camera) {
+    if (!this.mesh.visible) return;
+    const d = this.d;
+    let live = false;
+    for (let i = 0; i < this.n; i++) {
+      const o = i * 9;
+      if (d[o + 6] <= 0) continue;
+      d[o + 6] -= dt;
+      if (d[o + 6] <= 0) {
+        this.mesh.setMatrixAt(i, HID);
+        continue;
+      }
+      live = true;
+      d[o] += d[o + 3] * dt;
+      d[o + 1] += d[o + 4] * dt;
+      d[o + 2] += d[o + 5] * dt;
+      const k = d[o + 6] / d[o + 7],
+        w = d[o + 8] * min(1, k * 2, (1 - k) * 6);
+      Q.setFromAxisAngle(Z, i + k * 3).premultiply(camera.quaternion);
+      M.compose(V.set(d[o], d[o + 1], d[o + 2]), Q, S.set(w, w, w));
+      this.mesh.setMatrixAt(i, M);
+    }
+    this.mesh.visible = live;
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
 // Wheel light ribbon behind each skater.
 class Trail {
   constructor(scene, color, n = 26) {
@@ -97,10 +160,13 @@ class Trail {
     this.prism = false;
     this.heat = 0;
     this.acc = 0;
+    this.loud = 0;
     scene.add(this.mesh);
   }
   // `colors` is null for the skater's own colour, "prism", or [near, far].
-  paint(colors) {
+  // `loud` is 0 to 2: wider and brighter.
+  paint(colors, loud = 0) {
+    this.loud = loud;
     this.prism = colors === "prism";
     const two = Array.isArray(colors);
     this.c = two
@@ -131,7 +197,7 @@ class Trail {
       this.acc = 0;
       p.copyWithin(6, 0, p.length - 6);
     }
-    const w = 0.06 + 0.02 * a.flow;
+    const w = (0.06 + 0.02 * a.flow) * (1 + this.loud * 0.75);
     const wall = a.mode === "wall";
     const ox = wall ? 0 : cos(a.yaw) * w,
       oz = wall ? 0 : -sin(a.yaw) * w,
@@ -151,7 +217,7 @@ class Trail {
         this.col[o] = lerp(this.c.r, this.c2.r, f);
         this.col[o + 1] = lerp(this.c.g, this.c2.g, f);
         this.col[o + 2] = lerp(this.c.b, this.c2.b, f);
-        this.col[o + 3] = this.heat * 0.6 * (1 - f);
+        this.col[o + 3] = this.heat * (0.6 + this.loud * 0.18) * (1 - f);
       }
     }
     this.geo.attributes.position.needsUpdate =
@@ -166,6 +232,8 @@ class Trail {
 export class Effects {
   constructor(scene, camera, colors) {
     this.sparks = new Sparks(scene);
+    this.motes = new Motes(scene);
+    this.auras = colors.map(() => ({ look: null, loud: 0, due: 0 }));
     this.trails = colors.map((c) => new Trail(scene, c));
     this.rings = this.pool(scene, 7, new T.RingGeometry(0.82, 1, 40));
     // Impact burst: spiky star, white core over an accent edge.
@@ -281,6 +349,18 @@ export class Effects {
       );
     }
   }
+  aura(id, look, loud = 0) {
+    this.auras[id].look = look && look.colors ? look : null;
+    this.auras[id].loud = loud;
+  }
+  // One skater's motes, also used in the locker.
+  shed(id, x, y, z, dt) {
+    const q = this.auras[id];
+    if (!q.look) return;
+    q.due += dt * (13 + q.loud * 11);
+    for (; q.due > 1; q.due--)
+      this.motes.add(x, y, z, q.look, 0.055 + q.loud * 0.014);
+  }
   reset(team) {
     for (const a of team) this.trails[a.id].reset(a.x, a.y, a.z);
     for (const p of [this.rings, this.stars, this.cores, this.arcs])
@@ -291,6 +371,7 @@ export class Effects {
     for (const a of team) {
       this.trails[a.id].update(a, a.rx, a.ry, a.rz, dt);
       if (!a.hp) continue;
+      this.shed(a.id, a.rx, a.ry, a.rz, dt);
       // Wheel sparks while grinding, sliding and riding walls.
       if (
         (a.mode === "grind" || a.sliding || a.mode === "wall") &&
@@ -315,6 +396,7 @@ export class Effects {
       }
     }
     this.sparks.update(dt);
+    this.motes.update(dt, camera);
     for (const m of this.rings)
       if (m.visible) {
         if ((m.life -= dt) <= 0) m.visible = false;

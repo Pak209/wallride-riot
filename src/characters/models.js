@@ -24,17 +24,32 @@ steps.minFilter = steps.magFilter = T.NearestFilter;
 steps.needsUpdate = true;
 // Three-band shading plus a rim light in the skater's own colour.
 // Shop finishes recolour the whole skater from the brightness of its texture.
-export const FINISHES = ["none", "shadow", "frost", "neon", "gold", "ink"];
-function celShade(map, color, finish) {
+export const FINISHES = [
+  "none",
+  "shadow",
+  "frost",
+  "neon",
+  "gold",
+  "ink",
+  "sakura",
+  "toxic",
+  "lava",
+  "chrome",
+  "holo",
+];
+export const glint = { value: 0 }; // seconds, shared by every skater
+function celShade(map, color, finish, loud) {
   const m = new T.MeshToonMaterial({ map, gradientMap: steps });
   const rim = new T.Color(color).lerp(new T.Color(0xffffff), 0.45);
   m.onBeforeCompile = (s) => {
     s.uniforms.rim = { value: rim };
     s.uniforms.finish = finish;
+    s.uniforms.loud = loud;
+    s.uniforms.glint = glint;
     s.fragmentShader = s.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nuniform vec3 rim;\nuniform float finish;",
+        "#include <common>\nuniform vec3 rim;\nuniform float finish;\nuniform float loud;\nuniform float glint;",
       )
       .replace(
         "#include <map_fragment>",
@@ -46,10 +61,25 @@ function celShade(map, color, finish) {
           else if (finish < 2.5) c = mix(vec3(0.02, 0.09, 0.3), vec3(0.8, 0.96, 1.0), smoothstep(0.0, 0.5, l));
           else if (finish < 3.5) c = mix(vec3(0.42, 0.0, 0.32), vec3(0.02, 0.85, 1.0), smoothstep(0.03, 0.4, l));
           else if (finish < 4.5) c = mix(vec3(0.2, 0.06, 0.004), vec3(1.0, 0.66, 0.14), smoothstep(0.0, 0.45, l));
-          else {
+          else if (finish < 5.5) {
             vec2 q = fract(gl_FragCoord.xy / 5.0) - 0.5;
             float tone = l > 0.22 ? 1.0 : l < 0.035 ? 0.0 : step(0.34 - l, length(q) * 0.62);
             c = mix(vec3(0.006), vec3(0.93, 0.91, 0.86), tone);
+          }
+          else if (finish < 6.5) c = mix(vec3(0.38, 0.03, 0.14), vec3(1.0, 0.82, 0.88), smoothstep(0.0, 0.4, l));
+          else if (finish < 7.5) c = mix(vec3(0.004, 0.02, 0.008), vec3(0.42, 1.0, 0.04), smoothstep(0.05, 0.55, l));
+          else if (finish < 8.5) {
+            float hot = smoothstep(0.03, 0.4, l);
+            c = mix(vec3(0.02, 0.004, 0.004), vec3(1.0, 0.2, 0.01), hot);
+            c = mix(c, vec3(1.0, 0.82, 0.2), smoothstep(0.55, 0.95, hot + 0.12 * sin(vViewPosition.y * 9.0 + glint * 3.0)));
+          }
+          else if (finish < 9.5) {
+            float r = normalize(vNormal).y * 0.5 + 0.5;
+            c = mix(vec3(0.05, 0.06, 0.08), vec3(0.92, 0.96, 1.0), smoothstep(0.35, 0.8, r + (l - 0.2) * 0.5));
+          }
+          else {
+            float h = vViewPosition.y * 0.55 + normalize(vNormal).x * 0.35 + glint * 0.22;
+            c = (0.55 + 0.45 * cos(6.2832 * (h + vec3(0.0, 0.33, 0.67)))) * (0.25 + smoothstep(0.0, 0.5, l));
           }
           diffuseColor.rgb = c;
         }`,
@@ -57,7 +87,10 @@ function celShade(map, color, finish) {
       .replace(
         "#include <opaque_fragment>",
         `float edge = 1.0 - saturate(dot(normal, normalize(vViewPosition)));
-        outgoingLight += rim * smoothstep(0.62, 0.82, edge) * 0.4;
+        outgoingLight += rim * smoothstep(0.62, 0.82, edge) * (0.4 + 0.45 * loud);
+        // Louder finishes carry a band of light that sweeps up the body.
+        float sweep = abs(fract(vViewPosition.y * 0.3 + vViewPosition.x * 0.12 + glint * 0.42) - 0.5);
+        outgoingLight += (rim * 0.5 + 0.5) * smoothstep(0.45, 0.5, sweep) * 0.42 * loud;
         #include <opaque_fragment>`,
       );
   };
@@ -72,12 +105,13 @@ export async function loadModel(id, color) {
     bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength),
     "",
   );
-  const finish = { value: 0 };
+  const finish = { value: 0 },
+    loud = { value: 0 };
   gltf.scene.traverse((o) => {
     if (!o.isMesh) return;
     if (o.material.map) o.material.map.anisotropy = 4;
-    o.material = celShade(o.material.map, color, finish);
+    o.material = celShade(o.material.map, color, finish, loud);
     o.frustumCulled = false; // bones move it outside the rest-pose bounds
   });
-  return { model: gltf.scene, height: def.height, finish };
+  return { model: gltf.scene, height: def.height, finish, loud };
 }
