@@ -21,7 +21,9 @@
 | `src/movement/skate.js` | Ground, air, wall, rail, dodge |
 | `src/combat/` | Attack data and rules |
 | `src/weapons/`, `src/ai/`, `src/characters/` | Weapons, bots, skater stats |
-| `src/animation/` | Poses, blending, GLB adapter, mesh merging |
+| `src/animation/` | Poses, blending, model retargeting, clip adapter, mesh merging |
+| `src/characters/` | Embedded skater models and cel shading |
+| `models/`, `tools/` | Packed GLBs and the script that packs them |
 | `src/camera/`, `src/effects/` | Camera, particles, sound, stand-in terrain visuals |
 | `game.js` | Menus, HUD, turning events into feedback |
 | `art.js` | Skater and arena art |

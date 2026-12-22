@@ -45,7 +45,20 @@ const { chromium } = require("playwright"),
     const put = (o) =>
       page.evaluate((o) => {
         const p = riot.player;
-        Object.assign(p, { y: 0, vy: 0, mode: "ground", move: null }, o);
+        // A combo's pull towards its target must not survive the teleport.
+        Object.assign(
+          p,
+          {
+            y: 0,
+            vy: 0,
+            mode: "ground",
+            move: null,
+            engaged: false,
+            engage: 0,
+          },
+          o,
+        );
+        riot.chase.yaw = p.yaw;
         p.vx = Math.sin(p.yaw) * o.speed;
         p.vz = Math.cos(p.yaw) * o.speed;
       }, o);

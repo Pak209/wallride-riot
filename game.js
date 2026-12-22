@@ -10,6 +10,8 @@ import { DIFFICULTY, MATCH, COMBAT } from "./src/core/config.js";
 import { Input } from "./src/core/input.js";
 import { ChaseCamera } from "./src/camera/camera.js";
 import { Animator } from "./src/animation/animator.js";
+import { RetargetAnimator } from "./src/animation/retarget.js";
+import { loadModel } from "./src/characters/models.js";
 import { Effects } from "./src/effects/fx.js";
 import { Sound } from "./src/effects/audio.js";
 import { mergeJoints } from "./src/animation/merge.js";
@@ -52,6 +54,17 @@ const sim = new Sim(),
   chase = new ChaseCamera(camera),
   fx = new Effects(scene, camera, colors),
   anims = roster.map((a) => new Animator(a));
+// Rigged models replace the procedural bodies as each one finishes decoding.
+const modelsReady = Promise.all(
+  roster.map(async (a, i) => {
+    try {
+      const m = await loadModel(i, colors[i]);
+      if (m) anims[i] = new RetargetAnimator(a, m.model, m.height);
+    } catch (e) {
+      console.warn("Model " + names[i] + " unavailable: " + e.message);
+    }
+  }),
+);
 buildTerrain(scene);
 // ?difficulty=easy|normal|hard until the menu offers a choice.
 sim.level =
@@ -587,7 +600,7 @@ function drawGear(a, seen) {
     } else {
       // Weapons are carried by the hand so every swing pose moves them.
       const hand = a.limbs[0].hand;
-      hand.getWorldPosition(o.position);
+      (a.grip || hand).getWorldPosition(o.position);
       hand.getWorldQuaternion(o.quaternion);
       o.rotateX(a.move && a.move.gear ? 2.7 : 1.75);
     }
@@ -721,6 +734,8 @@ requestAnimationFrame(loop);
 // Test builds (build.cjs --debug) expose the live match.
 if (typeof DEBUG !== "undefined" && DEBUG)
   window.riot = {
+    modelsReady,
+    anims,
     sim,
     input,
     chase,

@@ -12,6 +12,7 @@ require("fs").mkdirSync(out, { recursive: true });
   page.on("pageerror", (e) => errors.push(e.stack));
   page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
   await page.goto("file://" + path.resolve("Wallride-Riot-Debug.html"));
+  await page.evaluate(() => riot.modelsReady);
   const go = async (id, training) => {
     await page.evaluate(
       ([i, t]) => {

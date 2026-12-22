@@ -5,7 +5,7 @@
   "scripts": {
     "build": "node build.cjs",
     "test": "npm run test:sim && npm run test:browser",
-    "test:sim": "node --test test/sim.test.js test/gltf.test.js",
+    "test:sim": "node --test test/sim.test.js test/gltf.test.js test/retarget.test.js",
     "test:browser": "node build.cjs && node build.cjs --debug && node test.cjs",
     "shots": "node build.cjs --debug && node test/shots.cjs"
   },

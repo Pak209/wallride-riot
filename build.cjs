@@ -6,7 +6,7 @@ const code = require("esbuild").buildSync({
   write: false,
   minify: true,
   define: { DEBUG: String(debug) },
-  loader: { ".png": "dataurl" },
+  loader: { ".png": "dataurl", ".glb": "binary" },
 }).outputFiles[0].text;
 const data = (path, type) =>
   "data:" + type + ";base64," + fs.readFileSync(path).toString("base64");
