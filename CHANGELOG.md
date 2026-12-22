@@ -1,0 +1,12 @@
+# Changelog
+
+## Gameplay overhaul (branch `claude/gameplay-overhaul`)
+
+- Movement rewritten around real momentum: carving, powerslides, reverses, ramp launches, wall climbing and chaining, coping grinds, rail transfers and links, flow multiplier, gamepad.
+- Combat rewritten with windup, contact and recovery: strings, launchers, juggles, dives, slams, charged heavies, counters, finishers, wall splats, techs, signature moves.
+- Weapons work for every skater, have limited uses, and the bat has a charged swing.
+- Bots share player controls and physics, with four personalities and three difficulty levels.
+- New pose library and blending; adapter for rigged GLB models.
+- Speed-driven camera with collision, fight framing and roll. Hit-stop, slow motion, sparks, trails, speed lines and synthesised sound.
+- Arena gained four slabs, two decks and connecting rails.
+- Fixed: hits landing on the press frame, ramps teleporting skaters up their sides, HUD rebuilding every frame.

@@ -1,0 +1,29 @@
+# Development
+
+`npm ci`, `npm run build`, `npm test`. The build writes `Wallride-Riot-Demo.html`, one self-contained file.
+
+| Command | What it does |
+| --- | --- |
+| `npm run test:sim` | Headless physics, combat, AI and 30 bot-only matches (seconds) |
+| `npm run test:browser` | Builds, then plays in Chrome or Chromium with keys and a fake gamepad |
+| `npm run shots -- DIR` | Stages key moments and saves screenshots |
+
+`node build.cjs --debug` makes `Wallride-Riot-Debug.html`, which exposes `window.riot`. Browser tests use `CHROMIUM` if set, then common install paths.
+
+## Layout
+
+| Path | Owns |
+| --- | --- |
+| `src/core/sim.js` | Match state and the 60 Hz tick. No DOM or Three.js |
+| `src/core/config.js` | Every tuning number |
+| `src/core/world.js` | Collision boxes and rails |
+| `src/core/input.js` | Keyboard, mouse, gamepad to intent |
+| `src/movement/skate.js` | Ground, air, wall, rail, dodge |
+| `src/combat/` | Attack data and rules |
+| `src/weapons/`, `src/ai/`, `src/characters/` | Weapons, bots, skater stats |
+| `src/animation/` | Poses, blending, GLB adapter, mesh merging |
+| `src/camera/`, `src/effects/` | Camera, particles, sound, stand-in terrain visuals |
+| `game.js` | Menus, HUD, turning events into feedback |
+| `art.js` | Skater and arena art |
+
+The simulation emits events (`hit`, `wall`, `kick`...). `HANDLERS` in `game.js` turns them into effects, so presentation can change without touching rules. Rendering interpolates between ticks, so high refresh screens stay smooth.
