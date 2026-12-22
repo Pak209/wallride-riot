@@ -131,3 +131,10 @@ test("a skater who runs into a corner turns round", () => {
   for (let i = 0; i < 150; i++) s.tick(1 / 60);
   assert.ok(hypot(p.x, p.z) < 60, "left the corner: " + [p.x, p.z]);
 });
+test("a head that grazes a bridge is not shoved out from under it", () => {
+  W.useMap("drain");
+  const p = { x: 13.55, y: 3.6 - W.HEAD + 0.03, z: 18.6 };
+  W.collide(p);
+  assert.equal(p.z, 18.6);
+  assert.ok(W.ceilingAt(p.x, p.z, p.y) === 3.6, "the deck still stops it");
+});

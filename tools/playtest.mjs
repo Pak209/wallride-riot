@@ -351,7 +351,7 @@ export class Referee {
 function depth(a) {
   let d = 0;
   for (const b of boxes)
-    if (a.y < b.top - 0.4 && a.y + HEAD > b.base)
+    if (a.y < b.top - 0.4 && a.y + HEAD > b.base + (b.base && 0.06))
       d = max(
         d,
         min(b.hx + RADIUS - abs(a.x - b.x), b.hz + RADIUS - abs(a.z - b.z)),

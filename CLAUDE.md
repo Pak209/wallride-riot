@@ -3,11 +3,12 @@
 Read README.md. Run npm ci and npm test before changing gameplay. Work on a feature branch and report test results, any untested changes, and timing changes.
 
 - src/ holds gameplay; DEVELOPMENT.md maps it. src/core/sim.js must stay free of DOM and Three.js so tests run headless.
-- src/core/world.js is the district layout. nav.js, city.js and the tests read it, so change it there only.
+- src/maps/ holds the four arena layouts, one file each; src/core/world.js loads the current one. nav.js, city.js and the tests read it, so change a layout there only. Looks are in src/effects/themes.js.
+- src/net/ is online play: the host's game decides, guests predict. State that affects play must fit wire.js; numbers and switches on a skater join by themselves, references and strings do not. Raise PROTOCOL in room.js when rules or packets change.
 - src/core/config.js holds every tuning number. Bots and players share one intent object and one controller.
-- game.js owns menus, HUD and feedback. art.js builds skater skeletons, weapons and lights; src/effects/city.js draws the district.
+- game.js owns menus, HUD and feedback. art.js builds skater skeletons, weapons and lights; src/effects/city.js draws the arena.
 - index.html is the template. build.cjs embeds all assets into the portable HTML. Edit the sources and regenerate the demo.
 - test/ has headless checks; test.cjs plays the built demo in a browser.
-- npm run playtest plays 200 bot matches and checks every tick; run it after changing movement, combat or rewards. .claude/agents/playtester.md does a full pass.
+- npm run playtest plays 200 bot matches and checks every tick; run it after changing movement, combat, rewards or an arena. npm run playtest:online does the same for online matches. .claude/agents/playtester.md does a full pass.
 
 Keep movement quick and combat melee-focused. Preserve guard, parry, input buffering, wall launches, rail grinds and both boomerang passes. No guns. The four PNGs are menu portraits made by tools/portraits.cjs. The skaters are the GLBs in models/, packed with tools/pack-model.mjs and posed by src/animation/retarget.js; the procedural rigs supply the motion and are the fallback. The ten items are models/items.glb, packed with tools/pack-items.mjs, with portraits in items/. Do not spend credits for routine builds.

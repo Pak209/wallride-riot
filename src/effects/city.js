@@ -32,7 +32,7 @@ import {
 const { sin, cos, max, min, PI, round, hypot, atan2 } = Math;
 
 function sky(scene, K) {
-  const g = new T.SphereGeometry(230, 32, 24),
+  const g = new T.SphereGeometry(230, 24, 14),
     c = [],
     stops = K.stops.map(([h, k]) => [h, new T.Color(k)]),
     p = g.attributes.position;

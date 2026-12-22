@@ -726,7 +726,7 @@ const shrine = {
     cloud.mesh(
       scene,
       new T.MeshStandardMaterial({ emissive: 0x8fa8b4, fog: false }),
-      new T.IcosahedronGeometry(1, 1),
+      new T.OctahedronGeometry(1, 1),
     );
     // Cherry trees outside the wall, and in corners nobody skates through.
     const crown = new Cubes(),

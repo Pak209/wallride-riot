@@ -201,7 +201,11 @@ export function ceilingAt(x, z, y) {
       c = b.base;
   return c;
 }
-const beside = (b, y) => y < b.top - 0.4 && y + HEAD > b.base;
+// A head may graze an underside: ceilingAt() brings it down, and pushing the
+// skater out sideways from there would throw them a long way.
+const GRAZE = 0.06;
+const beside = (b, y) =>
+  y < b.top - 0.4 && y + HEAD > b.base + (b.base && GRAZE);
 // The solid other than `skip` that a skater at p has run into, if any.
 export function blocker(p, skip) {
   for (const b of boxes)

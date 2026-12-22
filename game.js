@@ -25,6 +25,9 @@ import { USE_TIME } from "./src/animation/poses.js";
 import { Hub } from "./src/ui/hub.js";
 import { nameOf, equip, drop, useItem, isWeapon } from "./src/items/bag.js";
 import { grade, placeOf } from "./src/core/score.js";
+import { Lobby } from "./src/ui/lobby.js";
+import { Host, Guest, cleanName } from "./src/net/room.js";
+import * as rtc from "./src/net/rtc.js";
 import * as Save from "./src/progress/save.js";
 import { COSMETICS } from "./src/progress/catalog.js";
 const $ = (q) => document.querySelector(q),
@@ -181,6 +184,8 @@ function overlay(m) {
   input.clear();
   $("#menu").hidden = m === "play";
   $("#hud").hidden = m !== "play";
+  $("#lobby").hidden = m !== "lobby";
+  $("#hub").hidden = m !== "hub";
   sound.ride(p || {}, false);
   if (m === "play") return;
   document.exitPointerLock?.();
@@ -189,20 +194,24 @@ function overlay(m) {
   $("#home").hidden = $("#pick").hidden = false;
   $("#home").hidden = m === "menu";
   $("#pick").hidden = m !== "menu";
-  $("#practice").hidden = m === "pause";
-  $("#arena").hidden = m === "pause";
-  $("#locker").hidden = m === "pause";
-  $("#hub").hidden = m !== "hub";
-  if (m === "hub") $("#menu").hidden = true;
+  $("#practice").hidden = m === "pause" || (m === "result" && !!room);
+  $("#friends").hidden = m !== "menu";
+  $("#arena").hidden = m === "pause" || !!room;
+  $("#locker").hidden = m === "pause" || !!room;
+  if (m === "hub" || m === "lobby") $("#menu").hidden = true;
+  if (m === "lobby") return;
   $("#bag").hidden = m !== "pause";
   $("#report").hidden = m !== "result" || practice;
+  $("#home").textContent = room ? "Leave the room" : "Title screen";
   if (m === "pause") drawBag();
   if (m === "result" && !practice) drawReport();
   $("h1").innerHTML =
     m === "menu"
       ? "Wallride<br><em>Riot</em>"
       : m === "pause"
-        ? "Paused"
+        ? room
+          ? "Still live"
+          : "Paused"
         : sim.won
           ? "Victory"
           : !p.hp
@@ -221,53 +230,82 @@ function overlay(m) {
         " sec"
       : "Last skater standing　 /　 or hold five tags";
   $("#play").textContent =
-    m === "menu" ? "Enter arena　　 »" : m === "pause" ? "Resume" : "Rematch";
+    m === "menu"
+      ? "Enter arena　　 »"
+      : m === "pause"
+        ? "Resume"
+        : room
+          ? "Back to the room"
+          : "Rematch";
 }
 function start(training, quiet = false) {
-  practice = training;
-  freeze = slow = endT = 0;
   p = roster[+pick.value];
-  earned = null;
   for (const a of roster) {
-    a.victory = false;
-    a.ko = a.useT = a.shellHit = 0;
+    a.who = "";
     a.build =
       a === p
         ? Save.buildFor(save, a.id)
         : Save.rivalBuild(save, p.id, Math.random);
     dress(a.id, a === p ? Save.lookFor(save, a.id) : PLAIN);
   }
+  begin([p, ...roster.filter((a) => a !== p)], training);
+  if (!quiet) go(training ? "Follow the green light" : "Go!");
+}
+// Resets everything for a new match between these skaters.
+function begin(team, training) {
+  practice = training;
+  freeze = slow = endT = acc = 0;
+  earned = null;
+  for (const a of roster) {
+    a.victory = false;
+    a.ko = a.useT = a.shellHit = 0;
+    if (!team.includes(a))
+      a.root.visible = a.pad.visible = loot.held[a.id].visible = false;
+  }
   feed.length = 0;
   drawFeed();
-  sim.start([p, ...roster.filter((a) => a !== p)], training);
-  $("#bars").innerHTML = "<i></i>".repeat(3);
-  bars = [...$("#bars").children].map((el) => ({ el, tag: "", hp: -1 }));
+  sim.start(team, training);
+  rivals = team.filter((a) => a !== p);
+  $("#bars").innerHTML = "<i></i>".repeat(rivals.length);
+  bars = [...$("#bars").children].map((el, i) => {
+    if (rivals[i].who) el.dataset.who = rivals[i].who;
+    return { el, tag: "", hp: -1 };
+  });
   for (const a of sim.team) ((a.rx = a.x), (a.ry = a.y), (a.rz = a.z));
   fx.reset(sim.team);
   itemFx.reset();
   chase.reset(p.yaw);
-  if (quiet) return;
+}
+function go(text) {
   overlay("play");
   bagText = "";
-  say(training ? "Follow the green light" : "Go!", 1.2);
+  say(text, 1.2);
   sound.start();
   sound.tone(530, 185, 0.13);
 }
-let bars = [];
+let bars = [],
+  rivals = [];
 $("#play").onclick = () =>
-  state === "pause" ? overlay("play") : start(state === "result" && practice);
+  state === "pause"
+    ? overlay("play")
+    : room
+      ? openLobby()
+      : start(state === "result" && practice);
 $("#practice").onclick = () => start(true);
-$("#home").onclick = () => overlay("menu");
+$("#home").onclick = () => (room ? leave() : overlay("menu"));
+$("#friends").onclick = () => openLobby();
 $("#locker").onclick = () => openHub();
 $("#pause").onclick = () => overlay("pause");
 onblur = () => {
   if (state === "play") overlay("pause");
 };
 onkeydown = (e) => {
+  if (state === "lobby") return; // typing a name or a code
   if (e.repeat)
     return state === "play" && !e.metaKey ? e.preventDefault() : undefined;
   if ((e.code === "Escape" || e.code === "KeyB") && state === "pause")
     return overlay("play");
+  if (state === "lobby") return;
   if (e.code === "Escape" && state === "hub") return overlay("menu");
   if (state !== "play" || e.metaKey) return;
   e.preventDefault();
@@ -405,9 +443,16 @@ function drawBag() {
               : ""),
         ),
       );
-      const act = (label, fn) => {
+      const act = (label, fn, key) => {
+        // The host decides online, so there it is a key press like any other.
+        if (room && !key) return;
         const b = line("button", label);
         b.onclick = () => {
+          if (room) {
+            input.tap.add(key);
+            setTimeout(() => state === "pause" && drawBag(), 250);
+            return;
+          }
           fn();
           sim.drain(handle);
           drawBag();
@@ -415,9 +460,14 @@ function drawBag() {
         d.append(b);
       };
       if (i < 3)
-        act(p.hand === i ? "Put away" : "Hold", () => equip(p, i, sim));
-      else act("Use", () => useItem(p, i, sim));
-      if (!s.own) act("Drop", () => drop(p, i, sim));
+        act(
+          p.hand === i ? "Put away" : "Hold",
+          () => equip(p, i, sim),
+          "Digit" + (i + 1),
+        );
+      else act("Use", () => useItem(p, i, sim), "Digit" + (i + 1));
+      if (!s.own)
+        act("Drop", () => drop(p, i, sim), p.hand === i ? "KeyG" : "");
       return d;
     }),
   );
@@ -480,6 +530,7 @@ function drawReport() {
 // ---------------------------------------------------------------- feedback
 const near = (a) => a === p || Math.hypot(a.x - p.x, a.z - p.z) < 14;
 function stop(t, rate = 0) {
+  if (room) return; // everyone shares one clock
   freeze = max(freeze, t);
   if (rate) ((slow = rate), (slowRate = 0.28));
 }
@@ -758,12 +809,15 @@ const HANDLERS = {
       sound.tone(520, 1040, 0.16, 0.16, "square");
       input.rumble(0.4, 0.4, 90);
     } else if (b === p) {
-      say(names[a.id].split(" ")[0] + " stole your tag", 1);
+      say((a.who || names[a.id].split(" ")[0]) + " stole your tag", 1);
       sound.tone(500, 210, 0.2, 0.12);
     }
   },
   turf({ a }) {
-    say(a === p ? "Hold your turf!" : "Stop " + names[a.id] + "!", 1.6);
+    say(
+      a === p ? "Hold your turf!" : "Stop " + (a.who || names[a.id]) + "!",
+      1.6,
+    );
     sound.tone(300, 900, 0.5, 0.2, "sawtooth");
   },
   turfLost: ({ a }) => say(a === p ? "Turf broken" : "Turf saved", 1),
@@ -962,8 +1016,10 @@ function dust(a, n) {
 }
 const handle = (e) => HANDLERS[e.type] && HANDLERS[e.type](e);
 
+const buttons = (I) => input.read(I, p, chase.yaw, sim.time);
 function update(dt) {
-  input.read(p.intent, p, chase.yaw, sim.time);
+  if (room) return room.tick(dt, buttons);
+  buttons(p.intent);
   sim.tick(dt);
   sim.drain(handle);
 }
@@ -986,6 +1042,9 @@ function render(dt, alpha) {
       a.rx = a.px + (a.x - a.px) * k;
       a.ry = a.py + (a.y - a.py) * k;
       a.rz = a.pz + (a.z - a.pz) * k;
+      // Online corrections slide in instead of jumping.
+      const f = room && room.fixes && room.fixes[sim.team.indexOf(a)];
+      if (f) ((a.rx += f.x), (a.ry += f.y), (a.rz += f.z));
     }
     const seen = a.hp > 0 || a.ko > 0;
     a.root.visible = a.pad.visible = seen;
@@ -1014,7 +1073,10 @@ function render(dt, alpha) {
   if (mark)
     (lockRing.position.set(mark.rx, groundUnder(mark) + 0.05, mark.rz),
       lockRing.scale.setScalar(1 + sin(clock * 9) * 0.07));
-  chase.update(p, p.rx, p.ry, p.rz, dt, input.lookY * -0.0016);
+  // Out of an online match early: follow whoever is still rolling.
+  const eye =
+    p.hp || p.ko > 0 || !room ? p : sim.team.find((a) => a.hp > 0) || p;
+  chase.update(eye, eye.rx, eye.ry, eye.rz, dt, input.lookY * -0.0016);
   input.lookY = 0;
   fx.update(freeze > 0 ? dt * 0.25 : dt, sim.team, p, camera);
   itemFx.update(freeze > 0 ? dt * 0.25 : dt, sim.team, loot.held, camera);
@@ -1053,7 +1115,7 @@ function drawBagBar() {
 }
 function drawBars() {
   for (let i = 0; i < bars.length; i++) {
-    const a = sim.team[i + 1],
+    const a = rivals[i],
       b = bars[i];
     v.set(a.rx, a.ry + 2.45, a.rz).project(camera);
     b.el.hidden = !a.hp || Math.abs(v.z) > 1;
@@ -1163,8 +1225,8 @@ function drawHud() {
           : sim.goals.leader
             ? (sim.goals.leader === p
                 ? "Hold your turf "
-                : names[sim.goals.leader.id] + " wins in ") +
-              ceil(sim.goals.hold)
+                : (sim.goals.leader.who || names[sim.goals.leader.id]) +
+                  " wins in ") + ceil(sim.goals.hold)
             : !practice && Math.hypot(p.x, p.z) > sim.zone
               ? "Outside zone"
               : p.counter > 0
@@ -1209,24 +1271,152 @@ function loop(now) {
     if (state === "play") overlay("pause");
     else if (state === "pause") overlay("play");
   }
-  if (state === "play") {
-    if (freeze > 0) {
-      freeze -= dt;
-      acc = min(acc, STEP * 0.99);
-    } else {
-      const rate = slow > 0 ? slowRate : 1;
-      slow = max(0, slow - dt);
-      acc += dt * rate;
-      while (acc >= STEP && state === "play" && freeze <= 0) {
-        update(STEP);
-        acc -= STEP;
-      }
-    }
+  // An online match goes on behind the pause screen.
+  if (state === "play" || (state === "pause" && room)) {
+    pump(dt);
     render(dt, min(1, acc / STEP));
     if (endT > 0 && (endT -= dt) <= 0) overlay("result");
   } else if (state === "hub") renderHub(dt);
   requestAnimationFrame(loop);
 }
+function pump(dt) {
+  if (freeze > 0) {
+    freeze -= dt;
+    acc = min(acc, STEP * 0.99);
+  } else {
+    const rate = slow > 0 ? slowRate : 1;
+    slow = max(0, slow - dt);
+    acc += dt * rate;
+    while (acc >= STEP && (state === "play" || room) && freeze <= 0) {
+      update(STEP);
+      acc -= STEP;
+    }
+  }
+}
+// ---------------------------------------------------------------- friends
+let room = null,
+  nick = "Skater",
+  ticker = null;
+try {
+  nick = cleanName(localStorage.getItem("wallride-riot-name"));
+} catch {}
+const lobby = new Lobby($("#lobby"), {
+  names,
+  colors,
+  faces: [kiri, bo, juno, vale],
+  supported: rtc.supported(),
+  room: () => room,
+  get name() {
+    return nick;
+  },
+  set name(n) {
+    nick = cleanName(n);
+    try {
+      localStorage.setItem("wallride-riot-name", nick);
+    } catch {}
+  },
+  open() {
+    room = new Host(sim, save, nick, {
+      lobby: redraw,
+      start: startOnline,
+      event: handle,
+      left: (who) => say(who + " left. A bot takes over", 1.6),
+    });
+    room.seat = +pick.value;
+    room.settings.map = map.id;
+  },
+  // Calls `came` with the friend's name once they are in the room.
+  invite: (came, fail) =>
+    rtc.invite((link) => {
+      const q = room.add(link),
+        hear = link.onmessage;
+      link.onmessage = (m) => {
+        hear(m);
+        if (q.seat < 0) return;
+        link.onmessage = hear;
+        came(q.name);
+      };
+    }, fail),
+  join: (code, fail) => rtc.join(code, enter, fail),
+  start: () => room.start(),
+  leave,
+});
+function enter(link) {
+  room = new Guest(
+    sim,
+    save,
+    nick,
+    {
+      lobby: redraw,
+      start: startOnline,
+      event: handle,
+      closed(why) {
+        room = null;
+        if (state === "menu" || state === "hub") return;
+        overlay("lobby");
+        lobby.open();
+        lobby.say(why);
+      },
+    },
+    link,
+    +pick.value,
+  );
+  lobby.entered();
+}
+function redraw() {
+  if (state === "lobby") lobby.draw();
+}
+function openLobby() {
+  overlay("lobby");
+  lobby.open();
+}
+function leave() {
+  if (room) room.close();
+  room = null;
+  sim.remote = false;
+  arena.onchange(); // back to the arena chosen for solo play
+  overlay("menu");
+}
+// Both the host and the guests build the match from the host's plan.
+function startOnline(plan, you) {
+  setMap(plan.map);
+  const team = plan.team.map((t) => {
+    const a = roster[t.id];
+    a.build = t.build;
+    a.who = t.bot ? "" : cleanName(t.name);
+    dress(t.id, t.look);
+    return a;
+  });
+  p = team[you];
+  begin(team, false);
+  sim.player = p;
+  team.forEach((a, i) => (a.bot = plan.team[i].bot));
+  go("Go!");
+}
+// Browsers stop drawing hidden tabs. A worker keeps an online match running,
+// so a host who looks away does not freeze everyone.
+document.addEventListener("visibilitychange", () => {
+  if (!ticker && document.hidden && room) {
+    ticker = new Worker(
+      URL.createObjectURL(
+        new Blob(["setInterval(()=>postMessage(0),16)"], {
+          type: "text/javascript",
+        }),
+      ),
+    );
+    ticker.onmessage = () => {
+      const now = performance.now(),
+        dt = min((now - last) / 1000, 0.25);
+      last = now;
+      if (!room || (state !== "play" && state !== "pause")) return;
+      pump(dt);
+      if (endT > 0 && (endT -= dt) <= 0) overlay("result");
+    };
+  } else if (ticker && !document.hidden) {
+    ticker.terminate();
+    ticker = null;
+  }
+});
 try {
   arena.value = localStorage.getItem("wallride-riot-arena") || map.id;
 } catch {}
@@ -1252,6 +1442,10 @@ if (typeof DEBUG !== "undefined" && DEBUG)
     overlay,
     save,
     openHub,
+    openLobby,
+    get room() {
+      return room;
+    },
     setMap,
     get player() {
       return p;

@@ -34,8 +34,8 @@ const flying = (id, o) => ({
   heavy: false,
   ...o,
 });
-const RING_MOVE = flying("ring", { dmg: WEAPON.BOOMERANG.power, kb: 3 });
-const PELLET_MOVE = flying("pellet", {
+export const RING_MOVE = flying("ring", { dmg: WEAPON.BOOMERANG.power, kb: 3 });
+export const PELLET_MOVE = flying("pellet", {
   dmg: WEAPON.SLINGSHOT.power,
   kb: 4,
   up: 1.5,
@@ -67,6 +67,8 @@ export const newShot = () => ({
   age: 0,
   seen: 0,
   tier: 0,
+  turned: false,
+  target: null,
 });
 export const newPellets = () =>
   Array.from({ length: 24 }, () => ({
@@ -163,6 +165,7 @@ export function weaponTick(sim, dt) {
   for (const d of sim.drops) {
     if (sim.time < d.ready) continue;
     if (d.fresh) {
+      if (sim.remote) continue; // the host rolls
       const r = roll(d.spot, sim.random);
       d.type = r.type;
       d.tier = r.tier;
@@ -177,6 +180,10 @@ export function weaponTick(sim, dt) {
         a.y > d.y + 1.4 + a.mods.magnet
       )
         continue;
+      if (sim.remote) {
+        if (full(a, d)) a.near = d; // the host hands out finds
+        continue;
+      }
       const tier = d.tier;
       if (tier < 4 && d.luck < a.mods.lucky) d.tier++;
       if (!take(a, d, a.intent.swap, sim)) {

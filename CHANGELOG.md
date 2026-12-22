@@ -1,5 +1,14 @@
 # Changelog
 
+## Arenas, paths, looks and friends (branch `claude/gameplay-overhaul`)
+
+- Three new arenas: Storm drain, Cloud shrine and Iron harbor. Pick one in the menu.
+- Skill branches fork into two specialist paths each. Top level 60 to 100; XP per level stops rising at level 30.
+- More finishes, trails and knockout bursts; new auras, hit colours and titles; Deluxe and Ultra versions.
+- Play with friends: rooms for up to four, joined by code, straight between browsers.
+- Timing: skaters pinned against a wall now turn round after 0.3 s. No move timings changed.
+- Fixed, all found by playtesting: shop price differed from its button; skaters stuck in corners; wrong placement pay on time-outs; Lucky find almost always worked; Second breath skipped wall-splat knockouts; a reverse carried into the next match; false "Bag full"; "Best lap" never shown; "Knockout" title while alive; a hit under a bridge threw the victim sideways.
+
 ## Item looks and playtest agent (branch `claude/gameplay-overhaul`)
 
 - Item portraits and 3D models made in Sorceress (Flux image, Meshy 7.5 model). The ten models share one texture sheet, `models/items.glb`, packed by `tools/pack-items.mjs`. The simple shapes in `art.js` are the fallback.

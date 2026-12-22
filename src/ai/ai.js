@@ -197,18 +197,18 @@ export function botIntent(a, I, sim, dt) {
   const d = dist(a, b),
     r = hypot(a.x, a.z),
     zone = sim.zone - 4;
-  // One rival (two on hard) may press the player at once; the rest orbit.
+  // One rival (two on hard) may press a player at once; the rest orbit.
   let pressing = 0;
   for (const o of sim.team)
     if (
       o !== a &&
       o.bot &&
       o.hp &&
-      o.brain.target === sim.player &&
+      o.brain.target === b &&
       o.brain.mode === "attack"
     )
       pressing++;
-  const allowed = b !== sim.player || pressing < lv.attackers;
+  const allowed = (b.bot && b !== sim.player) || pressing < lv.attackers;
   if (think && n.modeT <= 0) {
     n.run = null;
     const x = R();

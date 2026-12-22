@@ -93,6 +93,7 @@ export class Sim {
   constructor(random = Math.random) {
     this.random = random;
     this.level = DIFFICULTY.normal;
+    this.remote = false; // a guest's copy: bots and results come from the host
     this.team = [];
     this.events = [];
     this.pool = [];
@@ -125,6 +126,7 @@ export class Sim {
   // `actors` are existing objects (with id) so visual rigs can be attached.
   // An actor's `build` holds what its skills, skates and loadout give it.
   start(actors, training, allBots = false) {
+    this.remote = false;
     this.practice = training;
     this.time = 0;
     this.zone = MATCH.zoneStart;
@@ -294,6 +296,7 @@ export class Sim {
       return;
     }
     const turf = turfTick(this, dt);
+    if (this.remote) return;
     let left = 0,
       people = 0,
       played = 0,
@@ -340,7 +343,7 @@ export class Sim {
     if (a.bot) {
       if (this.practice)
         Object.assign(I, { idle: true, steer: 0, push: false });
-      else botIntent(a, I, this, dt);
+      else if (!this.remote) botIntent(a, I, this, dt);
     }
     // A quick jump press as you land turns a knockdown into a tech roll.
     if (

@@ -245,3 +245,13 @@ export const TRICKS = {
   "Sky jump": 120,
   Tag: 0,
 };
+// Online play. Times in seconds unless noted.
+export const NET = {
+  every: 3, // host sends the match state every so many ticks
+  repeat: 12, // inputs repeated in each packet, against loss
+  buffer: 3, // inputs waiting at the host before it catches up
+  ahead: 45, // inputs a guest may play without hearing from the host
+  timeout: 8, // silence before a player counts as gone
+  snap: 4, // metres: bigger corrections are shown at once
+  settle: 9, // how fast smaller ones are smoothed away
+};

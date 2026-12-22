@@ -6,8 +6,15 @@
 - [ ] Try a real gamepad. Only simulated pads have been tested.
 - [ ] Check prices and level speed after a few matches. Too fast, too slow, or right?
 
+- [ ] Play a match with a friend in another house. Only two browsers on one computer have been tested.
+- [ ] Try all four arenas and say which feels best to skate.
+
 ## Done
 
+- [x] Three more arenas
+- [x] Two specialist paths in every skill branch
+- [x] More looks, auras, hit colours, titles, Deluxe and Ultra versions
+- [x] Rooms to play with up to three friends
 - [x] Boosted jump: hold Shift and Space, then boost cools down
 - [x] Weapons with tiers, power-ups, rooftop loot, five-slot bag
 - [x] Score for tricks, combos and performance
@@ -18,8 +25,8 @@
 
 - [ ] More tricks: grabs and spins on their own buttons
 - [ ] Difficulty choice in the menu
-- [ ] Best-of-three rounds and a second map
+- [ ] Best-of-three rounds
 - [ ] Music
 - [ ] Key remapping and a reduced camera shake option
 - [ ] Move a save between computers
-- [ ] Online play
+- [ ] Short room codes and a public lobby list (needs a small server)

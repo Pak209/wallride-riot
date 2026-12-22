@@ -73,11 +73,25 @@ Tricks build a line, shown under the score, multiplied by flow. It is banked aft
 - The shop sells weapons, weapon tiers, skates, finishes, trails and knockout bursts. Some cosmetics come only from skills.
 - Rivals carry weapons near your own weapon's tier and gain a little health and damage as you level.
 
+- After the third skill, each branch splits into two specialist paths. A skater follows one of the two; leaving it costs 300 volts and returns its points. Ride: Skywalker or Rail runner. Fight: Breaker or Counter. Gear: Arsenal or Chemist. Each skater's own branch has two as well. The top level is 100.
+- Looks: finishes, trails, knockout bursts, auras, hit colours and titles. Owned finishes, trails, bursts and auras can be made Deluxe, then Ultra. Looks never change play.
+
+## Arenas
+
+- **Night district:** rooftops, an overpass and long cables.
+- **Storm drain:** a half-pipe canal between two streets, with bridges.
+- **Cloud shrine:** a hillside temple with sloped roofs and a pagoda.
+- **Iron harbor:** container stacks under cranes.
+
+## Playing with friends
+
+Choose Play with friends. The host invites each friend with a code and pastes the reply they send back. Up to four players; bots can fill open places. The host picks arena, bot level and Even match, which ignores skills and upgrades. The match goes on while someone pauses. Matches pay volts and XP as usual.
+
 ## Ways to win
 
 - **Last standing:** the zone closes to a 22 m radius over 150 s; the match ends at 210 s and the best score still rolling wins.
 - **Turf:** touch a tag to claim it (+30 power, +10 HP). Hold five of seven for 12 s to win. Two tags are on ride walls and need a wallride. Tags free up when their owner is knocked out.
-- **Practice run:** follow the green light through 13 gates. The best lap is kept until the page closes.
+- **Practice run:** follow the green light through 13 gates. The best lap is kept until you change arena or close the page.
 
 ## Combat
 

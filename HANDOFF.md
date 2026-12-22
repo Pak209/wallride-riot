@@ -9,7 +9,7 @@
 
 ## Yours to take
 
-1. **District art.** `src/effects/city.js` draws everything from `src/core/world.js`: painted canvas textures, merged and instanced. Restyle it freely, but keep shapes aligned. Lamps and roof clutter have no collision.
+1. **District art.** `src/effects/city.js` draws every arena from its file in `src/maps/`, styled by `src/effects/themes.js`: painted canvas textures, merged and instanced. Restyle it freely, but keep shapes aligned. Lamps and roof clutter have no collision.
 2. **HUD.** Values worth designing for: `p.flow`, `p.power`, `p.combo`, `p.uses`, `p.counter`, `p.fade`, `p.charge`, `p.boostCool`, `p.shield`, `p.score`, `p.tally`, `p.bag`.
 3. **Difficulty menu.** Set `sim.level = DIFFICULTY.easy | normal | hard`.
 4. **Skater models.** `src/characters/models.js` lists the GLBs and heights. `RetargetAnimator` copies the procedural skeleton's motion onto any humanoid rig, so new poses need no clips. `GltfAnimator` remains for clip-based models. Weapons follow `actor.grip`.
@@ -23,10 +23,13 @@
 - Saves live in the browser (`localStorage`, key `wallride-riot-save`). They do not move between browsers or computers.
 - Prices, XP and grades are tuned from bot matches, not from people.
 - Some roofs, such as the two on the east side, are only reachable with a boosted jump or a wallride.
+- Online play is tested in memory and between two browsers on one computer, not between two homes.
+- Online matches cannot be joined or rejoined once running.
+- Battles peak near 310,000 triangles in Cloud shrine and Iron harbor, just over the 300,000 budget, at 60 fps. Two thirds are the skaters.
 - Nobody has judged feel by hand yet; numbers come from tests and staged screenshots.
-- `?difficulty=` is the only way to change difficulty.
+- `?difficulty=` is the only way to change difficulty when playing alone.
 
 ## Remaining
 
 - Foot placement, upper-body layers and additive hit reactions for GLB models.
-- Overdrive, best of three, Street Circuit, key remapping, reduced shake option, music.
+- Overdrive, best of three, key remapping, reduced shake option, music.

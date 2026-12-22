@@ -1,0 +1,370 @@
+// The room before an online match. Draws what the room says and passes clicks
+// on; the rules are in src/net/room.js.
+import { MAPS } from "../core/world.js";
+import { COSMETICS } from "../progress/catalog.js";
+import { hex } from "../effects/loot.js";
+const el = (tag, cls = "", text = "") => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== "") e.textContent = text;
+  return e;
+};
+const LEVELS = { easy: "Easy", normal: "Normal", hard: "Hard" };
+
+export class Lobby {
+  // `host` gives names, colors, faces, room() and the actions used below.
+  constructor(root, host) {
+    this.root = root;
+    this.host = host;
+    this.view = "door"; // door, join or room
+    this.note = "";
+    this.invites = new Map(); // seat: { code, accept, cancel }
+  }
+  open() {
+    this.view = this.host.room() ? "room" : "door";
+    this.note = "";
+    this.draw();
+  }
+  button(label, run, cls = "", off = false) {
+    const b = el("button", cls, label);
+    b.disabled = off;
+    b.onclick = run;
+    return b;
+  }
+  say(note) {
+    this.note = note;
+    this.draw();
+  }
+  // Typing must survive a redraw caused by someone else.
+  draw() {
+    const at = document.activeElement,
+      keep = {};
+    for (const i of this.root.querySelectorAll("[data-keep]"))
+      keep[i.dataset.keep] = i.value;
+    const head = el("header");
+    head.append(
+      el(
+        "b",
+        "title",
+        this.view === "room" ? "Your room" : "Play with friends",
+      ),
+      this.button(this.view === "room" ? "Leave room" : "Back", () => {
+        this.forget();
+        this.host.leave();
+      }),
+    );
+    const body = el("div", "body");
+    this[this.view](body);
+    const foot = el("footer");
+    foot.setAttribute("role", "status");
+    foot.append(el("span", "", this.note));
+    if (this.view === "room") this.actions(foot);
+    this.root.replaceChildren(head, body, foot);
+    for (const i of this.root.querySelectorAll("[data-keep]")) {
+      if (keep[i.dataset.keep] !== undefined) i.value = keep[i.dataset.keep];
+      if (at && at.dataset?.keep === i.dataset.keep) i.focus();
+    }
+  }
+  forget() {
+    for (const q of this.invites.values()) q.cancel?.();
+    this.invites.clear();
+    this.reply?.cancel?.();
+    this.reply = null;
+  }
+  name() {
+    const box = el("label", "field"),
+      i = el("input");
+    i.maxLength = 14;
+    i.value = this.host.name;
+    i.setAttribute("aria-label", "Your name");
+    i.onchange = () => (this.host.name = i.value);
+    box.append(el("span", "", "Your name"), i);
+    return box;
+  }
+  door(body) {
+    if (!this.host.supported) {
+      body.append(el("p", "", "This browser cannot connect to other players."));
+      return;
+    }
+    const two = el("div", "two"),
+      a = el("section"),
+      b = el("section");
+    a.append(
+      el("h3", "", "Host a room"),
+      el(
+        "p",
+        "",
+        "The match runs on your computer. Invite up to three friends with a code.",
+      ),
+      this.button(
+        "Host a room",
+        () => {
+          this.host.open();
+          this.view = "room";
+          this.say("Pick invite on an open place to bring a friend in");
+        },
+        "go",
+      ),
+    );
+    b.append(
+      el("h3", "", "Join a friend"),
+      el("p", "", "Ask the host for an invite code and paste it."),
+      this.button(
+        "Join a friend",
+        () => {
+          this.view = "join";
+          this.say("");
+        },
+        "go",
+      ),
+    );
+    two.append(a, b);
+    body.append(this.name(), two, this.warning());
+  }
+  warning() {
+    return el(
+      "p",
+      "warn",
+      "You connect straight to each other, so codes contain your internet address. Only swap them with people you trust.",
+    );
+  }
+  area(keep, label, value) {
+    const box = el("label", "area"),
+      t = el("textarea");
+    t.rows = 3;
+    t.spellcheck = false;
+    if (value !== undefined) {
+      t.value = value;
+      t.readOnly = true;
+      t.onfocus = () => t.select();
+    } else t.dataset.keep = keep;
+    box.append(el("span", "", label), t);
+    return [box, t];
+  }
+  copy(text, t) {
+    return this.button("Copy code", async (e) => {
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        t.focus();
+        t.select();
+        document.execCommand?.("copy"); // pages opened from disk
+      }
+      e.target.textContent = "Copied";
+    });
+  }
+  join(body) {
+    if (this.reply) {
+      const [box, t] = this.area(
+        "",
+        "Send this reply to the host",
+        this.reply.code,
+      );
+      t.dataset.code = "reply";
+      body.append(
+        box,
+        this.copy(this.reply.code, t),
+        el("p", "", "You join as soon as the host pastes it. Keep this open."),
+      );
+      return;
+    }
+    const [box, t] = this.area("invite", "Paste the invite from the host");
+    body.append(
+      box,
+      this.button(
+        this.busy ? "Making a reply" : "Make a reply",
+        async () => {
+          if (this.busy) return;
+          this.busy = true;
+          const code = t.value;
+          this.say("One moment");
+          try {
+            this.reply = await this.host.join(code, (why) => {
+              this.reply = null;
+              this.say(why);
+            });
+            this.busy = false;
+            this.say("Your reply is ready");
+          } catch (e) {
+            this.busy = false;
+            this.say(e.message);
+          }
+        },
+        "go",
+        this.busy,
+      ),
+      this.warning(),
+    );
+  }
+  entered() {
+    this.reply = null;
+    this.view = "room";
+    this.say("You are in. The host starts the match");
+  }
+  // A seat's friend arrived, so its invite is used up.
+  arrived(key, name) {
+    this.invites.delete(key);
+    this.say(name + " joined");
+  }
+  room(body) {
+    const room = this.host.room();
+    if (!room || !room.lobby) return;
+    const { seats, map, level, even, bots, playing } = room.lobby,
+      mine = room.seat,
+      list = el("div", "seats");
+    seats.forEach((s, id) => {
+      const c = el(
+        "section",
+        "seat" + (id === mine ? " me" : "") + (s ? " taken" : ""),
+      );
+      c.style.setProperty("--c", hex(this.host.colors[id]));
+      const pic = el("img");
+      pic.src = this.host.faces[id];
+      pic.alt = "";
+      const title = s && COSMETICS.title[s.title];
+      c.append(
+        pic,
+        el("b", "", s ? s.name : bots ? "Bot" : "Empty"),
+        el("span", "", this.host.names[id]),
+        el(
+          "span",
+          "small",
+          s
+            ? "Level " + s.level + (title ? " · " + title.name : "")
+            : "Open place",
+        ),
+      );
+      if (!s && !playing) {
+        const acts = el("div");
+        acts.append(this.button("Play as", () => room.pick(id)));
+        c.append(acts);
+      }
+      list.append(c);
+    });
+    body.append(list);
+    const free = seats.some((s) => !s);
+    if (room.hosting) {
+      const set = el("div", "set"),
+        choose = (label, value, options, key) => {
+          const l = el("label", "field"),
+            s = el("select");
+          for (const [v, n] of options) s.add(new Option(n, v));
+          s.value = value;
+          s.disabled = playing;
+          s.onchange = () => room.set({ [key]: s.value });
+          s.dataset.set = key;
+          l.append(el("span", "", label), s);
+          set.append(l);
+        },
+        tick = (label, on, key) => {
+          const l = el("label", "tick"),
+            i = el("input");
+          i.type = "checkbox";
+          i.checked = on;
+          i.disabled = playing;
+          i.dataset.set = key;
+          i.onchange = () => room.set({ [key]: i.checked });
+          l.append(i, el("span", "", label));
+          set.append(l);
+        };
+      choose(
+        "Arena",
+        map,
+        MAPS.map((m) => [m.id, m.name]),
+        "map",
+      );
+      choose("Bots", level, Object.entries(LEVELS), "level");
+      tick("Bots fill open places", bots, "bots");
+      tick("Even match: no skills or upgrades", even, "even");
+      body.append(set);
+      for (const [key, q] of this.invites) this.invited(body, key, q);
+      if (free && !playing && !this.invites.size)
+        body.append(
+          this.button("Invite a friend", () => this.invite(), "go invite"),
+        );
+    } else {
+      const m = MAPS.find((q) => q.id === map);
+      body.append(
+        el(
+          "p",
+          "rules",
+          [
+            m ? m.name : "",
+            bots ? LEVELS[level] + " bots fill open places" : "No bots",
+            even ? "Even match" : "Skills and upgrades count",
+          ].join(" · "),
+        ),
+      );
+    }
+  }
+  async invite() {
+    const key = Symbol(),
+      q = { code: "" };
+    this.invites.set(key, q);
+    this.say("Making an invite");
+    try {
+      Object.assign(
+        q,
+        await this.host.invite(
+          (name) => this.arrived(key, name),
+          (why) => {
+            this.invites.delete(key);
+            this.say(why);
+          },
+        ),
+      );
+      this.say("Send the invite, then paste your friend's reply");
+    } catch (e) {
+      this.invites.delete(key);
+      this.say(e.message);
+    }
+  }
+  invited(body, key, q) {
+    if (!q.code) return;
+    const box = el("div", "two invited"),
+      a = el("section"),
+      b = el("section"),
+      [out, t] = this.area("", "1. Send this invite to your friend", q.code),
+      [back, r] = this.area("reply", "2. Paste the reply they send back");
+    t.dataset.code = "invite";
+    a.append(out, this.copy(q.code, t));
+    b.append(
+      back,
+      this.button(
+        "Connect",
+        async () => {
+          try {
+            await q.accept(r.value);
+            this.say("Connecting");
+          } catch (e) {
+            this.say(e.message);
+          }
+        },
+        "go",
+      ),
+      this.button("Cancel", () => {
+        q.cancel();
+        this.invites.delete(key);
+        this.say("");
+      }),
+    );
+    box.append(a, b);
+    body.append(box);
+  }
+  actions(foot) {
+    const room = this.host.room();
+    if (!room) return;
+    if (room.hosting)
+      foot.append(
+        this.button(
+          room.playing ? "Match running" : "Start match",
+          () => {
+            this.note = "";
+            this.host.start();
+          },
+          "go start",
+          room.playing,
+        ),
+      );
+  }
+}

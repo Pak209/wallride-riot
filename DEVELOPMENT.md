@@ -6,6 +6,9 @@
 | --- | --- |
 | `npm run test:sim` | Headless physics, combat, AI and 30 bot-only matches (seconds) |
 | `npm run test:browser` | Builds, then plays in Chrome or Chromium with keys and a fake gamepad |
+| `npm run playtest` | 200 bot matches over all arenas and skill paths, every tick checked. `-- --map drain` for one arena |
+| `npm run playtest:online` | Online matches in memory over a slow, lossy line |
+| `node test/friends.cjs DIR` | Two real browsers join by code and play; needs the debug build |
 | `npm run shots -- DIR` | Stages key moments and saves screenshots |
 
 `node build.cjs --debug` makes `Wallride-Riot-Debug.html`, which exposes `window.riot`. Browser tests use `CHROMIUM` if set, then common install paths.
@@ -16,8 +19,11 @@
 | --- | --- |
 | `src/core/sim.js` | Match state and the 60 Hz tick. No DOM or Three.js |
 | `src/core/config.js` | Every tuning number |
-| `src/core/world.js` | District layout: solids, ramps, rails, pads, tags, gates, loot spots |
-| `src/core/nav.js` | Bot route map, built from the layout at load |
+| `src/maps/` | The arenas: solids, ramps, rails, pads, tags, gates, loot spots |
+| `src/core/world.js` | Loads an arena with `useMap(id)` and answers collision and height questions |
+| `src/net/` | Online play: `wire.js` packets, `room.js` lobby, host and guest, `rtc.js` browser connection and codes |
+| `src/ui/lobby.js` | Room screen |
+| `src/core/nav.js` | Bot route map, built once per arena |
 | `src/core/goals.js` | Turf tags and the practice run |
 | `src/core/score.js` | Points, lines, grades. Listens to simulation events |
 | `src/items/bag.js` | Weapons and power-ups data, tiers, the five-slot bag |
@@ -31,8 +37,18 @@
 | `src/characters/` | Embedded skater models and cel shading |
 | `models/`, `items/` | Packed GLBs; item portraits |
 | `tools/` | Scripts that pack models, and the playtest agent (`playtest.mjs` rules, `playtest-browser.cjs` screen) |
-| `src/camera/`, `src/effects/` | Camera, particles, sound; `city.js` draws the district, `loot.js` pickups and held weapons, `item-fx.js` what items look like in use, built from `shapes.js` |
+| `src/camera/`, `src/effects/` | Camera, particles, sound; `city.js` draws the arena in the style `themes.js` gives it, with textures from `paint.js`; `loot.js` pickups and held weapons, `item-fx.js` what items look like in use, built from `shapes.js` |
 | `game.js` | Menus, HUD, turning events into feedback |
 | `art.js` | Skater skeletons, weapons, lights |
 
 The simulation emits events (`hit`, `wall`, `kick`...). `HANDLERS` in `game.js` turns them into effects, so presentation can change without touching rules. Rendering interpolates between ticks, so high refresh screens stay smooth.
+
+## Adding an arena
+
+Copy a file in `src/maps/`, add it to `src/maps/index.js`, and give it a theme with the same id in `src/effects/themes.js`. `test/maps.test.js` then checks that pads land, loot and tags can be reached and left, rails are clear and nothing is buried.
+
+## Online play
+
+The host runs the only real match. Guests send buttons 60 times a second and get the full state 20 times a second (about 1.5 KB). A guest runs the same simulation ahead of the host, and on each packet goes back to the host's state and replays the buttons the host has not seen yet. Own moves are shown at once; hits, knockouts, pickups and points wait for the host. Hit freeze and slow motion are off online. A guest who drops out is replaced by a bot. Guests' saves are checked with `clean()`, but a cheater can still claim a high level, so Even match is on by default.
+
+There is no server of ours. Browsers ask public STUN servers (Google, Cloudflare) for their address; `?stun=off` stops that on a local network. Some strict networks block direct connections, and that would need a paid relay.
