@@ -25,9 +25,9 @@ const [, , dir, output] = process.argv;
 // each axis; the hand holds the origin. turn: degrees about x, y, z, in order.
 const ITEMS = {
   BAT: { size: 1.32, at: [0.5, 0.13, 0.5], turn: [0, 0, 0] },
-  KNUCKLES: { size: 0.4, at: [0.5, 0.45, 0.5], turn: [0, 0, 0] },
-  STICK: { size: 1.78, at: [0.5, 0.2, 0.5], turn: [0, 0, 0] },
-  BOOMERANG: { size: 1.12, at: [0.5, 0.1, 0.5], turn: [0, 0, 0] },
+  KNUCKLES: { size: 0.4, at: [0.5, 0.45, 0.5], turn: [180, 90, 0] },
+  STICK: { size: 1.78, at: [0.5, 0.2, 0.1], turn: [180, -90, 0] },
+  BOOMERANG: { size: 1.12, at: [0.5, 0.1, 0.5], turn: [180, 0, 0] },
   SLINGSHOT: { size: 0.72, at: [0.5, 0.22, 0.5], turn: [0, 0, 0] },
   MEDKIT: { size: 0.66, at: [0.5, 0, 0.5], turn: [0, 0, 0] },
   ENERGY: { size: 0.62, at: [0.5, 0, 0.5], turn: [0, 0, 0] },
@@ -50,6 +50,73 @@ const io = new NodeIO()
     "meshopt.decoder": MeshoptDecoder,
     "meshopt.encoder": MeshoptEncoder,
   });
+// Which texels the full model really uses. The gaps between them are dark and
+// would bleed into the small sheet as specks.
+const FULL = 2048;
+function coverage(prims) {
+  const mask = new Uint8Array(FULL * FULL);
+  const a = [],
+    b = [],
+    c = [];
+  for (const p of prims) {
+    const uv = p.getAttribute("TEXCOORD_0"),
+      idx = p.getIndices().getArray();
+    for (let i = 0; i < idx.length; i += 3) {
+      uv.getElement(idx[i], a);
+      uv.getElement(idx[i + 1], b);
+      uv.getElement(idx[i + 2], c);
+      const [ax, ay, bx, by, cx, cy] = [...a, ...b, ...c].map((v) => v * FULL),
+        area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+      if (!area) continue;
+      const x1 = Math.min(FULL - 1, Math.ceil(Math.max(ax, bx, cx))),
+        y1 = Math.min(FULL - 1, Math.ceil(Math.max(ay, by, cy)));
+      for (let y = Math.max(0, Math.floor(Math.min(ay, by, cy))); y <= y1; y++)
+        for (
+          let x = Math.max(0, Math.floor(Math.min(ax, bx, cx)));
+          x <= x1;
+          x++
+        ) {
+          const px = x + 0.5,
+            py = y + 0.5,
+            u = ((bx - px) * (cy - py) - (by - py) * (cx - px)) / area,
+            v = ((cx - px) * (ay - py) - (cy - py) * (ax - px)) / area;
+          if (u >= 0 && v >= 0 && u + v <= 1) mask[y * FULL + x] = 255;
+        }
+    }
+  }
+  return mask;
+}
+// Shrinks a texture and fills its gaps with the nearest colours.
+async function shrink(image, mask) {
+  const raw = { raw: { width: FULL, height: FULL, channels: 1 } };
+  const rgba = await sharp(
+    await sharp(image).resize(FULL, FULL).removeAlpha().raw().toBuffer(),
+    { raw: { ...raw.raw, channels: 3 } },
+  )
+    .joinChannel(Buffer.from(mask), raw)
+    .png()
+    .toBuffer();
+  const layers = [];
+  for (let n = 4; n <= TILE; n *= 2) {
+    const small = await sharp(rgba)
+      .resize(n, n, { kernel: "cubic" })
+      .png()
+      .toBuffer();
+    layers.push({
+      input: await sharp(small)
+        .resize(TILE, TILE, { kernel: n < TILE ? "nearest" : "cubic" })
+        .png()
+        .toBuffer(),
+    });
+  }
+  return sharp({
+    create: { width: TILE, height: TILE, channels: 3, background: "#808080" },
+  })
+    .composite(layers)
+    .removeAlpha()
+    .png()
+    .toBuffer();
+}
 const out = new Document(),
   buffer = out.createBuffer(),
   scene = out.createScene(),
@@ -67,6 +134,7 @@ for (const [kind, o] of Object.entries(ITEMS)) {
   const count = () =>
     prims().reduce((n, p) => n + p.getIndices().getCount() / 3, 0);
   const before = count();
+  const used = coverage(prims());
   for (const error of [0.01, 0.03, 0.08])
     if (count() > TRIANGLES * 1.15)
       await doc.transform(
@@ -80,7 +148,7 @@ for (const [kind, o] of Object.entries(ITEMS)) {
     row = (tile / COLS) | 0;
   const image = prims()[0].getMaterial().getBaseColorTexture().getImage();
   tiles.push({
-    input: await sharp(image).resize(TILE, TILE).removeAlpha().png().toBuffer(),
+    input: await shrink(image, used),
     left: col * TILE,
     top: row * TILE,
   });

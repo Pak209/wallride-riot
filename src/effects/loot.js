@@ -20,7 +20,7 @@ const M = new T.Matrix4(),
 const kinds = [...Object.keys(WEAPON), ...Object.keys(ITEMS)];
 const colors = TIERS.map((t) => new T.Color(t.color));
 // Small shapes stay out of the distance; their beams still mark the spot.
-const FAR = 60,
+const FAR = 40,
   FLY = 0.32; // seconds for a pickup to reach the skater
 // Overshoots, then settles at 1.
 const pop = (t) => {

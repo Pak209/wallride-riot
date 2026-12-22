@@ -236,7 +236,8 @@ export class Referee {
         w.linked || (a.mode === "grind" && mode !== "grind") ? 3.5 : 2.4;
       if (step > reach || abs(a.y - y) > 2)
         this.flag("jumped position", `${at}, moved ${step.toFixed(1)} m`);
-      w.linked = rail !== a.railId; // a link moves the body on the next tick
+      // Catching a rail moves the body onto it on the next tick.
+      w.linked = rail !== a.railId || (a.mode === "grind" && mode !== "grind");
       // Allow one tick: the next one pushes a body back out.
       const deep = depth(a);
       w.odd = deep > 0.12 ? w.odd + 1 : 0;

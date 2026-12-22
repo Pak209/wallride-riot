@@ -20,4 +20,4 @@ Run `npm test` with Chrome or Chromium installed, or set CHROMIUM to its executa
 
 ## Credits
 
-In-game skater models generated in Sorceress Studio with Meshy 7.5 from GPT Image 2 reference sheets. Menu illustration generated for this rebuild. Three.js (MIT) and Barlow Condensed (OFL) notices are included in notices/.
+In-game skater models generated in Sorceress Studio with Meshy 7.5 from GPT Image 2 reference sheets. Item portraits and models generated in Sorceress Studio with Flux and Meshy 7.5. Menu illustration generated for this rebuild. Three.js (MIT) and Barlow Condensed (OFL) notices are included in notices/.

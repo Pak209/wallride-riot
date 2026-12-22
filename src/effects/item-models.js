@@ -88,7 +88,7 @@ export function itemMaterial(map) {
         "#include <opaque_fragment>",
         `float edge = 1.0 - saturate(dot(normal, normalize(vViewPosition)));
         outgoingLight += diffuseColor.rgb * 0.16;
-        outgoingLight += vTier * (smoothstep(0.55, 0.85, edge) * (0.75 + heat) + heat * 0.35);
+        outgoingLight += vTier * (smoothstep(0.55, 0.85, edge) * (0.75 + heat) + heat * 0.12);
         #include <opaque_fragment>`,
       );
   };
