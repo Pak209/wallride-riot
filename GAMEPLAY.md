@@ -34,7 +34,7 @@ Classic steering (A and D turn the skater, S brakes, S S reverses) and camera sp
 
 Velocity is stored separately from heading. Grip pulls one toward the other, so turns redirect speed. Speed above the current target fades slowly, so tricks stay fast.
 
-- **District:** 95 m square. A plaza for fighting, an overpass above it, ten rooftops from 3 to 15 m, two wall-kick alleys, hanging billboards, and banks round the whole edge that roll straight into a wallride.
+- **District:** 136 m square. A plaza for fighting, an overpass above it, ten rooftops from 3 to 15 m, two wall-kick alleys, hanging billboards, and banks round the whole edge that roll straight into a wallride.
 - **Launch pads:** blue discs throw you along a fixed arc to a roof. Steering is ignored until you land; an air dash breaks out.
 - **Long line:** tower crown, cable, ride wall, cable, south roofs, in one grind.
 - **Walls:** momentum continues on the wall in two dimensions. Head-on speed becomes climb, and riding down becomes ground speed. A different wall before landing is a chain, which adds speed and refreshes the timer.
@@ -80,7 +80,31 @@ Tricks build a line, shown under the score, multiplied by flow. It is banked aft
 - After the third skill, each branch splits into two specialist paths. A skater follows one of the two; leaving it costs 300 volts and returns its points. Ride: Skywalker or Rail runner. Fight: Breaker or Counter. Gear: Arsenal or Chemist. Each skater's own branch has two as well. The top level is 100.
 - Looks: finishes, trails, knockout bursts, auras, hit colours and titles. Owned finishes, trails, bursts and auras can be made Deluxe, then Ultra. Looks never change play.
 
+## Learn the moves
+
+A new player is asked once whether they want the lesson; it is also on the title screen. It teaches 18 moves one at a time, from skating to a sparring match, with the keys or buttons of whatever is held. A partner stands still for the fighting steps and swings slowly for parry and dodge. Nobody can be knocked out, any step can be skipped, and finishing pays 300 volts once.
+
+## Story
+
+Twelve chapters, three in each arena, opened one after the other. The third of each arena is a boss.
+
+| Arena | Crew | Chapters |
+| --- | --- | --- |
+| Night district | Night Shift | waves of rookies; a rooftop gate run against the clock; Neon Rook |
+| Storm drain | Low Tide | smash five drones; break a line of blockers; Old Sump |
+| Cloud shrine | White Bell | hold five tags; keep the crown for 32 s; Sister Kaze |
+| Iron harbor | Iron Crown | three mixed waves; last 90 s; Magnus |
+
+- **Foes:** rookies; blockers, who guard until hit hard or from behind; slingers, who shoot and back off; flyers, who dive; brutes in plating; aces, who use everything. A crew never hurts its own.
+- **Plating:** takes 40% off a blow and stops light hits from staggering. Heavies crack it twice as fast, a parry shatters it and stuns for 1.5 s. It grows back after 8 s untouched.
+- **Harder each chapter:** reaction time 0.42 to 0.17 s, parries 2% to 20%, damage 45% to 66% of a player's, health 70% to 86%, windups 70% to full speed. From chapter 8 two foes press at once. Brutes always wind up slowly, so their blows can be read.
+- **Bosses** have about twice the health and change at set points: Rook speeds up and calls rookies, Sump calls help then rages, Kaze takes a shell and a stick, Magnus changes weapon three times.
+- **Help:** each knockout gives back 18 HP, each new wave 50. After a failed try the crew does 10% less damage and has 6% less health, up to three times.
+- **Stars:** one for finishing, one for the par time (or four knockouts in Last boat), one for ending on half health or more. The first finish of a chapter pays a gift: volts, and a weapon or a look.
+
 ## Arenas
+
+All four are 136 m square, twice the area they had. The old layout is the middle; a ring road runs round it, with new blocks, rails, pads and loot outside it.
 
 - **Night district:** rooftops, an overpass and long cables.
 - **Storm drain:** a half-pipe canal between two streets, with bridges.
@@ -103,7 +127,7 @@ Winning a race or the crown fills the power bar and doubles points for 12 s. Mor
 
 ## Ways to win
 
-- **Last standing:** the zone closes to a 22 m radius over 150 s; the match ends at 210 s and the best score still rolling wins.
+- **Last standing:** the zone waits 60 s, then closes from the whole arena to a 42 m radius over 150 s; the match ends at 240 s and the best score still rolling wins.
 - **Turf:** touch a tag to claim it (+30 power, +10 HP). Hold five of seven for 12 s to win. Two tags are on ride walls and need a wallride. Tags free up when their owner is knocked out.
 - **Practice run:** follow the green light through 13 gates. The best lap is kept until you change arena or close the page.
 

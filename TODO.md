@@ -10,9 +10,16 @@
 
 - [ ] Play a match with a friend in another house. Only two browsers on one computer have been tested.
 - [ ] Try all four arenas and say which feels best to skate.
+- [ ] Play the lesson. Is any step unclear or too fiddly?
+- [ ] Play the story and say where it gets too hard or too easy. Nobody has played it by hand.
+- [ ] Are the bigger arenas the right size now, or do fights take too long to find?
 
 ## Done
 
+- [x] Lesson for newcomers and a twelve-chapter story with harder crews and four bosses
+- [x] Arenas of twice the area
+- [x] Skaters' skin weights repaired; hands that close round weapons
+- [x] Menus' own dropdowns
 - [x] Snappier movement: skate where you point, free camera
 - [x] Something to chase each half minute: drones, races and the crown
 - [x] Three more arenas

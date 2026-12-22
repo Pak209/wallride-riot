@@ -1,5 +1,15 @@
 # Changelog
 
+## Lesson, story, bigger arenas and repaired skaters (branch `claude/gameplay-overhaul`)
+
+- Learn the moves: 18 steps with a sparring partner. Offered once to new players.
+- Story: 12 chapters over the four arenas with six kinds of foe and four bosses. See GAMEPLAY.md.
+- Arenas are 136 m square; they were 95 m. Each has a ring road and new places outside it.
+- Timing: matches last 240 s (210 before). The zone now waits 60 s, then closes from 98 m to 42 m over 150 s; before it closed from 66 m to 22 m from the start. No move timings changed for players. Story foes wind up blows slower than players, brutes slowest.
+- Skaters: skin weights repaired, with new collarbone, forearm and finger bones, so shoulders and elbows bend cleanly and hands close round weapons.
+- Menus use the game's own dropdowns.
+- Online protocol is now 3: everyone in a room needs this version.
+
 ## Snappier movement and rushes (branch `claude/gameplay-overhaul`)
 
 - Steering points where you want to go, relative to the camera, on keys and stick. The mouse and right stick turn the camera freely. Classic steering is still in the menu.

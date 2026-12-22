@@ -11,13 +11,15 @@
 
 1. **District art.** `src/effects/city.js` draws every arena from its file in `src/maps/`, styled by `src/effects/themes.js`: painted canvas textures, merged and instanced. Restyle it freely, but keep shapes aligned. Lamps and roof clutter have no collision.
 2. **HUD.** Values worth designing for: `p.flow`, `p.power`, `p.combo`, `p.uses`, `p.counter`, `p.fade`, `p.charge`, `p.boostCool`, `p.shield`, `p.score`, `p.tally`, `p.bag`, `p.hypeT`, `p.ring`, `sim.rush`.
+3. **Story screens.** `#chapters`, `#talk`, `#coach` and `#boss` in `index.html`; `src/ui/story.js` and `src/ui/talk.js` build them. Foes' portraits are the skaters' with a colour filter (`TINT` in `game.js`).
 3. **Difficulty menu.** Set `sim.level = DIFFICULTY.easy | normal | hard`.
 4. **Skater models.** `src/characters/models.js` lists the GLBs and heights. `RetargetAnimator` copies the procedural skeleton's motion onto any humanoid rig, so new poses need no clips. `GltfAnimator` remains for clip-based models. Weapons follow `actor.grip`.
 
 ## Known issues and limits
 
 - `GltfAnimator` is tested with a synthetic skeleton only. The shipped models use `RetargetAnimator`.
-- The models have no finger bones, so hands stay open around weapons.
+- `tools/pack-model.mjs` repairs skin weights and adds collarbone, forearm twist, finger and thumb bones (`tools/rig-fix.mjs`). `tools/skin-lab.cjs` renders the test poses and counts stretched triangles. Juno's closed fingers and raised armpits still stretch more than the others'.
+- Story foes are the four skaters with a finish and a name; they have no models of their own. Dez is a drawn radio. Chapter difficulty is set from a bot's results, not from people.
 - Bo, Juno and Vale were auto-rigged back to front. `RetargetAnimator` detects this from the mesh and swaps sides.
 - Rush visuals (`src/effects/rush.js`) are simple built shapes; drone and crown models are yours to replace.
 - Gamepad is tested with simulated input, not a physical pad.

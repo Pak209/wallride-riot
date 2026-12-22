@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Sim, newIntent } from "../src/core/sim.js";
-import { MOVE, RUSH, POWER } from "../src/core/config.js";
+import { MOVE, RUSH, POWER, MATCH } from "../src/core/config.js";
 import { useMap, MAPS, gates } from "../src/core/world.js";
 import { ringAt, ringCount, rushGoal } from "../src/core/rush.js";
 import { Input } from "../src/core/input.js";
@@ -235,7 +235,7 @@ test("a rush survives the trip to a guest", () => {
 
 test("at time-out the winner is whoever has most points after the bonuses", () => {
   const { s, p, e } = game(0);
-  s.time = 209.99;
+  s.time = MATCH.time - 0.01;
   s.rush.next = 999;
   for (const a of s.team) a.score = a.tally.goal = 0;
   p.score = p.tally.goal = 1000;

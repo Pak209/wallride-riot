@@ -25,6 +25,8 @@
 | `src/ui/lobby.js` | Room screen |
 | `src/core/nav.js` | Bot route map, built once per arena |
 | `src/core/goals.js` | Turf tags and the practice run |
+| `src/story/` | `lesson.js` the steps of the lesson; `chapters.js` the story's chapters and lines; `foes.js` the kinds of foe; `story.js` runs a chapter. `Sim.start` takes one of them as its script: it gets `begin`, `tick` and `event`, and decides when the match is over |
+| `src/ui/story.js`, `src/ui/talk.js` | Story map and conversation box |
 | `src/core/rush.js` | Drones, races and the crown |
 | `src/core/score.js` | Points, lines, grades. Listens to simulation events |
 | `src/items/bag.js` | Weapons and power-ups data, tiers, the five-slot bag |
@@ -44,7 +46,17 @@
 
 The simulation emits events (`hit`, `wall`, `kick`...). `HANDLERS` in `game.js` turns them into effects, so presentation can change without touching rules. Rendering interpolates between ticks, so high refresh screens stay smooth.
 
+## Story and lesson
+
+- A chapter is one entry in `CHAPTERS`: arena, goal (`waves`, `race`, `drones`, `turf`, `crown` or `survive`), waves of foes, lines before and after, par time and gift. `test/story.test.js` checks that everything it names exists.
+- A foe borrows one of the four skater bodies. `foeBuild` gives it `side` (crews do not hurt their own), `wits` (its own reflexes, in place of `sim.level`), `traits` (its habits, in place of the skater's personality), `plate` and `windup`. `FOE` and `STORY` in `config.js` hold the numbers.
+- `node tools/story-balance.mjs [tries] [chapter] [failed tries]` lets a bot try each chapter. It fights slower than people do, so read its numbers as easier or harder, not as how often a person would win.
+- A lesson step is one entry in `STEPS`: its text, how much is needed, and either `each` (counted every tick) or `on` (counted on events).
+
 ## Adding an arena
+
+An arena is 136 m square (`LIMIT` in `world.js`). `props` in a map file are lamps, trees, vents, tanks and masts that nobody collides with.
+
 
 Copy a file in `src/maps/`, add it to `src/maps/index.js`, and give it a theme with the same id in `src/effects/themes.js`. `test/maps.test.js` then checks that pads land, loot and tags can be reached and left, rails are clear and nothing is buried.
 
