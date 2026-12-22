@@ -1,15 +1,17 @@
 const fs = require("fs");
+const debug = process.argv.includes("--debug");
 const code = require("esbuild").buildSync({
   entryPoints: ["game.js"],
   bundle: true,
   write: false,
   minify: true,
+  define: { DEBUG: String(debug) },
   loader: { ".png": "dataurl" },
 }).outputFiles[0].text;
 const data = (path, type) =>
   "data:" + type + ";base64," + fs.readFileSync(path).toString("base64");
 fs.writeFileSync(
-  "Wallride-Riot-Demo.html",
+  debug ? "Wallride-Riot-Debug.html" : "Wallride-Riot-Demo.html",
   fs
     .readFileSync("index.html", "utf8")
     .replace(

@@ -111,62 +111,6 @@ export function skater(id, c) {
   pad.rotation.x = -pi / 2;
   return { root, hips, chest, head, limbs, pad, id, c };
 }
-export function pose(a) {
-  const { root, hips, chest, head, id } = a;
-  const stride =
-    a.grind || a.wall ? 0 : Math.sin(a.phase) * Math.min(a.speed / 12, 1);
-  const air = Math.min(1, a.y * 1.6) * Number(!a.grind && !a.wall && !!a.vy);
-  const hit = Math.sin((pi * a.swing) / 0.3),
-    wind = Math.max(0, a.heavy * 3),
-    bend = 0.38 + a.guard * 0.25 + air * 0.29 + a.land * 0.9;
-  const spin = (a.spin / 0.48) * 2 * pi;
-  root.position.set(a.x, a.y, a.z);
-  root.rotation.set(
-    0,
-    a.yaw + spin,
-    a.wall ? a.bank : -a.turn * 0.2 - a.dodge * 1.2,
-    "YXZ",
-  );
-  a.pad.position.set(a.x, 0.02, a.z);
-  chest.rotation.set(
-    [0.53, 0.31, 0.38, 0.45][id] * Math.min(1, a.speed / 10) +
-      bend * 0.32 -
-      a.stun,
-    0.24 * stride + wind - hit * 0.8,
-    -a.turn * 0.24,
-  );
-  head.rotation.x = -chest.rotation.x * 0.77;
-  let low = 0;
-  for (const { s, leg, knee, foot, arm, elbow } of a.limbs) {
-    const step = s * stride,
-      kick = id === 3 && s < 0 ? hit : 0;
-    leg.rotation.x =
-      -bend + step * 0.52 - kick * 1.06 - air * (s > 0 ? 0.6 : 0.17);
-    leg.rotation.z = s * ([0.18, 0.35, 0.12, 0.23][id] + 0.14 * step);
-    knee.rotation.x = (2 * bend + Math.max(0, step) * 0.34) * (1 - kick);
-    foot.rotation.x = -leg.rotation.x - knee.rotation.x;
-    foot.rotation.z = -leg.rotation.z;
-    low = Math.max(
-      low,
-      0.146 +
-        (0.43 * Math.cos(leg.rotation.x) +
-          0.4 * Math.cos(leg.rotation.x + knee.rotation.x)) *
-          Math.cos(leg.rotation.z),
-    );
-    const punch = id === 1 || s === (a.combo % 2 ? 1 : -1) ? hit : 0;
-    arm.rotation.set(
-      0.32 + step * 0.79 - punch * 1.83 + wind,
-      0,
-      s * (a.spin || a.wall || a.grind ? 1.42 : 0.29 + air * 0.47),
-    );
-    elbow.rotation.x = a.guard || a.parry ? -2.18 : -0.87 + punch * 0.77;
-    if (a.sweep && s < 0) {
-      arm.rotation.set(-1.47, 1.35 - a.sweep * 9, 0, "YXZ");
-      elbow.rotation.x = -0.12;
-    }
-  }
-  hips.position.y = low;
-}
 export function weapon(kind) {
   const g = new T.Group();
   if (kind === "BAT") {
