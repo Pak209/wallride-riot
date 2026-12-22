@@ -43,7 +43,28 @@ const shots = process.argv[2];
     await host.click("text=Connect");
     await host.waitForSelector("text=Zed joined");
     await guest.waitForSelector("text=You are in");
-    await host.selectOption('[data-set="map"]', "shrine");
+    // An open list survives a redraw caused by somebody else.
+    await host.click("#lobby .set .drop");
+    await host.keyboard.press("ArrowDown");
+    await host.keyboard.press("ArrowDown");
+    const size = host.viewportSize();
+    for (const height of [size.height, 400]) {
+      // A short window scrolls the settings, and the redraw must not lose it.
+      if (height === 400) {
+        await host.keyboard.press("Escape");
+        await host.setViewportSize({ width: 700, height });
+        await host.click("#lobby .set .drop");
+        await host.keyboard.press("ArrowDown");
+        await host.keyboard.press("ArrowDown");
+      }
+      await host.evaluate(() => riot.room.on.lobby());
+      await host.waitForTimeout(250);
+      assert.equal(await host.$$eval(".droplist", (l) => l.length), 1);
+      assert.match(await host.textContent(".opt.on"), /Cloud shrine/);
+    }
+    await host.keyboard.press("Enter");
+    await host.setViewportSize(size);
+    assert.equal(await host.$$eval(".droplist", (l) => l.length), 0);
     await guest.waitForSelector("#lobby .rules >> text=Cloud shrine");
     await shot(host, "room");
     await shot(guest, "guest-room");

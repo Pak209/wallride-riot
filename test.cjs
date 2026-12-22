@@ -5,6 +5,74 @@ const { chromium } = require("playwright"),
   path = require("path"),
   assert = require("node:assert/strict"),
   launch = require("./test/browser.cjs");
+// The menu's own dropdowns, by mouse and by keyboard.
+async function dropdowns(page) {
+  const value = (q) => page.$eval(q, (s) => s.value),
+    open = () => page.$$eval(".droplist", (l) => l.length);
+  await page.click("#pick .drop");
+  assert.equal(await open(), 1, "a click opens the list");
+  assert.equal(await page.$$eval(".opt img", (l) => l.length), 4);
+  await page.click(".opt >> text=Juno Reyes");
+  assert.equal(await open(), 0, "choosing closes it");
+  assert.equal(await value("#pick select"), "2");
+  assert.equal(await page.textContent("#pick .drop b"), "Juno Reyes");
+  assert.equal(await page.textContent("#pick small"), "Glide sweep");
+  await page.click("#pick img");
+  assert.equal(await open(), 1, "the portrait opens it too");
+  await page.click("#pick img");
+  assert.equal(await open(), 0, "and closes it");
+  await page.click("#arena .drop");
+  await page.click("h1");
+  assert.equal(await open(), 0, "a click elsewhere closes it");
+  await page.focus("#arena .drop");
+  await page.keyboard.press("Space");
+  assert.equal(await open(), 1, "space opens it");
+  await page.keyboard.press("End");
+  await page.keyboard.press("Space");
+  assert.equal(await open(), 0, "space chooses, and does not open it again");
+  assert.equal(await value("#arena select"), "harbor");
+  assert.equal(
+    await page.textContent("#arena > span"),
+    "Container alleys under two cranes",
+  );
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("n");
+  await page.keyboard.press("Escape");
+  assert.equal(
+    await value("#arena select"),
+    "harbor",
+    "escape changes nothing",
+  );
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("n");
+  await page.keyboard.press("Enter");
+  assert.equal(await value("#arena select"), "district", "typing finds it");
+  await page.keyboard.press("c");
+  await page.keyboard.press("Enter");
+  assert.equal(await value("#arena select"), "shrine", "typing opens it too");
+  await page.keyboard.press("n");
+  await page.keyboard.press("Enter");
+  // Escape closes the list first, then the pause screen.
+  await page.click("#practice");
+  await page.waitForFunction(() => riot.state === "play");
+  await page.keyboard.press("Escape");
+  await page.click("summary");
+  await page.click("#feel .drop");
+  await page.click(".opt >> text=Classic");
+  assert.equal(await page.evaluate(() => riot.input.modern), false);
+  await page.click("#feel .drop");
+  await page.keyboard.press("Escape");
+  assert.equal(await page.evaluate(() => riot.state), "pause");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Home");
+  await page.keyboard.press("Enter");
+  assert.equal(await page.evaluate(() => riot.input.modern), true);
+  await page.keyboard.press("Escape");
+  assert.equal(await page.evaluate(() => riot.state), "play");
+  await page.keyboard.press("Escape");
+  await page.click("#home");
+  await page.selectOption("#pick select", "0");
+}
 (async () => {
   const browser = await launch(chromium);
   try {
@@ -37,6 +105,7 @@ const { chromium } = require("playwright"),
       await page.click("#home");
     }
     await page.goto("file://" + path.resolve("Wallride-Riot-Debug.html"));
+    await dropdowns(page);
     const read = (f) => page.evaluate(f);
     const reach = (f, why) =>
       page
@@ -171,7 +240,7 @@ const { chromium } = require("playwright"),
     assert.ok((await page.textContent("#report")).includes("volts"));
     assert.deepEqual(errors, []);
     console.log(
-      "Browser: roster, pickups, boost, wallride, launch, grind, combo, gamepad, boosted jump, bag, locker, saving and match passed",
+      "Browser: dropdowns, roster, pickups, boost, wallride, launch, grind, combo, gamepad, boosted jump, bag, locker, saving and match passed",
     );
   } finally {
     await browser.close();

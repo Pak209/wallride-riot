@@ -34,6 +34,7 @@ import { USE_TIME } from "./src/animation/poses.js";
 import { Hub } from "./src/ui/hub.js";
 import { nameOf, equip, drop, useItem, isWeapon } from "./src/items/bag.js";
 import { grade, placeOf } from "./src/core/score.js";
+import { dropdown, closeDropdown } from "./src/ui/dropdown.js";
 import { Lobby } from "./src/ui/lobby.js";
 import { Host, Guest, cleanName } from "./src/net/room.js";
 import * as rtc from "./src/net/rtc.js";
@@ -55,19 +56,16 @@ const names = ["Kiri Vance", "Bo Mardell", "Juno Reyes", "Vale Sato"],
 const roster = colors.map((c, i) => skater(i, c)),
   pick = $("#pick select");
 names.forEach((n, i) => pick.add(new Option(n, i)));
+const faces = [kiri, bo, juno, vale],
+  styles = ["Quick weave", "Double shove", "Glide sweep", "Twist kick"];
 pick.onchange = () => {
   const i = +pick.value;
-  $("small").textContent = [
-    "Quick weave",
-    "Double shove",
-    "Glide sweep",
-    "Twist kick",
-  ][i];
+  $("small").textContent = styles[i];
   $("#pick").style.setProperty(
     "--c",
     "#" + colors[i].toString(16).padStart(6, "0"),
   );
-  $("img").src = [kiri, bo, juno, vale][i];
+  $("img").src = faces[i];
 };
 pick.onchange();
 // Steering and camera speed, remembered on this computer.
@@ -98,6 +96,21 @@ arena.onchange = () => {
     localStorage.setItem("wallride-riot-arena", map.id);
   } catch {} // private windows: just not remembered
 };
+const drops = [
+  dropdown(pick, {
+    anchor: $("#pick"),
+    about: (o) => ({
+      note: styles[o.value],
+      image: faces[o.value],
+      color: hex(colors[o.value]),
+    }),
+  }),
+  dropdown(arena, {
+    about: (o) => ({ note: MAPS.find((m) => m.id === o.value).text }),
+  }),
+  dropdown(steering, { about: (o) => ({ note: o.dataset.note }) }),
+  dropdown(camSpeed),
+];
 const { sin, cos, max, min, floor, ceil } = Math;
 const disk = () => localStorage,
   save = Save.load(disk);
@@ -210,6 +223,8 @@ function say(s, t = 0.62) {
 }
 function overlay(m) {
   state = m;
+  closeDropdown();
+  for (const d of drops) d.sync();
   input.clear();
   $("#menu").hidden = m === "play";
   $("#hud").hidden = m !== "play";

@@ -2,6 +2,7 @@
 // on; the rules are in src/net/room.js.
 import { MAPS } from "../core/world.js";
 import { COSMETICS } from "../progress/catalog.js";
+import { dropdown, openDropdown } from "./dropdown.js";
 import { hex } from "../effects/loot.js";
 const el = (tag, cls = "", text = "") => {
   const e = document.createElement(tag);
@@ -38,6 +39,10 @@ export class Lobby {
   // Typing must survive a redraw caused by someone else.
   draw() {
     const at = document.activeElement,
+      // The dropdown that has the keyboard, and the one whose list is open.
+      drop = at?.matches(".drop") && at.nextElementSibling.dataset.set,
+      listed = openDropdown(),
+      scroll = this.root.querySelector(".body")?.scrollTop || 0,
       keep = {};
     for (const i of this.root.querySelectorAll("[data-keep]"))
       keep[i.dataset.keep] = i.value;
@@ -54,16 +59,23 @@ export class Lobby {
       }),
     );
     const body = el("div", "body");
+    this.drops = {};
     this[this.view](body);
     const foot = el("footer");
     foot.setAttribute("role", "status");
     foot.append(el("span", "", this.note));
     if (this.view === "room") this.actions(foot);
     this.root.replaceChildren(head, body, foot);
+    body.scrollTop = scroll;
     for (const i of this.root.querySelectorAll("[data-keep]")) {
       if (keep[i.dataset.keep] !== undefined) i.value = keep[i.dataset.keep];
       if (at && at.dataset?.keep === i.dataset.keep) i.focus();
     }
+    const again = drop && this.drops[drop];
+    if (again)
+      listed?.key === drop
+        ? again.open(listed.at)
+        : again.button.focus({ preventScroll: true });
   }
   forget() {
     for (const q of this.invites.values()) q.cancel?.();
@@ -249,11 +261,16 @@ export class Lobby {
           const l = el("label", "field"),
             s = el("select");
           for (const [v, n] of options) s.add(new Option(n, v));
+          const notes = new Map(options.map(([v, , note]) => [v, note]));
           s.value = value;
           s.disabled = playing;
           s.onchange = () => room.set({ [key]: s.value });
           s.dataset.set = key;
           l.append(el("span", "", label), s);
+          this.drops[key] = dropdown(s, {
+            label,
+            about: (o) => ({ note: notes.get(o.value) }),
+          });
           set.append(l);
         },
         tick = (label, on, key) => {
@@ -270,7 +287,7 @@ export class Lobby {
       choose(
         "Arena",
         map,
-        MAPS.map((m) => [m.id, m.name]),
+        MAPS.map((m) => [m.id, m.name, m.text]),
         "map",
       );
       choose("Bots", level, Object.entries(LEVELS), "level");
