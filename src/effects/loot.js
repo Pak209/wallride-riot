@@ -9,12 +9,14 @@ import { WEAPON, ITEMS } from "../items/bag.js";
 import { sin, hypot, min, max, PI, clamp } from "../core/math.js";
 import { itemMaterial } from "./item-models.js";
 import { USE_TIME } from "../animation/poses.js";
+import { HOLD } from "../animation/hands.js";
 const M = new T.Matrix4(),
   P = new T.Vector3(),
   Q = new T.Quaternion(),
   S = new T.Vector3(),
   E = new T.Euler(),
   C = new T.Color(),
+  V = new T.Vector3(),
   A = new T.Vector3(),
   B = new T.Vector3(),
   FWD = new T.Vector3(0, 0, 1);
@@ -341,7 +343,25 @@ export class Loot {
     const left = kind === "SLINGSHOT",
       hand = a.limbs[left ? 1 : 0].hand;
     o.scale.setScalar(pop(o.drawn));
-    ((left ? a.gripL : a.grip) || hand).getWorldPosition(o.position);
+    const grip = (left ? a.gripL : a.grip) || hand,
+      real = HOLD[kind];
+    grip.getWorldPosition(o.position);
+    if (grip.userData.palm) {
+      // A hand that closes: the handle lies in the palm, across the fingers.
+      grip.getWorldQuaternion(o.quaternion);
+      o.position.addScaledVector(
+        V.set(
+          grip.userData.palm * real.r,
+          -(real.past || 0),
+          0,
+        ).applyQuaternion(o.quaternion),
+        1,
+      );
+      if (real.size) o.scale.multiplyScalar(real.size);
+      o.rotateX(PI / 2 + real.tilt + (1 - o.drawn) * 5);
+      o.updateMatrixWorld();
+      return;
+    }
     hand.getWorldQuaternion(o.quaternion);
     const tilt =
       kind === "KNUCKLES"

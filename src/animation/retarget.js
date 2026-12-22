@@ -3,13 +3,23 @@
 // or SMPL style) and any T-pose or A-pose rest is corrected automatically.
 import * as T from "three";
 import { Animator } from "./animator.js";
+import { HAND, PARTS, handFor } from "./hands.js";
+import { exp } from "../core/math.js";
 
 const DOWN = new T.Vector3(0, -1, 0);
 const v1 = new T.Vector3(),
   v2 = new T.Vector3(),
   q1 = new T.Quaternion(),
   q2 = new T.Quaternion(),
-  inv = new T.Matrix4();
+  q3 = new T.Quaternion(),
+  inv = new T.Matrix4(),
+  X = new T.Vector3(1, 0, 0),
+  Z = new T.Vector3(0, 0, 1),
+  ONE = new T.Quaternion();
+// How much of the arm's swing the collarbone joins, and how much of its twist
+// the shoulder end of the upper arm takes.
+const COLLAR = 0.2,
+  TWIST = 0.42;
 
 const clean = (n) => n.toLowerCase().replace(/mixamorig|[^a-z0-9]/g, "");
 // Right-hand names; the left ones are derived.
@@ -171,6 +181,7 @@ export class RetargetAnimator extends Animator {
       link(s, a.chest, null, a.hips, (i + 1) / b.spine.length),
     );
     link(b.head, a.head);
+    this.arms = b.sides.map((l, i) => this.flesh(l, a.limbs[i]));
     b.sides.forEach((l, i) => {
       const d = a.limbs[i];
       link(l.arm, d.arm, l.elbow);
@@ -186,8 +197,10 @@ export class RetargetAnimator extends Animator {
     this.ankle = at(l.foot).y;
     this.drop = at(b.hips).y - at(l.leg).y;
     // Weapons and items follow the visible palm, a little past the wrist.
-    const palm = (l) => {
-      const grip = new T.Object3D();
+    const palm = (l, i) => {
+      const f = this.arms[i],
+        grip = new T.Object3D();
+      if (f.fingers.length) return this.palm(l, f);
       l.hand.add(grip);
       grip.position.copy(
         l.hand.worldToLocal(
@@ -196,8 +209,125 @@ export class RetargetAnimator extends Animator {
       );
       return grip;
     };
-    a.grip = palm(l);
-    a.gripL = palm(b.sides[1]);
+    a.grip = palm(l, 0);
+    a.gripL = palm(b.sides[1], 1);
+  }
+  // The parts of an arm beyond its three main bones: collarbone, twist, wrist,
+  // fingers and thumb. tools/rig-fix.mjs adds them; other rigs may lack some.
+  flesh(l, d) {
+    const side = clean(l.arm.name).replace(/arm$/, ""),
+      find = (n) => {
+        let hit = null;
+        this.model.traverse((o) => {
+          if (o.isBone && clean(o.name) === side + n) hit = o;
+        });
+        return hit;
+      },
+      turn = (o) => o.getWorldQuaternion(new T.Quaternion()),
+      way = (a, b) =>
+        b
+          .getWorldPosition(new T.Vector3())
+          .sub(a.getWorldPosition(v1))
+          .normalize(),
+      f = {
+        d,
+        out: d.s, // the side of the body, as the sign of x
+        collar: find("shoulder"),
+        twist: find("armtwist"),
+        hand: l.hand,
+        fingers: ["finger1", "finger2", "finger3"].map(find).filter(Boolean),
+        thumb: ["thumb1", "thumb2"].map(find).filter(Boolean),
+        now: Float32Array.from(HAND.relaxed),
+        reach: way(l.arm, l.elbow),
+      };
+    if (f.thumb.length === 2) f.point = way(...f.thumb);
+    if (f.collar === l.arm) f.collar = null;
+    if (f.collar) f.collarRest = turn(f.collar);
+    f.armRest = turn(l.arm);
+    // Fingers and thumb turn about the axes of the resting hand.
+    f.handRest = turn(l.hand);
+    f.handBack = f.handRest.clone().invert();
+    // The hand as it is when the arm hangs down.
+    f.hang = f.handRest
+      .clone()
+      .premultiply(q1.setFromUnitVectors(way(l.elbow, l.hand), DOWN));
+    return f;
+  }
+  // A frame in the palm: -y along the fingers, +z towards the thumb.
+  palm(l, f) {
+    const grip = new T.Object3D(),
+      knuckle = f.fingers[0].getWorldPosition(new T.Vector3()),
+      wrist = l.hand.getWorldPosition(v2);
+    grip.position.copy(
+      l.hand.worldToLocal(
+        v1
+          .copy(knuckle)
+          .lerp(wrist, 0.13)
+          .setY(knuckle.y - this.pad(f)),
+      ),
+    );
+    grip.quaternion.copy(f.hang).invert();
+    grip.userData.palm = -f.out; // the way the palm faces along x
+    l.hand.add(grip);
+    return grip;
+  }
+  // From the middle of the knuckles to the skin of the palm.
+  pad(f) {
+    const k = f.fingers[0].getWorldPosition(new T.Vector3()),
+      m = f.hand.getWorldPosition(v2);
+    return k.distanceTo(m) * 0.13;
+  }
+  // Collarbones follow the arms, so they come before them.
+  collars() {
+    this.a.chest.getWorldQuaternion(q2);
+    for (const f of this.arms) {
+      f.d.arm.getWorldQuaternion(q1);
+      // Where the arm points, as the chest sees it.
+      v1.copy(DOWN).applyQuaternion(q1).applyQuaternion(q3.copy(q2).invert());
+      f.swing ??= new T.Quaternion();
+      f.swing.setFromUnitVectors(f.reach, v1);
+      if (!f.collar) continue;
+      q1.copy(ONE).slerp(f.swing, COLLAR).premultiply(q2);
+      this.face(f.collar, q1.multiply(f.collarRest));
+    }
+  }
+  face(bone, world) {
+    bone.parent.updateWorldMatrix(true, false);
+    bone.parent.getWorldQuaternion(bone.quaternion).invert().multiply(world);
+  }
+  hands(dt) {
+    const a = this.a,
+      k = 1 - exp(-dt * 18);
+    this.a.chest.getWorldQuaternion(q2);
+    this.arms.forEach((f, i) => {
+      const want = handFor(a, i === 1),
+        n = f.now;
+      for (let j = 0; j < PARTS; j++) n[j] += (want[j] - n[j]) * k;
+      if (f.twist) {
+        // The arm without its twist, then part of the way to the arm with it.
+        q1.copy(q2).multiply(f.swing).multiply(f.armRest);
+        this.bones.sides[i].arm.getWorldQuaternion(q3);
+        this.face(f.twist, q1.slerp(q3, TWIST));
+      }
+      f.d.elbow.getWorldQuaternion(q1);
+      q1.multiply(q3.setFromAxisAngle(X, n[3]));
+      q1.multiply(q3.setFromAxisAngle(Z, -f.out * n[4]));
+      this.face(f.hand, q1.multiply(f.hang));
+      for (let j = 0; j < f.fingers.length; j++)
+        this.fold(f, f.fingers[j], q1.setFromAxisAngle(Z, -f.out * n[j]));
+      if (f.thumb.length < 2) return;
+      v1.set(f.out * n[5], n[6], n[7]).normalize();
+      this.fold(f, f.thumb[0], q1.setFromUnitVectors(f.point, v1));
+      // The second bone turns with the first, so take that turn off again.
+      q3.copy(q1).invert();
+      v1.set(f.out * n[8], n[9], n[10]).normalize();
+      q1.setFromUnitVectors(f.point, v1).premultiply(q3);
+      this.fold(f, f.thumb[1], q1);
+    });
+  }
+  // Turns a bone the way `turn` would turn the resting hand.
+  fold(f, bone, turn) {
+    bone.quaternion.copy(f.handBack).multiply(turn).multiply(f.handRest);
   }
   update(dt, x, y, z, time) {
     super.update(dt, x, y, z, time);
@@ -206,12 +336,14 @@ export class RetargetAnimator extends Animator {
     a.root.updateMatrixWorld(true);
     // Parents come before children in `links`, so each world pose is final.
     for (const { bone, driver, rest, from, mix } of this.links) {
+      if (bone === b.sides[0].arm) this.collars();
       driver.getWorldQuaternion(q1);
       if (mix < 1) q1.slerp(from.getWorldQuaternion(q2), 1 - mix);
       q1.multiply(rest);
       bone.parent.updateWorldMatrix(true, false);
       bone.parent.getWorldQuaternion(bone.quaternion).invert().multiply(q1);
     }
+    this.hands(dt);
     // Plant the lower skate using this body's own leg lengths.
     let low = 0;
     for (const l of a.limbs) {
