@@ -292,6 +292,7 @@ export const COURSE = {
   pair: { stand: 4, far: 5.5, wide: 2 }, // two, each `wide` off the middle
   exam: {
     stand: 8,
+    off: -0.35, // to the right: ahead, the player's own back would hide it
     leash: 14, // further off than this
     after: 2, // for this long, it is put back in front of the player
     rest: 1.5, // between two rounds
@@ -541,9 +542,9 @@ export const HOLO = {
   kinds: [
     null,
     {
-      glow: 0xff5a6e,
-      deep: 0x1c030c,
-      edge: 0xfff0c8,
+      glow: 0xff4fc3,
+      deep: 0x3a0736,
+      edge: 0xffeaf8,
       cells: [
         [1, 2, 19],
         [2, 3, 10],
@@ -553,9 +554,9 @@ export const HOLO = {
         [4, 4, 0],
       ],
       crawl: 5,
-      lift: 0.2, // how light the body is
+      lift: 0.45, // how light the body is
       brim: 0, // quarters its rim adds: none, so the hatch breaks it
-      band: 0.85, // how dark the band inside the rim is
+      band: 0.35, // how dark the band inside the rim is
       pale: 0.3, // how much lighter it is far away
       fray: 1, // how much it flickers
     },
