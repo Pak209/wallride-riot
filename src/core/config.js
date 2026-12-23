@@ -213,7 +213,6 @@ export const GUIDE = {
   tap: 0.1, // how long a tapped control stays down
   time: 9, // a showing is given up after this long
   patience: 2.5, // and a cue that waits for something, after this long
-  marks: 6, // places tried for a spot the guide can show a move at
   poses: 10, // places tried for the hologram enemy before a fight is shown
   beside: 2.2, // metres from the player at which a showing on open ground starts
   stir: 1, // metres a player must move, where there was no room for one,
