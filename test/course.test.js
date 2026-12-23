@@ -12,7 +12,7 @@ import { startMove } from "../src/combat/combat.js";
 import { total } from "../src/core/score.js";
 import { Lesson, STEPS, find } from "../src/story/lesson.js";
 import { Guide, CONTROLS, stand, swing } from "../src/story/guide.js";
-import { WEAPON } from "../src/items/bag.js";
+import { WEAPON, newSlot, equip } from "../src/items/bag.js";
 import { TAPES, DID, WHEN } from "../src/story/tapes.js";
 import { pack, unpack } from "../src/net/wire.js";
 const DT = 1 / 60;
@@ -1103,6 +1103,31 @@ test("a player who goes at the enemy during a showing ends it, and nothing else"
       }
     }
   assert.ok(shown > 40 && cut > shown * 0.6, `${cut} of ${shown} cut short`);
+});
+test("the guide carries what the player has in hand", () => {
+  const s = course("Weapon", { weapon: "STICK" }),
+    l = s.lesson,
+    g = s.guide,
+    p = s.player,
+    shown = () => {
+      g.stop(s);
+      l.again(s);
+      for (let i = 0; i < 60 && !g.on; i++) run(s, 1);
+      assert.ok(g.on);
+      return g.a.gear;
+    };
+  assert.equal(shown(), "STICK");
+  // The player takes up a boomerang: the next showing is with one.
+  p.bag[1] = newSlot(p, "BOOMERANG", 0);
+  assert.ok(equip(p, 1, s));
+  assert.equal(shown(), "BOOMERANG");
+  // Put away, it is what they came with again.
+  assert.ok(equip(p, 1, s));
+  assert.equal(p.gear, null);
+  assert.equal(shown(), "STICK");
+  // And whatever it carries, the weapon step's showing lands.
+  for (let i = 0; i < 600 && g.tape; i++) run(s, 1);
+  assert.equal(g.good, 1);
 });
 test("a skipped step and a finished lesson send the guide away", () => {
   const s = course("Wall ride"),

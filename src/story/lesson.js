@@ -203,12 +203,10 @@ export class Lesson {
     return this.step.spot === "tag";
   }
   begin(sim) {
-    const own = sim.player.build && sim.player.build.loadout;
     this.rest = 0;
     sim.team[1].hp = 0;
     sim.team[1].holo = 1; // whoever the course puts in front of you
-    // The guide shows the weapon the player carries.
-    this.guide.take(sim.team[2], { kind: own ? own.kind : "BAT", tier: 0 });
+    this.guide.take(sim.team[2], { kind: "BAT", tier: 0 });
     this.enter(sim);
   }
   enter(sim) {
@@ -262,9 +260,13 @@ export class Lesson {
   // skating, once if it is done on the hologram enemy.
   again(sim) {
     const s = this.step,
-      g = this.guide;
+      g = this.guide,
+      p = sim.player,
+      own = p.build && p.build.loadout;
     this.idle = 0;
     if (!this.tape || this.done || this.live || g.tape) return;
+    // It carries what the player has in hand, or else what they came with.
+    if (g.a) g.a.build.loadout.kind = p.gear || (own ? own.kind : "BAT");
     g.show(sim, this.tape, {
       spot: this.spot,
       foe: s.foe ? sim.team[1] : null,
