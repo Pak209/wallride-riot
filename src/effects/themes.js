@@ -651,7 +651,7 @@ const shrine = {
   light: [0xf4fbff, 0xc9b48a, 2.4, 0xfff0cf, 2.7],
   ground: 0xe4eef0,
   bulb: 0xffd98a,
-  pool: 0xffe6b0,
+  pool: 0x80704e, // faint: it is day
   leaves: [0xff8fb8, 0xffc4d8],
   steel: 0xa8402f,
   deck: [0xb0432f, 0xc24a34],
@@ -708,6 +708,25 @@ const shrine = {
       p.rect("#cfc7b4", -20, 20, -28.5, 14);
       p.rect("#c4bba6", -7, 7, -LIMIT, 36);
       const g = p.g;
+      // The rim: raked gravel round the garden walls and the bamboo, paving
+      // between the roofs and on the high terrace.
+      const raked = (x0, x1, z0, z1) => {
+        p.rect("#d6cdb5", x0, x1, z0, z1);
+        for (let x = x0 + 0.3; x < x1; x += 0.42)
+          p.line("rgba(140,128,102,.3)", 0.07, x, z0, x, z1);
+      };
+      raked(9, 49.5, -62, -50.4);
+      raked(-62, -51, -47.5, 25);
+      const paved = (x0, x1, z0, z1) => {
+        p.rect("#cfc7b4", x0, x1, z0, z1);
+        for (let z = z0; z < z1; z += 2)
+          p.line("rgba(110,98,78,.42)", 0.07, x0, z, x1, z);
+        for (let x = x0; x < x1; x += 2)
+          p.line("rgba(110,98,78,.42)", 0.07, x, z0, x, z1);
+      };
+      paved(50, 62, -46, 47);
+      paved(-49, 49, 50, 62);
+      paved(-41, -8.6, -62, -50.4);
       g.strokeStyle = "rgba(110,98,78,.42)";
       g.lineWidth = 0.07 * p.k;
       for (let z = -28; z < 14; z += 2)
@@ -757,8 +776,7 @@ const shrine = {
   scenery(kit) {
     const { scene, solid, neon } = kit;
     // Mountains stand in a sea of cloud.
-    const peak = new Cubes(),
-      snow = new Cubes(),
+    const peak = new Cubes(), // and their snow caps
       cloud = new Cubes();
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * 2 * PI + rnd() * 0.2,
@@ -774,7 +792,7 @@ const shrine = {
         h,
         w,
       );
-      snow.add(
+      peak.add(
         0xffffff,
         sin(a) * d,
         h * 0.86 - 8 + 0.4,
@@ -790,20 +808,17 @@ const shrine = {
       new T.MeshStandardMaterial({ flatShading: true, fog: false }),
       cone,
     );
-    snow.mesh(
-      scene,
-      new T.MeshStandardMaterial({ flatShading: true, fog: false }),
-      cone,
-    );
     for (let i = 0; i < 90; i++) {
       const a = rnd() * 2 * PI,
         d = LIMIT * 1.42 + rnd() * 60,
-        w = 7 + rnd() * 12;
+        w = 7 + rnd() * 12,
+        // The wall is square: near its corners a cloud has to stand further off.
+        out = max(d, (LIMIT + w + 3) / max(abs(sin(a)), abs(cos(a))));
       cloud.add(
         0xffffff,
-        sin(a) * d,
+        sin(a) * out,
         -1 + rnd() * 7,
-        cos(a) * d,
+        cos(a) * out,
         w,
         w * 0.42,
         w,
@@ -843,6 +858,11 @@ const shrine = {
       [41, 27],
       [-20.5, 27.5],
       [20.5, 27.5],
+      [44, 60.5],
+      [-44, 60.5],
+      [60.5, 41],
+      [4, -61.5],
+      [-4, -61.5],
     ])
       tree(x, slopeTop(x, z), z, 1.35);
     crown.mesh(
@@ -869,6 +889,73 @@ const shrine = {
       neon.add(0xffd98a, x, y + 1.7, z, 0.6, 0.6, 0.6);
       solid.add(0x7e8078, x, y + 2.15, z, 1, 0.22, 1);
     }
+    // Bamboo behind the garden walls: stalks with a few blades of leaf.
+    const lean = new T.Quaternion(),
+      tilt = new T.Euler(),
+      bamboo = (x, z) => {
+        const y = slopeTop(x, z),
+          h = 5.5 + rnd() * 4;
+        solid.add(
+          rnd() < 0.5 ? 0x5f9a4a : 0x79b356,
+          x,
+          y + h / 2,
+          z,
+          0.13,
+          h,
+          0.13,
+        );
+        // Narrow leaves droop from the upper half, all the way round.
+        for (let k = 0; k < 4; k++) {
+          const turn = k * 2.4 + rnd(),
+            up = y + h * (0.5 + k * 0.16);
+          tilt.set(0.55, turn, 0, "YXZ");
+          solid.add(
+            [0x86c25a, 0x6fae4c, 0xa3d672][k % 3],
+            x + sin(turn) * 0.55,
+            up - 0.25,
+            z + cos(turn) * 0.55,
+            0.34,
+            0.05,
+            1.3,
+            lean.setFromEuler(tilt),
+          );
+        }
+      };
+    for (let i = 0; i < 28; i++)
+      bamboo(-60.2 - rnd() * 1.6, -30 + i * 1.92 + rnd() * 0.5);
+    for (let i = 0; i < 19; i++)
+      bamboo(10.5 + i * 1.6 + rnd() * 0.5, -59.6 - rnd() * 2);
+    // Paper lanterns and blue cloth on the fronts of the tea houses.
+    for (const [x0, x1, z, top] of [
+      [-19.6, -9.4, -51.8, 6.5],
+      [-36.6, -25.9, -53, 9],
+    ]) {
+      for (let x = x0 + 0.6; x < x1; x += 1.6) {
+        neon.add(0xff5a3c, x, top - 1.15, z + 0.4, 0.62, 0.8, 0.62);
+        solid.add(0x3a1a16, x, top - 0.7, z + 0.4, 0.4, 0.14, 0.4);
+      }
+      for (let k = 0; k < 5; k++)
+        solid.add(
+          k % 2 ? 0x2f5f86 : 0x37769f,
+          (x0 + x1) / 2 - 2.6 + k * 1.3,
+          top - 2.9,
+          z + 0.12,
+          1.22,
+          1.5,
+          0.1,
+        );
+    }
+    // The great bell hangs under its roof, clear of heads.
+    for (const [y, w, h, c] of [
+      [14.15, 2.3, 0.3, 0x8a6a24],
+      [14.95, 2, 1.3, 0xb08a34],
+      [15.75, 1.5, 0.4, 0xc79c3e],
+      [16.2, 0.5, 0.5, 0x6a3a2a],
+    ])
+      for (const turn of [0, PI / 4]) {
+        tilt.set(0, turn, 0, "XYZ");
+        solid.add(c, 57.5, y, 57.5, w, h, w, lean.setFromEuler(tilt));
+      }
     // A gold finial and prayer flags on the pagoda.
     neon.add(0xffc83a, 0, 24.6, 39.2, 0.28, 5, 0.28);
     for (let k = 0; k < 4; k++)
@@ -880,6 +967,17 @@ const shrine = {
         1.1 - k * 0.2,
         0.12,
         1.1 - k * 0.2,
+      );
+    neon.add(0xffc83a, -60.4, 20, 60.4, 0.24, 4, 0.24);
+    for (let k = 0; k < 3; k++)
+      neon.add(
+        0xffc83a,
+        -60.4,
+        19.6 + k * 0.8,
+        60.4,
+        1 - k * 0.2,
+        0.12,
+        1 - k * 0.2,
       );
     // Petals drift across the arena.
     const n = 340,
