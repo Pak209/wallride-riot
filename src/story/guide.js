@@ -115,6 +115,7 @@ class Showing {
     if (this.over || !this.down.move) return 0;
     if (!tank)
       return ((8 - Math.round((wrap(this.aim - this.yaw) * 4) / PI)) % 8) + 1;
+    if (!this.tape.turns) return 1;
     const off = wrap(this.aim - this.a.yaw),
       only = this.down.guard > 0;
     if (abs(off) < GUIDE.bend) return only ? 0 : 1;

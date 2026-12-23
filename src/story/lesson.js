@@ -537,8 +537,9 @@ export class Lesson {
           yaw: Math.atan2(p.x - ox, p.z - oz),
           v,
           ok:
-            abs(oy - y) < 0.5 &&
-            clearance(x, y + 1, z, ox, oy + 1, oz, 0.5) === 1,
+            loose ||
+            (abs(oy - y) < 0.5 &&
+              clearance(x, y + 1, z, ox, oy + 1, oz, 0.5) === 1),
         };
       });
       if (one.ok && two.ok && free(one) && free(two))
@@ -728,8 +729,11 @@ export class Lesson {
         dist(p, d) < x.leash &&
         !(!airborne(p) && !airborne(d) && abs(p.y - d.y) > COURSE.level)
       )
-        this.away = 0;
-      else if ((this.away += dt) > x.after) this.bring(sim, false);
+        this.away = this.late = 0;
+      else if ((this.away += dt) > x.after) {
+        this.late += dt;
+        this.bring(sim, false);
+      }
       return;
     }
     if (d.hp < d.maxHp * COURSE.heal) d.hp = d.maxHp;

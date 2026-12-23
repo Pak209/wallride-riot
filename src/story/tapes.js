@@ -231,7 +231,7 @@ export const TAPES = {
     cues: [
       { hold: ["move"] },
       { wait: 0.6, drop: ["move"], hold: ["guard"], count: true },
-      { when: "still", wait: 0.6, drop: ["guard"] },
+      { when: "still", wait: 0.6, drop: ["guard"], about: 0.4 },
     ],
     did: "stop",
     need: 0.3,
