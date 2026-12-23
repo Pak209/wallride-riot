@@ -2,9 +2,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Sim, newIntent } from "../src/core/sim.js";
-import { useMap, boxes, LIMIT } from "../src/core/world.js";
+import {
+  useMap,
+  boxes,
+  LIMIT,
+  clearance,
+  blocker,
+  groundAt,
+} from "../src/core/world.js";
 import { MAPS } from "../src/maps/index.js";
-import { FOE } from "../src/core/config.js";
+import { FOE, STORY } from "../src/core/config.js";
 import { hit } from "../src/combat/combat.js";
 import { MOVES } from "../src/combat/moves.js";
 import { CHAPTERS, CREWS, rankOf, starText } from "../src/story/chapters.js";
@@ -627,6 +634,67 @@ test("foes mostly roll in ahead of the player, never two on one spot", () => {
   for (const a of up)
     for (const b of up)
       if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 2);
+});
+test("nobody waits out the last boat on a roof", () => {
+  let won = 0,
+    tries = 0,
+    up = 0;
+  // The top of the container stack: foes find no way up by themselves.
+  for (let seed = 1; seed <= 16; seed++) {
+    const { s, p } = play("boat", seed % 4, seed * 37 + 3);
+    Object.assign(p, { x: -32, y: 8.4, z: -34, vx: 0, vz: 0 });
+    while (!s.over && s.time < 130) {
+      s.run(1, { rest: true });
+      if (foes(s).some((a) => Math.abs(a.y - 8.4) < 0.3 && p.y > 8)) up++;
+    }
+    tries++;
+    if (s.won) won++;
+  }
+  assert.ok(up > 0, "nobody came up");
+  assert.ok(won <= tries * 0.1, `${won} of ${tries} won by standing still`);
+});
+test("a foe brought up to the player keeps its wounds", () => {
+  const { s, script, p } = play("cargo");
+  s.run(200, { rest: true });
+  Object.assign(p, { x: -32, y: 8.4, z: -34, vx: 0, vz: 0 });
+  for (const a of foes(s)) ((a.hp = 11), (a.x = 0), (a.z = 0), (a.y = 0));
+  script.reach(s, DT);
+  script.apart = 99;
+  s.log.length = 0;
+  s.drain((e) => e);
+  script.reach(s, DT);
+  const near = foes(s).filter((a) => Math.hypot(a.x - p.x, a.z - p.z) < 12);
+  assert.equal(near.length, 1);
+  assert.equal(near[0].hp, 11);
+  assert.ok(Math.abs(near[0].y - p.y) < 1);
+});
+test("foes roll in within sight, even of a player with their nose to a wall", () => {
+  let all = 0;
+  for (const id of ["wheels", "couriers", "kaze", "cargo"]) {
+    useMap(CHAPTERS[chapter(id)].arena);
+    const walls = boxes
+      .filter((b) => !b.base && b.top > 5 && b.hx > 3 && b.hz > 3)
+      .map((b) => ({ x: b.x, y: 0, z: b.z + b.hz + 0.65 }))
+      .filter(
+        (q) => !blocker(q) && groundAt(q.x, q.z, 99) < 0.3 && q.z < LIMIT - 6,
+      )
+      .slice(0, 6);
+    walls.forEach((q, i) => {
+      const { s, script, p } = play(id, i % 4, i * 37 + 1);
+      Object.assign(p, q, { yaw: Math.PI });
+      for (let k = 0; k < 6; k++) {
+        const at = script.entry(s);
+        all++;
+        assert.ok(
+          clearance(p.x, p.y + 1.6, p.z, at.x, at.y + 1.4, at.z, 0) >= 1,
+          `${id}: hidden at ${at.x.toFixed(1)}, ${at.z.toFixed(1)} from ${q.x}, ${q.z}`,
+        );
+        assert.ok(!blocker(at), `${id}: inside something`);
+        assert.ok(Math.hypot(at.x - p.x, at.z - p.z) <= STORY.far);
+      }
+    });
+  }
+  assert.ok(all > 60, "only " + all);
 });
 test("the practice partner stands in reach and swings slowly", async () => {
   const { LESSON } = await import("../src/core/config.js");

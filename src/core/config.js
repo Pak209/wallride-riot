@@ -194,11 +194,19 @@ export const STORY = {
   easeDamage: 0.1, // less damage from them for every failed try
   easeHp: 0.06,
   rejoin: 7, // seconds until a beaten hunter is replaced
-  near: 15, // metres from the player at which they appear
+  rings: [18, 23, 28, 14, 10], // metres from the player at which they appear
+  near: 15, // and with none of those free, the arena's open places from here
   far: 34,
   level: 3, // how much a metre up or down counts against a place to appear
   ahead: 5, // and a radian away from where the player is heading
   fresh: 4, // seconds before the same place is used again
+  // Nobody is safe on a roof for long. If for `apart` seconds no foe has been
+  // within `touch` metres on the player's level, one is brought up to them.
+  apart: 6,
+  touch: 5,
+  step: 2.2, // metres up or down that still count as their level
+  perch: 9, // metres the player has to move for the count to start again
+  beside: 8, // how far from them it appears, if the roof is that long
   gateStart: 22, // race chapters: seconds on the clock at first
   gateBonus: 7, // and for every gate
   gateCap: 26,
