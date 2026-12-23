@@ -1,5 +1,8 @@
 // Storm drain: a dry flood canal at sunrise. The canal is one long half-pipe,
 // so speed from its floor turns into air above the streets on both sides.
+// Round the old basin runs a ring road, and past it four places: the dam in
+// the north, the pump works in the west, the viaduct in the south and
+// warehouse row in the east. Each corner is a landmark.
 import { abs, clamp } from "../core/math.js";
 export const FLOOR = 11, // half width of the canal floor
   LIP = 19, // where the sides reach street level
@@ -88,15 +91,132 @@ export default {
     pad(22.5, -19, 30, -29, 4);
     pad(-27.6, 13, -34, 5, 4);
     pad(27.6, -13, 34, -5, 4);
+
+    // ------------------------------------------------ north: the dam
+    // A crest you can skate across, over three sluices with raised gates.
+    block(-14, 14, 52.5, 57.5, 8, "overpass", 7.2);
+    for (const s of [-1, 1]) {
+      block(s * 19 - 5, s * 19 + 5, 52.5, 58.5, 8, "tower");
+      block(s * 5 - 1, s * 5 + 1, 52.6, 57.4, 7.2, "pier");
+    }
+    block(-14, -6, 54.6, 55.4, 7.2, "gantry", 4.6);
+    block(-4, 4, 54.6, 55.4, 7.2, "gantry", 3.2);
+    block(6, 14, 54.6, 55.4, 7.2, "gantry", 5.2);
+    block(-24, -19, 55, 58.5, 12, "tower");
+    block(-41, -29, 51, 61, 11, "hall");
+    block(29, 41, 50.5, 61.5, 10, "building");
+    // North-west: a crane, whose jib reaches from the corner to the dam.
+    block(50.5, 61.5, 50.5, 61.5, 8, "building");
+    block(54, 58, 54, 58, 16, "tower");
+    block(25, 61.5, 54.4, 57.6, 17, "gantry", 16);
+    // North-east: a stepped tower, the highest place in the arena.
+    block(-61.5, -50.5, 50.5, 61.5, 9, "building");
+    block(-60.5, -52.4, 52, 60.5, 14, "tower");
+    block(-59.5, -55, 55, 59.5, 19, "tower");
+    rail(-23.5, 8.1, 52.65, 23.5, 8.1, 52.65, "coping");
+    rail(-14, 8.1, 57.35, 14, 8.1, 57.35, "coping");
+    rail(-24.6, 8.4, 52.65, -29.2, 11.1, 51.2, "line");
+    rail(24.6, 8.4, 52.65, 29.2, 10.1, 50.7, "line");
+    rail(-30, 11.1, 51.15, -40.6, 11.1, 51.15, "coping");
+    rail(30, 10.1, 50.65, 40.6, 10.1, 50.65, "coping");
+    rail(26, 17.1, 54.55, 60.5, 17.1, 54.55, "coping");
+    rail(25.2, 17.1, 54.6, 3.2, 14.2, 41.2, "cable");
+    rail(0, 13.7, 44.4, 0, 8.4, 52, "cable");
+    rail(-41.2, 12.2, 38.8, -52.2, 14.2, 51.9, "cable");
+    rail(37, 8.1, 37.2, 37, 10.2, 50.3, "line");
+    pad(8, 46.5, 9, 55);
+    pad(-9, 46.5, -10, 55);
+    pad(-34, 46, -35, 55, 4);
+    pad(35, 46, 35, 53, 4);
+    pad(33, 52.2, 33, 56, 10);
+
+    // ------------------------------------------------ west: the pump works
+    // Long ride walls by the road, an alley, and the works behind it.
+    block(50.5, 51.5, -22, -1, 12, "slab");
+    block(50.5, 51.5, 3, 24, 12, "slab");
+    block(55, 61.5, -7, 11, 14, "tower");
+    block(55, 61.5, 11, 25, 9, "building");
+    block(55, 61.5, -24, -7, 10.5, "hall");
+    block(51, 61.5, 30, 43, 7.5, "building");
+    block(51, 61.5, -43, -29, 8.5, "building");
+    rail(51, 12.1, -22, 51, 12.1, 24, "coping");
+    rail(51, 11.7, 25.4, 51.15, 7.7, 34, "line");
+    rail(51.15, 7.6, 35, 51.15, 7.6, 42.5, "coping");
+    rail(51, 11.8, -23.4, 51.15, 8.7, -31, "line");
+    rail(51.15, 8.6, -32, 51.15, 8.6, -42.5, "coping");
+    rail(41.2, 11.2, -7, 54.8, 14.2, 1, "cable");
+    pad(48.3, -34, 56, -36, 4);
+    pad(48.3, 36, 56, 37, 4);
+    pad(58, 21, 58, 7, 9);
+    // Kickers in the ring road, ridden from both sides.
+    for (const [x, z] of [
+      [44.8, 26],
+      [-44.8, -22],
+    ]) {
+      wedge("z", x - 1.7, x + 1.7, z - 10, z, 5.8, 1, "ramp");
+      wedge("z", x - 1.7, x + 1.7, z, z + 10, 5.8, -1, "ramp");
+    }
+
+    // ------------------------------------------------ south: the viaduct
+    // A piece of motorway high over streets and canal, with a ramp up from
+    // the south-west corner. It ends on the roof of the depot.
+    block(-50.5, 44, -61, -56, 9, "overpass", 8.2);
+    for (const x of [-32, -13, 13, 32])
+      block(x - 0.8, x + 0.8, -59.3, -57.7, 8.2, "pillar");
+    block(42.8, 44, -61, -56, 8.2, "pier");
+    wedge("x", 44, 61.5, -61, -56, 9, -1, "ramp");
+    block(-61.5, -50.5, -61.5, -50.5, 9, "building");
+    block(-61.5, -55, -56, -50.5, 13.5, "tower");
+    block(51, 61.5, -56, -50, 10.5, "building");
+    block(55.5, 61, -55, -50.5, 17, "tower");
+    block(23, 37, -56, -50.5, 6.6, "building");
+    block(-39, -25, -56, -50.5, 7.6, "building");
+    // The island in the canal, below it.
+    wedge("z", -3.5, 3.5, -49.5, -43.5, 2.4, -1, "ramp");
+    block(-3.5, 3.5, -55, -49.5, 2.4, "deck");
+    wedge("z", -3.5, 3.5, -61.5, -55, 2.4, 1, "ramp");
+    rail(-50, 9.1, -56.15, 43.5, 9.1, -56.15, "coping");
+    rail(-50, 9.1, -60.85, 43.5, 9.1, -60.85, "coping");
+    rail(35, 13.2, -39.2, 33, 9.4, -55.6, "cable");
+    rail(-33, 8.7, -38.2, -34, 9.3, -55.6, "cable");
+    rail(-5.6, 5.2, -38.2, -5.6, 9.3, -55.6, "line");
+    rail(3.35, 2.5, -50, 3.35, 2.5, -54.6, "coping");
+    pad(8, -49, 8, -58.5);
+    pad(-44, -52, -44, -58.5, 4);
+    pad(42, -52, 40, -58.5, 4);
+
+    // ------------------------------------------------ east: warehouse row
+    // Four roofs in a row, and one rail that runs along all of them.
+    block(-61.5, -51, 26, 43, 10, "hall");
+    block(-61.5, -51, 6, 22, 12, "building");
+    block(-61.5, -56, 9, 19, 16, "tower");
+    block(-61.5, -51, -14, 2, 9, "hall");
+    block(-61.5, -51, -36, -18, 11, "building");
+    // The loading ramp, between the first two.
+    wedge("x", -58, -42, 22, 26, 10, -1, "ramp");
+    block(-61.5, -58, 22, 26, 10, "building");
+    const x = -51.15;
+    rail(x, 10.1, 42.5, x, 10.1, 27, "coping");
+    rail(x, 10.2, 26, x, 12.1, 22, "line");
+    rail(x, 12.1, 21.5, x, 12.1, 6.5, "coping");
+    rail(x, 12, 5.8, x, 9.2, 1.8, "line");
+    rail(x, 9.1, 1.2, x, 9.1, -13.5, "coping");
+    rail(x, 9.2, -14.2, x, 11.1, -18, "line");
+    rail(x, 11.1, -18.6, x, 11.1, -35.4, "coping");
+    rail(x, 11, -36.3, x, 9.2, -50.2, "cable");
+    rail(-41.2, 10.2, 5, -50.8, 12.2, 11, "cable");
+    pad(-47.8, -6, -56, -6, 4);
+    pad(-47.8, 35, -56, 35, 4);
+    pad(-44.8, 30, -36, 30, 4);
   },
   tags: [
     [-25, 7.1, 0, "wall"],
     [25, 7.1, 0, "wall"],
     [0, 14, 38.6, "roof"],
     [-35, 12, 32, "roof"],
-    [32, 8, 31, "roof"],
+    [58, 14, 1, "roof"],
     [33, 13, -33, "roof"],
-    [-6, 5, -35, "roof"],
+    [0, 9, -58.5, "roof"],
   ],
   loot: [
     [0, -9, "BAT", 0],
@@ -134,21 +254,89 @@ export default {
     [30, -36.5, "item", 3],
     [37.5, -29, "weapon", 3],
     [0, 37.2, "weapon", 4],
+    // The rim.
+    [4, 49, "item", 0],
+    [0, 60, "weapon", 1],
+    [19, 57, "item", 2],
+    [-36, 58, "weapon", 2],
+    [38, 58, "item", 2],
+    [58, 56, "weapon", 4],
+    [-57, 57, "item", 4],
+    [53, 0, "item", 1],
+    [58, 18, "weapon", 2],
+    [58, -16, "item", 3],
+    [57, -39, "weapon", 2],
+    [58, -53, "item", 4],
+    [0, -52, "weapon", 1],
+    [-20, -58.5, "item", 2],
+    [-58, -53, "weapon", 3],
+    [-57, -30, "item", 2],
+    [-58.5, 14, "weapon", 3],
+    [-57, 39, "item", 2],
   ],
+  // The grand tour: out over the dam, round the rim and home again.
   gates: [
     [0, 2.8, 0],
-    [15, 3.4, 8],
     [10, 5.4, 20],
-    [22, 5.2, 14],
-    [30, 9, 28],
-    [27.7, 7, 0],
-    [34, 12, -4],
-    [30, 14, -29],
-    [6, 8.6, -31],
-    [-10, 5.4, -20],
-    [-29, 9.6, -29],
-    [-27.7, 7, 0],
-    [-32, 13, 28],
-    [0, 10, 34.8],
+    [-9, 1.6, 36],
+    [-17, 9.4, 55],
+    [17, 9.4, 55],
+    [36, 11.4, 53],
+    [46, 5.6, 43],
+    [44.8, 7.4, 26],
+    [47, 5.8, 2],
+    [47.6, 5.8, -20],
+    [56, 10, -36],
+    [50, 7.4, -58.5],
+    [24, 10.4, -58.5],
+    [-2, 10.4, -58.5],
+    [-28, 10.4, -58.5],
+    [-46, 5.6, -42],
+    [-44.8, 7.4, -22],
+    [-55, 10.4, -4],
+    [-54, 13.4, 14],
+    [-46, 5.6, 28],
+    [-24, 5.6, 17],
+  ],
+  // Looks only: [kind, x, z] on whatever is there.
+  props: [
+    ["lamp", -27, 49.8],
+    ["lamp", 27, 49.8],
+    ["lamp", 49.9, 27],
+    ["lamp", 49.9, -26],
+    ["lamp", 49.9, 45],
+    ["lamp", 21, -51],
+    ["lamp", 40, -50.5],
+    ["lamp", -22, -51],
+    ["lamp", -41, -50],
+    ["lamp", -49.9, 19],
+    ["lamp", -50, 4],
+    ["lamp", -50, -16],
+    ["lamp", -50, -44],
+    ["lamp", -49.8, 47],
+    ["vent", -31, 59],
+    ["vent", -39, 59.2],
+    ["vent", 31, 59.5],
+    ["vent", 60, 23],
+    ["vent", 60, 14],
+    ["vent", 60, -22],
+    ["vent", 60, 40],
+    ["vent", 60, -31],
+    ["vent", -60, -20],
+    ["vent", -60, -34],
+    ["vent", -60, -12],
+    ["vent", -60, 41],
+    ["vent", 25, -51.5],
+    ["vent", -37, -51.5],
+    ["tank", 59, 33],
+    ["tank", 59, -9.5],
+    ["tank", -59, 0],
+    ["tank", -58.5, 28.6],
+    ["mast", -58.8, 58.8],
+    ["mast", 60.5, 57],
+    ["mast", 60, -51.2],
+    ["mast", -60.8, -51.2],
+    ["mast", -61, 18.4],
+    ["mast", -23.4, 58],
   ],
 };

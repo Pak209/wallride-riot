@@ -403,6 +403,7 @@ const drain = {
           );
       p.text("RIOT", 0, -29, 7, "#ff7a2a", "#1d3a3e");
       p.text("DRAIN", 0, 28, 6, "#1fc7b6", "#1d3a3e");
+      p.text("SLUICE", 0, 45.5, 4.6, "#ffd23a", "#1d3a3e");
       // Streets.
       for (const s of [-1, 1]) {
         p.rect("#fff3d8", s * 19.1 - 0.12, s * 19.1 + 0.12, -LIMIT, LIMIT);
@@ -417,7 +418,7 @@ const drain = {
           );
       }
       for (const b of boxes)
-        if (!b.base && b.kind === "building")
+        if (!b.base && (b.kind === "building" || b.kind === "hall"))
           p.rect(
             "#b3a68f",
             b.x - b.hx - 1,
@@ -444,6 +445,63 @@ const drain = {
       0xffd9a0,
       0x3e4a50,
     );
+    // The dam's gates: ribbed steel with a warning stripe along the foot.
+    for (const b of boxes) {
+      if (b.kind !== "gantry" || b.top > 9) continue;
+      for (const s of [-1, 1]) {
+        const z = b.z + s * (b.hz + 0.06);
+        for (let x = b.x - b.hx + 0.7; x < b.x + b.hx; x += 1.3)
+          solid.add(
+            0x2c8f88,
+            x,
+            (b.top + b.base) / 2,
+            z,
+            0.34,
+            b.top - b.base,
+            0.12,
+          );
+        neon.add(
+          0xffd23a,
+          b.x,
+          b.base + 0.45,
+          z + s * 0.05,
+          b.hx * 2,
+          0.3,
+          0.08,
+        );
+      }
+    }
+    // The crane: painted sides, a mast with stays, and a load on its hook.
+    for (const s of [-1, 1]) {
+      const z = 56 + s * 1.64;
+      solid.add(0xf08a2c, 43.25, 16.5, z, 36.5, 0.72, 0.08);
+      for (let x = 26.5; x < 61; x += 3)
+        solid.add(0x3e4a50, x, 16.5, z + s * 0.05, 0.9, 0.74, 0.04);
+      solid.add(0xf08a2c, 56, 19.4, z, 0.3, 4.8, 0.3);
+      for (const [x, y] of [
+        [30, 17],
+        [61, 17],
+      ]) {
+        const v = new T.Vector3(x - 56, y - 21.7, 0),
+          n = v.length();
+        solid.add(
+          0x3e4a50,
+          (x + 56) / 2,
+          (y + 21.7) / 2,
+          z,
+          0.09,
+          0.09,
+          n,
+          new T.Quaternion().setFromUnitVectors(
+            new T.Vector3(0, 0, 1),
+            v.normalize(),
+          ),
+        );
+      }
+    }
+    solid.add(0x3e4a50, 26.4, 14, 56, 0.08, 4, 0.08);
+    solid.add(0x1fa396, 26.4, 11.2, 56, 1.7, 1.6, 1.7);
+    neon.add(0xffd23a, 26.4, 11.2, 56, 1.74, 0.18, 1.74);
     // Outfall pipes in both ends of the canal.
     const ring = new T.TorusGeometry(1.9, 0.35, 8, 20),
       hole = new T.CircleGeometry(1.9, 20),
