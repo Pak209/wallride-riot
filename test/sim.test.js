@@ -9,7 +9,7 @@ import { hit } from "../src/combat/combat.js";
 import { rampPop } from "../src/movement/skate.js";
 import { MOVES } from "../src/combat/moves.js";
 import { boxes, clearance, pads, tags, gates } from "../src/core/world.js";
-import { useMap, LIMIT, wedges, groundAt } from "../src/core/world.js";
+import { useMap, LIMIT, HEAD, wedges, groundAt } from "../src/core/world.js";
 import { floorAt, heightOn, rails } from "../src/core/world.js";
 import { distanceTo } from "../src/core/nav.js";
 import { weaponTick } from "../src/weapons/weapons.js";
@@ -231,6 +231,57 @@ test("a ramp throws as hard as it is steep, whenever the top is reached", () => 
       }
   }
   useMap("district");
+});
+// Holds forward up one ramp from many run-ups, with every skater, and calls
+// `seen` with the skater on each tick after the launch until it says stop.
+function rideRamp(map, at, yaw, boost, seen) {
+  for (let id = 0; id < 4; id++)
+    for (let k = 0; k < 24; k++) {
+      const back = k * 0.05,
+        x = at[0] - Math.sin(yaw) * back,
+        z = at[1] - Math.cos(yaw) * back,
+        { s, p } = game({ at: [x, z], yaw, speed: k % 2 ? 15 : 0, id, map });
+      let up = false,
+        done = false;
+      for (let i = 0; i < 400 && !done; i++) {
+        s.run(1, { push: true, boost, aim: yaw });
+        up ||= p.mode === "air" && p.vy > 5;
+        if (up) done = seen(p, id + "/" + k);
+      }
+      assert.ok(done, map + " run-up " + id + "/" + k + " got nowhere");
+    }
+  useMap("district");
+}
+test("push speed up the harbor's ship ramp always reaches the second freighter", () => {
+  for (const x of [7, 9, 11])
+    rideRamp("harbor", [x, 17], 0, false, (p, run) => {
+      if (p.mode !== "ground") return false;
+      assert.ok(p.z > 51 && p.y >= 4.3, `${run} landed at z ${p.z} y ${p.y}`);
+      return true;
+    });
+});
+test("push speed off the shrine's gatehouse lands short of the great torii", () => {
+  for (const x of [-10, -8.5, -7])
+    rideRamp("shrine", [x, -13], Math.PI, false, (p, run) => {
+      assert.notEqual(p.mode, "wall", run + " met a wall");
+      if (p.mode !== "ground") return false;
+      assert.ok(p.z > -50.4 && p.y < 0.1, `${run} landed at ${p.z} ${p.y}`);
+      return true;
+    });
+});
+test("nobody meets the signal gantry on the line over the train", () => {
+  for (const [at, yaw] of [
+    [[52.5, -50.4], 0],
+    [[52.5, 0], Math.PI],
+  ])
+    for (const boost of [false, true])
+      rideRamp("district", at, yaw, boost, (p, run) => {
+        const over = Math.abs(p.z + 27.8) < 1.1;
+        if (p.mode === "wall")
+          assert.notEqual(p.wallBox && p.wallBox.kind, "gantry", run);
+        if (over) assert.ok(p.y < 13 - HEAD, `${run} at y ${p.y}`);
+        return yaw ? p.z < -30 : p.z > -26;
+      });
 });
 test("a faster skater is never thrown lower by the same ramp", () => {
   let last = 0;

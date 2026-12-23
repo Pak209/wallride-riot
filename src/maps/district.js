@@ -241,8 +241,9 @@ export default {
     wedge("z", 51, 54, -46.5, -40.8, 3.4, 1, "ramp");
     wedge("z", 51, 54, -16.4, -10.6, 3.4, -1, "ramp");
     block(57.5, 61.9, -16, -10, 10, "tower");
-    block(48.8, 56.6, -28.4, -27.2, 7.4, "gantry", 6.6);
-    block(48.8, 49.2, -28, -27.6, 6.6, "post");
+    // The signal gantry hangs above every jump off those ramps, at any speed.
+    block(48.8, 56.6, -28.4, -27.2, 13.8, "gantry", 13);
+    block(48.8, 49.2, -28, -27.6, 13, "post");
     block(50, 61.5, 4, 30, 3.6, "overpass", 3);
     block(50, 61.5, 16, 30, 8.2, "overpass", 7.6);
     block(51, 57, 4, 5, 3, "pier");

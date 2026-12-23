@@ -620,8 +620,9 @@ test("foes mostly roll in ahead of the player, never two on one spot", () => {
   assert.ok(all >= 40);
   assert.ok(ahead / all > 0.5, ahead + " of " + all + " ahead");
   const { s } = fresh("cargo");
-  s.run(200);
-  const up = foes(s);
+  // On the tick they are both there: later they may well skate together.
+  let up = [];
+  for (let i = 0; i < 200 && up.length < 2; i++) (s.run(1), (up = foes(s)));
   assert.ok(up.length > 1);
   for (const a of up)
     for (const b of up)

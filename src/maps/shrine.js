@@ -82,7 +82,9 @@ export default {
     block(-13, -4, -38, -29, 5.5, "hall");
     block(4, 13, -38, -29, 5.5, "hall");
     block(-4, 4, -36, -31, 5.5, "overpass", 4.7);
-    wedge("z", -11.5, -5.5, -29, -20, 5.5, -1, "ramp");
+    // Push speed lands on the path, well short of the great torii: its beam and
+    // the tea house beside it are for those who boost.
+    wedge("z", -11.5, -5.5, -29, -18, 5.5, -1, "ramp");
     rail(4.4, 5.6, -29.15, 12.6, 5.6, -29.15, "coping");
     rail(-12.6, 5.6, -37.8, 12.6, 5.6, -37.8, "coping");
     pad(8.5, -21, 8.5, -32.5);

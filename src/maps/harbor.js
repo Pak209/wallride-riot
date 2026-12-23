@@ -48,7 +48,9 @@ export default {
     block(20, 31, 32, 41, 12, "tower");
     stack(-12, 0, 33, 38, 8.8);
     stack(-28, -16, 32.5, 39, 11.6);
-    wedge("z", 6, 12, 20, 30, 6, 1, "ramp");
+    // Steep enough that push speed alone carries over the ship to the second
+    // freighter, every time, and boost to its wheelhouse.
+    wedge("z", 6, 12, 20.5, 30, 6, 1, "ramp");
     // Stacks along both sides.
     stack(-41, -29, -8, -2, 5.6);
     stack(-41, -29, 3, 9, 8.4);
