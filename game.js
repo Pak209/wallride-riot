@@ -1295,7 +1295,6 @@ function render(dt, alpha) {
     a.root.updateMatrixWorld(true);
     loot.hold(a, seen, clock, freeze > 0 ? 0 : dt);
   }
-  loot.update(sim, clock, camera);
   if (city)
     city.update(
       sim,
@@ -1317,6 +1316,8 @@ function render(dt, alpha) {
   const eye =
     p.hp || p.ko > 0 || !room ? p : sim.team.find((a) => a.hp > 0) || p;
   chase.update(eye, eye.rx, eye.ry, eye.rz, dt, input.look(dt), input.modern);
+  // After the camera has moved: pickups are culled against this frame's view.
+  loot.update(sim, clock, camera);
   fx.update(freeze > 0 ? dt * 0.25 : dt, sim.team, p, camera);
   itemFx.update(freeze > 0 ? dt * 0.25 : dt, sim.team, loot.held, camera);
   drawBars();
