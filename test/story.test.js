@@ -700,6 +700,21 @@ test("nobody waits out the last boat on a roof", () => {
   assert.ok(up > 0, "nobody came up");
   assert.ok(won <= tries * 0.1, `${won} of ${tries} won by standing still`);
 });
+test("nobody pops up beside a player who stands on the street", () => {
+  for (const id of ["post", "rook", "paint", "cargo"]) {
+    const { s, script, p } = play(id, 0, 5);
+    const at = { x: p.x, y: p.y, z: p.z };
+    for (let k = 0; k < 60 * 40 && !s.over; k++) {
+      Object.assign(p, at, { hp: p.maxHp });
+      const was = foes(s).map((a) => [a, a.x, a.z]);
+      s.run(1, { rest: true });
+      assert.equal(script.apart, 0);
+      for (const [a, x, z] of was)
+        if (a.hp)
+          assert.ok(Math.hypot(a.x - x, a.z - z) < 4, `${id}: a foe jumped`);
+    }
+  }
+});
 test("a foe brought up to the player keeps its wounds", () => {
   const { s, script, p } = play("cargo");
   s.run(200, { rest: true });

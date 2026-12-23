@@ -23,7 +23,7 @@ import { raceTick, turfTick } from "../core/goals.js";
 import { rushTick } from "../core/rush.js";
 import { sync, newSlot } from "../items/bag.js";
 import { startMove } from "../combat/combat.js";
-import { nodes, nodeAt, fieldTo } from "../core/nav.js";
+import { nodes, nodeAt, fieldTo, rollsTo } from "../core/nav.js";
 import { KINDS, foeBuild } from "./foes.js";
 
 // Who turns up in which skater's body when the chapter opens, for a player
@@ -63,6 +63,7 @@ export class Story {
     this.used = []; // where the last few rolled in: { x, z, t }
     this.turn = -1;
     this.apart = 0; // seconds in which no foe got to the player
+    this.up = false; // are they where nobody can simply roll to?
     this.perch = { x: 0, y: 0, z: 0 }; // where they have been since
     this.next = 0;
     this.stars = 0;
@@ -222,7 +223,10 @@ export class Story {
       const v = d + (a.traits && a.traits.kite ? 0 : 100);
       if (v > far) ((far = v), (idle = a));
     }
-    if (by) this.apart = max(0, this.apart - dt * 2);
+    // On the street foes come by themselves: nobody pops up there.
+    if (p.mode === "ground") this.up = !rollsTo(p);
+    if (!this.up) this.apart = 0;
+    else if (by) this.apart = max(0, this.apart - dt * 2);
     else if (up) this.apart += dt;
     if (hypot(p.x - q.x, p.z - q.z) > STORY.perch || abs(p.y - q.y) > 2.5) {
       q.x = p.x;
