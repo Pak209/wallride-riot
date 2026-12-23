@@ -315,7 +315,7 @@ export default {
   // Loot spots: x, z, "weapon" | "item" | a fixed weapon, and a grade from 0
   // (street) to 4 (the hardest spot). Better grades roll better tiers.
   loot: [
-    [0, -10, "BAT", 0],
+    [3.2, -6, "BAT", 0],
     [0, 4, "BOOMERANG", 0],
     [-15, 0, "weapon", 0],
     [15, 0, "weapon", 0],

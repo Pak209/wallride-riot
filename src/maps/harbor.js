@@ -240,7 +240,7 @@ export default {
     [27, 7, -57, "roof"],
   ],
   loot: [
-    [0, -10, "BAT", 0],
+    [3.2, -6, "BAT", 0],
     [0, 4, "BOOMERANG", 0],
     [-9, 0, "item", 0],
     [9, 0, "item", 0],
