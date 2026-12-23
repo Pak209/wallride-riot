@@ -24,6 +24,8 @@ steps.minFilter = steps.magFilter = T.NearestFilter;
 steps.needsUpdate = true;
 // Three-band shading plus a rim light in the skater's own colour.
 // Shop finishes recolour the whole skater from the brightness of its texture.
+// "holo" is one of them, a paint. The training course's holograms are not a
+// finish: they are another material, in src/effects/hologram.js.
 export const FINISHES = [
   "none",
   "shadow",

@@ -567,7 +567,9 @@ function attackTick(a, I, dt, sim) {
     if (strikeDrones(sim, a, a.x, a.y, a.z, reach, mv.dmg * tool, mv.arc, a))
       any = a.landed = true;
     if (any) {
-      if (mv.gear && !(sim.random() < a.mods.thrift)) spendGear(a, sim);
+      // The course's guide (holo 2) never draws on the match's luck.
+      if (mv.gear && (a.holo === 2 || !(sim.random() < a.mods.thrift)))
+        spendGear(a, sim);
       if (mv.plunge) {
         a.vy = 9.5;
         a.dashes = a.prof.dashes;

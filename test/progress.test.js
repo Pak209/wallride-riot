@@ -170,3 +170,43 @@ test("looks can be made louder twice and reach what others see", () => {
     "ko:pop": 2,
   });
 });
+test("the training course is kept as one number, stage by stage", () => {
+  const at = (n) => S.clean({ lesson: n });
+  // Old saves: never asked, asked, finished. Then one to five stages done.
+  const done = [0, 6, 0, 1, 2, 3, 4, 5];
+  done.forEach((n, i) => {
+    assert.equal(at(i).lesson, i);
+    assert.equal(S.stagesDone(at(i)), n, "lesson " + i);
+  });
+  // Edited or broken ones never count as finished.
+  for (const odd of [9, 1e12]) assert.equal(at(odd).lesson, 7);
+  for (const odd of [-3, NaN, "1", null, [], {}, Infinity])
+    assert.equal(at(odd).lesson, 0, String(odd));
+  assert.equal(at(4.9).lesson, 4);
+  const volts = S.newSave().volts;
+  for (let from = 0; from < 8; from++)
+    for (let i = 0; i < 5; i++) {
+      const s = at(from);
+      S.passStage(s, i);
+      assert.equal(
+        S.stagesDone(s),
+        from === 1 ? 6 : Math.max(done[from], i + 1),
+      );
+      assert.equal(s.lesson === 1, from === 1);
+      assert.equal(s.volts, volts);
+    }
+  // In order from the start; the exam pays, once.
+  const s = at(2);
+  for (let i = 0; i < 5; i++) {
+    S.passStage(s, i);
+    assert.equal(S.stagesDone(s), i + 1);
+    assert.deepEqual(S.clean(JSON.parse(JSON.stringify(s))), s);
+  }
+  for (const i of [5, -1, 99]) S.passStage(s, i);
+  assert.equal(s.lesson, 7);
+  assert.equal(S.passLesson(s), 300);
+  assert.equal(S.stagesDone(s), 6);
+  S.passStage(s, 0);
+  assert.equal(S.passLesson(s), 0);
+  assert.deepEqual([s.lesson, s.volts], [1, volts + 300]);
+});

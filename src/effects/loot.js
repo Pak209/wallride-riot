@@ -3,7 +3,7 @@
 import * as T from "three";
 import { weapon } from "../../art.js";
 import { mergeJoints } from "../animation/merge.js";
-import { TIERS } from "../core/config.js";
+import { HOLO, TIERS } from "../core/config.js";
 import { MAPS } from "../core/world.js";
 import { WEAPON, ITEMS } from "../items/bag.js";
 import { sin, hypot, min, max, PI, clamp } from "../core/math.js";
@@ -135,6 +135,8 @@ export class Loot {
     for (let i = 0; i < 4; i++) this.shells.setColorAt(i, C.set(0x35c9ff));
     this.held = roster.map(() => {
       const m = new T.Mesh(this.geo.BAT, itemMaterial(null));
+      m.paint = m.material;
+      m.light = null;
       m.visible = false;
       m.kind = "";
       m.drawn = 1;
@@ -151,9 +153,17 @@ export class Loot {
       this.items[k].material = this.material;
     }
     for (const m of this.held) {
-      m.material = itemMaterial(map);
+      m.paint = itemMaterial(map);
+      m.material = m.light || m.paint;
       m.kind = "";
     }
+  }
+  // A hologram's weapon is drawn in the same light as its body. `light` is
+  // that material, or null for the weapon's own paint.
+  shine(id, light) {
+    const m = this.held[id];
+    m.light = light;
+    m.material = light || m.paint;
   }
   collect(a, kind, tier, d) {
     let f = this.flying[0];
@@ -329,12 +339,17 @@ export class Loot {
       o.geometry = this.geo[kind];
     }
     o.drawn = min(1, o.drawn + dt * 5);
-    o.material.userData.tint.value.copy(
+    o.paint.userData.tint.value.copy(
       colors[a.shot.live ? a.shot.tier : a.tier],
     );
     const swing = mv && mv.gear;
-    o.material.userData.heat.value =
+    o.paint.userData.heat.value =
       (a.rageT > 0 ? 0.5 : 0) + (swing ? 0.5 : 0) + (a.charge || 0) * 0.8;
+    if (o.light) {
+      const u = o.light.uniforms;
+      u.tint.value.copy(o.paint.userData.tint.value);
+      u.heat.value = o.paint.userData.heat.value * HOLO.heat;
+    }
     if (a.shot.live) {
       // Banks over as it turns for home.
       o.scale.setScalar(1.25);

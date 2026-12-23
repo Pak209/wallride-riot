@@ -27,8 +27,10 @@ export const newTally = () => ({
   rushes: 0,
 });
 export const total = (t) => Math.round(t.trick + t.combat + t.goal + t.bonus);
-// Hype doubles everything but the closing bonuses.
+// Hype doubles everything but the closing bonuses. The training course's guide
+// (holo 2) shows moves and scores nothing.
 export function pay(sim, a, kind, label, n) {
+  if (a.holo === 2) return;
   if (a.hypeT > 0 && kind !== "bonus") n *= REWARD_HYPE;
   n = Math.round(n);
   if (!n) return;
@@ -149,7 +151,10 @@ export function placeOf(sim, a) {
     (b.hp > 0
       ? !(a.hp > 0) || b.score > a.score
       : !(a.hp > 0) && b.outAt > a.outAt);
-  return max(2, 1 + sim.team.filter((b) => b !== a && ahead(b)).length);
+  return max(
+    2,
+    1 + sim.team.filter((b) => b !== a && b.holo !== 2 && ahead(b)).length,
+  );
 }
 export const GRADES = ["D", "C", "B", "A", "S", "S+"];
 export function grade(score) {

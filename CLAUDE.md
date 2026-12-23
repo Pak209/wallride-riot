@@ -8,7 +8,7 @@ Read README.md. Run npm ci and npm test before changing gameplay. Work on a feat
 - src/core/config.js holds every tuning number. Bots and players share one intent object and one controller.
 - game.js owns menus, HUD and feedback. art.js builds skater skeletons, weapons and lights; src/effects/city.js draws the arena.
 - index.html is the template. build.cjs embeds all assets into the portable HTML. Edit the sources and regenerate the demo.
-- src/story/ holds the lesson and the story; a chapter or the lesson is the `script` of a match. Crews share a `side` and never hurt their own.
+- src/story/ holds the training course (lesson.js, tapes.js, guide.js) and the story; a chapter or the course is the `script` of a match. Its card is src/ui/course.js; every control's name is in src/ui/keys.js. Crews share a `side` and never hurt their own.
 - test/ has headless checks; test.cjs plays the built demo in a browser.
 - npm run playtest plays 240 bot matches and checks every tick; run it after changing movement, combat, rewards or an arena. npm run playtest:online does the same for online matches. .claude/agents/playtester.md does a full pass.
 

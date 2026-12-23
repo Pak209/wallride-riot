@@ -3,6 +3,7 @@
 //   race    a line of rings; the first skater through them all wins
 //   crown   hold it to earn, hit the holder hard to take it
 // Winning pays in score, volts, XP and hype, which doubles all points.
+// The training course's guide (holo 2) is only shown: it takes no part.
 // Pure simulation, no DOM or Three.js.
 import { RUSH, POWER, MOVE, TIERS } from "./config.js";
 import { sin, cos, abs, min, max, hypot, atan2, wrap, damp } from "./math.js";
@@ -113,7 +114,8 @@ function pickSpot(sim, d) {
     let near = 1e9,
       v = sim.random() * 12;
     for (const a of sim.team)
-      if (a.hp && !a.side) near = min(near, hypot(a.x - s.x, a.z - s.z));
+      if (a.hp && !a.side && a.holo !== 2)
+        near = min(near, hypot(a.x - s.x, a.z - s.z));
     v += min(near, 18) * 0.6 - max(0, near - RUSH.far) * RUSH.farCost;
     if (d) {
       const y = groundAt(s.x, s.z, 99) + RUSH.hover;
@@ -183,7 +185,8 @@ function fly(sim, d, dt, arriving) {
   d.hurt = max(0, d.hurt - dt);
   let near = 99;
   for (const a of sim.team)
-    if (a.hp) near = min(near, hypot(a.x - d.x, a.y + 1 - d.y, a.z - d.z));
+    if (a.hp && a.holo !== 2)
+      near = min(near, hypot(a.x - d.x, a.y + 1 - d.y, a.z - d.z));
   const dx = d.tx - d.x,
     dz = d.tz - d.z,
     far = hypot(dx, dz);
@@ -216,7 +219,8 @@ export function strikeDrones(
   bits = null,
 ) {
   const r = sim.rush;
-  if (!r || r.kind !== 1 || r.wait > 0 || a.side) return false; // crews spare their own drones
+  // Crews spare their own drones.
+  if (!r || r.kind !== 1 || r.wait > 0 || a.side || a.holo === 2) return false;
   let any = false;
   for (let i = 0; i < r.drones.length; i++) {
     const d = r.drones[i];
@@ -260,7 +264,7 @@ function scrap(sim, a, d) {
 // Nearest drone in front, so swings home in on it like on a rival.
 export function droneNear(sim, a, range, face) {
   const r = sim.rush;
-  if (!r || r.kind !== 1 || r.wait > 0 || a.side) return null;
+  if (!r || r.kind !== 1 || r.wait > 0 || a.side || a.holo === 2) return null;
   let best = null,
     score = range;
   for (const d of r.drones) {
@@ -277,7 +281,7 @@ export function droneNear(sim, a, range, face) {
 function raceRings(sim, r) {
   const n = ringCount(r);
   for (const a of sim.team) {
-    if (!a.hp || a.stun || a.down || a.ring >= n) continue;
+    if (!a.hp || a.stun || a.down || a.ring >= n || a.holo === 2) continue;
     const g = ringAt(r, a.ring);
     if (hypot(a.x - g.x, a.y + 1 - g.y, a.z - g.z) > RUSH.ringSize) continue;
     if (sim.remote) continue; // the host decides who was first
@@ -341,6 +345,7 @@ function crownTick(sim, r, dt) {
       a.hp &&
       !a.stun &&
       !a.down &&
+      a.holo !== 2 &&
       hypot(a.x - r.x, a.z - r.z) < RUSH.grab &&
       abs(a.y - r.y) < 2.5
     )
@@ -356,7 +361,15 @@ function crownTo(sim, r, a) {
 // Any clean hit on the holder passes the crown on.
 export function rushEvent(sim, type, a, b) {
   const r = sim.rush;
-  if (!r || r.kind !== 3 || sim.remote || r.holder !== b || !a || a === b)
+  if (
+    !r ||
+    r.kind !== 3 ||
+    sim.remote ||
+    r.holder !== b ||
+    !a ||
+    a === b ||
+    a.holo === 2
+  )
     return;
   if (type === "hit" && r.safe) return;
   if ((type === "hit" || type === "ko" || type === "splat") && a.hp)
@@ -366,7 +379,7 @@ export function rushEvent(sim, type, a, b) {
 const spot = { x: 0, y: 0, z: 0, d: 0, thing: null };
 export function rushGoal(sim, a) {
   const r = sim.rush;
-  if (!r || !r.kind || (r.kind === 1 && a.side)) return null;
+  if (!r || !r.kind || (r.kind === 1 && a.side) || a.holo === 2) return null;
   let t = null;
   if (r.kind === 1) {
     let best = 1e9;

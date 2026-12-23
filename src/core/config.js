@@ -205,14 +205,74 @@ export const STORY = {
   starHealth: 0.5, // share of health left for the third star
 };
 export const LESSON = {
-  rest: 1.1, // seconds between two steps
+  rest: 1.1, // seconds between two drills
   stand: 4.5, // metres at which the partner is put down
   reach: 5.5, // and from which it still swings
   bring: 9, // further off than this, it is fetched
   swing: 2.3, // seconds between practice swings
   windup: 0.5, // their speed, against a real blow
-  partner: 2, // sparring partner's health, against a rookie's
   volts: 300,
+};
+// The training course's hologram guide. See src/story/guide.js.
+export const GUIDE = {
+  rez: 0.5, // seconds it stands there before it starts
+  gap: 0.9, // and between two showings
+  tap: 0.1, // how long a tapped control stays down
+  time: 9, // a showing is given up after this long
+  patience: 2.5, // and a cue that waits for something, after this long
+  poses: 10, // places tried for the hologram enemy before a fight is shown
+  beside: 2.2, // metres from the player at which a showing on open ground starts
+  stir: 1, // metres a player must move, where there was no room for one,
+  veer: 0.2, // or radians they must turn, before it looks for room again
+  level: 0.6, // on open ground it may not climb or drop more than this
+  spring: 0.5, // nor leave the ground later than this after pressing jump
+  fall: 1.5, // metres up or down that count as knocked off a roof in a fight
+  settle: 1, // seconds a hologram enemy is given to come to rest after one
+  wallGap: 0.55, // metres between its shoulder and the wall it runs along
+  runUp: 4, // metres it needs to get up to speed
+  hop: 1.4, // metres before a rail at which it jumps
+  padRun: 3.5, // metres from a pad at which it starts
+  reach: 2.6, // metres from the hologram enemy at which it stands
+  read: 0.1, // seconds before a blow lands at which it answers
+  charge: 0.85, // share of a full charge at which it lets go
+  tagRun: 5, // metres before a wall tag at which it jumps at the wall
+  hold: 0.25, // a control down for this long is drawn as held, not tapped
+  bend: 0.15, // radians off its heading that are a turn on classic keys
+};
+// The flow of the training course. Times in seconds, places in metres.
+export const COURSE = {
+  again: 8, // without progress for this long, a fight is shown again
+  next: 12, // and then every so often
+  quiet: 1.5, // but never this soon after the player pressed something
+  first: 0.5, // from "Your turn" to the first practice swing
+  turn: 0.9, // the camera's time to find a marked spot, before a showing there
+  say: 6, // Dez's line for a stage stays on screen this long
+  patience: 4, // a showing on the enemy that cannot start is given up
+  retry: 0.25, // between two looks for room for the enemy
+  loose: 0.8, // without room for this long, a worse place will do
+  fetch: 1.2, // out of reach for this long, the enemy is fetched
+  level: 2.3, // metres up or down that are out of reach
+  health: 0.35, // the player's never drops below this share
+  hurt: 0.4, // and is set to this for the power-up
+  power: 0.8, // least share of power in drills that spend it
+  heal: 0.4, // below this share the practice enemy is made whole
+  land: 1.5, // a new stage waits this long for a player in the air
+  high: 2.5, // a stage starts at the spawn for a player above this,
+  far: 35, // or further than this from it
+  // Where the enemy stands: `off` radians from where the player faces, and
+  // `far`, the distance from which it is fetched.
+  lock: { stand: 6, off: Math.PI / 3 },
+  ring: { stand: 9, far: 13 },
+  pair: { stand: 4, far: 5.5, wide: 2 }, // two, each `wide` off the middle
+  exam: {
+    stand: 8,
+    leash: 14, // further off than this
+    after: 2, // for this long, it is put back in front of the player
+    rest: 1.5, // between two rounds
+    rookie: { rank: 0, hp: 1.5 }, // hp: against others of its kind
+    blocker: { rank: 0.1, hp: 1 },
+    brute: { rank: 0.2, hp: 0.7 },
+  },
 };
 export const TURF = { need: 5, hold: 12, radius: 2.4, power: 30, heal: 10 };
 export const RACE = { radius: 3.4, power: 12 };
@@ -287,6 +347,21 @@ export const CAMERA = {
   stickUp: 2,
   stickCurve: 1.8,
   shake: 1,
+};
+// How the camera turns to a move the course's guide is showing. Angles in
+// radians from the middle of the screen, where the player stands.
+export const WATCH = {
+  side: 0.24, // at least this far to the right of the player
+  edge: 0.7, // and no further out than this share of half the screen
+  beside: 2.3, // nearer than this it needs no turn
+  lead: 0.3, // seconds ahead of the guide it looks
+  rate: 3.2,
+  turn: 1.9, // radians per second at most
+  soft: 7,
+  near: 10, // metres from which it closes in
+  far: 28,
+  zoom: 0.55, // on what is that far away, the field of view times this
+  back: 1.2, // seconds until it is fully the player's again
 };
 export const DIFFICULTY = {
   easy: { react: 0.36, parry: 0.1, aggression: 0.5, attackers: 1, damage: 0.7 },
@@ -380,4 +455,63 @@ export const NET = {
   timeout: 8, // silence before a player counts as gone
   snap: 4, // metres: bigger corrections are shown at once
   settle: 9, // how fast smaller ones are smoothed away
+};
+// The training course's holograms: how they look and how long they take to
+// come and go. `cells` is one period of the pattern each kind is cut into, in
+// quarters of a pixel's cover: [near, far, metres where it changes]. The guide
+// is thin level rows, bottom to top. An enemy is a slanted hatch, and keeps an
+// open bar at any distance. `crawl`: cells a second.
+export const HOLO = {
+  in: 0.42, // seconds to build up from the skates
+  out: 0.36, // seconds to break into lines
+  thin: 0.35, // how far it has broken up when its cover starts to fall
+  jump: 1.2, // metres it may move between frames before it counts as put there
+  brisk: 45, // and metres a second on top of that
+  near: 9, // metres: from here to `far` it is drawn bolder
+  far: 30,
+  sway: 0.5, // metres either side of a change before a cell changes back
+  slip: 0.3, // metres its slices slip when it is hit
+  flash: 0.28, // how white a hit turns it
+  fade: 0.2, // seconds the white lasts
+  calm: 0.42, // seconds before a hit may turn it white again
+  heat: 0.5, // how much a charged weapon glows
+  kinds: [
+    null,
+    {
+      glow: 0xff5a6e,
+      deep: 0x1c030c,
+      edge: 0xfff0c8,
+      cells: [
+        [1, 2, 19],
+        [2, 3, 10],
+        [4, 4, 0],
+        [4, 4, 0],
+        [4, 4, 0],
+        [4, 4, 0],
+      ],
+      crawl: 5,
+      lift: 0.2, // how light the body is
+      brim: 0, // quarters its rim adds: none, so the hatch breaks it
+      band: 0.85, // how dark the band inside the rim is
+      pale: 0.3, // how much lighter it is far away
+      fray: 1, // how much it flickers
+    },
+    {
+      glow: 0x19e3f2,
+      deep: 0x0b6a92,
+      edge: 0xf2ffff,
+      cells: [
+        [1, 2, 26],
+        [1, 2, 20],
+        [2, 3, 14],
+        [4, 4, 0],
+      ],
+      crawl: 4,
+      lift: 0.5,
+      brim: 1,
+      band: 0,
+      pale: 0.25,
+      fray: 0.3,
+    },
+  ],
 };

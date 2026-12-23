@@ -1,360 +1,851 @@
-// The lesson: one move at a time, on a real street, with a sparring partner.
-// Pure rules, no DOM. Each step counts up to `need`; `text` gets a function
-// that names a control on whatever the player is holding.
-import { LESSON, POWER, MOVE } from "../core/config.js";
+// The training course: one drill at a time, on a real street. A hologram
+// guide shows the move, hologram enemies are what it is practised on, and an
+// exam against three that fight back ends it. Pure rules, no DOM. Each drill
+// counts `did` (see DID in tapes.js, always the player's own doing) up to
+// `need`; `text` gets a function that names a control on whatever the player
+// is holding. `show` names the tape the guide plays for it.
+import { LESSON, POWER, COURSE } from "../core/config.js";
 import { hypot, min, max, sin, cos, abs, dist, angle } from "../core/math.js";
 import {
   rails,
   pads,
   boxes,
   tags,
+  spawns,
   groundAt,
   baseAt,
   clearance,
   slopeTop,
+  blocker,
+  LIMIT,
 } from "../core/world.js";
-import { rushTick } from "../core/rush.js";
-import { newSlot } from "../items/bag.js";
-import { startMove } from "../combat/combat.js";
+import { touches } from "../core/goals.js";
+import { botIntent } from "../ai/ai.js";
+import { newSlot, sync } from "../items/bag.js";
 import { foeBuild } from "./foes.js";
+import { DID, TAPES, strip } from "./tapes.js";
+import { Guide, stand, swing, able } from "./guide.js";
 
-const by = (type, test) => (l, sim, e) =>
-  e.type === type && e.a === sim.player && (!test || test(e, l)) ? 1 : 0;
-export const STEPS = [
+// What the holograms are called on screen. (The exam's: see `fight`.)
+export const NAMES = { guide: "Dez", foe: "Hologram" };
+
+// Beside the counting, a drill may say: `spot`, what is marked; `power`, that
+// it spends power, which is kept up; `foe`, an enemy to practise on, or `pair`,
+// two; `at`, where that stands (see COURSE); `guards` or `swings`, what it
+// does; `arm`, the weapon the player is handed; `hurt`, that they start hurt
+// and with first aid; `once`, that it is shown once though it needs no enemy;
+// `fight`, the kind of foe that fights back in the exam.
+export const STAGES = [
   {
-    name: "Skate",
-    text: (k, modern) =>
-      modern
-        ? `Push ${k("move")} to skate that way. ${k("look")} looks around`
-        : `${k("move")} to push and turn`,
-    need: 24, // metres
-    each: (l, sim, dt) =>
-      sim.player.intent.push || sim.player.intent.aim != null
-        ? sim.player.speed * dt
-        : 0,
+    name: "Rolling",
+    say: "Push off, boost, stop and jump.",
+    drills: [
+      {
+        name: "Skate",
+        text: (k, modern) =>
+          modern
+            ? `Push ${k("move")} to skate that way. ${k("look")} looks around`
+            : `${k("move")} to push and turn`,
+        need: 24, // metres
+        did: "skate",
+        show: "skate",
+      },
+      {
+        name: "Boost",
+        text: (k) => `Hold ${k("boost")} while you skate. It spends power (MP)`,
+        need: 1.6,
+        did: "boost",
+        show: "boost",
+        power: true,
+      },
+      {
+        name: "Stop",
+        // `rolls`: with classic steering a skater never stops by itself.
+        text: (k, modern, rolls) =>
+          rolls
+            ? `Skate first. Hold ${k("guard")} to brake`
+            : `Skate first. Let go to roll to a stop. Hold ${k("guard")} to brake harder`,
+        need: 0.3,
+        did: "stop",
+        show: (l) => (l.modern ? "stop" : "brake"),
+      },
+      {
+        name: "Air dash",
+        text: (k) => `${k("jump")} to jump, then ${k("jump")} again in the air`,
+        need: 2,
+        did: "dash",
+        show: "dash",
+        power: true,
+      },
+      {
+        name: "Boosted jump",
+        text: (k) =>
+          `Hold ${k("boost")} and ${k("jump")} together: a jump high enough for a roof`,
+        need: 1,
+        did: "leap",
+        show: "leap",
+        power: true,
+      },
+    ],
   },
   {
-    name: "Boost",
-    text: (k) => `Hold ${k("boost")} while you skate`,
-    need: 1.6,
-    each: (l, sim, dt) =>
-      sim.player.boosting && sim.player.speed > MOVE.push ? dt : 0,
-    power: true,
+    name: "Street lines",
+    say: "Slide, ride a wall, tag it and grind a rail.",
+    drills: [
+      {
+        name: "Powerslide",
+        text: (k) =>
+          `At speed, hold ${k("guard")} and a turn. Let go of ${k("guard")} to burst forward`,
+        need: 1,
+        did: "burst",
+        show: "slide",
+        power: true,
+      },
+      {
+        name: "Wall ride",
+        text: (k) =>
+          `Skate along the marked wall, hold ${k("jump")} to ride it. Let go to kick off`,
+        need: 2,
+        did: "ride",
+        show: "wall",
+        spot: "wall",
+      },
+      {
+        name: "Tag",
+        text: () =>
+          `Ride the wall through the marked spot to tag it. Five tags win a match`,
+        need: 1,
+        did: "tag",
+        show: "tag",
+        spot: "tag",
+      },
+      {
+        name: "Grind",
+        text: (k) =>
+          `Jump onto the marked rail and ride it. ${k("jump")} hops off`,
+        need: 0.7,
+        did: "grind",
+        show: "grind",
+        spot: "rail",
+      },
+    ],
   },
   {
-    name: "Stop",
-    // `rolls`: with classic steering a skater never stops by itself.
-    text: (k, modern, rolls) =>
-      rolls
-        ? `Hold ${k("guard")} to brake`
-        : `Let go of everything and roll to a stop`,
-    need: 0.3,
-    each: (l, sim, dt) => (sim.player.speed < 3 ? dt : 0),
+    name: "Attack",
+    say: "Combos, a charged heavy, the launcher and your weapon.",
+    drills: [
+      {
+        name: "Combo",
+        text: (k) => `Hit the hologram three times in a row with ${k("light")}`,
+        need: 1,
+        did: "combo",
+        show: "combo",
+        foe: true,
+      },
+      {
+        name: "Heavy",
+        text: (k) =>
+          `It guards now. Hold ${k("heavy")} to charge, then let go to break through`,
+        need: 1,
+        did: "crush",
+        show: "crush",
+        foe: true,
+        guards: true,
+      },
+      {
+        name: "Launcher",
+        text: (k) =>
+          `Hold ${k("guard")} and press ${k("heavy")} to launch. Jump after it and hit it`,
+        need: 2,
+        did: "launch",
+        show: "launch",
+        foe: true,
+      },
+      {
+        name: "Dive kick",
+        text: (k) =>
+          `${k("jump")}, then ${k("heavy")} in the air: a dive kick on to the hologram`,
+        need: 1,
+        did: "dive",
+        show: "dive",
+        foe: true,
+      },
+      {
+        name: "Weapon",
+        text: (k) =>
+          `Swing your weapon with ${k("gear")}. Better ones lie on the roofs`,
+        need: 2,
+        did: "gear",
+        show: "gear",
+        foe: true,
+        arm: "own",
+      },
+    ],
   },
   {
-    name: "Air dash",
-    text: (k) => `${k("jump")} to jump, then ${k("jump")} again in the air`,
-    need: 2,
-    on: by("dash"),
-    power: true,
+    name: "Defence",
+    say: "Lock on, block, parry and dodge.",
+    drills: [
+      {
+        name: "Lock on",
+        text: (k) =>
+          `${k("lock")} locks on and keeps the hologram in view. Again to let go`,
+        need: 1,
+        did: "lock",
+        show: "lock",
+        foe: true,
+        at: COURSE.lock,
+      },
+      {
+        name: "Guard",
+        text: (k) =>
+          `The hologram swings now. Hold ${k("guard")} to block most of the damage`,
+        need: 1,
+        did: "block",
+        show: "guard",
+        foe: true,
+        swings: true,
+      },
+      {
+        name: "Parry",
+        text: (k) =>
+          `Better than a block: tap ${k("parry")} as the red ring closes`,
+        need: 2,
+        did: "parry",
+        show: "parry",
+        foe: true,
+        swings: true,
+      },
+      {
+        name: "Dodge",
+        text: (k) => `Slip a swing with ${k("dodge")}, then hit back`,
+        need: 1,
+        did: "slip",
+        show: "dodge",
+        foe: true,
+        swings: true,
+        power: true,
+      },
+    ],
   },
   {
-    name: "Powerslide",
-    text: (k) =>
-      `At speed, hold ${k("guard")} and a turn together. Let go of ${k("guard")} to burst forward`,
-    need: 1,
-    on: by("burst"),
-    power: true,
+    name: "Power and gear",
+    say: "Your special, the shockwave, a found weapon and a power-up.",
+    drills: [
+      {
+        name: "Special",
+        text: (k) => `Spend power: ${k("special")} is your special`,
+        need: 1,
+        did: "special",
+        show: "special",
+        foe: true,
+        power: true,
+      },
+      {
+        name: "Shockwave",
+        text: (k) =>
+          `${k("spin")} is the shockwave. It spends power and hits all around you`,
+        need: 2,
+        did: "spin",
+        show: "spin",
+        foe: true,
+        pair: true,
+        at: COURSE.pair,
+        power: true,
+      },
+      {
+        name: "Boomerang",
+        text: (k) =>
+          `Take the boomerang: ${k("weapon")}. Throw: ${k("gear")}. It hits out and back`,
+        need: 2,
+        did: "ring",
+        show: "toss",
+        foe: true,
+        at: COURSE.ring,
+        arm: "ring",
+      },
+      {
+        name: "Power-up",
+        text: (k) => `You are hurt. Use the first aid with ${k("item")}`,
+        need: 1,
+        did: "use",
+        show: "item",
+        once: true,
+        hurt: true,
+      },
+    ],
   },
   {
-    name: "Wall ride",
-    text: (k) =>
-      `Skate along the marked wall and jump at it. ${k("jump")} kicks off again`,
-    need: 2,
-    on: by("kick"),
-    spot: "wall",
-  },
-  {
-    name: "Grind",
-    text: () => `Jump onto the marked rail and ride it`,
-    need: 1,
-    each: (l, sim, dt) => (sim.player.mode === "grind" ? dt : 0),
-    spot: "rail",
-  },
-  {
-    name: "Up high",
-    text: () => `Roll onto the glowing pad and land on the roof`,
-    need: 1,
-    each: (l, sim) =>
-      l.flown &&
-      sim.player.mode === "ground" &&
-      sim.player.y > baseAt(sim.player.x, sim.player.z) + 2.5
-        ? 1
-        : 0,
-    on: (l, sim, e) => {
-      if (e.type === "pad" && e.a === sim.player) l.flown = true;
-      return 0;
-    },
-    spot: "pad",
-  },
-  {
-    name: "Combo",
-    text: (k) => `Hit your partner three times in a row with ${k("light")}`,
-    need: 1,
-    on: by("hit", (e) => e.a.combo >= 3),
-    foe: true,
-  },
-  {
-    name: "Launcher",
-    text: (k) =>
-      `Hold ${k("guard")} and press ${k("heavy")} to launch. Jump after them and hit in the air`,
-    need: 2,
-    on: (l, sim, e) => {
-      if (e.type !== "hit" || e.a !== sim.player) return 0;
-      if (e.data.id === "upper" && l.n < 1) return 1;
-      return l.n >= 1 && (e.data.air || e.data.plunge) ? 1 : 0;
-    },
-    foe: true,
-  },
-  {
-    name: "Parry",
-    text: (k) =>
-      `Your partner swings now. Tap ${k("parry")} as the red ring closes`,
-    need: 2,
-    on: (l, sim, e) =>
-      (e.type === "parry" || e.type === "perfect") && e.a === sim.player
-        ? 1
-        : 0,
-    foe: true,
-    swings: true,
-  },
-  {
-    name: "Dodge",
-    text: (k) => `Slip a swing with ${k("dodge")}, then hit back`,
-    need: 1,
-    on: by("slip"),
-    foe: true,
-    swings: true,
-    power: true,
-  },
-  {
-    name: "Weapon",
-    text: (k) =>
-      `Swing your weapon with ${k("gear")}. Better ones lie on the roofs`,
-    need: 2,
-    on: by("hit", (e) => e.data.gear),
-    foe: true,
-    arm: true,
-  },
-  {
-    name: "Power",
-    text: (k) => `Spend power: ${k("special")} is your special`,
-    need: 1,
-    on: by("swing", (e) => e.data.id === e.a.prof.signature),
-    foe: true,
-    power: true,
-  },
-  {
-    name: "Power-up",
-    text: (k) => `You are hurt. Use the first aid with ${k("item")}`,
-    need: 1,
-    on: by("use"),
-    item: true,
-  },
-  {
-    name: "Tag",
-    text: (k, modern, rolls, l) =>
-      (l && l.spot && l.spot.kind === "wall"
-        ? `Jump up at the marked spot on the wall to tag it`
-        : `Skate through the marked spot to tag it`) +
-      `. Five tags win a match`,
-    need: 1,
-    on: by("tag"),
-    spot: "tag",
-  },
-  {
-    name: "Drone",
-    text: () => `Drones carry volts and gear. Chase one and smash it`,
-    need: 1,
-    on: by("scrap"),
-    rush: 1,
-    power: true,
-  },
-  {
-    name: "Sparring",
-    text: () => `Now for real. Knock your partner out`,
-    need: 1,
-    on: by("ko"),
-    foe: true,
-    fight: true,
+    name: "Exam",
+    say: "Three holograms that fight back, each harder than the last.",
+    drills: [
+      {
+        name: "Rookie",
+        text: () => `Now for real. Knock the hologram out`,
+        fight: "rookie",
+      },
+      {
+        name: "Blocker",
+        text: () =>
+          `It hides behind a guard. Break it with a charged heavy, or from behind`,
+        fight: "blocker",
+      },
+      {
+        name: "Brute",
+        text: () =>
+          `Plating shrugs off light hits. Heavies crack it, a parry shatters it`,
+        fight: "brute",
+      },
+    ].map((s) => ({ ...s, need: 1, did: "ko", foe: true, at: COURSE.exam })),
   },
 ];
-const PARTNER = { kind: "rookie", name: "Partner", hp: LESSON.partner };
+// All of them in order, each knowing its place.
+export const STEPS = STAGES.flatMap(({ drills }, stage) =>
+  drills.map((s, part) =>
+    Object.assign(s, { stage, part, parts: drills.length }),
+  ),
+);
+const EXAM = STAGES.length - 1,
+  DUMMY = { kind: "rookie", name: NAMES.foe },
+  NONE = Object.freeze([]);
+const seen = { type: "", a: null, b: null, data: null, n: 0 }; // the event in hand
+const tapeOf = (s, l) =>
+  TAPES[typeof s.show === "function" ? s.show(l) : s.show] || null;
 
 export class Lesson {
+  // `from`: the stage to start at.
   constructor({ modern = true, from = 0 } = {}) {
+    // The screen keeps these two up to date: a skater rolls to a stop by
+    // itself; and classic steering on a keyboard is in hand.
     this.modern = modern;
-    this.at = from;
-    this.live = false; // true while the partner fights back
-    this.rush = 0;
+    this.tank = false;
+    this.at = max(
+      0,
+      STEPS.findIndex((s) => s.stage === from),
+    );
+    this.live = false; // true while an exam round is fought
+    this.done = false;
+    this.phase = 0; // 0: watch, 1: your turn
+    this.exam = { won: 0, rounds: STAGES[EXAM].drills.length, time: 0 };
+    this.guide = new Guide(); // the hologram that shows each move
+    this.eye = { x: 0, y: 0, z: 0 }; // the mark on the exam's enemy
   }
   get step() {
     return STEPS[this.at];
   }
-  // Tags are only in play while the lesson is about them.
+  get stage() {
+    return this.step.stage;
+  }
+  get part() {
+    return this.step.part;
+  }
+  get parts() {
+    return this.step.parts;
+  }
+  get share() {
+    return this.done ? 1 : min(1, this.n / this.step.need);
+  }
+  // What the guide has down, what it has tapped, and which way it pushes.
+  get held() {
+    return this.guide.play.held;
+  }
+  get taps() {
+    return this.guide.play.taps;
+  }
+  get dir() {
+    return this.guide.on ? this.guide.play.dir(this.tank) : 0;
+  }
+  // The strip of keys for the drill: a new list only when it changes.
+  get keys() {
+    const g = this.guide,
+      tape = g.tape || this.tape;
+    if (!tape) return NONE;
+    return strip(
+      tape,
+      this.tank,
+      g.on ? g.play.flip : tape.from === "lane" ? -1 : 1,
+    );
+  }
+  // Tags are only in play while the course is about them.
   get turf() {
     return this.step.spot === "tag";
   }
   begin(sim) {
+    const [, d, a, e] = sim.team;
+    this.was = sim.team.map((b) => b.build);
     this.rest = 0;
-    sim.team[1].hp = 0;
-    this.enter(sim);
+    // Nothing lies about: its light would hide the holograms, and a find
+    // would take the place of what a drill hands out.
+    for (const q of sim.drops) q.ready = Infinity;
+    for (const b of [d, e]) if (b) ((b.hp = 0), (b.holo = 1)); // whoever the course puts in front of you
+    this.guide.take(a, { kind: "BAT", tier: 0 });
+    this.enter(sim, true);
   }
-  enter(sim) {
+  // Nothing of the course is left on a skater for the match after it.
+  end(sim) {
+    sim.team.forEach((a, i) => {
+      if (a.build && a.build.holo) a.build = this.was[i];
+    });
+  }
+  enter(sim, picked = false) {
     const s = this.step,
-      p = sim.player;
+      p = sim.player,
+      [, d, , e] = sim.team;
+    if (!s.part && (picked || astray(p))) this.warp(sim);
     this.n = 0;
-    this.time = 0;
-    this.swing = LESSON.swing;
-    this.flown = false;
-    this.done = false;
+    this.done = this.flown = this.fast = false;
     this.live = !!s.fight;
-    this.rush = s.rush || 0;
-    this.away = 0;
-    p.hypeT = 0; // a gold drone's double points end with its step
-    this.spot = s.spot ? find(s.spot, p, sim) : null;
-    if (s.rush) ((sim.rush.kind = 0), (sim.rush.next = sim.time));
-    else if (sim.rush.kind) {
-      sim.rush.kind = 0;
-      for (const d of sim.rush.drones) d.live = false;
-    }
-    if (s.item) {
+    this.phase = s.fight ? 1 : 0;
+    this.away = this.late = this.wait = this.hang = 0;
+    this.idle = 0; // seconds since the player last got anywhere
+    this.quiet = 0; // and since they last pressed something
+    this.limit = COURSE.again;
+    this.swing = COURSE.first;
+    this.ask = false; // a showing is wanted, or on
+    this.guide.stop(sim);
+    this.tape = tapeOf(s, this);
+    this.spot = s.fight ? this.eye : s.spot ? this.mark(sim, s.spot) : null;
+    if (s.did === "lock") p.lock = null;
+    if (s.arm) this.arm(p, true);
+    if (s.hurt) {
       p.bag[3] = newSlot(p, "MEDKIT", 1);
-      p.hp = Math.round(p.maxHp * 0.4);
+      p.hp = Math.round(p.maxHp * COURSE.hurt);
     }
-    const d = sim.team[1];
-    if (!s.foe) d.hp = 0;
-    else this.bring(sim, true);
+    if (s.stage === EXAM && !s.part) {
+      p.hp = p.maxHp;
+      p.power = POWER.max;
+    }
+    if (!s.pair) leave(sim, e);
+    if (s.foe) ((d.hp = 0), this.bring(sim, true));
+    else leave(sim, d);
     sim.emit("step", p, null, s, this.at);
+    this.show(sim);
   }
-  // Stands the partner in front of the player, on open ground.
-  bring(sim, fresh) {
+  // A stage starts on the spawn, whole, if the player is somewhere odd or has
+  // picked it. What they carry and what they have scored stays.
+  warp(sim) {
     const p = sim.player,
-      d = sim.team[1];
-    let best = null,
-      score = -1;
+      { bag, hand, score, tally, intent } = p;
+    if (p.move) sim.cancelAttack(p);
+    sim.place(p, spawns[0], 0, false, true);
+    if (bag) Object.assign(p, { bag, hand, score, tally });
+    p.intent = intent;
+    sync(p);
+    p.power = POWER.max;
+    p.speed = 0;
+    sim.emit("warp", p);
+  }
+  // The nearest place for the drill at which the guide can show its move.
+  mark(sim, what) {
+    const p = sim.player,
+      tape = this.guide.a && this.tape,
+      skip = [];
+    for (;;) {
+      const q = find(what, p, sim, skip);
+      if (!q) return find(what, p, sim);
+      if (!tape || tape.from !== what || this.guide.fits(tape, q)) return q;
+      skip.push(q.of);
+    }
+  }
+  // Shows the move again now: a way of skating from the top, a fight once
+  // more on the enemy.
+  again(sim) {
+    const g = this.guide;
+    if (this.done || this.live || !this.tape || g.on) return;
+    if (this.loops && g.tape) {
+      g.wait = 0;
+      g.stuck = false;
+    } else this.show(sim, true);
+  }
+  get loops() {
+    return !this.step.foe && !this.step.once;
+  }
+  // Sends the guide to show the drill's move: over and over if it is a way of
+  // skating, otherwise once.
+  show(sim, now = false) {
+    const s = this.step,
+      g = this.guide,
+      p = sim.player,
+      own = p.bag[0];
+    if (!this.tape || !g.a) return void (this.phase = 1);
+    // It carries what the player has in hand, or else what they came with.
+    const carry = g.a.build.loadout;
+    carry.kind = p.gear || (own ? own.kind : "BAT");
+    carry.tier = p.gear ? p.tier : own ? own.tier : 0;
+    this.ask = true;
+    this.waited = 0;
+    if (!this.loops) this.phase = 0;
+    g.show(sim, this.tape, {
+      spot: this.spot,
+      foe: s.foe ? sim.team[1] : null,
+      other: s.pair ? sim.team[3] : null,
+      loop: this.loops,
+      stage: this,
+      now,
+    });
+    // The screen turns to the marked spot first.
+    if (s.spot && !now) g.wait = COURSE.turn;
+  }
+  // The guide plays its tape. A hologram enemy stands, with its guard up if
+  // the drill asks for that; in the exam it thinks for itself, but does not
+  // boost: one that does is gone half the time.
+  intent(a, I, sim, dt) {
+    const g = this.guide;
+    if (g.intent(a, I)) return true;
+    if (this.live && a === sim.team[1]) {
+      botIntent(a, I, sim, dt);
+      I.boost = false;
+    } else stand(I, g.on ? g.stance === "guard" : !!this.step.guards);
+    return true;
+  }
+  // Where the enemy could stand, the best place first: in front of the player,
+  // on open ground. Without room for a while, a worse place will do.
+  places(sim) {
+    const all = this.scan(sim, 1, false);
+    if (all.length || this.late < COURSE.loose) return all;
+    for (const far of [1, 0.6, 1.5]) {
+      const more = this.scan(sim, far, true);
+      if (more.length) return more;
+    }
+    return all;
+  }
+  scan(sim, far, loose) {
+    const p = sim.player,
+      at = this.step.at || LESSON,
+      wide = this.step.pair ? at.wide : 0,
+      all = [];
     for (let i = 0; i < 16; i++) {
-      const t = p.yaw + ((i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI) / 8,
-        x = p.x + sin(t) * LESSON.stand,
-        z = p.z + cos(t) * LESSON.stand,
+      const t =
+          p.yaw +
+          (at.off || 0) +
+          ((i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI) / 8,
+        x = p.x + sin(t) * at.stand * far,
+        z = p.z + cos(t) * at.stand * far,
         y = groundAt(x, z, p.y + 0.6),
-        open = clearance(p.x, p.y + 1, p.z, x, y + 1, z, 0.6);
-      const v = open - abs(y - p.y) * 0.4 - i * 0.02;
-      if (v > score) ((score = v), (best = { x, y, z }));
+        open = clearance(p.x, p.y + 1, p.z, x, y + 1, z, 0.6),
+        v = open - abs(y - p.y) * 0.4 - i * 0.02,
+        mid = { x, y, z, yaw: Math.atan2(p.x - x, p.z - z), v };
+      if (!(loose || v > -1) || !free(mid)) continue;
+      if (!wide) {
+        all.push(mid);
+        continue;
+      }
+      // Two, either side of there, on the same ground.
+      const [one, two] = [1, -1].map((s) => {
+        const ox = x + cos(t) * wide * s,
+          oz = z - sin(t) * wide * s,
+          oy = groundAt(ox, oz, y + 0.6);
+        return {
+          x: ox,
+          y: oy,
+          z: oz,
+          yaw: Math.atan2(p.x - ox, p.z - oz),
+          v,
+          ok:
+            loose ||
+            (abs(oy - y) < 0.5 &&
+              clearance(x, y + 1, z, ox, oy + 1, oz, 0.5) === 1),
+        };
+      });
+      if (one.ok && two.ok && free(one) && free(two))
+        all.push(Object.assign(one, { mid, other: two }));
     }
-    if (!best) return;
-    const yaw = Math.atan2(p.x - best.x, p.z - best.z);
+    return all.sort((a, b) => b.v - a.v);
+  }
+  // Stands the enemy there, or at the best of those places; `fresh`: as good
+  // as new. False if there is no room.
+  bring(sim, fresh, at = this.places(sim)[0]) {
+    const [, d, , e] = sim.team;
+    if (!at) return false;
+    this.put(sim, d, at, fresh);
+    if (at.other && e) this.put(sim, e, at.other, fresh);
+    this.away = this.late = 0;
+    return true;
+  }
+  put(sim, d, at, fresh) {
+    const kind = this.step.fight,
+      who = kind
+        ? { kind, name: this.step.name, hp: COURSE.exam[kind].hp }
+        : DUMMY;
     if (fresh || !d.hp) {
-      // Practice swings are slow enough to read; sparring is for real.
-      d.build = this.step.fight
-        ? { ...foeBuild(PARTNER, d.id, 0.1, sim.random), side: 0 }
-        : { windup: LESSON.windup };
-      sim.place(d, best, yaw, true, true);
+      // Practice swings are slow enough to read; the exam is for real.
+      d.build = kind
+        ? {
+            ...foeBuild(who, d.id, COURSE.exam[kind].rank, sim.random),
+            holo: 1,
+          }
+        : { windup: LESSON.windup, holo: 1 };
+      sim.place(d, at, at.yaw, true, true);
     } else {
-      Object.assign(d, best, { yaw, vx: 0, vy: 0, vz: 0, mode: "ground" });
-      d.px = d.x;
-      d.py = d.y;
-      d.pz = d.z;
+      if (d.move) sim.cancelAttack(d);
+      d.x = d.px = at.x;
+      d.y = d.py = at.y;
+      d.z = d.pz = at.z;
+      d.yaw = at.yaw;
+      d.vx = d.vy = d.vz = 0;
+      d.rail = null;
+      d.mode = "ground";
     }
-    sim.emit("arrive", d, null, PARTNER);
+    sim.emit("arrive", d, null, who);
+    sim.emit("rez", d, null, null, 1);
+  }
+  // What the player is handed, and kept in.
+  arm(p, fresh) {
+    if (this.step.arm === "own") {
+      const own = (p.bag[0] ||= newSlot(p, "BAT", 0, true));
+      if (fresh || own.uses < 2 || (!p.gear && !p.move && !p.shot.live))
+        ready(p, 0);
+      return;
+    }
+    const ring = p.bag[1];
+    if (fresh || !ring || ring.kind !== "BOOMERANG") {
+      if (p.shot.live && !fresh) return;
+      p.bag[1] = newSlot(p, "BOOMERANG", 0);
+      if (fresh && p.bag[0]) ready(p, 0);
+      else sync(p);
+    } else if (ring.uses < 2) {
+      ring.uses = ring.max;
+      sync(p);
+    }
   }
   event(sim, type, a, b, data, n) {
-    const s = this.step;
-    if (!s || !s.on || this.done || type === "step") return;
-    this.n += s.on(this, sim, { type, a, b, data, n });
+    this.guide.event(sim, type, a, b, data, n);
+    const on = DID[this.step.did].on;
+    if (!on || this.done || type === "step") return;
+    seen.type = type;
+    seen.a = a;
+    seen.b = b;
+    seen.data = data;
+    seen.n = n;
+    this.count(on(this, sim, seen, sim.player));
+  }
+  count(n) {
+    if (n > 0) this.idle = 0;
+    this.n += n;
   }
   tick(sim, dt) {
     const p = sim.player,
-      d = sim.team[1],
-      s = this.step;
-    this.time += dt;
-    // Nobody fails the lesson.
-    if (!s.item || this.done) p.hp = max(p.hp, p.maxHp * 0.35);
-    if (s.power) p.power = max(p.power, POWER.max * 0.8);
-    if (s.arm) {
-      const own = p.bag[0];
-      if (own && own.uses < 2) ((own.uses = own.max), (own.cool = 0));
-    }
+      s = this.step,
+      g = this.guide,
+      each = DID[s.did].each;
+    // Nobody fails the course.
+    p.hp = max(p.hp, p.maxHp * COURSE.health);
+    if (s.power) p.power = max(p.power, POWER.max * COURSE.power);
+    if (s.stage === EXAM) this.exam.time += dt;
     if (this.done) {
       if ((this.rest -= dt) > 0) return;
-      if (++this.at >= STEPS.length) {
-        this.at = STEPS.length - 1;
-        return sim.finish(p);
-      }
-      return this.enter(sim);
+      // A stage is over once the player is down again.
+      if (s.part === s.parts - 1 && airborne(p) && this.hang < COURSE.land)
+        return void (this.hang += dt);
+      return this.next(sim);
     }
-    if (s.each) this.n += s.each(this, sim, dt);
-    if (this.spot && this.spot.owner === p) this.spot = find("tag", p, sim);
-    if (s.rush) rushTick(sim, dt);
+    if (each) this.count(each(this, sim, dt, p));
+    if (s.arm) this.arm(p, false);
+    if (s.hurt && !p.bag[3] && this.n < s.need)
+      p.bag[3] = newSlot(p, "MEDKIT", 1);
     if (s.spot === "tag") tagTick(sim);
-    if (s.foe && !s.fight) {
-      if (d.hp < d.maxHp * 0.4) d.hp = d.maxHp;
-      // Out of reach, or on another level: the partner comes to the player.
-      const far = s.swings ? LESSON.reach : LESSON.bring,
-        apart =
-          dist(p, d) > far ||
-          (p.mode === "ground" && d.mode === "ground" && abs(p.y - d.y) > 2.3);
-      if (apart && !p.hitT && !d.move) {
-        this.away += dt;
-        if (this.away > 1.2) ((this.away = 0), this.bring(sim, false));
-      } else this.away = 0;
-      if (s.swings) this.swingAt(sim, d, p, dt);
+    g.tick(sim, dt);
+    const I = p.intent;
+    if (
+      I.light ||
+      I.heavy ||
+      I.heavyHeld ||
+      I.dodge ||
+      I.parry ||
+      I.brake ||
+      I.gear ||
+      I.spin ||
+      I.signature ||
+      I.jump ||
+      I.lock ||
+      I.slot
+    )
+      this.quiet = 0;
+    else this.quiet += dt;
+    if (this.n >= s.need - 1e-6) return this.pass(sim);
+    if (s.foe) this.foes(sim, dt);
+    if (this.live) return;
+    if (this.loops) this.loop(sim);
+    else this.turns(sim, dt);
+  }
+  // A way of skating: shown until it is done. The first showing is to watch.
+  loop(sim) {
+    const g = this.guide;
+    if (!this.phase && (this.n > 0 || !g.tape || g.stuck || g.shown > +g.on))
+      this.phase = 1;
+    // The screen may have changed how skaters stop.
+    const tape = tapeOf(this.step, this);
+    if (tape !== this.tape && !g.on) {
+      this.tape = tape;
+      this.show(sim);
     }
-    if (this.n >= s.need - 1e-6) {
-      this.done = true;
-      this.live = false;
-      this.rest = LESSON.rest;
-      sim.emit("learned", p, null, s, this.at);
+  }
+  // A move on the enemy: shown once, then it is the player's turn, and shown
+  // again when they get nowhere.
+  turns(sim, dt) {
+    const g = this.guide,
+      p = sim.player,
+      d = sim.team[1],
+      s = this.step;
+    if (this.ask) {
+      if (g.tape && !g.on && (this.waited += dt) > COURSE.patience) g.stop(sim);
+      if (g.tape) return;
+      this.ask = false;
+      this.phase = 1;
+      this.idle = 0;
+      this.swing = COURSE.first;
+      if (s.foe && d.hp) d.hp = d.maxHp;
+      sim.emit("turn", p, null, s, this.at);
+      return;
     }
+    this.idle += dt;
+    if (
+      this.idle > this.limit &&
+      this.quiet > COURSE.quiet &&
+      !p.move &&
+      !p.hitT &&
+      !p.shot.live &&
+      (!s.foe || able(d))
+    ) {
+      this.limit = COURSE.next;
+      this.show(sim);
+    }
+  }
+  // The enemy, or both: there, whole, within reach, and facing the player.
+  foes(sim, dt) {
+    const p = sim.team[0],
+      d = sim.team[1],
+      e = sim.team[3],
+      s = this.step,
+      g = this.guide,
+      two = s.pair && e;
+    // No room, or the player is in the air: looks again until there is.
+    if (!d.hp || (two && !e.hp)) {
+      this.late += dt;
+      if ((this.wait -= dt) > 0) return;
+      this.wait = COURSE.retry;
+      this.bring(sim, true);
+      return;
+    }
+    if (this.live) {
+      this.eye.x = d.x;
+      this.eye.y = d.y;
+      this.eye.z = d.z;
+      const x = COURSE.exam;
+      if (
+        dist(p, d) < x.leash &&
+        !(!airborne(p) && !airborne(d) && abs(p.y - d.y) > COURSE.level)
+      )
+        this.away = this.late = 0;
+      else if ((this.away += dt) > x.after) {
+        this.late += dt;
+        this.bring(sim, false);
+      }
+      return;
+    }
+    if (d.hp < d.maxHp * COURSE.heal) d.hp = d.maxHp;
+    if (two && e.hp < e.maxHp * COURSE.heal) e.hp = e.maxHp;
+    if (g.on) return;
+    if (able(d)) d.yaw = angle(d, p);
+    if (two && able(e)) e.yaw = angle(e, p);
+    // Out of reach, or on another level: it comes to the player.
+    const far = (s.at && s.at.far) || (s.swings ? LESSON.reach : LESSON.bring);
+    if ((apart(p, d, far) || (two && apart(p, e, far))) && !p.hitT && !d.move) {
+      if ((this.away += dt) > COURSE.fetch) {
+        this.away = 0;
+        this.bring(sim, false);
+      }
+    } else this.away = 0;
+    if (s.swings && !g.tape) this.swingAt(sim, d, p, dt);
   }
   // Slow, honest swings to practise on.
   swingAt(sim, d, p, dt) {
-    if (d.stun || d.down || d.mode !== "ground") return;
-    if (!d.move) d.yaw = angle(d, p);
     this.swing -= dt;
-    if (this.swing > 0 || d.move || dist(d, p) > LESSON.reach) return;
+    if (this.swing > 0 || !able(d) || dist(d, p) > LESSON.reach) return;
     this.swing = LESSON.swing;
-    startMove(d, "heavy", sim, null);
+    swing(sim, d, p);
+  }
+  pass(sim) {
+    const s = this.step;
+    if (s.fight) {
+      this.exam.won++;
+      sim.emit("derez", sim.team[1], null, null, 1);
+    }
+    this.close(sim, s.fight ? COURSE.exam.rest : LESSON.rest);
+    sim.emit("learned", sim.player, null, s, this.at);
   }
   skip(sim) {
-    if (this.done) return;
-    this.done = true;
-    this.live = false;
-    this.rest = 0;
+    if (!this.done) this.close(sim, 0);
   }
-  get share() {
-    return min(1, this.n / this.step.need);
+  // The drill is over; `rest` seconds to the next.
+  close(sim, rest) {
+    this.done = true;
+    this.live = this.ask = false;
+    this.phase = 1;
+    this.rest = rest;
+    this.guide.stop(sim);
+  }
+  next(sim) {
+    const s = this.step;
+    if (this.at === STEPS.length - 1) {
+      leave(sim, sim.team[1]);
+      return sim.finish(sim.player);
+    }
+    if (s.part === s.parts - 1)
+      sim.emit("stage", sim.player, null, STAGES[s.stage], s.stage);
+    this.at++;
+    this.enter(sim);
   }
 }
+const apart = (p, d, far) =>
+  dist(p, d) > far ||
+  (!airborne(p) && !airborne(d) && abs(p.y - d.y) > COURSE.level);
+// Too high up, or too far out, for a stage to start there.
+const astray = (p) =>
+  p.y > baseAt(p.x, p.z) + COURSE.high || dist(p, spawns[0]) > COURSE.far;
+// A hologram enemy that is not needed goes.
+function leave(sim, d) {
+  if (!d || !d.hp) return;
+  d.hp = 0;
+  sim.emit("derez", d, null, null, 1);
+}
+// Not on a launch pad: nobody stands there for long. And not inside a
+// building, which a player right up against its wall cannot see into.
+const free = (at) =>
+  abs(at.x) < LIMIT - 1 &&
+  abs(at.z) < LIMIT - 1 &&
+  !onPad(at.x, at.y, at.z) &&
+  !blocker(at);
+const onPad = (x, y, z) =>
+  pads.some((q) => hypot(x - q.x, z - q.z) < q.r + 0.3 && abs(y - q.y) < 0.6);
+const airborne = (p) => p.mode !== "ground";
+// Weapon slot `i` of the player full, and in hand. (Not equip(): that puts a
+// weapon already in hand away, and a refill alone does not reach the hand.)
+function ready(p, i) {
+  const s = p.bag[i];
+  s.uses = s.max;
+  s.cool = 0;
+  p.hand = i;
+  sync(p);
+}
+// Tags count here as in a match, but only the player takes any.
 function tagTick(sim) {
   const p = sim.player;
   for (const t of sim.goals.tags)
-    if (
-      t.owner !== p &&
-      hypot(p.x - t.x, p.z - t.z) < 2.4 &&
-      abs(p.y - t.y) < 1.9
-    ) {
+    if (t.owner !== p && touches(t, p)) {
       t.owner = p;
       sim.emit("tag", p, null, t, 1);
     }
 }
-// The nearest good place to try something.
-export function find(what, p, sim) {
+// The nearest good place to try something. A wall, rail or pad comes with
+// what it is (`of`), a wall with the way its face looks (`nx`, `nz`). Those in
+// `skip` are passed over.
+export function find(what, p, sim, skip = null) {
   let best = null,
     score = 1e9;
   const offer = (x, y, z, extra = 0, more = null) => {
     const v = hypot(x - p.x, z - p.z) + abs(y - p.y) * 3 + extra;
-    if (v < score)
+    if (v < score && !(skip && more && skip.includes(more.of)))
       ((score = v), (best = Object.assign(more || {}, { x, y, z })));
   };
   if (what === "wall")
@@ -372,16 +863,47 @@ export function find(what, p, sim) {
         low + 0.6
       )
         continue;
-      offer(x, low + 2, z, b.kind === "slab" ? -12 : 0);
+      offer(x, low + 2, z, b.kind === "slab" ? -12 : 0, {
+        of: b,
+        nx: along ? 0 : s,
+        nz: along ? s : 0,
+      });
     }
   else if (what === "rail")
     for (const r of rails) {
       const x = (r.ax + r.bx) / 2,
         z = (r.az + r.bz) / 2,
         y = (r.ay + r.by) / 2;
-      if (r.kind === "street") offer(x, y, z);
+      if (r.kind === "street") offer(x, y, z, 0, { of: r });
     }
-  else if (what === "pad")
+  else if (what === "tag") {
+    // The ones on a wall, on the side the player is on.
+    for (const t of tags) {
+      if (t.kind !== "wall") continue;
+      const b = boxes.find(
+        (q) =>
+          !q.base &&
+          abs(t.x - q.x) <= q.hx + 0.1 &&
+          abs(t.z - q.z) <= q.hz + 0.1,
+      );
+      if (!b) continue;
+      const along = b.hx > b.hz,
+        s = along ? Math.sign(p.z - b.z) || 1 : Math.sign(p.x - b.x) || 1;
+      offer(
+        along ? t.x : b.x + s * b.hx,
+        t.y,
+        along ? b.z + s * b.hz : t.z,
+        0,
+        {
+          of: b,
+          nx: along ? 0 : s,
+          nz: along ? s : 0,
+          low: baseAt(t.x, t.z),
+          kind: t.kind,
+        },
+      );
+    }
+  } else if (what === "pad")
     // One behind a wall is further away than it looks.
     for (const q of pads) {
       const y = groundAt(q.x, q.z, 99);
@@ -390,10 +912,8 @@ export function find(what, p, sim) {
         y,
         q.z,
         (1 - clearance(p.x, p.y + 1, p.z, q.x, y + 1, q.z, 0.6)) * 30,
+        { of: q },
       );
     }
-  else
-    for (const t of sim.goals.tags)
-      if (t.owner !== p) offer(t.x, t.y, t.z, 0, { kind: t.kind });
   return best;
 }

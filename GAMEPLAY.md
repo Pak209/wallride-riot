@@ -26,7 +26,8 @@ All numbers are in `src/core/config.js`; per-skater multipliers are in `src/char
 | Pick weapon (again to put away) / next | 1 2 3 / wheel | - / D-pad left |
 | Use power-up | 4 5 | D-pad right |
 | Swap with the ground / drop / bag | V / G / B | D-pad down / - / Start |
-| Lock on / pause | Tab / Esc | Right stick click / Start |
+| Lock on / pause | Tab / Esc | Right stick click / Start (or Select, outside the training course) |
+| Training course: show the move again / skip the drill | H / Enter | Select / Start, then Y |
 
 Classic steering (A and D turn the skater, S brakes, S S reverses) and camera speed are under Controls & credits in the menu and the pause screen.
 
@@ -82,9 +83,15 @@ Tricks build a line, shown under the score, multiplied by flow. It is banked aft
 - After the third skill, each branch splits into two specialist paths. A skater follows one of the two; leaving it costs 300 volts and returns its points. Ride: Skywalker or Rail runner. Fight: Breaker or Counter. Gear: Arsenal or Chemist. Each skater's own branch has two as well. The top level is 100.
 - Looks: finishes, trails, knockout bursts, auras, hit colours and titles. Owned finishes, trails, bursts and auras can be made Deluxe, then Ultra. Looks never change play.
 
-## Learn the moves
+## Training course
 
-A new player is asked once whether they want the lesson; it is also on the title screen. It teaches 18 moves one at a time, from skating to a sparring match, with the keys or buttons of whatever is held. A partner stands still for the fighting steps and swings at half speed for parry and dodge; it is brought back if it ends up out of reach. Nobody can be knocked out. Enter skips a step (Start, then Y on a controller; the pause screen has the same button), and finishing pays 300 volts once.
+A new player is asked once whether they want the course; it is also on the title screen. It runs in the Night district, in six stages: Rolling, Street lines, Attack, Defence, Power and gear, and the Exam; 22 drills and three exam fights in all.
+
+A hologram guide, Dez, shows each move first, with the same controls a player has: beside you for skating, at the marked wall, tag or rail, and on a hologram enemy for fighting. The card on the left lights each key or button as he presses it, named for whatever is held, and says whether to watch or whether it is your turn. While he shows a move the camera turns to him, until you touch a control; then it is yours for the rest of that drill. H shows the move again (Select on a controller). Dez passes through you and can neither hurt you nor be hurt, and doing the move yourself counts at any moment, also while he is still showing it.
+
+The hologram enemies stand still, guard, or swing at half speed; one that ends up out of reach is brought back. Pickups are cleared away. The exam is a Rookie, a Blocker and a Brute that fight back. Nobody can be knocked out in the course. Enter skips a drill (Start, then Y on a controller; the pause screen has the same button).
+
+Progress is kept at the end of each stage, skipped drills included. The title screen then offers to carry on at the next stage or at an earlier one. Finishing pays 300 volts once.
 
 ## Story
 
