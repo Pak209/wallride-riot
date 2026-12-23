@@ -9,7 +9,7 @@ import { sin, cos, abs, max, PI, clamp, wrap, angle } from "../core/math.js";
 import { groundAt, clearance, RADIUS, map } from "../core/world.js";
 import { Sim } from "../core/sim.js";
 import { startMove, cancelAttack } from "../combat/combat.js";
-import { DID, WHEN } from "./tapes.js";
+import { DID, WHEN, TAPES } from "./tapes.js";
 
 export const CONTROLS = [
   "move",
@@ -211,6 +211,7 @@ function flies(tape, at, a, dt, foe = null) {
     lab.drops.length = 0;
   }
   nobody.hp = stooge.hp = 0;
+  for (const q of lab.pellets) q.live = false; // nothing left from last time
   if (foe) {
     stooge.id = foe.id;
     stooge.build = foe.build;
@@ -248,34 +249,66 @@ const start = (x, y, z, yaw, ahead = 0, flip = 1) => ({
   flip,
 });
 const fan = (i, step) => (i % 2 ? 1 : -1) * Math.ceil(i / 2) * step;
-// Open, level ground beside the player, the way they are heading first.
-function lanes(p, tape, out) {
-  const py = groundAt(p.x, p.z, p.y + 0.1);
-  for (let i = 0; i < 16; i++) {
-    const h = wrap(p.yaw + fan(i, PI / 8));
-    for (const side of [1, -1]) {
-      const x = p.x + cos(h) * side * GUIDE.beside,
-        z = p.z - sin(h) * side * GUIDE.beside,
-        y = groundAt(x, z, py + 0.6);
-      if (
-        abs(y - py) > 0.3 ||
-        clearance(p.x, py + 1, p.z, x, y + 1, z, 0.5) < 1 ||
-        clearance(
-          x,
-          y + 1,
-          z,
-          x + sin(h) * tape.run,
-          y + 1,
-          z + cos(h) * tape.run,
-          0.6,
-        ) < 1
-      )
-        continue;
-      // Turns go the player's way, across what they see.
-      out.push(start(x, y, z, h, 0, -side));
-    }
+// Open, level ground by the player for a tape or, failing that, for the one it
+// names as needing less room (`or`): beside them or, where that is too tight,
+// just ahead. The way they are heading comes first, then the way the street
+// runs (every arena is built square), then round the clock. Each start is
+// flown a tick after the one before, so a player on the move is met where
+// they will be by the time it sets off.
+const SIDES = [1, -1, 0, 1, -1, 0],
+  TURN = [-1, 1, 1, 1, -1, -1];
+function lanes(p, tape, dt, out) {
+  const py = groundAt(p.x, p.z, p.y + 0.1),
+    street = Math.round(p.yaw / (PI / 2)) * (PI / 2);
+  for (let i = 0; i < 20; i++) {
+    const h =
+      i === 1
+        ? street
+        : i > 16
+          ? wrap(street + ((i - 16) * PI) / 2)
+          : wrap(p.yaw + fan(i && i - 1, PI / 8));
+    // Already among the sixteen round the clock.
+    if ((i === 1 || i > 16) && onFan(h - p.yaw)) continue;
+    for (let t = tape; t; t = TAPES[t.or])
+      // Either way round, if the tape turns at all.
+      for (let k = 0; k < (t.turns ? 6 : 3); k++) {
+        const side = SIDES[k],
+          lead = GUIDE.rez + (out.length + 1) * dt;
+        let ox = p.x + p.vx * lead,
+          oz = p.z + p.vz * lead;
+        if (
+          abs(groundAt(ox, oz, py + 0.6) - py) > 0.3 ||
+          clearance(p.x, py + 1, p.z, ox, py + 1, oz, 0.5) < 1
+        )
+          ((ox = p.x), (oz = p.z));
+        const x = ox + (side ? cos(h) * side : sin(h)) * GUIDE.beside,
+          z = oz + (side ? -sin(h) * side : cos(h)) * GUIDE.beside,
+          y = groundAt(x, z, py + 0.6);
+        if (
+          abs(y - py) > 0.3 ||
+          clearance(ox, py + 1, oz, x, y + 1, z, 0.5) < 1 ||
+          clearance(
+            x,
+            y + 1,
+            z,
+            x + sin(h) * t.run,
+            y + 1,
+            z + cos(h) * t.run,
+            0.6,
+          ) < 1
+        )
+          continue;
+        // Turns go the player's way first, across what they see.
+        const at = start(x, y, z, h, 0, TURN[k]);
+        at.tape = t;
+        out.push(at);
+      }
   }
 }
+const onFan = (turn) => {
+  const k = wrap(turn) / (PI / 8);
+  return abs(k - Math.round(k)) < 0.02;
+};
 // Along the marked face, either way: a run-up from before it begins, or, where
 // something stands there, from beside the wall itself.
 function wallRuns(q, out) {
@@ -377,6 +410,7 @@ export class Guide {
   constructor() {
     this.a = null; // its skater: `holo` 2, out of the match until it shows
     this.tape = null; // what it is showing, or is about to
+    this.asked = null; // what it was asked for: `tape`, or the one that names it
     this.on = false; // true while it is there
     this.from = null; // where it was rezzed in: x, y, z, yaw
     this.play = new Showing();
@@ -426,7 +460,7 @@ export class Guide {
   ) {
     this.stop(sim);
     if (!this.a) return;
-    this.tape = tape;
+    this.tape = this.asked = tape;
     this.spot = spot;
     this.foe = foe;
     this.by = by;
@@ -477,7 +511,7 @@ export class Guide {
       return at;
     }
     if (!todo.length) {
-      if (tape.from === "lane") lanes(this.by, tape, todo);
+      if (tape.from === "lane") lanes(this.by, tape, dt, todo);
       // A fight waits until the enemy is on its feet and has nothing on.
       else if (!d || !able(d)) return void (this.wait = 0.3);
       else {
@@ -486,15 +520,20 @@ export class Guide {
           sides(all[i], this.by, todo);
       }
       todo.reverse();
-      // Nowhere to show it from here: a walk further on there may be.
       if (!todo.length) this.rest();
       return null;
     }
     const at = todo.pop();
-    if (flies(tape, at, this.a, dt, d)) return ((todo.length = 0), at);
+    if (flies(at.tape || tape, at, this.a, dt, d)) {
+      todo.length = 0;
+      if (at.tape) this.tape = at.tape;
+      return at;
+    }
     if (!todo.length) this.rest();
     return null;
   }
+  // Nowhere to show it from here: on open ground, a walk further on there
+  // may be.
   rest() {
     if (this.tape.from === "lane") this.wait = GUIDE.gap;
     else this.tape = null;
@@ -531,7 +570,7 @@ export class Guide {
     for (const q of sim.pellets) if (q.owner === a) q.live = false;
     this.on = false;
     sim.emit("derez", a, null, this.tape.name, 2);
-    if (this.loop) this.wait = GUIDE.gap;
+    if (this.loop) ((this.wait = GUIDE.gap), (this.tape = this.asked));
     else this.tape = null;
   }
 }

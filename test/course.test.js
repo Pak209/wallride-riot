@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 import { Sim, newIntent } from "../src/core/sim.js";
-import { useMap, boxes, groundAt, RADIUS } from "../src/core/world.js";
+import { useMap, boxes, pads, groundAt, RADIUS } from "../src/core/world.js";
 import { MAPS } from "../src/maps/index.js";
 import { GUIDE, LESSON, MATCH, DIFFICULTY } from "../src/core/config.js";
 import { against, ghosts, dist } from "../src/core/math.js";
@@ -317,6 +317,13 @@ test("tapes are plain data and name only things that exist", () => {
     }
     // What the HUD lays out is what the tape works, and no more.
     assert.deepEqual([...t.keys].sort(), [...used].sort(), name);
+    // The tape for a tighter place shows the same move, on open ground too.
+    if (t.or) {
+      const o = TAPES[t.or];
+      assert.ok(o && !o.or, name + " or " + t.or);
+      assert.ok(t.from === "lane" && o.from === "lane", name);
+      assert.equal(o.did, t.did, name);
+    }
   }
   // Every step counts something that exists and shows a tape that exists.
   for (const s of STEPS) {
@@ -341,6 +348,79 @@ test("on open ground the guide does each move itself, with every body", () => {
       // It starts beside the player, not somewhere across the arena.
       assert.ok(dist(g.from, s.player) < GUIDE.beside + 0.5);
     }
+  }
+});
+test("on the streets of the district there is room to show a move almost anywhere", (t) => {
+  const s = bench(),
+    g = s.guide,
+    p = s.player,
+    asked = ["skate", "boost", "stop", "brake", "dash", "slide"],
+    shown = {},
+    seen = new Set();
+  let places = 0,
+    k = 0;
+  for (const name of asked) shown[name] = 0;
+  for (const c of cells(9, -63)) {
+    // Street level, and not on a launch pad.
+    if (c.y > 0.3 || pads.some((q) => dist(q, c) < 2.5)) continue;
+    places++;
+    for (const name of asked) {
+      const tape = TAPES[name];
+      // Facing any way at all.
+      put(p, c, (((k++ * 7) % 16) - 8) * 0.39);
+      g.show(s, tape, {});
+      for (let i = 0; i < 600 && g.tape; i++) {
+        run(s, 1);
+        // Two seconds of looking, and nowhere to show it.
+        if (!g.shown && i > 120) break;
+        if (!g.on) continue;
+        seen.add(g.tape.name);
+        // What it shows is the tape asked for, or the one that names.
+        assert.ok(g.tape === tape || g.tape === TAPES[tape.or], name);
+        assert.equal(g.asked, tape);
+        assert.equal(g.keys, g.tape.keys);
+      }
+      g.stop(s);
+      if (!g.shown) continue;
+      shown[name]++;
+      // Whatever it began, it did.
+      assert.equal(g.good, 1, `${name} at ${where(c)}`);
+    }
+  }
+  t.diagnostic(
+    `${places} places; shown from: ` +
+      asked.map((n) => `${n} ${shown[n]}`).join(", "),
+  );
+  assert.ok(places > 120);
+  for (const name of asked)
+    assert.ok(shown[name] >= places * 0.7, `${name}: ${shown[name]}`);
+  // Narrow streets get the tapes that need less room.
+  assert.ok(seen.has("weave") && seen.has("sprint"), [...seen].join());
+});
+test("a player on the move is met where they will be", () => {
+  const east = Math.PI / 2;
+  for (const [name, held] of [
+    ["skate", { push: true, aim: east }],
+    ["boost", { push: true, aim: east, boost: true }],
+    ["dash", { push: true, aim: east }],
+  ]) {
+    const s = bench(),
+      g = s.guide,
+      p = s.player,
+      ahead = () =>
+        (g.a.x - p.x) * Math.sin(p.yaw) + (g.a.z - p.z) * Math.cos(p.yaw);
+    put(p, { x: -55, y: 0, z: 12 }, east);
+    p.power = 100;
+    run(s, 60, held); // up to speed, along the street into the plaza
+    g.show(s, TAPES[name], {});
+    for (let i = 0; i < 30 && !g.on; i++) run(s, 1, held);
+    assert.ok(g.on, name);
+    // It is rezzed in ahead of them, in view,
+    assert.ok(ahead() > 4, `${name}: ${ahead()}`);
+    // and they are level with it as it sets off.
+    run(s, Math.round(GUIDE.rez * 60), held);
+    assert.ok(g.on && Math.abs(ahead()) < 4, `${name}: ${ahead()}`);
+    assert.ok(dist(g.a, p) < 5, name);
   }
 });
 test("in the district the guide does the move at every wall, rail and pad the lesson can mark", (t) => {
@@ -689,7 +769,8 @@ function follow(s, limit = 30) {
   const l = s.lesson,
     g = s.guide,
     p = s.player,
-    from = l.at;
+    from = l.at,
+    home = { x: p.x, y: p.y, z: p.z, yaw: p.yaw };
   let keys = null,
     passes = 0;
   s.keys = (I) => (keys = { ...I });
@@ -703,6 +784,8 @@ function follow(s, limit = 30) {
       s.place(p, g.from, g.from.yaw, false, true);
       passes++;
     }
+    // And back to where the course began, to watch the next one.
+    if (was && !g.on && l.at === from) s.place(p, home, home.yaw, false, true);
   }
   return passes;
 }

@@ -15,7 +15,8 @@
 // guide must have done by then and `need` how much of it, counted exactly as
 // for the player. `from` picks the start: "lane" (open ground beside the
 // player, `run` metres of it), "wall", "rail" and "pad" (the marked spot) or
-// "foe" (beside the hologram enemy, which takes the stance `foe`).
+// "foe" (beside the hologram enemy, which takes the stance `foe`). `or` names
+// the tape to show where there is no room for this one.
 import { MOVE, GUIDE } from "../core/config.js";
 import { baseAt } from "../core/world.js";
 
@@ -111,31 +112,63 @@ export const WHEN = {
 };
 
 export const TAPES = {
-  // Skating: off, round in a wide turn, and back.
+  // Skating: off, round in a turn, and back past the player.
   skate: {
     from: "lane",
-    run: 8,
+    run: 10,
     cues: [
       { hold: ["move"] },
-      { wait: 0.45, turn: 2.4 },
-      { wait: 1.25, turn: 0 },
+      { wait: 0.5, turn: 5 },
+      { wait: 0.64, turn: 0 },
+      { wait: 0.7 },
+    ],
+    did: "skate",
+    need: 24,
+    or: "weave",
+  },
+  // In a narrow street: straight off, weaving.
+  weave: {
+    from: "lane",
+    run: 26,
+    cues: [
+      { hold: ["move"] },
+      { wait: 0.4, aim: 0.3 },
+      { wait: 0.35, aim: -0.3 },
+      { wait: 0.5, aim: 0.3 },
+      { wait: 0.35, aim: 0 },
       { wait: 0.35 },
     ],
     did: "skate",
     need: 24,
   },
-  // Boost held through a ring round the player.
+  // The same with boost held: further off, and faster back.
   boost: {
     from: "lane",
-    run: 8,
+    run: 16,
     cues: [
       { hold: ["move"] },
-      { wait: 0.3, hold: ["boost"], turn: 2.6 },
-      { wait: 1.75, drop: ["boost"], turn: 0 },
+      { wait: 0.3, hold: ["boost"] },
+      { wait: 0.4, turn: 6 },
+      { wait: 0.53, turn: 0 },
+      { wait: 0.8, drop: ["boost"] },
       { wait: 0.25 },
     ],
     did: "boost",
     need: 1.6,
+    or: "sprint",
+  },
+  // In a narrow street: straight off.
+  sprint: {
+    from: "lane",
+    run: 26,
+    cues: [
+      { hold: ["move"] },
+      { wait: 0.3, hold: ["boost"] },
+      { wait: 0.85, drop: ["boost"] },
+      { wait: 0.15 },
+    ],
+    did: "boost",
+    need: 0.8,
   },
   // Rolling out with nothing held.
   stop: {
@@ -316,10 +349,12 @@ export const TAPES = {
     need: 1,
   },
 };
-// The controls a tape works, in the order it first touches them.
+// The controls a tape works, in the order it first touches them, and whether
+// it turns.
 for (const [name, t] of Object.entries(TAPES)) {
   t.name = name;
   t.keys = [];
+  t.turns = t.cues.some((c) => c.turn || c.aim);
   for (const c of t.cues)
     for (const k of [...(c.hold || []), ...(c.tap || [])])
       if (!t.keys.includes(k)) t.keys.push(k);
