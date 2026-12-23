@@ -217,7 +217,7 @@ export const GUIDE = {
   again: 9, // seconds without progress before a fight is shown again
   marks: 6, // places tried for a spot the guide can show a move at
   poses: 6, // places tried for the hologram enemy before a fight is shown
-  beside: 2.2, // metres to the side of the player where a showing starts
+  beside: 2.2, // metres from the player at which a showing on open ground starts
   level: 0.6, // on open ground it may not climb or drop more than this
   wallGap: 0.55, // metres between its shoulder and the wall it runs along
   runUp: 4, // metres it needs to get up to speed

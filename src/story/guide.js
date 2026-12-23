@@ -186,7 +186,8 @@ class Showing {
 // ---------------------------------------------------------------- the lab
 // A match with nobody in it but stand-ins for the guide and, in a fight, for
 // the hologram enemy. Nothing a solid skater does can reach the guide, so a
-// showing goes on the street exactly as it went here.
+// showing goes on the street exactly as it went here, unless somebody goes
+// for the hologram enemy meanwhile; then the guide steps aside.
 let lab = null;
 const nobody = { id: 0, build: null },
   stooge = { id: 0, build: null },
@@ -519,7 +520,7 @@ export class Guide {
     if (!todo.length) {
       if (tape.from === "lane") lanes(this.by, tape, dt, todo);
       // A fight waits until the enemy is on its feet and has nothing on.
-      else if (!d || !able(d)) return void (this.wait = 0.3);
+      else if (!d || !able(d)) return null;
       else {
         const all = this.stage ? this.stage.places(sim) : [poseOf(d)];
         for (let i = 0; i < all.length && i < GUIDE.poses; i++)
