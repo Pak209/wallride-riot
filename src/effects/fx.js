@@ -1,6 +1,7 @@
 // Pooled effects: nothing here allocates during play.
 import * as T from "three";
 import { sin, cos, abs, max, min, PI, clamp, lerp } from "../core/math.js";
+import { Tells } from "./tell.js";
 const V = new T.Vector3(),
   Q = new T.Quaternion(),
   S = new T.Vector3(),
@@ -236,6 +237,7 @@ export class Effects {
     this.auras = colors.map(() => ({ look: null, loud: 0, due: 0 }));
     this.trails = colors.map((c) => new Trail(scene, c));
     this.rings = this.pool(scene, 7, new T.RingGeometry(0.82, 1, 40));
+    this.tells = new Tells(scene);
     // Impact burst: spiky star, white core over an accent edge.
     const star = (r, r2) => {
       const s = new T.Shape(),
@@ -386,6 +388,7 @@ export class Effects {
     for (const a of team) this.trails[a.id].reset(a.x, a.y, a.z);
     for (const p of [this.rings, this.stars, this.cores, this.arcs])
       for (const m of p) ((m.life = 0), (m.visible = false));
+    this.tells.hide();
   }
   update(dt, team, player, camera) {
     this.t += dt;
@@ -416,6 +419,7 @@ export class Effects {
         );
       }
     }
+    this.tells.update(team, player, camera);
     this.sparks.update(dt);
     this.motes.update(dt, camera);
     for (const m of this.rings)

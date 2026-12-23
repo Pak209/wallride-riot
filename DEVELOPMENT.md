@@ -36,7 +36,7 @@
 | `src/ui/hub.js` | Locker, skill tree and shop screens |
 | `src/core/input.js` | Keyboard, mouse, gamepad to intent |
 | `src/movement/skate.js` | Ground, air, wall, rail, dodge |
-| `src/combat/` | Attack data and rules |
+| `src/combat/` | Attack data and rules; `tell.js` when a heavy blow lands, for the ring that warns of it (`src/effects/tell.js`, numbers in `TELL`) |
 | `src/weapons/`, `src/ai/`, `src/characters/` | Weapons, bots, skater stats |
 | `src/animation/` | Poses, blending, model retargeting, clip adapter, mesh merging |
 | `src/characters/` | Embedded skater models and cel shading |

@@ -129,6 +129,19 @@ export const POWER = {
   comeback: 1.5,
 };
 export const FLOW = { max: 5, time: 3.2, speed: 0.035, power: 0.15 };
+// The ring that warns of a heavy blow. Metres; its timing is COMBAT.perfect and
+// COMBAT.parry.
+export const TELL = {
+  wide: 2.5, // from the attacker, as the blow is wound up
+  body: 1.15, // and when it is shut
+  high: 0.95, // its middle, above their skates
+  near: 12, // only for blows this near the player
+  line: 0.052, // half its width
+  thin: 0.018, // half that of the still ring it closes on
+  ink: 0.04, // the dark line on both sides
+  hue: 0xff3b28,
+  dark: 0x140818,
+};
 export const COMBAT = {
   buffer: 0.17,
   targetRange: 6.5,

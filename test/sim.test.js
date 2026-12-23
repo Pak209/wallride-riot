@@ -8,6 +8,7 @@ import { FALLBACK } from "../src/animation/gltf.js";
 import { hit } from "../src/combat/combat.js";
 import { rampPop } from "../src/movement/skate.js";
 import { MOVES } from "../src/combat/moves.js";
+import { told, lands, open } from "../src/combat/tell.js";
 import {
   boxes,
   clearance,
@@ -649,6 +650,26 @@ test("parry staggers, perfect parry opens a counter", () => {
   assert.ok(s.log.includes("perfect"));
   s.run(20, { idle: true }, { light: true });
   assert.ok(e.maxHp - e.hp >= 13);
+});
+test("a tap as the warning ring shuts is a perfect parry, however slow the blow", () => {
+  for (const windup of [1, 0.75, 0.5]) {
+    const { s, p, e } = game({ at: [0, -8], speed: 0 });
+    Object.assign(e, { yaw: Math.PI, move: MOVES.heavy, mt: 0, windup });
+    e.intent.idle = true;
+    assert.ok(e.bot && told(e) && open(e) > 0.9, "it starts wide");
+    e.bot = false; // it keeps still
+    let ring = open(e),
+      n = 0;
+    for (; ring > 0 && n < 200; n++) {
+      s.run(1, { idle: true });
+      assert.ok(open(e) <= ring, "it only closes");
+      ring = open(e);
+    }
+    assert.ok(n > 5 && lands(e) > 0, "and is shut before the blow lands");
+    s.run(8, { idle: true }, { parry: true });
+    assert.ok(s.log.includes("perfect") && p.hp === p.maxHp, "at " + windup);
+    assert.ok(!told(e), "it is gone with the blow");
+  }
 });
 test("guard chips from the front only", () => {
   const { s, p, e } = game({ at: [0, -7.5] });

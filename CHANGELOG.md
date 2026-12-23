@@ -7,6 +7,7 @@
 - The camera turns to a showing until the player touches a control, and comes back to it once they let go. The marked wall or rail is lit.
 - In the exam the Blocker's guard holds against light hits and the Brute's plating nearly does, so each asks for what its card says. Progress is saved stage by stage; the course pays 300 volts once, as the lesson did.
 - A click on a stick is now called that ("Click L stick") on a controller, in the line at the bottom of the screen too.
+- Fixed: the ring that warns of a heavy blow opened and faded instead of closing, and was lost on the red plaza. It now closes round the attacker onto a thin still ring and is shut when a parry is perfect; it is white for as long as a parry counts. The same in every match. No timing changed.
 - Fixed: the distance marker could lie over the card; Escape did nothing on the first question once its answers were there; the card was too tall in small windows.
 - Timing: nothing changed outside the course. Inside it the first swing comes 0.5 s after your turn begins, then every 2.3 s at half speed. The exam's Blocker rests 0.8 s and its Brute 1.2 s between two blows.
 

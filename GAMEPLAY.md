@@ -161,7 +161,7 @@ Attacks have windup, contact and recovery. An attack near a target lunges to it,
 | Heavy on a stunned rival under 22 HP | Finisher |
 | Attack after a parry or slip | Counter |
 
-- Parry window 0.15 s; the first 0.075 s is perfect.
+- Parry window 0.15 s; the first 0.075 s is perfect. A foe's heavy blow is announced by a red ring that closes round them: tap as it shuts for a perfect parry. It is white for as long as a tap parries at all.
 - Any landed hit can be cancelled by jump; dodge cancels anything for 15 power.
 - Six hits in one string lets the victim burst free, which prevents stun locks.
 - Heavy knockback into a wall splats. Jump or dodge just after hitting the floor techs.

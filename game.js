@@ -901,10 +901,6 @@ const HANDLERS = {
         "bandpass",
         mv.heavy ? 2200 : 3200,
       );
-    // The ring closes as the blow lands, however slowly it is wound up.
-    // It warns of a blow to parry: the course's guide aims none at the player.
-    if (a.bot && mv.heavy && a.holo !== 2)
-      fx.ring(a.x, a.y + 1.2, a.z, 0xff3b28, 1.9, mv.w / (a.windup || 1));
   },
   contact({ a, data: mv }) {
     const wide = mv.arc > 3,
