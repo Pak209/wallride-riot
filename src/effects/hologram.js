@@ -118,10 +118,13 @@ const FRAGMENT = /* glsl */ `
     #ifdef HOLO_MAP
       ink = dot(texture2D(map, vAt).rgb, vec3(0.3, 0.59, 0.11));
     #endif
-    // A small figure far away is drawn bolder: wider rim, fainter lines.
+    // A small figure far away is drawn bolder, with fainter lines: the guide
+    // lighter and wider in the rim, an enemy darker and closed up, so the two
+    // differ there without their colours.
     float far = smoothstep(9.0, 26.0, length(vEye)),
+      wide = far * (1.0 - 0.6 * fill),
       side = 1.0 - saturate(dot(normalize(vFace), normalize(vEye))),
-      rim = smoothstep(0.45 - 0.22 * far, 0.85 - 0.3 * far, side);
+      rim = smoothstep(0.45 - 0.22 * wide, 0.85 - 0.3 * wide, side);
     // Scan lines are rows of the screen that crawl upward. Being the same for
     // every layer of the body, they let the nearest layer hide the others.
     float row = mod(floor((gl_FragCoord.y - time * 22.0 * grain) / grain), 4.0),
@@ -141,9 +144,12 @@ const FRAGMENT = /* glsl */ `
     if (cover < 0.5 || (hard > 0.5 && cover < 2.5 - far)) discard;
     // The paint underneath, in one colour of light.
     vec3 c = mix(deep, glow, lift + 0.4 * smoothstep(0.03, 0.6, ink));
-    c = mix(c * 0.6, c + glow * (0.8 - lift), mix(line * line, 0.5, far));
+    c = mix(c * 0.6, c + glow * (0.8 - lift),
+      mix(line * line, 0.5 - 0.35 * fill, far));
+    c = mix(c, edge, far * lift * 0.5);
     c = mix(c, glow * 1.2, smoothstep(0.0, 0.7, rim) * 0.6);
-    c = mix(c, edge, smoothstep(0.5, 1.0, rim));
+    c = mix(c, mix(edge, glow * 1.25, 0.7 * far * fill),
+      smoothstep(0.5, 1.0, rim));
     // A band of light climbs the body now and then.
     float sweep = abs(fract(time * 0.4 + seed) * 5.0 - 0.5 - vTall);
     c += glow * smoothstep(0.22, 0.0, sweep) * 0.6;
