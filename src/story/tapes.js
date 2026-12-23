@@ -1,22 +1,25 @@
 // What the hologram guide shows, as plain data. A tape says where a showing
 // starts and then lists cues, which come up in order, one a tick at most. A
-// cue first waits for its `when`, if it names one (for `within` seconds, then
-// the showing is given up), and then `wait` seconds more. Then it works the
-// controls, which carry the names the HUD uses: move, boost, guard, jump,
-// light, heavy, dodge, parry, gear, special, spin, item, lock, swap.
+// cue first waits for its `when`, if it names one (for `within` seconds, or
+// GUIDE.patience; then the showing is given up), and then `wait` seconds
+// more. Then it works the controls, which carry the names the HUD uses: move,
+// boost, guard, jump, light, heavy, dodge, parry, gear, special, spin, item,
+// lock, swap.
 //   hold   press and keep down       drop    let go
 //   tap    press for a moment        aim     where `move` points, in radians
 //   foe    ask the hologram enemy            left of the way it started
 //          to "swing", "guard" or    turn    radians a second by which that
 //          "stand"                           keeps turning
 //   count  start counting from here
-// Beside the player, turns are mirrored so that they go the player's way.
+// Beside the player a tape may be mirrored: its turns go across what the
+// player sees if there is room, the other way if not.
 // The showing is over when the last cue has come up. `did` names what the
 // guide must have done by then and `need` how much of it, counted exactly as
 // for the player. `from` picks the start: "lane" (open ground beside the
 // player, `run` metres of it), "wall", "rail" and "pad" (the marked spot) or
 // "foe" (beside the hologram enemy, which takes the stance `foe`). `or` names
-// the tape to show where there is no room for this one.
+// the tape to show where there is no room for this one. A showing may take
+// `time` seconds, or GUIDE.time.
 import { MOVE, GUIDE } from "../core/config.js";
 import { baseAt } from "../core/world.js";
 
