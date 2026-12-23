@@ -33,7 +33,7 @@ async function dropdowns(page) {
   assert.equal(await value("#arena select"), "harbor");
   assert.equal(
     await page.textContent("#arena > span"),
-    "Container alleys under two cranes",
+    "Container alleys, rail yard and quays under the cranes",
   );
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("n");

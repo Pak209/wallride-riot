@@ -19,10 +19,14 @@ const M = new T.Matrix4(),
   V = new T.Vector3(),
   A = new T.Vector3(),
   B = new T.Vector3(),
-  FWD = new T.Vector3(0, 0, 1);
+  FWD = new T.Vector3(0, 0, 1),
+  VIEW = new T.Frustum(),
+  BALL = new T.Sphere(P, 1.6); // room for the largest pickup as it turns
 const kinds = [...Object.keys(WEAPON), ...Object.keys(ITEMS)];
 const colors = TIERS.map((t) => new T.Color(t.color));
 // Small shapes stay out of the distance; their beams still mark the spot.
+// Nothing outside the picture is drawn either: instances are not culled one
+// by one, and a dozen pickups behind the camera cost as much as a skater.
 const FAR = 40,
   FLY = 0.32; // seconds for a pickup to reach the skater
 // Overshoots, then settles at 1.
@@ -167,9 +171,14 @@ export class Loot {
     m.setColorAt(m.count, colors[tier]);
     m.setMatrixAt(m.count++, M.compose(P.set(x, y, z), Q, S.setScalar(scale)));
   }
-  update(sim, clock, eye, show = true) {
-    const dt = clamp(clock - this.clock, 0, 0.1);
+  update(sim, clock, camera, show = true) {
+    const dt = clamp(clock - this.clock, 0, 0.1),
+      eye = camera.position;
     this.clock = clock;
+    camera.updateMatrixWorld();
+    VIEW.setFromProjectionMatrix(
+      M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    );
     for (const k of kinds) this.items[k].count = 0;
     let n = 0;
     if (show)
@@ -190,6 +199,8 @@ export class Loot {
         n++;
         const far = hypot(d.x - eye.x, d.z - eye.z);
         if (far < 3.2 || far > FAR) continue; // never block the lens
+        if (!VIEW.intersectsSphere(BALL.set(P.set(d.x, d.y + 0.62, d.z), 1.6)))
+          continue;
         const weapon = d.type in WEAPON,
           grown = pop(clamp((sim.time - d.ready) * 2.6, 0, 1));
         // Turn as it hangs, with a quick flourish now and then.

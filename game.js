@@ -479,7 +479,7 @@ function renderHub(dt) {
   fx.motes.update(dt, camera);
   loot.hold(p, true, clock, dt);
   loot.held[p.id].rotation.set(0.2, 0.6, p.gear === "BOOMERANG" ? 0 : 0.35);
-  loot.update(sim, clock, camera.position, false);
+  loot.update(sim, clock, camera, false);
   if (city) city.update(sim, clock, true, camera.position);
   zone.visible = curtain.visible = lockRing.visible = false;
   // The panel covers the left, so the skater stands right of centre.
@@ -1295,7 +1295,7 @@ function render(dt, alpha) {
     a.root.updateMatrixWorld(true);
     loot.hold(a, seen, clock, freeze > 0 ? 0 : dt);
   }
-  loot.update(sim, clock, camera.position);
+  loot.update(sim, clock, camera);
   if (city)
     city.update(
       sim,
@@ -2075,6 +2075,7 @@ if (typeof DEBUG !== "undefined" && DEBUG)
     chase,
     roster,
     renderer,
+    scene,
     camera,
     start,
     overlay,
@@ -2092,7 +2093,8 @@ if (typeof DEBUG !== "undefined" && DEBUG)
     get room() {
       return room;
     },
-    setMap,
+    // A match starts on the arena the menu shows, so that is what this sets.
+    setMap: (id) => ((arena.value = id), setMap(id)),
     nextRing: () => ringAt(sim.rush, p.ring),
     get player() {
       return p;
