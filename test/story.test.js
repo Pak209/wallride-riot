@@ -30,8 +30,11 @@ function open(script, map = "district", id = 0, seed = 7) {
   const s = new Sim(rng(seed)),
     ids = [id, ...[0, 1, 2, 3].filter((i) => i !== id)];
   s.log = [];
+  // In the lesson the player brings the bat everybody owns, as in the game.
+  const kit =
+    script instanceof Lesson ? { loadout: { kind: "BAT", tier: 0 } } : null;
   s.start(
-    ids.map((i) => ({ id: i })),
+    ids.map((i, k) => ({ id: i, build: k ? null : kit })),
     script instanceof Lesson,
     false,
     script,

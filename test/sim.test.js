@@ -8,7 +8,14 @@ import { FALLBACK } from "../src/animation/gltf.js";
 import { hit } from "../src/combat/combat.js";
 import { rampPop } from "../src/movement/skate.js";
 import { MOVES } from "../src/combat/moves.js";
-import { boxes, clearance, pads, tags, gates } from "../src/core/world.js";
+import {
+  boxes,
+  clearance,
+  pads,
+  tags,
+  gates,
+  loot,
+} from "../src/core/world.js";
 import { useMap, LIMIT, HEAD, wedges, groundAt } from "../src/core/world.js";
 import { floorAt, heightOn, rails } from "../src/core/world.js";
 import { distanceTo } from "../src/core/nav.js";
@@ -696,7 +703,10 @@ test("each signature move lands", () => {
 test("bat sweeps every rival in front for 19", () => {
   const { s, p } = game({ training: false, at: [0, -10] });
   for (const b of s.team.slice(1)) ((b.bot = false), (b.maxHp = b.hp = 100));
+  const bat = loot.find((l) => l.kind === "BAT");
+  Object.assign(p, { x: bat.x, z: bat.z });
   weaponTick(s, 0);
+  Object.assign(p, { x: 0, z: -10 });
   assert.equal(p.gear, "BAT");
   s.team.slice(1).forEach((b, i) =>
     Object.assign(b, {
