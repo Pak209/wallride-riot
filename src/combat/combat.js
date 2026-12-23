@@ -135,7 +135,7 @@ export function engageMove(a, dt) {
   const d = dist(a, b) || 0.01,
     dirx = (b.x - a.x) / d,
     dirz = (b.z - a.z) / d;
-  const left = a.move ? max(0.04, a.move.w - a.mt) : 0.12;
+  const left = a.move ? max(0.04, (a.move.w - a.mt) / a.windup) : 0.12;
   const go =
     a.landed && a.move && a.move.kb >= 8
       ? 0
@@ -245,11 +245,12 @@ export function hit(a, b, mv, sim, opt) {
     1,
     Math.round(dmg * (guarded ? COMBAT.guardChip * m.chip * b.mods.guard : 1)),
   );
-  // Plating takes the sting out of blows until it cracks.
+  // Plating takes the sting out of blows until it cracks. It only grows back
+  // once its wearer has been left alone.
+  if (b.plateMax && !guarded) b.plateT = FOE.rest;
   const plated = b.plate > 0 && !guarded;
   if (plated) {
     b.plate -= dmg * (mv.heavy ? FOE.crack : 1);
-    b.plateT = FOE.rest;
     dmg = max(1, Math.round(dmg * FOE.soak));
   }
   hurt(b, dmg, sim);
@@ -279,12 +280,15 @@ export function hit(a, b, mv, sim, opt) {
     return true;
   }
   b.power = max(0, b.power - 3);
-  b.string = b.stringT > 0 ? b.string + 1 : 1;
-  b.stringT = 0.9;
+  // Blows that plating shrugs off lock nobody down, so they do not count
+  // towards bursting free.
+  const shrugged = plated && b.plate > 0 && !mv.heavy;
+  if (!shrugged) {
+    b.string = b.stringT > 0 ? b.string + 1 : 1;
+    b.stringT = 0.9;
+  }
   const wasAir = b.mode === "air" || mv.up > 0;
-  const armored =
-    (plated && b.plate > 0 && !mv.heavy) ||
-    (b.move && b.move.armor && !mv.heavy);
+  const armored = shrugged || (b.move && b.move.armor && !mv.heavy);
   if (!armored || !b.hp) {
     cancelAttack(b);
     b.engaged = false;
@@ -338,8 +342,12 @@ export function hit(a, b, mv, sim, opt) {
   return true;
 }
 function breakPlate(b, a, sim) {
+  const firm = b.plateFirm;
   b.plate = 0;
   b.plateT = FOE.rest;
+  b.plateFirm = false;
+  // A sliver that had only just started to grow back flakes off quietly.
+  if (!firm) return;
   b.stun = b.stunMax = max(b.stun, FOE.stagger);
   sim.emit("plateBreak", a, b);
 }

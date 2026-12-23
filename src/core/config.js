@@ -31,6 +31,7 @@ export const MOVE = {
   slideDrag: 0.22,
   slideMin: 7,
   slideCharge: 0.3, // slide this long to earn a release burst
+  slideGrace: 0.32, // keys: seconds after F in which a turn still starts a slide
   slideBurst: 3.5,
   slideBurstMax: 8,
   reverseTap: 0.28, // double-tap window
@@ -175,6 +176,7 @@ export const FOE = {
   crack: 2, // heavies break plating faster
   rest: 8, // seconds before plating grows back
   mend: 10, // plating a second
+  firm: 0.5, // share that must be back before breaking it staggers again
   stagger: 1.5, // seconds of stun when it breaks
 };
 export const STORY = {
@@ -187,12 +189,24 @@ export const STORY = {
   rejoin: 7, // seconds until a beaten hunter is replaced
   near: 15, // metres from the player at which they appear
   far: 34,
+  level: 3, // how much a metre up or down counts against a place to appear
+  ahead: 5, // and a radian away from where the player is heading
+  fresh: 4, // seconds before the same place is used again
   gateStart: 22, // race chapters: seconds on the clock at first
   gateBonus: 7, // and for every gate
   gateCap: 26,
   starHealth: 0.5, // share of health left for the third star
 };
-export const LESSON = { rest: 1.1, bring: 9, swing: 2.3, volts: 300 };
+export const LESSON = {
+  rest: 1.1, // seconds between two steps
+  stand: 4.5, // metres at which the partner is put down
+  reach: 5.5, // and from which it still swings
+  bring: 9, // further off than this, it is fetched
+  swing: 2.3, // seconds between practice swings
+  windup: 0.5, // their speed, against a real blow
+  partner: 2, // sparring partner's health, against a rookie's
+  volts: 300,
+};
 export const TURF = { need: 5, hold: 12, radius: 2.4, power: 30, heal: 10 };
 export const RACE = { radius: 3.4, power: 12 };
 // Rushes: drones, races and the crown. See src/core/rush.js.

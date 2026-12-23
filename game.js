@@ -13,6 +13,7 @@ import {
   TURF,
   TIERS,
   RUSH,
+  STORY,
 } from "./src/core/config.js";
 import { Input } from "./src/core/input.js";
 import { ChaseCamera } from "./src/camera/camera.js";
@@ -40,7 +41,7 @@ import { Talk } from "./src/ui/talk.js";
 import { StoryPage, stars, giftText } from "./src/ui/story.js";
 import { CHAPTERS, rankOf } from "./src/story/chapters.js";
 import { KINDS } from "./src/story/foes.js";
-import { Story } from "./src/story/story.js";
+import { Story, casting } from "./src/story/story.js";
 import { Lesson, STEPS } from "./src/story/lesson.js";
 import { Host, Guest, cleanName } from "./src/net/room.js";
 import * as rtc from "./src/net/rtc.js";
@@ -261,6 +262,7 @@ function overlay(m) {
   $("#lesson").hidden = m !== "menu";
   $("#story").hidden = m !== "menu";
   $("#map").hidden = !scripted || m === "menu";
+  $("#skip").hidden = !(scripted && practice && m === "pause");
   $("#friends").hidden = m !== "menu";
   $("#arena").hidden = m === "pause" || scripted || !!room;
   $("#locker").hidden = m === "pause" || scripted || !!room;
@@ -368,6 +370,7 @@ $("#story").onclick = () => invite(openStory);
 $("#lesson").onclick = () => startLesson();
 $("#map").onclick = () => openStory();
 $("#practice").onclick = () => start(true);
+$("#skip").onclick = () => skipStep();
 $("#home").onclick = () => (room ? leave() : overlay("menu"));
 $("#friends").onclick = () => openLobby();
 $("#locker").onclick = () => openHub();
@@ -378,9 +381,13 @@ onblur = () => {
 onkeydown = (e) => {
   if (state === "lobby") return; // typing a name or a code
   if (state === "talk") {
-    if (e.repeat || e.target.closest?.("nav, .skip")) return;
+    // A held key must not answer a question that has only just appeared.
+    if (e.repeat) return void e.preventDefault();
+    if (e.target.closest?.("nav, .skip")) return;
     if (["Space", "Enter"].includes(e.code)) (e.preventDefault(), talk.next());
-    else if (e.code === "Escape") talk.finish();
+    else if (e.code === "Escape")
+      // A question has no Skip: Escape leaves it unanswered.
+      talk.choices ? ((talk.live = false), overlay("menu")) : talk.finish();
     return;
   }
   if (e.code === "Escape" && state === "story") return overlay("menu");
@@ -393,6 +400,7 @@ onkeydown = (e) => {
   if (state !== "play" || e.metaKey) return;
   e.preventDefault();
   if (e.code === "Escape" || e.code === "KeyB") return overlay("pause");
+  if (e.code === "Enter" && script && practice) return void script.skip(sim);
   input.down(e.code);
 };
 onkeyup = (e) => input.up(e.code);
@@ -561,15 +569,21 @@ function settleUp() {
     return void Save.store(disk, save);
   }
   if (practice || earned) return;
+  // A lost chapter pays for what was done in it, not for turning up.
   earned = Save.reward(save, p.id, {
     score: p.score,
     kos: p.kos,
-    place: placeOf(sim, p),
+    place: script ? 0 : placeOf(sim, p),
     won: sim.won,
     purse: p.tally.purse,
     xp: p.tally.xp,
+    base: !script || sim.won,
   });
-  if (script) earned.gift = Save.clearChapter(save, script.index, script.stars);
+  if (script) {
+    earned.gift = Save.clearChapter(save, script.index, script.stars);
+    const id = script.chapter.id;
+    fails[id] = sim.won ? 0 : (fails[id] || 0) + 1;
+  }
   earned.saved = Save.store(disk, save);
 }
 function drawReport() {
@@ -752,7 +766,7 @@ const HANDLERS = {
     fx.trails[a.id].reset(a.x, a.y, a.z);
     fx.ring(a.x, a.y + 0.2, a.z, a.c, 4, 0.5);
     fx.burst(a.x, a.y + 1, a.z, a.c, 26, 9, 0, 5, 0);
-    if (near(a)) sound.tone(240, 620, 0.22, 0.12, "sawtooth");
+    sound.tone(240, 620, 0.22, 0.12, "sawtooth");
     if (foe.boss)
       (say(foe.name, 1.6), sound.tone(90, 60, 0.7, 0.3, "sawtooth"));
     const hint = KINDS[foe.kind].hint;
@@ -801,7 +815,9 @@ const HANDLERS = {
         "bandpass",
         mv.heavy ? 2200 : 3200,
       );
-    if (a.bot && mv.heavy) fx.ring(a.x, a.y + 1.2, a.z, 0xff3b28, 1.9, mv.w);
+    // The ring closes as the blow lands, however slowly it is wound up.
+    if (a.bot && mv.heavy)
+      fx.ring(a.x, a.y + 1.2, a.z, 0xff3b28, 1.9, mv.w / (a.windup || 1));
   },
   contact({ a, data: mv }) {
     const wide = mv.arc > 3,
@@ -1286,6 +1302,7 @@ function render(dt, alpha) {
       clock,
       script ? script.goal?.kind === "race" : practice,
       camera.position,
+      script ? !!script.turf : !practice,
     );
   rushFx.update(sim, clock, p);
   zone.visible = curtain.visible = !practice && !script;
@@ -1335,6 +1352,14 @@ function drawMark() {
     x = x < 0 ? -0.9 : 0.9;
     y = T.MathUtils.clamp(behind ? -0.1 : y, -0.5, 0.45);
   } else y = T.MathUtils.clamp(y, -0.6, 0.62);
+  // Never underneath the lesson's card.
+  const c = here && practice && coach.box;
+  if (c) {
+    const px = innerWidth * 0.5 * (1 + x),
+      py = innerHeight * 0.5 * (1 - y);
+    if (px < c.right + 50 && py > c.top - 22 && py < c.bottom + 22)
+      x = ((c.right + 62) / innerWidth) * 2 - 1;
+  }
   el.style.left = 50 * (1 + x) + "%";
   el.style.top = 50 * (1 - y) + "%";
   el.style.setProperty(
@@ -1347,7 +1372,11 @@ function drawMark() {
   );
   put(
     "#mark",
-    side + Math.round(g.d) + " m" + (!side && x === 0.9 ? " >" : ""),
+    side +
+      Math.round(g.d) +
+      " m" +
+      (here && g.y - p.y > 3 ? " up" : here && p.y - g.y > 3 ? " down" : "") +
+      (!side && x === 0.9 ? " >" : ""),
   );
 }
 function rushText() {
@@ -1418,11 +1447,26 @@ function drawBars() {
   for (let i = 0; i < bars.length; i++) {
     const a = rivals[i],
       b = bars[i];
-    v.set(a.rx, a.ry + 2.45, a.rz).project(camera);
-    b.el.hidden = !a.hp || Math.abs(v.z) > 1 || !!(script && practice);
+    v.set(a.rx, a.ry + 2.45, a.rz).applyMatrix4(camera.matrixWorldInverse);
+    const behind = v.z > 0;
+    v.applyMatrix4(camera.projectionMatrix);
+    // A story foe out of view keeps its bar, at the edge it will come from.
+    const out = behind || Math.abs(v.z) > 1,
+      hunted = !!script && !practice,
+      off = hunted && (out || Math.abs(v.x) > 0.94 || Math.abs(v.y) > 0.94);
+    b.el.hidden =
+      !a.hp || (out && !hunted) || !!(script && practice && !script.live);
     if (b.el.hidden) continue;
-    b.el.style.left = 50 * (1 + v.x) + "%";
-    b.el.style.top = 50 * (1 - v.y) + "%";
+    let x = v.x,
+      y = v.y;
+    if (off) {
+      if (behind) ((x = -x), (y = -0.1));
+      if (out || Math.abs(x) > 0.94) x = x < 0 ? -0.93 : 0.93;
+      y = T.MathUtils.clamp(y, -0.55, 0.6);
+    }
+    if (b.off !== off) b.el.classList.toggle("off", (b.off = off));
+    b.el.style.left = 50 * (1 + x) + "%";
+    b.el.style.top = 50 * (1 - y) + "%";
     const hp = (a.hp / a.maxHp) * 100;
     const plate = a.plateMax ? (a.plate / a.plateMax) * 100 : 0;
     if (b.hp !== hp || b.plate !== plate) {
@@ -1608,6 +1652,9 @@ function loop(now) {
     if (state === "play") overlay("pause");
     else if (state === "pause") overlay("play");
   }
+  // A pad has no spare button in play, so its skip is on the pause screen.
+  if (state === "pause" && script && practice && input.tap.has("pad:heavy"))
+    skipStep();
   // An online match goes on behind the pause screen.
   if (state === "play" || (state === "pause" && room)) {
     pump(dt);
@@ -1641,7 +1688,13 @@ function pump(dt) {
 }
 // ------------------------------------------------------- story and lesson
 const told = new Set(), // kinds of foe already explained
+  fails = {}, // failed tries in a row, by chapter: the crew eases off
   talk = new Talk($("#talk"));
+function skipStep() {
+  if (!script || !practice) return;
+  script.skip(sim);
+  if (state === "pause") overlay("play");
+}
 const css = (i) => hex(colors[i]);
 const TINT = {
   shadow: "grayscale(.7) brightness(.7)",
@@ -1659,13 +1712,17 @@ const voices = (list, chapter) => {
         .flat()
         .flatMap((f) => [f, ...(f.phases || []).flatMap((q) => q.call || [])])
     : [];
+  const me = +pick.value,
+    cast = chapter ? casting(chapter, me) : {};
   return list.map(([who, text]) => {
     if (who === "dez") return { name: "Dez", text, color: "#19e3f2" };
-    const me = +pick.value;
     if (who === "you")
       return { name: names[me], text, image: faces[me], color: css(me) };
+    // The face of the body they will turn up in.
     const foe = foes.find((f) => f.name === who),
-      body = (foe.bodies || KINDS[foe.kind].bodies).find((i) => i !== me),
+      body =
+        cast[who] ??
+        (foe.bodies || KINDS[foe.kind].bodies).find((i) => i !== me),
       look = { ...KINDS[foe.kind].look, ...foe.look };
     return {
       name: who,
@@ -1681,7 +1738,8 @@ function converse(lines, done, choices, behind = true) {
   overlay("talk");
   talk.open(lines, done, choices);
 }
-// Asks a newcomer once whether they want the lesson first.
+// Asks a newcomer once whether they want the lesson first. Either answer
+// settles it; leaving with Escape does not.
 function invite(then) {
   if (save.lesson || save.matches) return then();
   const settle = (n, go) => () => {
@@ -1697,7 +1755,7 @@ function invite(then) {
     ]),
     null,
     [
-      ["Show me", settle(0, startLesson)],
+      ["Show me", settle(2, startLesson)],
       ["I know how to skate", settle(2, then)],
     ],
     false,
@@ -1740,7 +1798,7 @@ function startChapter(i) {
   if (!Save.isOpenChapter(save, i)) return;
   const c = CHAPTERS[i];
   setMap(c.arena);
-  crew(new Story(c, rankOf(i)), false);
+  crew(new Story(c, rankOf(i), fails[c.id] || 0), false);
   script.index = i;
   converse(voices(c.before, c), () => go(c.task));
 }
@@ -1774,9 +1832,11 @@ function drawEnding() {
       ? script.index + 1 === CHAPTERS.length
         ? "The city<br><em>is yours</em>"
         : "Chapter<br><em>clear</em>"
-      : p.hp
-        ? "Too late"
-        : "Knockout";
+      : !p.hp
+        ? "Knockout"
+        : sim.byTurf
+          ? "Turf lost"
+          : "Too late";
   $("#menu > p").textContent = practice
     ? "That is every move" +
       (earned && earned.volts ? "　 /　 +" + earned.volts + " volts" : "")
@@ -1785,7 +1845,10 @@ function drawEnding() {
       floor(sim.time) +
       " sec　 /　 " +
       script.kos +
-      " KOs";
+      " KOs" +
+      (!won && script.ease < STORY.ease
+        ? "　 /　 They will go easier on you next time"
+        : "");
   $("#play").textContent = practice
     ? "Start the story　　 »"
     : !won
@@ -1796,9 +1859,8 @@ function drawEnding() {
   $("#map").hidden = practice || (won && script.index + 1 === CHAPTERS.length);
 }
 const coach = { at: -1, share: -1, done: null, pad: null };
-$("#coach button").onclick = () => {
-  if (script && practice) script.skip(sim);
-};
+$("#coach button").onclick = () => skipStep();
+addEventListener("resize", () => (coach.at = -1));
 function scriptText() {
   if (practice)
     return "Lesson　 /　 " + (script.at + 1) + " of " + STEPS.length;
@@ -1835,17 +1897,29 @@ function drawScript() {
       ")";
   }
   if (!lesson) return;
-  if (coach.at !== script.at || coach.pad !== input.usingPad) {
+  if (
+    coach.at !== script.at ||
+    coach.pad !== input.usingPad ||
+    coach.modern !== input.modern
+  ) {
     coach.at = script.at;
     coach.pad = input.usingPad;
+    coach.modern = input.modern;
     const s = script.step;
     put("#coach span", "Step " + (script.at + 1) + " of " + STEPS.length);
     put("#coach b", s.name);
     $("#coach p").innerHTML = s.text(
       (k) => "<kbd>" + key(k) + "</kbd>",
       input.modern || input.usingPad,
+      !input.modern,
+      script,
+    );
+    put(
+      "#coach button",
+      input.usingPad ? "Skip: Start, then Y" : "Skip this step (Enter)",
     );
     coach.share = -1;
+    coach.box = box.getBoundingClientRect();
   }
   const share = script.done ? 1 : script.share;
   if (coach.share !== share) {

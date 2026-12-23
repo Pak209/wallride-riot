@@ -43,10 +43,11 @@ export const STEPS = [
   },
   {
     name: "Stop",
-    text: (k, modern) =>
-      modern
-        ? `Let go of everything and roll to a stop`
-        : `Hold ${k("guard")} to brake`,
+    // `rolls`: with classic steering a skater never stops by itself.
+    text: (k, modern, rolls) =>
+      rolls
+        ? `Hold ${k("guard")} to brake`
+        : `Let go of everything and roll to a stop`,
     need: 0.3,
     each: (l, sim, dt) => (sim.player.speed < 3 ? dt : 0),
   },
@@ -60,7 +61,7 @@ export const STEPS = [
   {
     name: "Powerslide",
     text: (k) =>
-      `At speed, hold ${k("guard")} and turn. Let go to burst forward`,
+      `At speed, hold ${k("guard")} and a turn together. Let go of ${k("guard")} to burst forward`,
     need: 1,
     on: by("burst"),
     power: true,
@@ -111,14 +112,14 @@ export const STEPS = [
     on: (l, sim, e) => {
       if (e.type !== "hit" || e.a !== sim.player) return 0;
       if (e.data.id === "upper" && l.n < 1) return 1;
-      return l.n >= 1 && e.data.air ? 1 : 0;
+      return l.n >= 1 && (e.data.air || e.data.plunge) ? 1 : 0;
     },
     foe: true,
   },
   {
     name: "Parry",
     text: (k) =>
-      `Your partner swings now. Tap ${k("parry")} just before it lands`,
+      `Your partner swings now. Tap ${k("parry")} as the red ring closes`,
     need: 2,
     on: (l, sim, e) =>
       (e.type === "parry" || e.type === "perfect") && e.a === sim.player
@@ -162,8 +163,11 @@ export const STEPS = [
   },
   {
     name: "Tag",
-    text: () =>
-      `Skate through the marked spot to tag it. Five tags win a match`,
+    text: (k, modern, rolls, l) =>
+      (l && l.spot && l.spot.kind === "wall"
+        ? `Jump up at the marked spot on the wall to tag it`
+        : `Skate through the marked spot to tag it`) +
+      `. Five tags win a match`,
     need: 1,
     on: by("tag"),
     spot: "tag",
@@ -185,7 +189,7 @@ export const STEPS = [
     fight: true,
   },
 ];
-const PARTNER = { kind: "rookie", name: "Partner" };
+const PARTNER = { kind: "rookie", name: "Partner", hp: LESSON.partner };
 
 export class Lesson {
   constructor({ modern = true, from = 0 } = {}) {
@@ -196,6 +200,10 @@ export class Lesson {
   }
   get step() {
     return STEPS[this.at];
+  }
+  // Tags are only in play while the lesson is about them.
+  get turf() {
+    return this.step.spot === "tag";
   }
   begin(sim) {
     this.rest = 0;
@@ -212,6 +220,8 @@ export class Lesson {
     this.done = false;
     this.live = !!s.fight;
     this.rush = s.rush || 0;
+    this.away = 0;
+    p.hypeT = 0; // a gold drone's double points end with its step
     this.spot = s.spot ? find(s.spot, p, sim) : null;
     if (s.rush) ((sim.rush.kind = 0), (sim.rush.next = sim.time));
     else if (sim.rush.kind) {
@@ -235,8 +245,8 @@ export class Lesson {
       score = -1;
     for (let i = 0; i < 16; i++) {
       const t = p.yaw + ((i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI) / 8,
-        x = p.x + sin(t) * 5.5,
-        z = p.z + cos(t) * 5.5,
+        x = p.x + sin(t) * LESSON.stand,
+        z = p.z + cos(t) * LESSON.stand,
         y = groundAt(x, z, p.y + 0.6),
         open = clearance(p.x, p.y + 1, p.z, x, y + 1, z, 0.6);
       const v = open - abs(y - p.y) * 0.4 - i * 0.02;
@@ -245,9 +255,10 @@ export class Lesson {
     if (!best) return;
     const yaw = Math.atan2(p.x - best.x, p.z - best.z);
     if (fresh || !d.hp) {
+      // Practice swings are slow enough to read; sparring is for real.
       d.build = this.step.fight
         ? { ...foeBuild(PARTNER, d.id, 0.1, sim.random), side: 0 }
-        : {};
+        : { windup: LESSON.windup };
       sim.place(d, best, yaw, true, true);
     } else {
       Object.assign(d, best, { yaw, vx: 0, vy: 0, vz: 0, mode: "ground" });
@@ -288,8 +299,13 @@ export class Lesson {
     if (s.spot === "tag") tagTick(sim);
     if (s.foe && !s.fight) {
       if (d.hp < d.maxHp * 0.4) d.hp = d.maxHp;
-      if (dist(p, d) > LESSON.bring && !p.hitT) {
-        this.away = (this.away || 0) + dt;
+      // Out of reach, or on another level: the partner comes to the player.
+      const far = s.swings ? LESSON.reach : LESSON.bring,
+        apart =
+          dist(p, d) > far ||
+          (p.mode === "ground" && d.mode === "ground" && abs(p.y - d.y) > 2.3);
+      if (apart && !p.hitT && !d.move) {
+        this.away += dt;
         if (this.away > 1.2) ((this.away = 0), this.bring(sim, false));
       } else this.away = 0;
       if (s.swings) this.swingAt(sim, d, p, dt);
@@ -306,7 +322,7 @@ export class Lesson {
     if (d.stun || d.down || d.mode !== "ground") return;
     if (!d.move) d.yaw = angle(d, p);
     this.swing -= dt;
-    if (this.swing > 0 || d.move || dist(d, p) > 5.5) return;
+    if (this.swing > 0 || d.move || dist(d, p) > LESSON.reach) return;
     this.swing = LESSON.swing;
     startMove(d, "heavy", sim, null);
   }
@@ -366,9 +382,18 @@ export function find(what, p, sim) {
       if (r.kind === "street") offer(x, y, z);
     }
   else if (what === "pad")
-    for (const q of pads) offer(q.x, groundAt(q.x, q.z, 99), q.z);
+    // One behind a wall is further away than it looks.
+    for (const q of pads) {
+      const y = groundAt(q.x, q.z, 99);
+      offer(
+        q.x,
+        y,
+        q.z,
+        (1 - clearance(p.x, p.y + 1, p.z, q.x, y + 1, q.z, 0.6)) * 30,
+      );
+    }
   else
     for (const t of sim.goals.tags)
-      if (t.kind !== "wall" && t.owner !== p) offer(t.x, t.y, t.z);
+      if (t.owner !== p) offer(t.x, t.y, t.z, 0, { kind: t.kind });
   return best;
 }

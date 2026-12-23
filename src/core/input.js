@@ -30,6 +30,7 @@ export class Input {
     this.modern = true;
     this.speed = 1; // camera speed chosen by the player
     this.guardT = 0;
+    this.guardYaw = 0;
     this.view = { x: 0, y: 0, used: false };
   }
   down(code) {
@@ -113,6 +114,7 @@ export class Input {
       }
       I.steer = 0;
       // F parries when pressed and guards while it stays down.
+      if (p("KeyF")) this.guardYaw = a.yaw;
       this.guardT = h("KeyF") ? this.guardT + 1 / 60 : 0;
       I.brake = this.guardT > 0.14;
     }
@@ -161,9 +163,16 @@ export class Input {
       I.heavyHeld ||= b(3);
       if (abs(g.axes[2]) > 0.15 && !this.modern) I.look -= g.axes[2] * 0.05;
     }
-    // Braking with a direction held is a powerslide.
-    if (I.brake && I.aim != null)
-      I.steer = Math.max(-1, Math.min(1, wrap(I.aim - a.yaw) * 1.6));
+    // Braking with a direction held is a powerslide. On keys the guard takes
+    // a moment to come up, so a turn begun in that moment counts from where
+    // the skater was heading when F went down.
+    if (I.brake && I.aim != null) {
+      const from =
+        this.modern && !g && this.guardT < MOVE.slideGrace
+          ? this.guardYaw
+          : a.yaw;
+      I.steer = Math.max(-1, Math.min(1, wrap(I.aim - from) * 1.6));
+    }
     t.clear();
   }
   rumble(strong, weak, ms) {

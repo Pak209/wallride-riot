@@ -215,7 +215,7 @@ export function strikeDrones(
   bits = null,
 ) {
   const r = sim.rush;
-  if (!r || r.kind !== 1 || r.wait > 0) return false;
+  if (!r || r.kind !== 1 || r.wait > 0 || a.side) return false; // crews spare their own drones
   let any = false;
   for (let i = 0; i < r.drones.length; i++) {
     const d = r.drones[i];
@@ -259,7 +259,7 @@ function scrap(sim, a, d) {
 // Nearest drone in front, so swings home in on it like on a rival.
 export function droneNear(sim, a, range, face) {
   const r = sim.rush;
-  if (!r || r.kind !== 1 || r.wait > 0) return null;
+  if (!r || r.kind !== 1 || r.wait > 0 || a.side) return null;
   let best = null,
     score = range;
   for (const d of r.drones) {
@@ -365,7 +365,7 @@ export function rushEvent(sim, type, a, b) {
 const spot = { x: 0, y: 0, z: 0, d: 0, thing: null };
 export function rushGoal(sim, a) {
   const r = sim.rush;
-  if (!r || !r.kind) return null;
+  if (!r || !r.kind || (r.kind === 1 && a.side)) return null;
   let t = null;
   if (r.kind === 1) {
     let best = 1e9;

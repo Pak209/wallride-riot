@@ -217,6 +217,8 @@ export function botIntent(a, I, sim, dt) {
       pressing++;
   const allowed =
     p.kite || (b.bot && b !== sim.player) || pressing < lv.attackers;
+  // Tags only matter where the rules of the match count them.
+  const turf = !sim.script || sim.script.turf;
   if (think && n.modeT <= 0) {
     n.run = null;
     const x = R();
@@ -224,11 +226,11 @@ export function botIntent(a, I, sim, dt) {
     if (a.hp < p.retreat && x < 0.55 && d < 9)
       ((n.mode = "route"), (n.modeT = 1.8));
     else if (!allowed) ((n.mode = "circle"), (n.modeT = 0.9));
-    else if (x < (a.gear ? 0.2 : 0.4) && d > 5)
+    else if (!a.side && x < (a.gear ? 0.2 : 0.4) && d > 5)
       ((n.mode = "gear"), (n.modeT = 6), (n.drop = null));
     else if (d > 7 && x < p.route * 0.4 + (a.power < 40 ? 0.35 : 0))
       ((n.mode = "route"), (n.modeT = 4));
-    else if (d > 7 && x < p.route * 0.4 + 0.2)
+    else if (turf && d > 7 && x < p.route * 0.4 + 0.2)
       ((n.mode = "tag"), (n.modeT = 6));
     else ((n.mode = "attack"), (n.modeT = 2.4 + R() * 2));
   }
@@ -248,7 +250,7 @@ export function botIntent(a, I, sim, dt) {
   if (p.kite && n.mode === "attack") n.mode = "kite";
   // Everybody turns on a skater who is about to win on turf.
   const chief = sim.goals.leader;
-  if (chief && chief !== a && think && n.mode !== "tag" && R() < 0.4)
+  if (chief && against(a, chief) && think && n.mode !== "tag" && R() < 0.4)
     ((n.mode = "tag"), (n.modeT = 6));
   goal.x = b.x;
   goal.y = b.y;
@@ -322,11 +324,12 @@ export function botIntent(a, I, sim, dt) {
     }
     I.boost = a.power > 30;
   } else if (n.mode === "tag") {
-    if (!n.tag || n.tag.owner === a) {
+    const ours = (t) => t.owner && !against(a, t.owner);
+    if (!n.tag || ours(n.tag)) {
       let bd = 1e9;
       n.tag = null;
       for (const t of sim.goals.tags) {
-        if (t.owner === a || hypot(t.x, t.z) > zone) continue;
+        if (ours(t) || hypot(t.x, t.z) > zone) continue;
         const dd =
           hypot(t.x - a.x, t.z - a.z) +
           abs(t.y - a.y) -
@@ -477,7 +480,10 @@ export function botIntent(a, I, sim, dt) {
     const x = R();
     const parry = lv.parry + (p.parry || 0);
     if (x < parry)
-      n.parryAt = max(0.01, foe.move.w - foe.mt - 0.02 - R() * 0.12);
+      n.parryAt = max(
+        0.01,
+        (foe.move.w - foe.mt) / foe.windup - 0.02 - R() * 0.12,
+      );
     else if (x < parry + p.dodge * lv.aggression * 0.6 && a.power > 25)
       ((I.dodge = true), (I.steer = n.side));
     else if (x < parry + p.dodge * 0.6 + p.guard) n.guardT = p.turtle || 0.45;

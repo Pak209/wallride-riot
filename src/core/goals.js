@@ -14,9 +14,11 @@ export const newGoals = () => ({
   lap: 0,
   best: 0,
 });
+// A crew paints as one: its tags count together and it never takes its own.
+const mates = (a, b) => a === b || !!(a.side && a.side === b.side);
 export const held = (g, a) => {
   let n = 0;
-  for (const t of g.tags) if (t.owner === a) n++;
+  for (const t of g.tags) if (t.owner && mates(a, t.owner)) n++;
   return n;
 };
 export function touches(t, a) {
@@ -32,7 +34,13 @@ export function turfTick(sim, dt) {
   for (const t of g.tags) {
     if (t.owner && !t.owner.hp) t.owner = null; // turf dies with its skater
     for (const a of sim.team) {
-      if (!a.hp || a.stun || a.down || t.owner === a || !touches(t, a))
+      if (
+        !a.hp ||
+        a.stun ||
+        a.down ||
+        (t.owner && mates(a, t.owner)) ||
+        !touches(t, a)
+      )
         continue;
       const lost = t.owner;
       t.owner = a;
@@ -43,8 +51,9 @@ export function turfTick(sim, dt) {
       break;
     }
   }
-  let lead = null;
-  for (const a of sim.team) if (a.hp && held(g, a) >= TURF.need) lead = a;
+  const enough = (a) => a.hp && held(g, a) >= TURF.need;
+  let lead = g.leader && enough(g.leader) ? g.leader : null;
+  if (!lead) for (const a of sim.team) if (enough(a)) lead = a;
   if (lead !== g.leader) {
     if (lead) sim.emit("turf", lead);
     else if (g.leader) sim.emit("turfLost", g.leader);

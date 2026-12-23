@@ -273,6 +273,7 @@ export class Sim {
       plate: build.plate || 0,
       plateMax: build.plate || 0,
       plateT: 0,
+      plateFirm: !!build.plate, // enough of it to stagger its wearer on breaking
       windup: build.windup || 1,
       stage: 0,
       brain: newBrain(),
@@ -384,8 +385,10 @@ export class Sim {
       }
     }
     // Plating grows back when nobody has touched it for a while.
-    if (a.plateMax && !a.plateT && a.plate < a.plateMax)
+    if (a.plateMax && !a.plateT && a.plate < a.plateMax) {
       a.plate = Math.min(a.plateMax, a.plate + FOE.mend * dt);
+      if (a.plate >= a.plateMax * FOE.firm) a.plateFirm = true;
+    }
     if (a.lock && (!a.lock.hp || dist(a, a.lock) > COMBAT.lock)) a.lock = null;
     const I = a.intent;
     if (a.bot) {

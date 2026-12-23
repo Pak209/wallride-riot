@@ -54,7 +54,7 @@ export const newSave = () => ({
   matches: 0,
   wins: 0,
   best: 0,
-  lesson: 0, // 1: finished, 2: turned down
+  lesson: 0, // 1: finished, 2: asked about it, and not finished yet
   story: {}, // stars of each finished chapter, as bits: 1 done, 2 quick, 4 healthy
 });
 const whole = (v, lo, hi, d) =>
@@ -243,7 +243,7 @@ export function rivalBuild(s, id, random) {
 export function reward(
   s,
   id,
-  { score, kos, place, won, purse = 0, xp: extra = 0 },
+  { score, kos, place, won, purse = 0, xp: extra = 0, base = true },
 ) {
   const a = s.avatars[id],
     volts =
@@ -252,7 +252,7 @@ export function reward(
       purse +
       (won ? REWARD.win : REWARD.place[place - 1] || 0),
     xp =
-      REWARD.xpBase +
+      (base ? REWARD.xpBase : 0) +
       Math.round(score / REWARD.xpScore) +
       kos * REWARD.xpKo +
       extra +

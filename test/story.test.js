@@ -421,3 +421,331 @@ test("chapters open in order, stars add up and gifts come once", () => {
   assert.equal(Save.passLesson(s), 300);
   assert.equal(Save.passLesson(s), 0);
 });
+
+// ---------------------------------------------------------------- review fixes
+// A chapter of its own, so that nothing an earlier test did to the data shows.
+const fresh = (id, who = 0, seed = 7, ease = 0) => {
+  const i = chapter(id),
+    c = structuredClone(CHAPTERS[i]),
+    script = new Story(c, rankOf(i), ease),
+    s = open(script, c.arena, who, seed);
+  return { s, script, p: s.player, c };
+};
+const foes = (s) => s.team.filter((a) => a.side && a.hp);
+const count = (s, type) => s.log.filter((t) => t === type).length;
+// Hits `b` with `mv` every `gap` ticks for `secs`, keeping both alive.
+function pound(s, b, mv, secs, gap = 18) {
+  const p = s.player;
+  for (let i = 0; i < secs * 60 && !s.over; i++) {
+    p.hp = p.maxHp;
+    b.hp = b.maxHp;
+    if (i % gap === 0) {
+      b.inv = b.parry = 0;
+      b.guard = false;
+      hit(p, b, mv, s);
+    }
+    s.run(1, { rest: true });
+  }
+}
+test("broken plating stays off while its wearer is being hit", () => {
+  const { s } = fresh("sump");
+  s.run(150);
+  const b = foes(s)[0];
+  b.build.foe.phases = null;
+  assert.ok(b.plateMax > 0);
+  pound(s, b, MOVES.light1, 30);
+  assert.equal(count(s, "plateBreak"), 1);
+  assert.equal(b.plate, 0);
+  // Left alone, it grows back; a sliver of it flakes off without a stagger.
+  b.plateT = 0;
+  for (let i = 0; i < 30; i++) ((b.stun = 0), s.run(1, { rest: true }));
+  assert.ok(b.plate > 0 && b.plate < b.plateMax * FOE.firm);
+  b.inv = b.stun = 0;
+  hit(s.player, b, MOVES.heavy, s);
+  s.run(1, { rest: true });
+  assert.equal(b.plate, 0);
+  assert.equal(count(s, "plateBreak"), 1);
+  // Once half of it is back, breaking it staggers again.
+  b.plateT = 0;
+  for (let i = 0; i < 60 * 8 && b.plate < b.plateMax; i++)
+    ((s.player.hp = s.player.maxHp), s.run(1, { rest: true }));
+  assert.equal(b.plate, b.plateMax);
+  pound(s, b, MOVES.heavy, 6, 30);
+  assert.equal(count(s, "plateBreak"), 2);
+});
+test("light hits that plating shrugs off do not add up to a burst-free", () => {
+  const { s } = fresh("sump");
+  s.run(150);
+  const b = foes(s)[0];
+  b.build.foe.phases = null;
+  for (let i = 0; i < 40 && !count(s, "plateBreak"); i++) {
+    b.inv = b.parry = 0;
+    b.guard = false;
+    b.hp = b.maxHp;
+    s.player.hp = s.player.maxHp;
+    hit(s.player, b, MOVES.light1, s);
+    s.run(6, { rest: true });
+  }
+  assert.equal(count(s, "plateBreak"), 1);
+  assert.equal(count(s, "burstFree"), 0);
+  assert.ok(b.stun > 1, "staggered, not thrown clear");
+});
+test("a crew paints as one, and tags count in the turf chapter only", () => {
+  const { s, p } = fresh("paint");
+  s.run(150);
+  const [w, st] = foes(s),
+    tags = s.goals.tags,
+    flat = tags.filter((t) => t.kind !== "wall");
+  for (const t of tags.slice(0, 5)) t.owner = w;
+  const mine = flat.find((t) => t.owner === w);
+  Object.assign(st, { x: mine.x, y: mine.y, z: mine.z, mode: "ground" });
+  st.stun = st.down = 0;
+  s.run(2, { rest: true });
+  assert.equal(mine.owner, w, "a mate leaves it alone");
+  assert.ok(s.goals.leader && s.goals.leader.side, "five between them lead");
+  // Nobody stops them: the chapter is lost on turf.
+  for (let i = 0; i < 60 * 14 && !s.over; i++) {
+    for (const t of tags.slice(0, 5)) if (t.owner === p) t.owner = w;
+    Object.assign(p, { x: LIMIT - 3, z: LIMIT - 3 });
+    p.hp = p.maxHp;
+    s.run(1, { rest: true });
+  }
+  assert.ok(s.over && !s.won && s.byTurf);
+  // Elsewhere tags are scenery.
+  const other = fresh("wheels");
+  other.s.run(150);
+  const t = other.s.goals.tags.find((q) => q.kind !== "wall"),
+    q = other.p;
+  Object.assign(q, { x: t.x, y: t.y, z: t.z, mode: "ground" });
+  const hp = (q.hp = 40);
+  other.s.run(3, { rest: true });
+  assert.equal(t.owner, null);
+  assert.ok(q.hp <= hp && !other.s.goals.leader);
+  assert.equal(count(other.s, "tag"), 0);
+});
+test("crews leave their own drones and the finds to the player", async () => {
+  const { strikeDrones, rushGoal } = await import("../src/core/rush.js");
+  const { s, p } = fresh("couriers");
+  for (let i = 0; i < 60 * 14; i++) {
+    p.hp = p.maxHp;
+    s.run(1, { rest: true });
+    if (s.rush.kind === 1 && !s.rush.wait && foes(s).length) break;
+  }
+  const d = s.rush.drones.find((x) => x.live),
+    a = foes(s)[0];
+  assert.ok(d && a);
+  assert.equal(rushGoal(s, a), null);
+  assert.equal(strikeDrones(s, a, d.x, d.y - 1, d.z, 5, 99), false);
+  assert.ok(rushGoal(s, p));
+  assert.equal(strikeDrones(s, p, d.x, d.y - 1, d.z, 5, 1), true);
+  const drop = s.drops.find((g) => g.ready <= s.time);
+  assert.ok(drop);
+  const bag = JSON.stringify(a.bag);
+  Object.assign(a, { x: drop.x, y: drop.y, z: drop.z, mode: "ground" });
+  a.stun = 1; // stays put
+  p.hp = p.maxHp;
+  s.run(2, { rest: true });
+  assert.equal(JSON.stringify(a.bag), bag);
+  assert.ok(drop.ready <= s.time, "still lying there");
+});
+test("nobody rolls in twice while they are still standing", () => {
+  for (const id of ["couriers", "paint", "bell", "boat", "post"])
+    for (const seed of [3, 11, 29]) {
+      const { s, p } = fresh(id, seed % 4, seed);
+      s.run(170);
+      let r = seed;
+      for (let k = 0; k < 7 && !s.over; k++) {
+        const up = foes(s),
+          a = up[(r = (r * 7 + 3) % 97) % up.length];
+        if (!a) break;
+        a.inv = a.parry = a.plate = 0;
+        a.guard = false;
+        a.hp = 1;
+        hit(p, a, MOVES.heavy, s);
+        for (let i = 0; i < 60 * 8.5 && !s.over; i++) {
+          p.hp = p.maxHp;
+          if (s.script.goal.kind === "race") s.script.clock = 20;
+          s.run(1, { rest: true });
+          const names = foes(s).map((x) => x.build.foe.name);
+          assert.equal(new Set(names).size, names.length, id + ": " + names);
+        }
+      }
+    }
+});
+test("a boss's new weapon is in its hand at once", () => {
+  const { s, p } = fresh("crown");
+  s.run(150);
+  const b = foes(s)[0],
+    phases = b.build.foe.phases;
+  assert.equal(phases.length, 3);
+  phases.forEach((q, i) => {
+    b.hp = b.maxHp * (1 - (i + 1) / 4) - 1;
+    p.hp = p.maxHp;
+    s.run(2, { rest: true });
+    assert.equal(b.stage, i + 1);
+    assert.equal(b.gear, q.gear, "phase " + (i + 1));
+    assert.equal(b.bag[b.hand].kind, q.gear);
+  });
+});
+test("the face in a conversation is the body the foe turns up in", async () => {
+  const { casting } = await import("../src/story/story.js");
+  for (const c of CHAPTERS)
+    for (let who = 0; who < 4; who++) {
+      const { s } = fresh(c.id, who);
+      s.run(170);
+      const cast = casting(c, who);
+      assert.equal(foes(s).length, c.waves[0].length, c.id);
+      for (const a of foes(s))
+        assert.equal(cast[a.build.foe.name], a.id, c.id + " as " + who);
+    }
+});
+test("foes mostly roll in ahead of the player, never two on one spot", () => {
+  let ahead = 0,
+    all = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const { s, p } = fresh("wheels", seed % 4, seed * 31);
+    p.yaw = (seed * 2.399) % (Math.PI * 2);
+    s.run(100);
+    for (const a of foes(s)) {
+      const off = Math.abs(
+        Math.atan2(
+          Math.sin(Math.atan2(a.x - p.x, a.z - p.z) - p.yaw),
+          Math.cos(Math.atan2(a.x - p.x, a.z - p.z) - p.yaw),
+        ),
+      );
+      all++;
+      if (off < Math.PI / 3) ahead++;
+    }
+  }
+  assert.ok(all >= 40);
+  assert.ok(ahead / all > 0.5, ahead + " of " + all + " ahead");
+  const { s } = fresh("cargo");
+  s.run(200);
+  const up = foes(s);
+  assert.ok(up.length > 1);
+  for (const a of up)
+    for (const b of up)
+      if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 2);
+});
+test("the practice partner stands in reach and swings slowly", async () => {
+  const { LESSON } = await import("../src/core/config.js");
+  for (const name of ["Parry", "Dodge"])
+    for (let seed = 1; seed <= 12; seed++) {
+      const l = new Lesson({ from: STEPS.findIndex((x) => x.name === name) }),
+        s = open(l, "district", seed % 4, seed * 17),
+        p = s.player,
+        d = s.team[1];
+      assert.ok(Math.hypot(d.x - p.x, d.z - p.z) < LESSON.reach - 0.5);
+      assert.equal(d.windup, LESSON.windup);
+      let swings = 0;
+      for (let i = 0; i < 60 * 9 && !l.done; i++) {
+        const before = d.move;
+        s.run(1, { rest: true });
+        if (d.move && d.move !== before) swings++;
+      }
+      assert.ok(swings >= 2, name + " seed " + seed + ": " + swings);
+    }
+});
+test("a partner left on a roof comes down to the player", () => {
+  const l = new Lesson({ from: STEPS.findIndex((x) => x.name === "Launcher") }),
+    s = open(l),
+    p = s.player,
+    d = s.team[1],
+    roof = boxes.find(
+      (b) => !b.base && b.top > 6 && b.hx > 3 && b.hz > 3 && b.kind !== "slab",
+    );
+  Object.assign(d, { x: roof.x, y: roof.top, z: roof.z, mode: "ground" });
+  Object.assign(p, {
+    x: roof.x + roof.hx + 3,
+    z: roof.z,
+    vx: 0,
+    vz: 0,
+    mode: "ground",
+  });
+  s.run(1, { rest: true });
+  p.y = d.y - roof.top + (p.y < roof.top ? p.y : 0);
+  s.run(150, { rest: true });
+  assert.ok(Math.abs(d.y - p.y) < 2.3, "same level: " + d.y + " " + p.y);
+  assert.ok(Math.hypot(d.x - p.x, d.z - p.z) < 6);
+});
+test("the lesson's small print: dive kick, wall tag, double points", () => {
+  const at = (name) => STEPS.findIndex((x) => x.name === name);
+  let l = new Lesson({ from: at("Launcher") }),
+    s = open(l);
+  l.n = 1;
+  l.event(s, "hit", s.player, s.team[1], MOVES.dive, 9);
+  assert.equal(l.n, 2, "a dive kick is a hit in the air");
+  l = new Lesson({ from: at("Tag") });
+  s = open(l);
+  assert.ok(
+    l.spot.kind === "wall" || l.spot.y - s.player.y < 3,
+    "a tag within a jump of the street",
+  );
+  assert.ok(STEPS[at("Tag")].text((k) => k, true, false, l).length < 110);
+  l = new Lesson({ from: at("Drone") });
+  s = open(l);
+  s.player.hypeT = 12;
+  l.skip(s);
+  s.run(3, { rest: true });
+  assert.equal(l.step.name, "Sparring");
+  assert.equal(s.player.hypeT, 0);
+  // Classic steering never rolls to a stop by itself.
+  const stop = STEPS[at("Stop")].text;
+  assert.match(
+    stop((k) => k, true, true),
+    /brake/,
+  );
+  assert.match(
+    stop((k) => k, true, false),
+    /Let go/,
+  );
+});
+test("a lost chapter pays for what was done, not for turning up", () => {
+  const s = Save.newSave(),
+    a = s.avatars[0],
+    r = Save.reward(s, 0, {
+      score: 0,
+      kos: 0,
+      place: 0,
+      won: false,
+      base: false,
+    });
+  assert.equal(s.volts, Save.newSave().volts);
+  assert.equal(a.xp, 0);
+  assert.equal(r.levels || 0, 0);
+  const t = Save.newSave();
+  Save.reward(t, 0, { score: 0, kos: 0, place: 2, won: false });
+  assert.ok(t.volts > s.volts && t.avatars[0].xp > 0, "an ordinary match does");
+});
+test("a crew eases off after failed tries, up to a limit", () => {
+  const hard = fresh("sump", 0, 7, 0),
+    soft = fresh("sump", 0, 7, 2),
+    most = fresh("sump", 0, 7, 9);
+  for (const x of [hard, soft, most]) x.s.run(150);
+  const [a, b, c] = [hard, soft, most].map((x) => foes(x.s)[0]);
+  assert.ok(b.maxHp < a.maxHp && b.wits.damage < a.wits.damage);
+  assert.ok(c.maxHp < b.maxHp && most.script.ease === 3);
+});
+test("on keys, a turn pressed with F starts a powerslide", async () => {
+  const { Input } = await import("../src/core/input.js");
+  const drive = (keys) => {
+    useMap("district");
+    const s = new Sim(rng(5)),
+      input = new Input();
+    s.start([{ id: 0 }, { id: 1 }, { id: 2 }, { id: 3 }], true);
+    const p = s.player;
+    Object.assign(p, { x: 0, z: -LIMIT + 14, yaw: 0, vx: 0, vz: 0 });
+    input.down("KeyW");
+    let slid = false;
+    for (let i = 0; i < 150; i++) {
+      if (i === 90) for (const k of keys) input.down(k);
+      input.read(p.intent, p, 0, s.time);
+      s.tick(DT);
+      slid ||= p.sliding;
+    }
+    return slid;
+  };
+  assert.equal(drive(["KeyF", "KeyA"]), true, "F and A together");
+  assert.equal(drive(["KeyA", "KeyF"]), true, "A and F together");
+  assert.equal(drive(["KeyF"]), false, "F alone brakes");
+});

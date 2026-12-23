@@ -733,11 +733,12 @@ export function buildCity(root, map) {
   gate.add(hoop, post);
   scene.add(gate);
 
-  function update(sim, clock, practice, eye) {
+  // `practice`: show the next gate of the run. `turf`: show the tags.
+  function update(sim, clock, practice, eye, turf = !practice) {
     if (animate) animate(clock);
     padGlow.opacity = 0.16 + 0.08 * sin(clock * 6);
     for (const v of tagViews) {
-      const live = sim.goals && !practice;
+      const live = sim.goals && turf;
       v.g.visible = !!live;
       if (!live) continue;
       const o = sim.goals.tags[v.t.id].owner,

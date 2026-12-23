@@ -183,7 +183,7 @@ export const CHAPTERS = [
     arena: "shrine",
     name: "Paint the mountain",
     goal: { kind: "turf", time: 220 },
-    task: "Hold five tags until the bar is full",
+    task: "Hold five tags for 12 seconds",
     par: 130,
     waves: [[f("flyer", "Wren"), f("blocker", "Stone")]],
     before: [
@@ -285,7 +285,7 @@ export const CHAPTERS = [
     arena: "harbor",
     name: "Last boat",
     goal: { kind: "survive", time: 90 },
-    task: "Stay up until the boat leaves",
+    task: "Hold out for 90 seconds while Dez chains the boat",
     kos: 4,
     waves: [
       [f("ace", "Vesper"), f("flyer", "Gull"), f("slinger", "Rivet")],

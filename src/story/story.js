@@ -1,13 +1,38 @@
 // Runs one story chapter inside the match simulation. Pure rules, no DOM.
 import { STORY, TURF } from "../core/config.js";
-import { hypot, max, min, abs, PI } from "../core/math.js";
-import { loot, groundAt } from "../core/world.js";
+import {
+  hypot,
+  max,
+  min,
+  abs,
+  sin,
+  cos,
+  wrap,
+  atan2,
+  PI,
+} from "../core/math.js";
+import { loot, groundAt, clearance, BANK } from "../core/world.js";
 import { raceTick, turfTick } from "../core/goals.js";
 import { rushTick } from "../core/rush.js";
-import { equip, newSlot } from "../items/bag.js";
+import { sync, newSlot } from "../items/bag.js";
 import { startMove } from "../combat/combat.js";
 import { KINDS, foeBuild } from "./foes.js";
 
+// Who turns up in which skater's body when the chapter opens, for a player
+// on body `me`: { name: id }. The same choice `Story.body` makes.
+export function casting(chapter, me) {
+  const taken = new Set([me]),
+    cast = {};
+  for (const foe of chapter.waves[0]) {
+    const id = (foe.bodies || KINDS[foe.kind].bodies).find(
+      (i) => !taken.has(i),
+    );
+    if (id == null) continue;
+    taken.add(id);
+    cast[foe.name] = id;
+  }
+  return cast;
+}
 export class Story {
   // `ease`: how many times the player has just failed this chapter.
   constructor(chapter, rank, ease = 0) {
@@ -16,6 +41,7 @@ export class Story {
     this.ease = min(STORY.ease, ease);
     this.goal = chapter.goal;
     this.live = true;
+    this.turf = this.goal.kind === "turf"; // tags count in this chapter only
     // Which rush keeps coming back, if the chapter is about one.
     this.rush = { drones: 1, crown: 3 }[this.goal.kind] || 0;
   }
@@ -25,6 +51,8 @@ export class Story {
     this.held = 0;
     this.kos = 0;
     this.queue = []; // foes waiting to roll in: { foe, at }
+    this.used = []; // where the last few rolled in: { x, z, t }
+    this.turn = -1;
     this.next = 0;
     this.stars = 0;
     this.clock =
@@ -62,24 +90,55 @@ export class Story {
     }
     return best;
   }
-  // Somewhere on the player's level, in view but not on top of them.
+  // Where a foe rolls in: in plain sight of the player, ahead of them if
+  // there is room, on their level, and not where the last one came from.
   entry(sim) {
-    const p = sim.player;
+    const p = sim.player,
+      crowd = (x, z) => {
+        let v = 0;
+        for (const a of sim.team)
+          if (a.hp && hypot(a.x - x, a.z - z) < 5) v += 40;
+        for (const u of this.used)
+          if (sim.time - u.t < STORY.fresh && hypot(u.x - x, u.z - z) < 5)
+            v += 40;
+        return v;
+      };
     let best = null,
       score = 1e9;
-    for (const s of loot) {
-      const d = hypot(s.x - p.x, s.z - p.z),
-        y = groundAt(s.x, s.z, 99);
-      let v =
-        abs(d - 20) +
-        abs(y - p.y) * 1.5 +
-        (d < STORY.near ? 60 : 0) +
-        (d > STORY.far ? 20 : 0) +
-        sim.random() * 6;
-      for (const a of sim.team)
-        if (a.hp && hypot(a.x - s.x, a.z - s.z) < 5) v += 40;
-      if (v < score) ((score = v), (best = { x: s.x, y, z: s.z }));
+    const lim = BANK.from - 1;
+    for (let i = 0; i < 32; i++) {
+      const off = ((i >> 1) * PI) / 8,
+        t = p.yaw + (i & 1 ? -off : off),
+        d = i & 16 ? STORY.near + 8 : STORY.near + 3,
+        x = p.x + sin(t) * d,
+        z = p.z + cos(t) * d;
+      if (abs(x) > lim || abs(z) > lim) continue;
+      const y = groundAt(x, z, p.y + 0.6);
+      if (clearance(p.x, p.y + 1.1, p.z, x, y + 1.1, z, 0.7) < 1) continue;
+      const v =
+        min(off, 2 * PI - off) * STORY.ahead +
+        abs(y - p.y) * STORY.level +
+        crowd(x, z) +
+        sim.random() * 4;
+      if (v < score) ((score = v), (best = { x, y, z }));
     }
+    // Boxed in: one of the arena's known open places will do.
+    if (!best)
+      for (const s of loot) {
+        const d = hypot(s.x - p.x, s.z - p.z),
+          y = groundAt(s.x, s.z, 99),
+          v =
+            abs(d - 20) +
+            abs(y - p.y) * STORY.level +
+            abs(wrap(atan2(s.x - p.x, s.z - p.z) - p.yaw)) * STORY.ahead +
+            (d < STORY.near ? 60 : 0) +
+            (d > STORY.far ? 20 : 0) +
+            crowd(s.x, s.z) +
+            sim.random() * 6;
+        if (v < score) ((score = v), (best = { x: s.x, y, z: s.z }));
+      }
+    this.used.push({ x: best.x, z: best.z, t: sim.time });
+    if (this.used.length > 6) this.used.shift();
     return best;
   }
   arrive(sim, foe) {
@@ -103,8 +162,15 @@ export class Story {
         if (p.hp) p.hp = min(p.maxHp, p.hp + STORY.koHeal);
       }
       if (this.endless) {
-        // The next name on the list takes their place.
-        this.turn = ((this.turn ?? this.next - 1) + 1) % this.pool.length;
+        // The next name on the list who is not here already takes their place.
+        const here = ({ name }) =>
+          this.queue.some((q) => q.foe.name === name) ||
+          sim.team.some((o) => o.side && o.hp && o.build.foe.name === name);
+        if (this.turn < 0) this.turn = this.next - 1;
+        for (let i = 0; i < this.pool.length; i++) {
+          this.turn = (this.turn + 1) % this.pool.length;
+          if (!here(this.pool[this.turn])) break;
+        }
         this.queue.push({
           foe: this.pool[this.turn],
           at: sim.time + STORY.rejoin,
@@ -128,14 +194,18 @@ export class Story {
       a.stun = a.down = 0;
       a.tumble = false;
       a.inv = 1.3;
-      if (q.plate) a.plate = a.plateMax;
+      if (q.plate) ((a.plate = a.plateMax), (a.plateFirm = true));
       if (q.turbo) a.turboT = q.turbo;
       if (q.rage) a.rageT = q.rage;
       if (q.shell) a.shield = q.shell;
       if (q.heal) a.hp = min(a.maxHp, a.hp + a.maxHp * q.heal);
       if (q.gear) {
+        // Straight into the hand: equip() would put a held weapon away, and
+        // refuses while a boomerang is out.
         a.bag[1] = newSlot(a, q.gear, min(4, 1 + Math.round(this.rank * 3)));
-        if (a.hand !== 1) equip(a, 1, sim);
+        a.hand = 1;
+        sync(a);
+        sim.emit("equip", a, null, a.gear);
       }
       if (q.call) this.send(sim, q.call, 1.4);
       // A shockwave makes room.
@@ -154,7 +224,7 @@ export class Story {
     this.bosses(sim);
     if (g.kind === "race") raceTick(sim, dt);
     if (this.rush) rushTick(sim, dt);
-    const turf = turfTick(sim, dt);
+    const turf = this.turf ? turfTick(sim, dt) : null;
     if (this.clock) this.clock = max(0, this.clock - dt);
     let done = false;
     if (g.kind === "waves") {
@@ -170,7 +240,10 @@ export class Story {
     else if (g.kind === "drones") done = this.count >= g.need;
     else if (g.kind === "turf") {
       done = turf === p;
-      if (turf && !done) return this.end(sim, false);
+      if (turf && !done) {
+        sim.byTurf = true;
+        return this.end(sim, false);
+      }
     } else if (g.kind === "crown") {
       if (sim.rush.holder === p) this.held += dt;
       done = this.held >= g.hold;
@@ -204,7 +277,10 @@ export class Story {
     if (g.kind === "turf")
       return (
         "Tags " +
-        sim.goals.tags.filter((t) => t.owner === sim.player).length +
+        min(
+          TURF.need,
+          sim.goals.tags.filter((t) => t.owner === sim.player).length,
+        ) +
         " of " +
         TURF.need
       );
