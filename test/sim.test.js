@@ -321,6 +321,43 @@ test("airborne contact attaches by itself; head-on speed becomes climb", () => {
     (g.s.run(1, { boost: true, push: true }), (top = Math.max(top, g.p.y)));
   assert.ok(top > 4.5, "boost climb " + top);
 });
+test("a deck overhead ends a straight climb at once", () => {
+  // Boosting into the pillar under the expressway.
+  for (let id = 0; id < 4; id++) {
+    const { s, p } = game({ at: [-54.5, 12], id });
+    let grabbed = false,
+      still = 0,
+      most = 0;
+    for (let i = 0; i < 150; i++) {
+      const { x, y, z } = p;
+      s.run(1, { push: true, boost: true, aim: 0 });
+      grabbed ||= p.mode === "wall";
+      still =
+        p.mode === "wall" && Math.hypot(p.x - x, p.y - y, p.z - z) < 0.02
+          ? still + 1
+          : 0;
+      most = Math.max(most, still);
+    }
+    assert.ok(grabbed, "met the pillar");
+    assert.ok(most <= 12, "skater " + id + " hung for " + most + " ticks");
+  }
+});
+test("a vault onto a roof close under a deck is not a ramp", () => {
+  let vaults = 0;
+  for (let k = 0; k < 8; k++) {
+    const at = [24 + k * 0.5, -60.1, 4],
+      { s, p } = game({ at, yaw: 0.05, speed: 18, id: 1, map: "drain" });
+    for (let i = 0; i < 40; i++) {
+      s.run(1, { push: true, boost: true, aim: 0.05 });
+      if (p.z > -51.5) break;
+    }
+    if (!s.log.includes("trick:Vault")) continue;
+    vaults++;
+    assert.ok(!s.log.includes("trick:Ramp air"), s.log.join(" "));
+  }
+  assert.ok(vaults, "none vaulted");
+  useMap("district");
+});
 test("walls chain: kick from a slab to the perimeter without landing", () => {
   const { s, p } = game({ at: [32, -11], speed: 18 });
   p.y = 1;

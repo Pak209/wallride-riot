@@ -94,6 +94,7 @@ export const WALL = {
   kickHeadOn: 13,
   kickUp: 7.8,
   chainSpeed: 1.6,
+  stall: 0.15, // time left on a wall once a deck overhead stops a straight climb
   cooldown: 0.38,
 };
 export const RAIL = {

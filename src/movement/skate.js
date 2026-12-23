@@ -336,6 +336,8 @@ function wallMove(a, I, dt, sim) {
   if (a.y > roof) {
     a.y = roof;
     a.vy = min(0, a.vy);
+    // Nowhere to climb and no way along: let go instead of hanging there.
+    if (abs(a.wt) < 2.5) a.wall = min(a.wall, WALL.stall);
   }
   // Follow the surface, turn inner corners, fly off open ends.
   const b = a.wallBox;
