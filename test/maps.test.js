@@ -149,3 +149,34 @@ test("a head that grazes a bridge is not shoved out from under it", () => {
   assert.equal(p.z, 18.6);
   assert.ok(W.ceilingAt(p.x, p.z, p.y) === 3.6, "the deck still stops it");
 });
+
+test("no pickup stands before the opening camera, on any arena", () => {
+  for (const m of W.MAPS) {
+    W.useMap(m.id);
+    // The skater rolls a few metres from the first spawn and faces +z.
+    const [x, z] = m.spawns[0];
+    for (const l of W.loot)
+      assert.ok(
+        abs(l.x - x) > 2 || l.z < z - 1 || l.z > z + 8.5,
+        `${m.id}: ${l.kind} at ${l.x}, ${l.z}`,
+      );
+  }
+  W.useMap("district");
+});
+test("the roof find on Night district lies clear of the pad beside it", () => {
+  W.useMap("district");
+  const pad = W.pads.find((p) => p.x === 3 && p.z === 21.5),
+    next = W.pads.find((p) => p.x === 18 && p.z === 27),
+    find = W.loot.find((l) => l.x > 18 && l.x < 22 && l.z > 24 && l.z < 35);
+  const dx = find.x - pad.tx,
+    dz = find.z - pad.tz,
+    t = max(
+      0,
+      Math.min(
+        1,
+        ((next.x - pad.tx) * dx + (next.z - pad.tz) * dz) / (dx * dx + dz * dz),
+      ),
+    ),
+    gap = hypot(pad.tx + dx * t - next.x, pad.tz + dz * t - next.z);
+  assert.ok(gap > next.r + 1, `the way there passes ${gap.toFixed(1)} m off`);
+});

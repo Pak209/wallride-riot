@@ -11,11 +11,19 @@ import {
   atan2,
   PI,
 } from "../core/math.js";
-import { loot, groundAt, clearance, BANK } from "../core/world.js";
+import {
+  loot,
+  groundAt,
+  clearance,
+  blocker,
+  BANK,
+  LIMIT,
+} from "../core/world.js";
 import { raceTick, turfTick } from "../core/goals.js";
 import { rushTick } from "../core/rush.js";
 import { sync, newSlot } from "../items/bag.js";
 import { startMove } from "../combat/combat.js";
+import { nodes, nodeAt, fieldTo, rollsTo } from "../core/nav.js";
 import { KINDS, foeBuild } from "./foes.js";
 
 // Who turns up in which skater's body when the chapter opens, for a player
@@ -33,6 +41,7 @@ export function casting(chapter, me) {
   }
   return cast;
 }
+const spot = { x: 0, y: 0, z: 0 };
 export class Story {
   // `ease`: how many times the player has just failed this chapter.
   constructor(chapter, rank, ease = 0) {
@@ -53,6 +62,9 @@ export class Story {
     this.queue = []; // foes waiting to roll in: { foe, at }
     this.used = []; // where the last few rolled in: { x, z, t }
     this.turn = -1;
+    this.apart = 0; // seconds in which no foe got to the player
+    this.up = false; // are they where nobody can simply roll to?
+    this.perch = { x: 0, y: 0, z: 0 }; // where they have been since
     this.next = 0;
     this.stars = 0;
     this.clock =
@@ -90,39 +102,53 @@ export class Story {
     }
     return best;
   }
+  // Free ground in plain sight of the player? The wide line keeps corners
+  // off; the thin one counts the wall the player is touching.
+  open(p, x, y, z) {
+    spot.x = x;
+    spot.y = y;
+    spot.z = z;
+    return (
+      !blocker(spot) &&
+      clearance(p.x, p.y + 1.1, p.z, x, y + 1.1, z, 0.7) >= 1 &&
+      clearance(p.x, p.y + 1.5, p.z, x, y + 1.3, z, 0) >= 1
+    );
+  }
+  // What a place costs for having somebody there, or a while ago.
+  crowd(sim, x, z) {
+    let v = 0;
+    for (const a of sim.team) if (a.hp && hypot(a.x - x, a.z - z) < 5) v += 40;
+    for (const u of this.used)
+      if (sim.time - u.t < STORY.fresh && hypot(u.x - x, u.z - z) < 5) v += 40;
+    return v;
+  }
   // Where a foe rolls in: in plain sight of the player, ahead of them if
   // there is room, on their level, and not where the last one came from.
   entry(sim) {
-    const p = sim.player,
-      crowd = (x, z) => {
-        let v = 0;
-        for (const a of sim.team)
-          if (a.hp && hypot(a.x - x, a.z - z) < 5) v += 40;
-        for (const u of this.used)
-          if (sim.time - u.t < STORY.fresh && hypot(u.x - x, u.z - z) < 5)
-            v += 40;
-        return v;
-      };
+    const p = sim.player;
     let best = null,
       score = 1e9;
-    const lim = BANK.from - 1;
-    for (let i = 0; i < 32; i++) {
-      const off = ((i >> 1) * PI) / 8,
-        t = p.yaw + (i & 1 ? -off : off),
-        d = i & 16 ? STORY.near + 8 : STORY.near + 3,
+    for (let i = 0; i < 16 * STORY.rings.length; i++) {
+      const off = ((i >> 1) % 8) * (PI / 8),
+        t = p.yaw + (i & 1 ? -off - PI / 8 : off),
+        d = STORY.rings[i >> 4],
         x = p.x + sin(t) * d,
-        z = p.z + cos(t) * d;
-      if (abs(x) > lim || abs(z) > lim) continue;
+        z = p.z + cos(t) * d,
+        out = max(abs(x), abs(z));
+      if (out > LIMIT - 2) continue;
       const y = groundAt(x, z, p.y + 0.6);
-      if (clearance(p.x, p.y + 1.1, p.z, x, y + 1.1, z, 0.7) < 1) continue;
+      if (!this.open(p, x, y, z)) continue;
       const v =
-        min(off, 2 * PI - off) * STORY.ahead +
+        abs(wrap(t - p.yaw)) * STORY.ahead +
         abs(y - p.y) * STORY.level +
-        crowd(x, z) +
+        (i < 32 ? 0 : 12) + // the first two distances are the best ones
+        (out > BANK.from - 1 ? 8 : 0) +
+        this.crowd(sim, x, z) +
         sim.random() * 4;
       if (v < score) ((score = v), (best = { x, y, z }));
     }
-    // Boxed in: one of the arena's known open places will do.
+    // Boxed in: one of the arena's known open places will do, in sight and
+    // near by if there is one like that.
     if (!best)
       for (const s of loot) {
         const d = hypot(s.x - p.x, s.z - p.z),
@@ -132,8 +158,9 @@ export class Story {
             abs(y - p.y) * STORY.level +
             abs(wrap(atan2(s.x - p.x, s.z - p.z) - p.yaw)) * STORY.ahead +
             (d < STORY.near ? 60 : 0) +
-            (d > STORY.far ? 20 : 0) +
-            crowd(s.x, s.z) +
+            (d > STORY.far ? 200 : 0) +
+            (this.open(p, s.x, y, s.z) ? 0 : 100) +
+            this.crowd(sim, s.x, s.z) +
             sim.random() * 6;
         if (v < score) ((score = v), (best = { x: s.x, y, z: s.z }));
       }
@@ -141,11 +168,91 @@ export class Story {
     if (this.used.length > 6) this.used.shift();
     return best;
   }
+  // A place on the player's own level, for when nobody can get to them: on the
+  // same roof if there is room, or else the nearest with a way on to it.
+  beside(sim) {
+    const p = sim.player;
+    let best = null,
+      score = 1e9;
+    for (let i = 0; i < 48; i++) {
+      const t = p.yaw + (i * PI) / 8,
+        d = STORY.beside - (i >> 4) * 1.6,
+        x = p.x + sin(t) * d,
+        z = p.z + cos(t) * d,
+        y = groundAt(x, z, p.y + 0.6);
+      if (abs(y - p.y) > 1 || !this.open(p, x, y, z)) continue;
+      // Not with a wheel over the edge.
+      if (
+        abs(groundAt(x + 0.8, z, y + 0.6) - y) > 0.6 ||
+        abs(groundAt(x - 0.8, z, y + 0.6) - y) > 0.6 ||
+        abs(groundAt(x, z + 0.8, y + 0.6) - y) > 0.6 ||
+        abs(groundAt(x, z - 0.8, y + 0.6) - y) > 0.6
+      )
+        continue;
+      const v = (i >> 4) * 6 + this.crowd(sim, x, z) + sim.random() * 4;
+      if (v < score) ((score = v), (best = { x, y, z }));
+    }
+    const to = !best && nodeAt(p.x, p.y, p.z);
+    if (to) {
+      const f = fieldTo(to);
+      for (const n of nodes) {
+        const d = hypot(n.x - p.x, n.z - p.z);
+        if (f[n.id] > STORY.far || d < STORY.touch || d > STORY.far) continue;
+        const v = f[n.id] + this.crowd(sim, n.x, n.z);
+        if (v < score) ((score = v), (best = { x: n.x, y: n.y, z: n.z }));
+      }
+    }
+    return best;
+  }
+  // Counts how long the player has been in one place where no foe gets to
+  // them, and then brings one up: the next to roll in, or one who is here.
+  reach(sim, dt) {
+    const p = sim.player,
+      q = this.perch;
+    let up = 0,
+      by = false,
+      idle = null,
+      far = -1;
+    for (const a of sim.team) {
+      if (!a.side || !a.hp) continue;
+      up++;
+      const d = hypot(a.x - p.x, a.z - p.z),
+        level = abs(a.y - p.y) < STORY.step;
+      if (level && d < STORY.touch) by = true;
+      if (a.stun || a.down || a.move || a.shot.live) continue;
+      const v = d + (a.traits && a.traits.kite ? 0 : 100);
+      if (v > far) ((far = v), (idle = a));
+    }
+    // On the street foes come by themselves: nobody pops up there.
+    if (p.mode === "ground") this.up = !rollsTo(p);
+    if (!this.up) this.apart = 0;
+    else if (by) this.apart = max(0, this.apart - dt * 2);
+    else if (up) this.apart += dt;
+    if (hypot(p.x - q.x, p.z - q.z) > STORY.perch || abs(p.y - q.y) > 2.5) {
+      q.x = p.x;
+      q.y = p.y;
+      q.z = p.z;
+      this.apart = 0;
+    }
+    if (this.apart < STORY.apart || this.queue.length || !idle) return;
+    const at = this.beside(sim);
+    this.apart = 0;
+    if (!at) return;
+    this.used.push({ x: at.x, z: at.z, t: sim.time });
+    if (this.used.length > 6) this.used.shift();
+    Object.assign(idle, at, { px: at.x, py: at.y, pz: at.z });
+    Object.assign(idle, { vx: 0, vy: 0, vz: 0, mode: "ground", rail: null });
+    idle.yaw = atan2(p.x - at.x, p.z - at.z) || PI;
+    idle.inv = 0.8;
+    sim.emit("arrive", idle, null, idle.build.foe);
+  }
   arrive(sim, foe) {
     const a = this.body(sim, foe);
     if (!a) return false;
-    const at = this.entry(sim),
+    const up = this.apart >= STORY.apart && this.beside(sim),
+      at = up || this.entry(sim),
       p = sim.player;
+    if (up) this.apart = 0;
     a.build = foeBuild(foe, a.id, this.rank, sim.random, this.ease);
     sim.place(a, at, Math.atan2(p.x - at.x, p.z - at.z) || PI, true);
     a.inv = 0.8;
@@ -222,6 +329,7 @@ export class Story {
       if (sim.time >= this.queue[i].at && this.arrive(sim, this.queue[i].foe))
         this.queue.splice(i--, 1);
     this.bosses(sim);
+    this.reach(sim, dt);
     if (g.kind === "race") raceTick(sim, dt);
     if (this.rush) rushTick(sim, dt);
     const turf = this.turf ? turfTick(sim, dt) : null;

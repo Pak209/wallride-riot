@@ -45,7 +45,9 @@ export const newRush = () => ({
   holder: null,
   safe: 0,
 });
-const inside = (sim, p, room = 5) => hypot(p.x, p.z) < sim.zone - room;
+// `later`: seconds from now at which the closing ring must still hold it.
+const inside = (sim, p, room = 5, later = 0) =>
+  hypot(p.x, p.z) < sim.zoneAt(sim.time + later) - room;
 // Places worth flying over or fighting for.
 const spots = () => loot;
 export const ringAt = (r, i) => (r.path[i] >= 0 ? gates[r.path[i]] : null);
@@ -82,7 +84,7 @@ function begin(sim, r) {
       aimDrone(sim, d);
     });
   else if (kind === 3) {
-    const s = pickSpot(sim, null) || { x: 0, z: 0 };
+    const s = pickSpot(sim, null, r.wait + r.left) || { x: 0, z: 0 };
     r.x = s.x;
     r.z = s.z;
     r.y = groundAt(s.x, s.z, 99);
@@ -95,26 +97,31 @@ function layRace(sim, r) {
     from = (sim.random() * n) | 0,
     step = sim.random() < 0.5 ? 1 : n - 1;
   r.path.fill(-1);
+  const end = RUSH.warn + RUSH.time[2]; // the ring must still hold them then
   let k = 0;
   for (let i = 0; i < n && k < r.path.length; i++) {
     const g = (from + i * step) % n;
-    if (inside(sim, gates[g], 8)) r.path[k++] = g;
+    if (inside(sim, gates[g], 8, end)) r.path[k++] = g;
   }
   return k >= RUSH.fewest;
 }
-function pickSpot(sim, d) {
+// A little way off from whoever may chase it, but never across the arena:
+// within RUSH.far of one of them, as long as there is such a place at all.
+function pickSpot(sim, d, later = 0) {
   const all = spots();
   let best = null,
-    score = -1e9;
-  for (let i = 0; i < 14; i++) {
-    const s = all[(sim.random() * all.length) | 0];
-    if (!inside(sim, s)) continue;
-    // A little way off from whoever may chase it, but never across the arena.
+    score = -1e9,
+    nearest = null,
+    least = 1e9;
+  for (const s of all) {
+    if (!inside(sim, s, 5, later)) continue;
     let near = 1e9,
       v = sim.random() * 12;
     for (const a of sim.team)
       if (a.hp && !a.side) near = min(near, hypot(a.x - s.x, a.z - s.z));
-    v += min(near, 18) * 0.6 - max(0, near - RUSH.far) * RUSH.farCost;
+    if (near < least) ((least = near), (nearest = s));
+    if (near > RUSH.far) continue;
+    v += min(near, 18) * 0.6;
     if (d) {
       const y = groundAt(s.x, s.z, 99) + RUSH.hover;
       if (hypot(s.x - d.x, s.z - d.z) < 8) v -= 20;
@@ -124,7 +131,7 @@ function pickSpot(sim, d) {
     }
     if (v > score) ((score = v), (best = s));
   }
-  return best;
+  return best || nearest;
 }
 function aimDrone(sim, d) {
   const s = pickSpot(sim, d);
@@ -193,14 +200,26 @@ function fly(sim, d, dt, arriving) {
   d.v = damp(d.v, want, d.hurt > 0 ? 14 : 3, dt);
   d.yaw = wrap(d.yaw + wrap(atan2(dx, dz) - d.yaw) * (1 - Math.exp(-5 * dt)));
   const step = min(d.v * dt, far);
+  // Over whatever is on the way, never through it: climb in good time, and
+  // wait at the wall while still too low.
+  let over = 0;
   if (far > 0.01) {
-    d.x += (dx / far) * step;
-    d.z += (dz / far) * step;
+    const ux = dx / far,
+      uz = dz / far;
+    for (let k = 1; k <= 4; k++) {
+      const q = min(far, k * RUSH.ahead);
+      over = max(over, groundAt(d.x + ux * q, d.z + uz * q, 99) + 1.4);
+      if (k > 1) continue;
+      if (over - 0.2 > d.y) break;
+      d.x += ux * step;
+      d.z += uz * step;
+    }
   }
   // Stay above whatever is below, and come down to meet people.
-  const floor = groundAt(d.x, d.z, d.y) + 1.2,
-    y = max(floor, far > 12 ? d.ty + 1.5 : d.ty);
-  d.y = max(floor, damp(d.y, arriving ? max(y, d.ty + 3) : y, 2.2, dt));
+  const floor = groundAt(d.x, d.z, 99) + 1.2,
+    y = max(floor, over, far > 12 ? d.ty + 1.5 : d.ty),
+    aim = arriving ? max(y, d.ty + 3) : y;
+  d.y = max(floor, damp(d.y, aim, over > d.y ? RUSH.climb : 2.2, dt));
   if (far < 1.5 && !sim.remote) aimDrone(sim, d);
 }
 // Damage from a blow, a boomerang or a pellet. True if it touched.

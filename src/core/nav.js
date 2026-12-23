@@ -13,6 +13,7 @@ import {
   ceilingAt,
   pads,
   onMap,
+  spawns,
 } from "./world.js";
 const CELL = 2,
   N = floor((LIMIT * 2) / CELL),
@@ -97,7 +98,16 @@ function build() {
           found.push(b.top);
       for (const y of found)
         if (!blocked(x, z, y)) {
-          const n = { id: nodes.length, i, j, x, y, z, into: [] };
+          const n = {
+            id: nodes.length,
+            i,
+            j,
+            x,
+            y,
+            z,
+            into: [],
+            street: false,
+          };
           nodes.push(n);
           cells[j * N + i].push(n);
         }
@@ -152,6 +162,13 @@ function build() {
   }
   out = nodes.map(() => []);
   for (const n of nodes) for (const e of n.into) out[e.from.id].push([n, e]);
+  // Everywhere one can roll to from the street, with no jump and no pad.
+  const from = spawns[0],
+    todo = [nodeAt(from.x, from.y, from.z)];
+  todo[0].street = true;
+  for (const n of todo)
+    for (const [m, e] of out[n.id])
+      if (e.kind === "roll" && !m.street) ((m.street = true), todo.push(m));
 }
 onMap((map) => {
   const old = made.get(map.id);
@@ -188,6 +205,11 @@ export function distanceTo(x, y, z, gx, gy, gz) {
   const a = nodeAt(x, y, z),
     b = nodeAt(gx, gy, gz);
   return a && b ? fieldTo(b)[a.id] : Infinity;
+}
+// Can anybody on the street roll up to this place?
+export function rollsTo(p) {
+  const n = nodeAt(p.x, p.y, p.z);
+  return !!n && n.street && abs(n.y - p.y) < STEP;
 }
 // Next place to steer for. Returns false when no route is known.
 export const way = { x: 0, y: 0, z: 0, leap: false, boost: false, left: 0 };

@@ -2,9 +2,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Sim, newIntent } from "../src/core/sim.js";
-import { useMap, boxes, LIMIT } from "../src/core/world.js";
+import {
+  useMap,
+  boxes,
+  LIMIT,
+  clearance,
+  blocker,
+  groundAt,
+} from "../src/core/world.js";
 import { MAPS } from "../src/maps/index.js";
-import { FOE } from "../src/core/config.js";
+import { FOE, STORY, SCORE } from "../src/core/config.js";
+import { turfTick } from "../src/core/goals.js";
 import { hit } from "../src/combat/combat.js";
 import { MOVES } from "../src/combat/moves.js";
 import { CHAPTERS, CREWS, rankOf, starText } from "../src/story/chapters.js";
@@ -22,8 +30,11 @@ function open(script, map = "district", id = 0, seed = 7) {
   const s = new Sim(rng(seed)),
     ids = [id, ...[0, 1, 2, 3].filter((i) => i !== id)];
   s.log = [];
+  // In the lesson the player brings the bat everybody owns, as in the game.
+  const kit =
+    script instanceof Lesson ? { loadout: { kind: "BAT", tier: 0 } } : null;
   s.start(
-    ids.map((i) => ({ id: i })),
+    ids.map((i, k) => ({ id: i, build: k ? null : kit })),
     script instanceof Lesson,
     false,
     script,
@@ -422,6 +433,21 @@ test("chapters open in order, stars add up and gifts come once", () => {
   assert.equal(Save.passLesson(s), 0);
 });
 
+test("failed tries are remembered in the save until the chapter is won", () => {
+  const s = Save.newSave(),
+    c = CHAPTERS[2];
+  Save.noteTry(s, c, false);
+  Save.noteTry(s, c, false);
+  const back = Save.clean(JSON.parse(JSON.stringify(s)));
+  assert.equal(Save.triesOf(back, c), 2);
+  assert.equal(new Story(c, 0, Save.triesOf(back, c)).ease, 2);
+  Save.noteTry(back, c, true);
+  assert.equal(Save.triesOf(back, c), 0);
+  const odd = Save.clean({ tries: { rook: "x", nobody: 3, wheels: -4 } });
+  assert.deepEqual(odd.tries, {});
+  assert.deepEqual(Save.clean({ tries: 5 }).tries, {});
+});
+
 // ---------------------------------------------------------------- review fixes
 // A chapter of its own, so that nothing an earlier test did to the data shows.
 const fresh = (id, who = 0, seed = 7, ease = 0) => {
@@ -522,6 +548,34 @@ test("a crew paints as one, and tags count in the turf chapter only", () => {
   assert.equal(t.owner, null);
   assert.ok(q.hp <= hp && !other.s.goals.leader);
   assert.equal(count(other.s, "tag"), 0);
+});
+test("a crew on turf goes by whoever holds the most, on one clock", () => {
+  const { s, p } = fresh("paint");
+  s.run(150);
+  const [a, b] = foes(s),
+    g = s.goals;
+  const step = () => {
+    Object.assign(p, { x: LIMIT - 3, z: LIMIT - 3, hp: p.maxHp });
+    for (const f of [a, b]) Object.assign(f, { x: 0, z: 0, y: 40 });
+    turfTick(s, DT);
+  };
+  for (const [few, most] of [
+    [a, b],
+    [b, a],
+  ]) {
+    g.leader = null;
+    g.tags.forEach((t, i) => (t.owner = i === 0 ? few : i < 6 ? most : null));
+    step();
+    assert.equal(g.leader, most);
+    for (let i = 0; i < 120; i++) step();
+    const left = g.hold;
+    assert.ok(left < 10.1);
+    // The named one loses some, the crew still holds five: same clock.
+    for (let i = 1; i < 5; i++) g.tags[i].owner = few;
+    step();
+    assert.equal(g.leader, few);
+    assert.ok(g.hold < left, `${left} s became ${g.hold} s`);
+  }
 });
 test("crews leave their own drones and the finds to the player", async () => {
   const { strikeDrones, rushGoal } = await import("../src/core/rush.js");
@@ -628,6 +682,82 @@ test("foes mostly roll in ahead of the player, never two on one spot", () => {
     for (const b of up)
       if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 2);
 });
+test("nobody waits out the last boat on a roof", () => {
+  let won = 0,
+    tries = 0,
+    up = 0;
+  // The top of the container stack: foes find no way up by themselves.
+  for (let seed = 1; seed <= 16; seed++) {
+    const { s, p } = play("boat", seed % 4, seed * 37 + 3);
+    Object.assign(p, { x: -32, y: 8.4, z: -34, vx: 0, vz: 0 });
+    while (!s.over && s.time < 130) {
+      s.run(1, { rest: true });
+      if (foes(s).some((a) => Math.abs(a.y - 8.4) < 0.3 && p.y > 8)) up++;
+    }
+    tries++;
+    if (s.won) won++;
+  }
+  assert.ok(up > 0, "nobody came up");
+  assert.ok(won <= tries * 0.1, `${won} of ${tries} won by standing still`);
+});
+test("nobody pops up beside a player who stands on the street", () => {
+  for (const id of ["post", "rook", "paint", "cargo"]) {
+    const { s, script, p } = play(id, 0, 5);
+    const at = { x: p.x, y: p.y, z: p.z };
+    for (let k = 0; k < 60 * 40 && !s.over; k++) {
+      Object.assign(p, at, { hp: p.maxHp });
+      const was = foes(s).map((a) => [a, a.x, a.z]);
+      s.run(1, { rest: true });
+      assert.equal(script.apart, 0);
+      for (const [a, x, z] of was)
+        if (a.hp)
+          assert.ok(Math.hypot(a.x - x, a.z - z) < 4, `${id}: a foe jumped`);
+    }
+  }
+});
+test("a foe brought up to the player keeps its wounds", () => {
+  const { s, script, p } = play("cargo");
+  s.run(200, { rest: true });
+  Object.assign(p, { x: -32, y: 8.4, z: -34, vx: 0, vz: 0 });
+  for (const a of foes(s)) ((a.hp = 11), (a.x = 0), (a.z = 0), (a.y = 0));
+  script.reach(s, DT);
+  script.apart = 99;
+  s.log.length = 0;
+  s.drain((e) => e);
+  script.reach(s, DT);
+  const near = foes(s).filter((a) => Math.hypot(a.x - p.x, a.z - p.z) < 12);
+  assert.equal(near.length, 1);
+  assert.equal(near[0].hp, 11);
+  assert.ok(Math.abs(near[0].y - p.y) < 1);
+});
+test("foes roll in within sight, even of a player with their nose to a wall", () => {
+  let all = 0;
+  for (const id of ["wheels", "couriers", "kaze", "cargo"]) {
+    useMap(CHAPTERS[chapter(id)].arena);
+    const walls = boxes
+      .filter((b) => !b.base && b.top > 5 && b.hx > 3 && b.hz > 3)
+      .map((b) => ({ x: b.x, y: 0, z: b.z + b.hz + 0.65 }))
+      .filter(
+        (q) => !blocker(q) && groundAt(q.x, q.z, 99) < 0.3 && q.z < LIMIT - 6,
+      )
+      .slice(0, 6);
+    walls.forEach((q, i) => {
+      const { s, script, p } = play(id, i % 4, i * 37 + 1);
+      Object.assign(p, q, { yaw: Math.PI });
+      for (let k = 0; k < 6; k++) {
+        const at = script.entry(s);
+        all++;
+        assert.ok(
+          clearance(p.x, p.y + 1.6, p.z, at.x, at.y + 1.4, at.z, 0) >= 1,
+          `${id}: hidden at ${at.x.toFixed(1)}, ${at.z.toFixed(1)} from ${q.x}, ${q.z}`,
+        );
+        assert.ok(!blocker(at), `${id}: inside something`);
+        assert.ok(Math.hypot(at.x - p.x, at.z - p.z) <= STORY.far);
+      }
+    });
+  }
+  assert.ok(all > 60, "only " + all);
+});
 test("the practice partner stands in reach and swings slowly", async () => {
   const { LESSON } = await import("../src/core/config.js");
   for (const name of ["Parry", "Dodge"])
@@ -717,6 +847,18 @@ test("a lost chapter pays for what was done, not for turning up", () => {
   const t = Save.newSave();
   Save.reward(t, 0, { score: 0, kos: 0, place: 2, won: false });
   assert.ok(t.volts > s.volts && t.avatars[0].xp > 0, "an ordinary match does");
+});
+test("a lost chapter gets nothing for its health and the time it took", () => {
+  const { s, p } = fresh("post");
+  while (!s.over) s.run(1, { rest: true });
+  assert.ok(!s.won && p.hp > 0 && s.time > 15);
+  assert.equal(p.tally.bonus, 0);
+  assert.equal(p.score, p.tally.trick + p.tally.combat + p.tally.goal);
+  // One that is won does.
+  const w = fresh("wheels");
+  w.s.run(60);
+  w.script.end(w.s, true);
+  assert.ok(w.p.tally.bonus > SCORE.win);
 });
 test("a crew eases off after failed tries, up to a limit", () => {
   const hard = fresh("sump", 0, 7, 0),
