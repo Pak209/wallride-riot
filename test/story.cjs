@@ -1,11 +1,13 @@
-// The lesson and the story in a real browser, by mouse and keyboard.
+// The training course and the story in a real browser, by mouse and keyboard.
 const { chromium } = require("playwright"),
   path = require("path"),
   assert = require("node:assert/strict"),
-  launch = require("./browser.cjs");
+  launch = require("./browser.cjs"),
+  course = require("./course.cjs");
 (async () => {
   const browser = await launch(chromium);
   try {
+    await course(browser);
     const page = await browser.newPage({
       viewport: { width: 1100, height: 650 },
     });
@@ -21,7 +23,7 @@ const { chromium } = require("playwright"),
         page
           .waitForFunction(f, null, { timeout: 6000, polling: 16 })
           .catch(() => assert.fail(why));
-    // A newcomer is asked once; the lesson starts from there.
+    // A newcomer is asked once; the course starts from there.
     await page.click("#story");
     assert.equal(await state(), "talk");
     assert.ok(await page.isVisible("#menu"), "the title picture stays");
@@ -30,28 +32,17 @@ const { chromium } = require("playwright"),
       "two answers",
     );
     await page.keyboard.press("Enter"); // the first answer has the focus
-    await reach(() => riot.state === "play" && riot.script, "lesson started");
-    assert.equal(await page.textContent("#coach b"), "Skate");
-    assert.ok((await page.textContent("#coach p")).includes("W A S D"));
-    // Along the ring road, where there is room to run.
+    await reach(() => riot.state === "play" && riot.script, "course started");
+    await reach(
+      () => document.querySelector("#coach b").textContent === "Skate",
+      "the first card",
+    );
+    // An enemy turns up for the fighting drills and nobody can lose.
     await read(() => {
-      const p = riot.player;
-      Object.assign(p, { x: -44, z: -46, yaw: Math.PI / 2, vx: 0, vz: 0 });
-      p.px = p.x;
-      p.pz = p.z;
-      riot.chase.reset(p.yaw);
+      const S = riot.script;
+      while (S.step.name !== "Combo") (S.skip(riot.sim), S.tick(riot.sim, 1));
     });
-    await page.keyboard.down("w");
-    await reach(() => riot.script.at === 1, "skating passes the first step");
-    assert.equal(await page.textContent("#coach b"), "Boost");
-    await page.keyboard.down("Shift");
-    await reach(() => riot.script.at === 2, "boosting passes the second");
-    await page.keyboard.up("Shift");
-    await page.keyboard.up("w");
-    await reach(() => riot.script.at === 3, "rolling out passes the third");
-    // A partner turns up for the fighting steps and nobody can lose.
-    await read(() => ((riot.script.at = 8), riot.script.enter(riot.sim)));
-    await reach(() => riot.sim.team[1].hp > 0, "partner");
+    await reach(() => riot.sim.team[1].hp > 0, "a hologram enemy");
     await read(() => (riot.player.hp = 1));
     await page.waitForTimeout(100);
     assert.ok((await read(() => riot.player.hp)) > 20, "kept on their feet");
@@ -62,11 +53,11 @@ const { chromium } = require("playwright"),
     await page.keyboard.press("Escape");
     assert.equal(await page.textContent("#coach b"), "Combo");
     const volts = await read(() => riot.save.volts);
-    for (let i = 0; i < 12 && (await state()) === "play"; i++) {
-      await page.click("#coach button");
+    for (let i = 0; i < 40 && (await state()) === "play"; i++) {
+      await page.click("#coach .skip").catch(() => {});
       await page.waitForTimeout(60);
     }
-    await reach(() => riot.state === "result", "lesson over");
+    await reach(() => riot.state === "result", "course over");
     assert.ok((await page.textContent("h1")).includes("Ready"));
     assert.equal(await read(() => riot.save.lesson), 1);
     assert.equal(await read(() => riot.save.volts), volts + 300);
@@ -157,7 +148,7 @@ const { chromium } = require("playwright"),
     assert.ok(await read(() => riot.sim.team.every((a) => !a.side)));
     assert.deepEqual(errors, []);
     console.log(
-      "Browser: first question, lesson, story map, chapter, stars, saving passed",
+      "Browser: first question, course, story map, chapter, stars, saving passed",
     );
   } finally {
     await browser.close();

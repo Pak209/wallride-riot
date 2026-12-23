@@ -274,6 +274,47 @@ test("junk from a guest does not stop the host", () => {
   assert.ok(host.playing && host.peers.length === 1);
   assert.ok(hs.team.every((a) => Number.isFinite(a.x + a.vx + a.yaw)));
 });
+test("a guest who cannot read a packet leaves, and the host hears why", () => {
+  const { host, hs, list, run, log } = room({ guests: 2 });
+  const left = [];
+  host.on.left = (who, why) => left.push(who + why);
+  host.start();
+  run(30, circle);
+  // What a build with other packets under the same number would send.
+  const g = list[0].g,
+    packet = g.packet.bind(g);
+  g.packet = (bytes, last) => {
+    const odd = bytes.slice();
+    const view = new DataView(odd.buffer),
+      n = view.getUint16(4);
+    view.setUint16(4, n % 8 === 1 ? n + 1 : n - 1); // values, not bytes
+    packet(odd, last);
+  };
+  run(20, circle);
+  assert.ok(g.dead && !g.playing && !g.sim.remote);
+  // What it drew last is still whole, for the frame before the lobby opens.
+  assert.deepEqual(pack(g.sim).slice(4), g.good.slice(4));
+  assert.match(log.closed.at(-1), /different version/);
+  assert.deepEqual(left, ["Guest 0 has a different version of the game"]);
+  assert.ok(hs.team[1].bot, "a bot takes over");
+  assert.ok(list[1].g.playing, "the other guest plays on");
+});
+
+test("the host is told when a friend with another version is turned away", () => {
+  const { host } = room({ guests: 0 }),
+    wire = pair(),
+    q = host.add(wire.a);
+  let said = "",
+    guest = "";
+  q.refused = (why) => (said = why);
+  wire.b.onmessage = (m) => (guest = JSON.parse(m).why || guest);
+  wire.b.send(JSON.stringify({ t: "hello", v: 2, name: "Gus", save: {} }));
+  for (let i = 0; i < 5; i++) wire.run(DT);
+  assert.equal(said, "Gus has a different version of the game");
+  assert.match(guest, /different version/);
+  assert.equal(host.peers.length, 0);
+});
+
 test("silence counts as leaving", () => {
   const { host, hs, list, run } = room();
   host.start();

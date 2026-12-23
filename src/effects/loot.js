@@ -3,7 +3,7 @@
 import * as T from "three";
 import { weapon } from "../../art.js";
 import { mergeJoints } from "../animation/merge.js";
-import { TIERS } from "../core/config.js";
+import { HOLO, TIERS } from "../core/config.js";
 import { MAPS } from "../core/world.js";
 import { WEAPON, ITEMS } from "../items/bag.js";
 import { sin, hypot, min, max, PI, clamp } from "../core/math.js";
@@ -21,13 +21,16 @@ const M = new T.Matrix4(),
   B = new T.Vector3(),
   FWD = new T.Vector3(0, 0, 1),
   VIEW = new T.Frustum(),
-  BALL = new T.Sphere(P, 1.6); // room for the largest pickup as it turns
+  BALL = new T.Sphere(P, 1);
 const kinds = [...Object.keys(WEAPON), ...Object.keys(ITEMS)];
 const colors = TIERS.map((t) => new T.Color(t.color));
 // Small shapes stay out of the distance; their beams still mark the spot.
 // Nothing outside the picture is drawn either: instances are not culled one
 // by one, and a dozen pickups behind the camera cost as much as a skater.
 const FAR = 40,
+  NEAR = 15, // from here on in the full model, beyond it a lighter one
+  HEAVY = { TURBO: 10 }, // three times the triangles of any other
+  LARGEST = 1.12 * 1.1, // a flourish, as a pickup pops into place
   FLY = 0.32; // seconds for a pickup to reach the skater
 // Overshoots, then settles at 1.
 const pop = (t) => {
@@ -77,6 +80,8 @@ export class Loot {
     this.flying = Array.from({ length: 8 }, () => ({ t: 1, a: null }));
     this.geo = {};
     this.items = {};
+    this.lights = {}; // the same pickups, further away
+    this.reach = {}; // how far a pickup's model goes from its middle
     const n = max(...MAPS.map((m) => m.loot.length));
     const inst = (geo, mat, count) => {
       const m = new T.InstancedMesh(geo, mat, count);
@@ -90,7 +95,10 @@ export class Loot {
       mergeJoints(g);
       this.geo[k] = g.children[0].geometry;
       this.items[k] = inst(this.geo[k], this.material, n + 12);
+      this.lights[k] = inst(this.geo[k], this.material, n);
       for (let i = 0; i < n + 12; i++) this.items[k].setColorAt(i, C);
+      for (let i = 0; i < n; i++) this.lights[k].setColorAt(i, C);
+      this.measure(k);
     }
     const glow = (opacity) =>
       new T.MeshBasicMaterial({
@@ -135,6 +143,8 @@ export class Loot {
     for (let i = 0; i < 4; i++) this.shells.setColorAt(i, C.set(0x35c9ff));
     this.held = roster.map(() => {
       const m = new T.Mesh(this.geo.BAT, itemMaterial(null));
+      m.paint = m.material;
+      m.light = null;
       m.visible = false;
       m.kind = "";
       m.drawn = 1;
@@ -142,18 +152,33 @@ export class Loot {
       return m;
     });
   }
+  measure(k) {
+    this.geo[k].computeBoundingSphere();
+    const { center, radius } = this.geo[k].boundingSphere;
+    this.reach[k] = center.length() + radius;
+  }
   // Swaps the simple shapes for the real models once they have loaded.
-  adopt({ geo, map }) {
+  adopt({ geo, far, map }) {
     this.material = itemMaterial(map);
     for (const k of kinds) {
       if (!geo[k]) continue;
       this.geo[k] = this.items[k].geometry = geo[k];
-      this.items[k].material = this.material;
+      this.lights[k].geometry = far[k];
+      this.items[k].material = this.lights[k].material = this.material;
+      this.measure(k);
     }
     for (const m of this.held) {
-      m.material = itemMaterial(map);
+      m.paint = itemMaterial(map);
+      m.material = m.light || m.paint;
       m.kind = "";
     }
+  }
+  // A hologram's weapon is drawn in the same light as its body. `light` is
+  // that material, or null for the weapon's own paint.
+  shine(id, light) {
+    const m = this.held[id];
+    m.light = light;
+    m.material = light || m.paint;
   }
   collect(a, kind, tier, d) {
     let f = this.flying[0];
@@ -166,8 +191,7 @@ export class Loot {
     f.y = d.y + 0.6;
     f.z = d.z;
   }
-  place(kind, tier, x, y, z, scale) {
-    const m = this.items[kind];
+  place(kind, tier, x, y, z, scale, m = this.items[kind]) {
     m.setColorAt(m.count, colors[tier]);
     m.setMatrixAt(m.count++, M.compose(P.set(x, y, z), Q, S.setScalar(scale)));
   }
@@ -179,7 +203,7 @@ export class Loot {
     VIEW.setFromProjectionMatrix(
       M.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
     );
-    for (const k of kinds) this.items[k].count = 0;
+    for (const k of kinds) this.items[k].count = this.lights[k].count = 0;
     let n = 0;
     if (show)
       for (const d of this.drops) {
@@ -199,9 +223,12 @@ export class Loot {
         n++;
         const far = hypot(d.x - eye.x, d.z - eye.z);
         if (far < 3.2 || far > FAR) continue; // never block the lens
-        if (!VIEW.intersectsSphere(BALL.set(P.set(d.x, d.y + 0.62, d.z), 1.6)))
-          continue;
         const weapon = d.type in WEAPON,
+          size = weapon ? 1.15 : 1.3;
+        BALL.center.set(d.x, d.y + 0.62, d.z);
+        BALL.radius = this.reach[d.type] * size * LARGEST + 0.1;
+        if (!VIEW.intersectsSphere(BALL)) continue;
+        const near = hypot(far, d.y - eye.y) < (HEAVY[d.type] || NEAR),
           grown = pop(clamp((sim.time - d.ready) * 2.6, 0, 1));
         // Turn as it hangs, with a quick flourish now and then.
         const t = clock * 1.4 + d.x,
@@ -219,7 +246,8 @@ export class Loot {
           d.x,
           d.y + 0.62 + sin(clock * 2.6 + d.x) * 0.1,
           d.z,
-          grown * (weapon ? 1.15 : 1.3) * (1 + kick * 0.12),
+          grown * size * (1 + kick * 0.12),
+          near ? this.items[d.type] : this.lights[d.type],
         );
       }
     for (const f of this.flying) {
@@ -272,10 +300,12 @@ export class Loot {
     }
     this.bands.count = n2;
     this.bands.instanceMatrix.needsUpdate = true;
-    for (const k of kinds)
-      this.items[k].instanceMatrix.needsUpdate = this.items[
-        k
-      ].instanceColor.needsUpdate = true;
+    for (const k of kinds) {
+      const a = this.items[k],
+        b = this.lights[k];
+      a.instanceMatrix.needsUpdate = a.instanceColor.needsUpdate = true;
+      b.instanceMatrix.needsUpdate = b.instanceColor.needsUpdate = true;
+    }
     for (const m of [this.rings, this.beams]) {
       m.count = n;
       m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true;
@@ -329,12 +359,17 @@ export class Loot {
       o.geometry = this.geo[kind];
     }
     o.drawn = min(1, o.drawn + dt * 5);
-    o.material.userData.tint.value.copy(
+    o.paint.userData.tint.value.copy(
       colors[a.shot.live ? a.shot.tier : a.tier],
     );
     const swing = mv && mv.gear;
-    o.material.userData.heat.value =
+    o.paint.userData.heat.value =
       (a.rageT > 0 ? 0.5 : 0) + (swing ? 0.5 : 0) + (a.charge || 0) * 0.8;
+    if (o.light) {
+      const u = o.light.uniforms;
+      u.tint.value.copy(o.paint.userData.tint.value);
+      u.heat.value = o.paint.userData.heat.value * HOLO.heat;
+    }
     if (a.shot.live) {
       // Banks over as it turns for home.
       o.scale.setScalar(1.25);

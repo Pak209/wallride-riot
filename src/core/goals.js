@@ -39,10 +39,12 @@ export function turfTick(sim, dt) {
   for (const t of g.tags) {
     if (t.owner && !t.owner.hp) t.owner = null; // turf dies with its skater
     for (const a of sim.team) {
+      // The course's guide (holo 2) paints nothing.
       if (
         !a.hp ||
         a.stun ||
         a.down ||
+        a.holo === 2 ||
         (t.owner && mates(a, t.owner)) ||
         !touches(t, a)
       )

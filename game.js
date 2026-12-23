@@ -14,6 +14,9 @@ import {
   TIERS,
   RUSH,
   STORY,
+  COURSE,
+  WATCH,
+  HOLO,
 } from "./src/core/config.js";
 import { Input } from "./src/core/input.js";
 import { ChaseCamera } from "./src/camera/camera.js";
@@ -29,6 +32,7 @@ import { buildCity } from "./src/effects/city.js";
 import { held } from "./src/core/goals.js";
 import { Loot, hex } from "./src/effects/loot.js";
 import { ItemFx, LOOK } from "./src/effects/item-fx.js";
+import { Hologram, tune } from "./src/effects/hologram.js";
 import { loadItems } from "./src/effects/item-models.js";
 import { ICONS } from "./src/ui/icons.js";
 import { USE_TIME } from "./src/animation/poses.js";
@@ -42,7 +46,10 @@ import { StoryPage, stars, giftText } from "./src/ui/story.js";
 import { CHAPTERS, rankOf } from "./src/story/chapters.js";
 import { KINDS } from "./src/story/foes.js";
 import { Story, casting } from "./src/story/story.js";
-import { Lesson, STEPS } from "./src/story/lesson.js";
+import { Lesson, STAGES, NAMES } from "./src/story/lesson.js";
+import { CourseCard } from "./src/ui/course.js";
+import { keyName } from "./src/ui/keys.js";
+import { clearEdges, edgeX, edgeY } from "./src/ui/edge.js";
 import { Host, Guest, cleanName } from "./src/net/room.js";
 import * as rtc from "./src/net/rtc.js";
 import * as Save from "./src/progress/save.js";
@@ -56,6 +63,7 @@ onresize = () => {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  tune(renderer);
 };
 onresize();
 const names = ["Kiri Vance", "Bo Mardell", "Juno Reyes", "Vale Sato"],
@@ -138,19 +146,30 @@ function dress(i, look = PLAIN) {
     finishes[i].finish.value = max(0, FINISHES.indexOf(look.finish));
     finishes[i].loud.value = look.loud.finish || 0;
   }
-  fx.trails[i].paint(COSMETICS.trail[look.trail].colors, look.loud.trail);
-  fx.aura(i, COSMETICS.aura[look.aura], look.loud.aura);
+  // A hologram leaves a trail of its own light and wears no aura.
+  const lit = HOLO.kinds[holos[i].kind];
+  fx.trails[i].paint(
+    lit ? [lit.glow, lit.edge] : COSMETICS.trail[look.trail].colors,
+    lit ? 1 : look.loud.trail,
+  );
+  fx.aura(i, lit ? null : COSMETICS.aura[look.aura], look.loud.aura);
 }
 const hitColor = (a) => COSMETICS.spark[looks[a.id].spark].color ?? a.c;
+// Test builds: ?bare=13 leaves skaters 1 and 3 without their models.
+const bare =
+  typeof DEBUG !== "undefined" && DEBUG
+    ? new URLSearchParams(location.search).get("bare") || ""
+    : "";
 // Rigged models replace the procedural bodies as each one finishes decoding.
 const modelsReady = Promise.all(
   roster.map(async (a, i) => {
     try {
-      const m = await loadModel(i, colors[i]);
+      const m = bare.includes(i) ? null : await loadModel(i, colors[i]);
       if (m) {
         anims[i] = new RetargetAnimator(a, m.model, m.height);
         finishes[i] = m;
         dress(i, looks[i]);
+        warm();
       }
     } catch (e) {
       console.warn("Model " + names[i] + " unavailable: " + e.message);
@@ -164,10 +183,22 @@ let city = null,
 // Builds the scenery of the current arena, replacing the last one.
 function drawMap() {
   if (drawn === map) return;
-  if (city) city.dispose();
+  const old = city;
+  if (old) old.leave();
   drawn = map;
   city = buildCity(scene, map);
+  warm();
+  // Freed last, so that shaders both arenas use are kept: throwing them away
+  // before they were ever drawn with makes the browser complain.
+  if (old) old.dispose();
+}
+// Compiles every shader the scene can need, the holograms' included: the
+// first one to appear would otherwise stall the frame it appears in.
+function warm() {
+  for (const h of holos) (h.put(true), loot.shine(h.a.id, h.tool));
   renderer.compile(scene, camera);
+  for (const h of holos)
+    (h.put(h.kind > 0), loot.shine(h.a.id, h.kind ? h.tool : null));
 }
 const cityReady = document.fonts
   .load("italic 40px race")
@@ -214,6 +245,7 @@ const curtain = new T.Mesh(
 );
 scene.add(curtain);
 const loot = new Loot(scene, sim.drops, roster);
+const holos = roster.map((a) => new Hologram(a));
 const itemFx = new ItemFx(scene, fx, roster);
 const itemsReady = loadItems()
   .then((m) => loot.adopt(m))
@@ -228,8 +260,10 @@ function put(q, s) {
   texts.set(q, s);
   $(q).textContent = s;
 }
-function say(s, t = 0.62) {
+// A `call` is what a boss shouts: small, and clear of the fight.
+function say(s, t = 0.62, call = false) {
   put("#msg", s);
+  $("#msg").classList.toggle("call", call);
   notice = t;
 }
 const PAGES = ["play", "hub", "lobby", "story", "talk"];
@@ -242,6 +276,7 @@ function overlay(m) {
   const ask = m === "talk" && !scene3d;
   $("#menu").hidden = PAGES.includes(m) && !ask;
   $("#menu").classList.toggle("quiet", ask);
+  $("#menu").scrollTop = 0;
   $("#hud").hidden = m !== "play";
   $("#lobby").hidden = m !== "lobby";
   $("#hub").hidden = m !== "hub";
@@ -329,6 +364,10 @@ function begin(team, training, story = null) {
   for (const a of roster) {
     a.victory = false;
     a.ko = a.useT = a.shellHit = 0;
+    // Everyone starts in their own paint, the locker's skater too. A course
+    // that wants holograms sets them after this.
+    a.holo = 0;
+    wear(a, 0);
     if (!team.includes(a))
       a.root.visible = a.pad.visible = loot.held[a.id].visible = false;
   }
@@ -340,6 +379,11 @@ function begin(team, training, story = null) {
   tipT = 0;
   bars = [...$("#bars").children].map((el, i) => {
     if (rivals[i].who) el.dataset.who = rivals[i].who;
+    // The guide has a name over its head and no health to show.
+    if (rivals[i].holo === 2) {
+      el.className = "guide";
+      el.dataset.who = NAMES.guide;
+    }
     return { el, tag: "", hp: -1 };
   });
   for (const a of sim.team) ((a.rx = a.x), (a.ry = a.y), (a.rz = a.z));
@@ -367,7 +411,7 @@ $("#play").onclick = () =>
           ? start(practice)
           : invite(() => start(false));
 $("#story").onclick = () => invite(openStory);
-$("#lesson").onclick = () => startLesson();
+$("#lesson").onclick = () => openCourse();
 $("#map").onclick = () => openStory();
 $("#practice").onclick = () => start(true);
 $("#skip").onclick = () => skipStep();
@@ -383,9 +427,12 @@ onkeydown = (e) => {
   if (state === "talk") {
     // A held key must not answer a question that has only just appeared.
     if (e.repeat) return void e.preventDefault();
-    if (e.target.closest?.("nav, .skip")) return;
-    if (["Space", "Enter"].includes(e.code)) (e.preventDefault(), talk.next());
-    else if (e.code === "Escape")
+    if (["Space", "Enter"].includes(e.code)) {
+      // An answer that has the focus takes these itself.
+      if (e.target.closest?.("nav, .skip")) return;
+      e.preventDefault();
+      talk.next();
+    } else if (e.code === "Escape")
       // A question has no Skip: Escape leaves it unanswered.
       talk.choices ? ((talk.live = false), overlay("menu")) : talk.finish();
     return;
@@ -401,6 +448,7 @@ onkeydown = (e) => {
   e.preventDefault();
   if (e.code === "Escape" || e.code === "KeyB") return overlay("pause");
   if (e.code === "Enter" && script && practice) return void script.skip(sim);
+  if (e.code === "KeyH" && script && practice) return showAgain();
   input.down(e.code);
 };
 onkeyup = (e) => input.up(e.code);
@@ -746,6 +794,8 @@ const HANDLERS = {
     fx.ring(a.x, a.y + 1, a.z, a.c, 4, 0.35);
     if (a === p) say("Broke free");
   },
+  // The course set a hologram down: it builds up there, even where it stood.
+  rez: ({ a }) => (holos[a.id].again = true),
   arrive({ a, data: foe }) {
     const look = {
       ...PLAIN,
@@ -763,6 +813,8 @@ const HANDLERS = {
     const bar = bars[rivals.indexOf(a)];
     if (bar) bar.el.dataset.who = foe.name;
     fx.trails[a.id].reset(a.x, a.y, a.z);
+    // A hologram builds up instead, and the course's card says what it does.
+    if (a.holo) return;
     fx.ring(a.x, a.y + 0.2, a.z, a.c, 4, 0.5);
     fx.burst(a.x, a.y + 1, a.z, a.c, 26, 9, 0, 5, 0);
     sound.tone(240, 620, 0.22, 0.12, "sawtooth");
@@ -780,7 +832,7 @@ const HANDLERS = {
     sound.tone(392, 784, 0.2, 0.16, "square");
   },
   phase({ a, data }) {
-    say(nameFor(a) + ": " + data, 2);
+    say(nameFor(a) + ": " + data, 2, true);
     fx.ring(a.x, a.y + 1, a.z, 0xffffff, 8, 0.6);
     fx.burst(a.x, a.y + 1, a.z, a.c, 50, 14, 0, 6, 0);
     sound.tone(70, 210, 0.8, 0.3, "sawtooth");
@@ -795,13 +847,35 @@ const HANDLERS = {
     if (a === p)
       (say("Plating broken!", 1), stop(0.1, 0.3), chase.hit(0.6, 0.5));
   },
-  step({ n }) {
-    coach.at = -1;
+  // A drill begins. The first one of a stage names it, and Dez says what it
+  // is about; in the first stage, how to read the card.
+  step({ n, data: s }) {
     if (n) sound.tone(520, 780, 0.12, 0.1, "square");
+    if (s.part) return;
+    say(STAGES[s.stage].name, 1.4);
+    tip = s.stage
+      ? STAGES[s.stage].say
+      : NAMES.guide + " shows each move　 /　 The card lights the keys";
+    tipT = COURSE.say;
   },
-  learned() {
+  // A showing is over: the move is the player's.
+  turn: () => sound.tone(520, 780, 0.12, 0.1, "square"),
+  // The player was put back on the spawn.
+  warp() {
+    p.rx = p.x;
+    p.ry = p.y;
+    p.rz = p.z;
+    fx.trails[p.id].reset(p.x, p.y, p.z);
+    chase.reset(p.yaw);
+  },
+  stage: ({ n }) => keepStage(n),
+  learned({ data: s }) {
     fx.ring(p.x, p.y + 1, p.z, 0x7dffb0, 5, 0.5);
-    say("Got it!", 0.9);
+    if (s.part < s.parts - 1 || s.fight) say("Got it!", 0.9);
+    else {
+      say("Stage " + (s.stage + 1) + " clear", 1.1);
+      keepStage(s.stage);
+    }
     sound.tone(659, 659, 0.1, 0.12, "square");
     sound.tone(988, 988, 0.22, 0.12, "square", 0.1);
   },
@@ -815,7 +889,8 @@ const HANDLERS = {
         mv.heavy ? 2200 : 3200,
       );
     // The ring closes as the blow lands, however slowly it is wound up.
-    if (a.bot && mv.heavy)
+    // It warns of a blow to parry: the course's guide aims none at the player.
+    if (a.bot && mv.heavy && a.holo !== 2)
       fx.ring(a.x, a.y + 1.2, a.z, 0xff3b28, 1.9, mv.w / (a.windup || 1));
   },
   contact({ a, data: mv }) {
@@ -1250,6 +1325,7 @@ const buttons = (I) => input.read(I, p, chase.yaw, sim.time);
 function update(dt) {
   if (room) return room.tick(dt, buttons);
   buttons(p.intent);
+  if (script && practice) steer();
   sim.tick(dt);
   sim.drain(handle);
 }
@@ -1260,14 +1336,19 @@ function render(dt, alpha) {
   if ((notice -= dt) <= 0) put("#msg", "");
   tipT = max(0, tipT - dt);
   for (const a of sim.team) {
+    const holo = holos[a.id];
+    // A hologram that is knocked out or sent away breaks up where it stands.
+    if (!a.hp && holo.live) a.ko = HOLO.out;
     if (!a.hp && a.ko > 0) {
-      // Knocked out skaters fly off before they vanish.
       a.ko -= dt;
-      a.kvy -= 24 * dt;
-      a.rx = T.MathUtils.clamp(a.rx + a.kvx * dt, -LIMIT, LIMIT);
-      a.rz = T.MathUtils.clamp(a.rz + a.kvz * dt, -LIMIT, LIMIT);
-      a.ry = max(groundUnder(a), a.ry + a.kvy * dt);
-      a.flip = 0.6 - ((1.1 - a.ko) % 0.6);
+      if (!holo.kind) {
+        // Knocked out skaters fly off before they vanish.
+        a.kvy -= 24 * dt;
+        a.rx = T.MathUtils.clamp(a.rx + a.kvx * dt, -LIMIT, LIMIT);
+        a.rz = T.MathUtils.clamp(a.rz + a.kvz * dt, -LIMIT, LIMIT);
+        a.ry = max(groundUnder(a), a.ry + a.kvy * dt);
+        a.flip = 0.6 - ((1.1 - a.ko) % 0.6);
+      }
     } else {
       const k = Math.hypot(a.x - a.px, a.z - a.pz) > 3 ? 1 : alpha;
       a.rx = a.px + (a.x - a.px) * k;
@@ -1279,11 +1360,19 @@ function render(dt, alpha) {
     }
     const seen = a.hp > 0 || a.ko > 0;
     a.root.visible = a.pad.visible = seen;
+    const safe = a.hp > 0 && a.inv > 0 && !a.dodgeT && !a.move;
     if (seen) {
-      // Blink through invulnerable get-ups so they are readable.
-      if (a.hp && a.inv > 0 && !a.dodgeT && !a.move)
-        a.root.visible = floor(clock * 22) % 2 === 0;
-      anims[a.id].update(freeze > 0 ? 0 : dt, a.rx, a.ry, a.rz, clock);
+      // Blink through invulnerable get-ups so they are readable. A hologram
+      // turns thin instead, and one just set down takes its pose at once.
+      if (safe && !a.holo) a.root.visible = floor(clock * 22) % 2 === 0;
+      const set = a.holo && holo.placed(dt);
+      anims[a.id].update(
+        set ? 1 : freeze > 0 ? 0 : dt,
+        a.rx,
+        a.ry,
+        a.rz,
+        clock,
+      );
       if (freeze > 0 && a.stun > 0)
         ((a.root.position.x += (Math.random() - 0.5) * 0.12),
           (a.root.position.z += (Math.random() - 0.5) * 0.12));
@@ -1292,6 +1381,7 @@ function render(dt, alpha) {
       a.pad.scale.setScalar(max(0.35, 1 - (a.ry - h) * 0.13));
     }
     a.root.updateMatrixWorld(true);
+    light(a, seen, safe, dt);
     loot.hold(a, seen, clock, freeze > 0 ? 0 : dt);
   }
   if (city)
@@ -1314,31 +1404,112 @@ function render(dt, alpha) {
   // Out of an online match early: follow whoever is still rolling.
   const eye =
     p.hp || p.ko > 0 || !room ? p : sim.team.find((a) => a.hp > 0) || p;
-  chase.update(eye, eye.rx, eye.ry, eye.rz, dt, input.look(dt), input.modern);
+  const view = input.look(dt);
+  if (script && practice) watchGuide(view, dt);
+  chase.update(eye, eye.rx, eye.ry, eye.rz, dt, view, input.modern);
   // After the camera has moved: pickups are culled against this frame's view.
   loot.update(sim, clock, camera);
   fx.update(freeze > 0 ? dt * 0.25 : dt, sim.team, p, camera);
   itemFx.update(freeze > 0 ? dt * 0.25 : dt, sim.team, loot.held, camera);
-  drawBars();
   drawMark();
+  drawBars();
   renderer.render(scene, camera);
   drawHud();
   sound.ride(p, p.hp > 0 && state === "play");
 }
+// While the guide shows a move, the camera turns until the player can see it.
+// It is theirs again at the first touch, and stays so for the rest of the
+// drill unless they ask for the move once more.
+const eyes = {
+  at: -1,
+  quiet: 0,
+  turned: false,
+  off: false,
+  seen: { rx: 0, rz: 0 },
+};
+function watchGuide(view, dt) {
+  const g = script.guide,
+    I = p.intent,
+    touch =
+      view.used ||
+      input.keys.size > 0 ||
+      I.push ||
+      I.brake ||
+      script.quiet < eyes.quiet;
+  eyes.quiet = script.quiet;
+  if (eyes.at !== script.at) {
+    eyes.at = script.at;
+    eyes.turned = eyes.off = false;
+  } else if (touch && eyes.turned) eyes.off = true;
+  if (touch || eyes.off) return;
+  // A little ahead of the guide; before it is there, to the marked spot.
+  const at = eyes.seen,
+    to = g.on ? g.a : g.tape && script.spot;
+  if (!to) {
+    // Back to where the next showing starts.
+    if (eyes.turned && script.loops) chase.face(p.yaw, dt);
+    return;
+  }
+  at.rx = to.x + (to.vx || 0) * WATCH.lead;
+  at.rz = to.z + (to.vz || 0) * WATCH.lead;
+  eyes.turned = true;
+  chase.watch(at, script.step.foe ? sim.team[1] : null, p.rx, p.rz, dt);
+}
+function showAgain() {
+  if (!script || !practice) return;
+  eyes.turned = eyes.off = false;
+  script.again(sim);
+}
 function groundUnder(a) {
   return groundAt(a.rx, a.rz, a.ry + 0.1);
 }
+// The one place that decides how a skater is drawn: in its own paint, or as a
+// hologram (`holo` 1: an enemy to practise on, 2: the guide). A hologram
+// builds up where it is placed and leaves as it was.
+function light(a, seen, safe, dt) {
+  const h = holos[a.id];
+  // One that is breaking up stays what it was until it is gone.
+  wear(a, a.hp > 0 || !seen ? a.holo | 0 : h.kind);
+  if (!h.kind) return;
+  const turn = h.update(seen, safe, camera.position, dt);
+  if (turn > 0) {
+    // It did not skate here: no streak from where it was.
+    fx.trails[a.id].reset(a.rx, a.ry, a.rz);
+    fx.ring(a.rx, a.ry + 0.1, a.rz, a.c, 2.2, HOLO.in);
+    if (turn > 1) fx.scatter(h.ox, h.oy, h.oz, a.c);
+  }
+  if (!turn || !near(a)) return;
+  if (turn > 0) sound.tone(180, 1080, HOLO.in, 0.07, "triangle");
+  else {
+    sound.tone(900, 110, HOLO.out, 0.08, "sawtooth");
+    sound.hiss(5200, HOLO.out, 0.07, "bandpass", 900);
+  }
+}
+// Puts a skater, the weapon in its hand, its trail and its sparks in a
+// hologram's light, or back in its own paint (0).
+function wear(a, kind) {
+  const h = holos[a.id];
+  if (kind === h.kind) return;
+  h.wear(kind);
+  loot.shine(a.id, kind ? h.tool : null);
+  a.c = kind ? h.color : colors[a.id];
+  dress(a.id, looks[a.id]);
+}
 // A label on the nearest thing to chase. Off the screen, it waits at the edge
 // nearest to it.
+const spot = { x: 0, y: 0, z: 0, d: 0 };
 function drawMark() {
   const el = $("#mark"),
     r = sim.rush,
     here = script && script.spot,
-    g = here
-      ? { ...here, d: Math.hypot(here.x - p.x, here.y - p.y, here.z - p.z) }
-      : p.hp && r && r.kind
-        ? rushGoal(sim, p)
-        : null;
+    g = here ? spot : p.hp && r && r.kind ? rushGoal(sim, p) : null;
+  if (here) {
+    spot.x = here.x;
+    spot.y = here.y;
+    spot.z = here.z;
+    spot.d = Math.hypot(here.x - p.x, here.y - p.y, here.z - p.z);
+  }
+  clearEdges();
   if (el.hidden !== !g) el.hidden = !g;
   if (!g) return;
   v.set(g.x, g.y + 1.3, g.z).applyMatrix4(camera.matrixWorldInverse);
@@ -1352,8 +1523,11 @@ function drawMark() {
     x = x < 0 ? -0.9 : 0.9;
     y = T.MathUtils.clamp(behind ? -0.1 : y, -0.5, 0.45);
   } else y = T.MathUtils.clamp(y, -0.6, 0.62);
-  // Never underneath the lesson's card.
-  const c = here && practice && coach.box;
+  // In the exam it leads to an enemy with a bar of its own: only while that
+  // is out of view.
+  if (here && script.live && !side) return void (el.hidden = true);
+  // Never underneath the course's card.
+  const c = here && practice && card.box;
   if (c) {
     const px = innerWidth * 0.5 * (1 + x),
       py = innerHeight * 0.5 * (1 - y);
@@ -1362,6 +1536,7 @@ function drawMark() {
   }
   el.style.left = 50 * (1 + x) + "%";
   el.style.top = 50 * (1 - y) + "%";
+  clearEdges(innerWidth * 0.5 * (1 + x), innerHeight * 0.5 * (1 - y));
   el.style.setProperty(
     "--c",
     here
@@ -1397,27 +1572,7 @@ function rushText() {
   );
 }
 // The name of a control on whatever the player is holding.
-const KEYS = {
-    jump: ["Space", "A"],
-    boost: ["Shift", "RT"],
-    guard: ["F", "LT"],
-    heavy: ["X", "Y"],
-    light: ["Click", "X"],
-    lock: ["Tab", "Right stick"],
-    swap: ["V", "D-pad down"],
-    gear: ["E", "RB"],
-    dodge: ["C", "B"],
-    parry: ["F", "LB"],
-    spin: ["Q", "D-pad up"],
-    special: ["R", "Left stick"],
-    move: ["W A S D", "Left stick"],
-    look: ["Mouse", "Right stick"],
-    item: ["4", "D-pad right"],
-  },
-  key = (k) =>
-    k === "guard" && !input.modern && !input.usingPad
-      ? "S"
-      : KEYS[k][input.usingPad ? 1 : 0];
+const key = (k) => keyName(k, input.usingPad, !input.modern);
 function drawBagBar() {
   let t = "" + p.hand;
   for (const s of p.bag)
@@ -1447,26 +1602,33 @@ function drawBars() {
   for (let i = 0; i < bars.length; i++) {
     const a = rivals[i],
       b = bars[i];
-    v.set(a.rx, a.ry + 2.45, a.rz).applyMatrix4(camera.matrixWorldInverse);
+    // The guide lies flat on a wall, and keeps its name close there.
+    const up = a.holo === 2 && a.mode === "wall" ? 1.4 : 2.45;
+    v.set(a.rx, a.ry + up, a.rz).applyMatrix4(camera.matrixWorldInverse);
     const behind = v.z > 0;
     v.applyMatrix4(camera.projectionMatrix);
     // A story foe out of view keeps its bar, at the edge it will come from.
     const out = behind || Math.abs(v.z) > 1,
       hunted = !!script && !practice,
       off = hunted && (out || Math.abs(v.x) > 0.94 || Math.abs(v.y) > 0.94);
-    b.el.hidden =
-      !a.hp || (out && !hunted) || !!(script && practice && !script.live);
+    b.el.hidden = !a.hp || (out && !hunted);
     if (b.el.hidden) continue;
     let x = v.x,
       y = v.y;
     if (off) {
       if (behind) ((x = -x), (y = -0.1));
-      if (out || Math.abs(x) > 0.94) x = x < 0 ? -0.93 : 0.93;
-      y = T.MathUtils.clamp(y, -0.55, 0.6);
+      // Below the bag and the score, like the marker.
+      y = T.MathUtils.clamp(y, -0.55, 0.45);
+      const half = innerHeight / 2,
+        edge = (edgeX(x < 0 ? -1 : 1, innerWidth) / innerWidth) * 2 - 1;
+      if (out || Math.abs(x) > Math.abs(edge) - 140 / innerWidth) x = edge;
+      const px = innerWidth * 0.5 * (1 + x);
+      y = 1 - edgeY(px, half * (1 - y), half * 1.6) / half;
     }
     if (b.off !== off) b.el.classList.toggle("off", (b.off = off));
     b.el.style.left = 50 * (1 + x) + "%";
     b.el.style.top = 50 * (1 - y) + "%";
+    if (a.holo === 2) continue;
     const hp = (a.hp / a.maxHp) * 100;
     const plate = a.plateMax ? (a.plate / a.plateMax) * 100 : 0;
     if (b.hp !== hp || b.plate !== plate) {
@@ -1613,14 +1775,16 @@ function drawHud() {
                         " dive kick　 /　 Touch a wall to ride"
                       : p.lock
                         ? "Locked on · " + key("lock") + " to release"
-                        : key("boost") +
-                          " boost　 /　 " +
-                          key("boost") +
-                          " + " +
-                          key("jump") +
-                          " boosted jump　 /　 Hold " +
-                          key("guard") +
-                          " and turn to powerslide",
+                        : script && practice && !script.live
+                          ? card.hint
+                          : key("boost") +
+                            " boost　 /　 " +
+                            key("boost") +
+                            " + " +
+                            key("jump") +
+                            " boosted jump　 /　 Hold " +
+                            key("guard") +
+                            " and turn to powerslide",
   );
 }
 // Which way to the next gate, relative to the camera.
@@ -1647,6 +1811,12 @@ function loop(now) {
   const dt = min((now - last) / 1000, 0.1);
   last = now;
   input.poll();
+  // Select shows the course's move again. Anywhere else it pauses, like Start.
+  if (input.tap.has("pad:again")) {
+    input.tap.delete("pad:again");
+    if (state === "play" && script && practice) showAgain();
+    else input.tap.add("pad:pause");
+  }
   if (input.tap.has("pad:pause")) {
     input.tap.delete("pad:pause");
     if (state === "play") overlay("pause");
@@ -1737,7 +1907,7 @@ function converse(lines, done, choices, behind = true) {
   overlay("talk");
   talk.open(lines, done, choices);
 }
-// Asks a newcomer once whether they want the lesson first. Either answer
+// Asks a newcomer once whether they want the course first. Either answer
 // settles it; leaving with Escape does not.
 function invite(then) {
   if (save.lesson || save.matches) return then();
@@ -1749,12 +1919,12 @@ function invite(then) {
     voices([
       [
         "dez",
-        "New wheels? I am Dez. Give me three minutes and I will show you every move.",
+        "New wheels? I am Dez. Give me seven minutes and my holograms will show you every move.",
       ],
     ]),
     null,
     [
-      ["Show me", settle(2, startLesson)],
+      ["Show me", settle(2, () => startLesson(0))],
       ["I know how to skate", settle(2, then)],
     ],
     false,
@@ -1801,11 +1971,73 @@ function startChapter(i) {
   script.index = i;
   converse(voices(c.before, c), () => go(c.task));
 }
-function startLesson() {
+// The training course, from stage `from` through the exam.
+function startLesson(from = 0) {
   setMap("district");
-  crew(new Lesson({ modern: input.modern }), true);
+  const course = new Lesson({ modern: input.modern, from });
+  steer(course);
+  eyes.at = -1;
+  crew(course, true);
+  go("");
   sim.drain(handle);
-  go("Welcome");
+}
+// How skaters stop, and whether A and D turn: the showings follow it.
+function steer(course = script) {
+  course.modern = input.modern;
+  course.tank = !input.modern && !input.usingPad;
+}
+function keepStage(i) {
+  Save.passStage(save, i);
+  Save.store(disk, save);
+}
+// The title screen's button. A newcomer goes straight in; anybody with a
+// stage behind them is asked where to go on. Two answers at a time, because
+// a controller has a button for each of two.
+function openCourse() {
+  const next = min(Save.stagesDone(save), STAGES.length - 1),
+    passed = save.lesson === 1,
+    called = (i) => (i === STAGES.length - 1 ? "the Exam" : STAGES[i].name),
+    ask = (i, text) =>
+      converse(
+        voices([["dez", text]]),
+        null,
+        [
+          ["Start " + called(i) + "　 »", () => startLesson(i)],
+          i
+            ? [
+                "An earlier stage",
+                () =>
+                  ask(i - 1, "Stage " + i + ", " + STAGES[i - 1].name + "."),
+              ]
+            : ["Back to " + called(next), first],
+        ],
+        false,
+      ),
+    first = () =>
+      ask(
+        next,
+        passed
+          ? "You passed. Want a stage again? The holograms do not mind."
+          : "You stopped at stage " +
+              (next + 1) +
+              ", " +
+              STAGES[next].name +
+              ". Carry on?",
+      );
+  if (next) first();
+  else startLesson(0);
+}
+// The line under "Ready to roll" when the course is over.
+function courseLine() {
+  const { won, rounds, time } = script.exam;
+  return (
+    "Course complete　 /　 Exam " +
+    won +
+    " of " +
+    rounds +
+    (won ? "　 /　 " + floor(time) + " sec" : "") +
+    (earned && earned.volts ? "　 /　 +" + earned.volts + " volts" : "")
+  );
 }
 // The match is over and the dust has settled.
 function finished() {
@@ -1837,8 +2069,7 @@ function drawEnding() {
           ? "Turf lost"
           : "Too late";
   $("#menu > p").textContent = practice
-    ? "That is every move" +
-      (earned && earned.volts ? "　 /　 +" + earned.volts + " volts" : "")
+    ? courseLine()
     : script.chapter.name +
       "　 /　 " +
       floor(sim.time) +
@@ -1857,12 +2088,13 @@ function drawEnding() {
         : "Story map";
   $("#map").hidden = practice || (won && script.index + 1 === CHAPTERS.length);
 }
-const coach = { at: -1, share: -1, done: null, pad: null };
-$("#coach button").onclick = () => skipStep();
-addEventListener("resize", () => (coach.at = -1));
+const card = new CourseCard($("#coach"), {
+  again: showAgain,
+  skip: () => skipStep(),
+});
+addEventListener("resize", () => card.stale());
 function scriptText() {
-  if (practice)
-    return "Lesson　 /　 " + (script.at + 1) + " of " + STEPS.length;
+  if (practice) return card.clock;
   const t = ceil(script.clock),
     left = floor(t / 60) + ":" + String(t % 60).padStart(2, "0"),
     text = script.progress(sim);
@@ -1875,9 +2107,9 @@ function scriptText() {
         ":" +
         String(floor(sim.time) % 60).padStart(2, "0");
 }
-// The boss's bar and the lesson's card.
+// The boss's bar and the training course's card.
 function drawScript() {
-  const box = $("#coach"),
+  const box = card.root,
     lesson = script && practice,
     big = $("#boss");
   if (box.hidden !== !lesson) box.hidden = !lesson;
@@ -1895,38 +2127,7 @@ function drawScript() {
       (boss.plateMax ? boss.plate / boss.plateMax : 0).toFixed(3) +
       ")";
   }
-  if (!lesson) return;
-  if (
-    coach.at !== script.at ||
-    coach.pad !== input.usingPad ||
-    coach.modern !== input.modern
-  ) {
-    coach.at = script.at;
-    coach.pad = input.usingPad;
-    coach.modern = input.modern;
-    const s = script.step;
-    put("#coach span", "Step " + (script.at + 1) + " of " + STEPS.length);
-    put("#coach b", s.name);
-    $("#coach p").innerHTML = s.text(
-      (k) => "<kbd>" + key(k) + "</kbd>",
-      input.modern || input.usingPad,
-      !input.modern,
-      script,
-    );
-    put(
-      "#coach button",
-      input.usingPad ? "Skip: Start, then Y" : "Skip this step (Enter)",
-    );
-    coach.share = -1;
-    coach.box = box.getBoundingClientRect();
-  }
-  const share = script.done ? 1 : script.share;
-  if (coach.share !== share) {
-    coach.share = share;
-    box.style.setProperty("--v", share);
-  }
-  if (coach.done !== script.done)
-    box.classList.toggle("done", (coach.done = script.done));
+  if (lesson) card.draw(script, input.usingPad, input.modern);
 }
 
 // ---------------------------------------------------------------- friends
@@ -1956,7 +2157,8 @@ const lobby = new Lobby($("#lobby"), {
       lobby: redraw,
       start: startOnline,
       event: handle,
-      left: (who) => say(who + " left. A bot takes over", 1.6),
+      left: (who, why) =>
+        say(who + (why || " left") + ". A bot takes over", why ? 3 : 1.6),
     });
     room.seat = +pick.value;
     room.settings.map = map.id;
@@ -1966,6 +2168,7 @@ const lobby = new Lobby($("#lobby"), {
     rtc.invite((link) => {
       const q = room.add(link),
         hear = link.onmessage;
+      q.refused = fail;
       link.onmessage = (m) => {
         hear(m);
         if (q.seat < 0) return;
@@ -2067,6 +2270,7 @@ if (typeof DEBUG !== "undefined" && DEBUG)
   window.riot = {
     modelsReady: Promise.all([modelsReady, cityReady, itemsReady]),
     anims,
+    holos,
     loot,
     itemFx,
     sim,
@@ -2085,6 +2289,8 @@ if (typeof DEBUG !== "undefined" && DEBUG)
     openStory,
     startChapter,
     startLesson,
+    openCourse,
+    card,
     talk,
     get script() {
       return script;

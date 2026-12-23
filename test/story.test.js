@@ -5,21 +5,23 @@ import { Sim, newIntent } from "../src/core/sim.js";
 import {
   useMap,
   boxes,
+  pads,
   LIMIT,
   clearance,
   blocker,
   groundAt,
 } from "../src/core/world.js";
 import { MAPS } from "../src/maps/index.js";
-import { FOE, STORY, SCORE } from "../src/core/config.js";
+import { FOE, STORY, SCORE, LESSON, COURSE } from "../src/core/config.js";
 import { turfTick } from "../src/core/goals.js";
 import { hit } from "../src/combat/combat.js";
 import { MOVES } from "../src/combat/moves.js";
 import { CHAPTERS, CREWS, rankOf, starText } from "../src/story/chapters.js";
 import { KINDS, foeBuild, witsFor } from "../src/story/foes.js";
 import { Story } from "../src/story/story.js";
-import { Lesson, STEPS, find } from "../src/story/lesson.js";
-import { WEAPON } from "../src/items/bag.js";
+import { Lesson, STEPS, STAGES } from "../src/story/lesson.js";
+import { TAPES } from "../src/story/tapes.js";
+import { WEAPON, newSlot, sync } from "../src/items/bag.js";
 import { COSMETICS } from "../src/progress/catalog.js";
 import * as Save from "../src/progress/save.js";
 const DT = 1 / 60;
@@ -268,144 +270,6 @@ test("an ordinary match afterwards has no crews left in it", () => {
   s.start(s.team, false);
   assert.ok(!s.script && s.team.every((a) => a.hp > 0 && !a.side && !a.plate));
   assert.ok(s.team.every((a) => !a.traits && !a.wits));
-});
-
-test("the lesson has a place for every step in every arena", () => {
-  for (const m of MAPS) {
-    const s = open(new Lesson(), m.id);
-    for (const what of ["wall", "rail", "pad", "tag"]) {
-      const q = find(what, s.player, s);
-      assert.ok(q && Number.isFinite(q.x + q.y + q.z), m.id + " " + what);
-      if (what === "wall")
-        assert.ok(
-          boxes.some(
-            (b) =>
-              Math.abs(Math.abs(q.x - b.x) - b.hx) < 0.01 ||
-              Math.abs(Math.abs(q.z - b.z) - b.hz) < 0.01,
-          ),
-        );
-    }
-  }
-});
-test("each step of the lesson passes by doing what it says", () => {
-  const l = new Lesson(),
-    s = open(l),
-    p = s.player,
-    d = s.team[1];
-  const DO = {
-    Skate: () => s.run(1, { push: true }),
-    Boost: () => s.run(1, { push: true, boost: true }),
-    Stop: () => s.run(1, { rest: true }),
-    "Air dash": (i) =>
-      s.run(1, { push: true }, { jump: i % 40 === 0 || i % 40 === 14 }),
-    Powerslide: (i) =>
-      i % 90 < 40
-        ? s.run(1, { push: true, boost: true })
-        : s.run(1, { push: true, brake: i % 90 < 75, steer: 1 }),
-    "Wall ride": (i) => {
-      if (i % 80 === 0)
-        Object.assign(p, {
-          x: LIMIT - 0.5,
-          z: -10,
-          y: 0,
-          yaw: 0,
-          speed: 14,
-          vx: 0,
-          vz: 14,
-          mode: "ground",
-        });
-      s.run(1, { jumpHeld: i % 80 < 30 }, { jump: i % 80 === 0 });
-    },
-    Grind: (i) => {
-      if (i % 90 === 0) {
-        const r = l.spot;
-        Object.assign(p, { x: r.x, z: r.z, y: r.y + 0.6, vy: -1, mode: "air" });
-        const q = railNear(r);
-        p.yaw = Math.atan2(q.dx, q.dz);
-        Object.assign(p, { vx: q.dx * 12, vz: q.dz * 12, speed: 12 });
-      }
-      s.run(1, { push: true });
-    },
-    "Up high": (i) => {
-      if (i % 200 === 0)
-        Object.assign(p, {
-          ...l.spot,
-          vx: 0,
-          vz: 0,
-          speed: 2,
-          mode: "ground",
-          yaw: 0,
-        });
-      s.run(1, { rest: true });
-    },
-    Combo: (i) => (face(), s.run(1, {}, { light: i % 9 === 0 })),
-    Launcher: (i) => {
-      face();
-      if (l.n < 1) s.run(1, { brake: true }, { heavy: i % 40 === 0 });
-      else s.run(1, {}, { jump: p.mode === "ground", light: i % 6 === 0 });
-    },
-    Parry: () => (
-      face(),
-      s.run(1, { rest: true }, { parry: !!d.move && d.mt > d.move.w - 0.08 })
-    ),
-    Dodge: () => (
-      face(),
-      s.run(1, { rest: true }, { dodge: !!d.move && d.mt > d.move.w - 0.08 })
-    ),
-    Weapon: (i) => (face(), s.run(1, {}, { gear: i % 30 === 0 })),
-    Power: (i) => (face(), s.run(1, {}, { signature: i % 60 === 0 })),
-    "Power-up": () => s.run(1, {}, { slot: 4 }),
-    Tag: () => (Object.assign(p, { ...l.spot, mode: "ground" }), s.run(1)),
-    Drone: (i) => {
-      const q = !s.rush.wait && s.rush.drones.find((x) => x.live);
-      if (q)
-        Object.assign(p, { x: q.x, y: q.y - 1, z: q.z, mode: "air", vy: 0 });
-      s.run(1, {}, { light: i % 20 === 0 });
-    },
-    Sparring: (i) => (
-      face(),
-      (d.hp = Math.min(d.hp, 5)),
-      s.run(1, {}, { light: i % 12 === 0 })
-    ),
-  };
-  function face() {
-    if (
-      d.hp &&
-      !p.move &&
-      !d.move &&
-      p.mode === "ground" &&
-      Math.hypot(d.x - p.x, d.z - p.z) > 2.2
-    )
-      Object.assign(p, { x: d.x, z: d.z - 2, y: d.y, vx: 0, vz: 0, speed: 0 });
-    if (!p.move) p.yaw = Math.atan2(d.x - p.x, d.z - p.z);
-  }
-  for (const step of STEPS) {
-    assert.equal(l.step.name, step.name);
-    assert.ok(step.text((k) => k, true).length < 110, step.name);
-    let i = 0;
-    while (!l.done && !s.over && i < 1500) DO[step.name](i++);
-    assert.ok(l.done || s.over, step.name + " after " + i + " got " + l.n);
-    for (let k = 0; k < 90 && l.done && !s.over; k++) s.run(1, { rest: true });
-  }
-  assert.ok(s.over && s.won);
-});
-import { rails } from "../src/core/world.js";
-const railNear = (q) =>
-  rails.find(
-    (r) =>
-      Math.abs((r.ax + r.bx) / 2 - q.x) < 0.01 &&
-      Math.abs((r.az + r.bz) / 2 - q.z) < 0.01,
-  );
-test("the lesson can be skipped step by step and nobody is knocked out", () => {
-  const l = new Lesson(),
-    s = open(l);
-  s.player.hp = 1;
-  for (let i = 0; i < STEPS.length; i++) {
-    l.skip(s);
-    s.run(2, { rest: true });
-    assert.ok(s.player.hp > 1);
-  }
-  assert.ok(s.over && s.won);
 });
 
 test("chapters open in order, stars add up and gifts come once", () => {
@@ -758,77 +622,865 @@ test("foes roll in within sight, even of a player with their nose to a wall", ()
   }
   assert.ok(all > 60, "only " + all);
 });
-test("the practice partner stands in reach and swings slowly", async () => {
-  const { LESSON } = await import("../src/core/config.js");
-  for (const name of ["Parry", "Dodge"])
-    for (let seed = 1; seed <= 12; seed++) {
-      const l = new Lesson({ from: STEPS.findIndex((x) => x.name === name) }),
-        s = open(l, "district", seed % 4, seed * 17),
-        p = s.player,
-        d = s.team[1];
-      assert.ok(Math.hypot(d.x - p.x, d.z - p.z) < LESSON.reach - 0.5);
-      assert.equal(d.windup, LESSON.windup);
-      let swings = 0;
-      for (let i = 0; i < 60 * 9 && !l.done; i++) {
-        const before = d.move;
-        s.run(1, { rest: true });
-        if (d.move && d.move !== before) swings++;
-      }
-      assert.ok(swings >= 2, name + " seed " + seed + ": " + swings);
-    }
-});
-test("a partner left on a roof comes down to the player", () => {
-  const l = new Lesson({ from: STEPS.findIndex((x) => x.name === "Launcher") }),
-    s = open(l),
-    p = s.player,
-    d = s.team[1],
-    roof = boxes.find(
-      (b) => !b.base && b.top > 6 && b.hx > 3 && b.hz > 3 && b.kind !== "slab",
-    );
-  Object.assign(d, { x: roof.x, y: roof.top, z: roof.z, mode: "ground" });
-  Object.assign(p, {
-    x: roof.x + roof.hx + 3,
-    z: roof.z,
-    vx: 0,
-    vz: 0,
-    mode: "ground",
-  });
-  s.run(1, { rest: true });
-  p.y = d.y - roof.top + (p.y < roof.top ? p.y : 0);
-  s.run(150, { rest: true });
-  assert.ok(Math.abs(d.y - p.y) < 2.3, "same level: " + d.y + " " + p.y);
-  assert.ok(Math.hypot(d.x - p.x, d.z - p.z) < 6);
-});
-test("the lesson's small print: dive kick, wall tag, double points", () => {
-  const at = (name) => STEPS.findIndex((x) => x.name === name);
-  let l = new Lesson({ from: at("Launcher") }),
-    s = open(l);
-  l.n = 1;
-  l.event(s, "hit", s.player, s.team[1], MOVES.dive, 9);
-  assert.equal(l.n, 2, "a dive kick is a hit in the air");
-  l = new Lesson({ from: at("Tag") });
-  s = open(l);
-  assert.ok(
-    l.spot.kind === "wall" || l.spot.y - s.player.y < 3,
-    "a tag within a jump of the street",
+// ---------------------------------------------------------------- the training course
+const KEYBOARD = {
+    move: "W A S D",
+    look: "Mouse",
+    boost: "Shift",
+    guard: "F",
+    jump: "Space",
+    light: "Click",
+    heavy: "X",
+    dodge: "C",
+    parry: "F",
+    gear: "E",
+    special: "R",
+    spin: "Q",
+    item: "4",
+    lock: "Tab",
+    swap: "V",
+    weapon: "2",
+  },
+  PAD = {
+    move: "Left stick",
+    look: "Right stick",
+    boost: "RT",
+    guard: "LT",
+    jump: "A",
+    light: "X",
+    heavy: "Y",
+    dodge: "B",
+    parry: "LB",
+    gear: "RB",
+    special: "Click L stick",
+    spin: "D-pad up",
+    item: "D-pad right",
+    lock: "Click R stick",
+    swap: "D-pad down",
+    weapon: "D-pad left",
+  };
+const drillAt = (name) => STEPS.findIndex((s) => s.name === name);
+const near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const put = (a, x, y, z, yaw = a.yaw) =>
+  Object.assign(
+    a,
+    { x, y, z, yaw, px: x, py: y, pz: z, vx: 0, vy: 0, vz: 0 },
+    {
+      speed: 0,
+      mode: "ground",
+    },
   );
-  assert.ok(STEPS[at("Tag")].text((k) => k, true, false, l).length < 110);
-  l = new Lesson({ from: at("Drone") });
-  s = open(l);
-  s.player.hypeT = 12;
-  l.skip(s);
-  s.run(3, { rest: true });
-  assert.equal(l.step.name, "Sparring");
-  assert.equal(s.player.hypeT, 0);
-  // Classic steering never rolls to a stop by itself.
-  const stop = STEPS[at("Stop")].text;
+// The course at a drill, the ones of its stage before it skipped. Keeps every
+// event with its time in `s.seen`.
+function train(name, { modern = true, id = 0, seed = 7 } = {}) {
+  useMap("district");
+  const at = typeof name === "number" ? name : drillAt(name),
+    l = new Lesson({ from: STEPS[at].stage, modern }),
+    s = new Sim(rng(seed)),
+    team = [id, ...[0, 1, 2, 3].filter((i) => i !== id)].map((i) => ({
+      id: i,
+    }));
+  l.tank = !modern;
+  team[0].build = { loadout: { kind: "BAT", tier: 0 } };
+  s.l = l;
+  s.seen = [];
+  const note = (e) =>
+    s.seen.push({
+      type: e.type,
+      a: e.a,
+      b: e.b,
+      data: e.data,
+      n: e.n,
+      t: s.time,
+    });
+  s.go = (n, held = {}, tap = {}) => {
+    for (let i = 0; i < n && !s.over; i++) {
+      const I = Object.assign(s.player.intent, newIntent(), held, i ? {} : tap);
+      I.rest = modern && !I.push;
+      if (modern && I.push && I.aim == null) I.aim = s.player.yaw;
+      s.tick(DT);
+      s.drain(note);
+    }
+  };
+  s.start(team, true, false, l);
+  s.drain(note);
+  while (l.at < at) (l.skip(s), s.go(1));
+  s.count = (type) => s.seen.filter((e) => e.type === type).length;
+  return s;
+}
+// One tick of doing what a drill's card says; `i` counts them.
+function obey(s, i) {
+  const { l, player: p } = s,
+    d = s.team[1],
+    face = (gap = 2) => {
+      if (!d.hp) return;
+      if (
+        !p.move &&
+        !d.move &&
+        p.mode === "ground" &&
+        Math.abs(near(p, d) - gap) > 0.6
+      )
+        put(p, d.x, d.y, d.z - gap);
+      if (!p.move) p.yaw = Math.atan2(d.x - p.x, d.z - p.z);
+    },
+    blow = !!d.move && d.mt > d.move.w - 0.08,
+    // From where the guide sets off, jumping where it does.
+    line = (tape, held) => {
+      if (i % 200 === 0) {
+        const at = l.guide.plan(TAPES[tape], l.spot);
+        put(p, at.x, at.y, at.z, at.yaw);
+        s.mark = at;
+        s.rode = 0;
+      }
+      const m = s.mark,
+        there =
+          (p.x - m.mx) * Math.sin(m.yaw) + (p.z - m.mz) * Math.cos(m.yaw) >= 0;
+      if (p.mode === "wall") s.rode++;
+      s.go(
+        1,
+        { push: true, jumpHeld: there && s.rode < held },
+        { jump: there && !s.there },
+      );
+      s.there = there;
+    };
+  if (i === 0) s.there = false;
+  switch (l.step.name) {
+    case "Skate":
+      return s.go(
+        1,
+        l.modern ? { push: true } : { push: true, steer: i % 60 < 30 ? 1 : 0 },
+      );
+    case "Boost":
+      return s.go(1, { push: true, boost: true });
+    case "Stop":
+      return s.go(1, i < 60 ? { push: true } : { brake: !l.modern });
+    case "Air dash":
+      return s.go(1, { push: true }, { jump: i % 60 === 0 || i % 60 === 14 });
+    case "Boosted jump": {
+      const k = i % 200;
+      return s.go(
+        1,
+        { push: true, boost: k > 20 && k < 60, jumpHeld: k > 30 && k < 60 },
+        { jump: k === 31 },
+      );
+    }
+    case "Powerslide":
+      return i % 90 < 40
+        ? s.go(1, { push: true, boost: true })
+        : s.go(1, {
+            push: true,
+            brake: i % 90 < 75,
+            ...(l.modern ? { aim: p.yaw + 1.1, steer: 1 } : { steer: 1 }),
+          });
+    case "Wall ride":
+      return line("wall", 24);
+    case "Tag":
+      return line("tag", 30);
+    case "Grind":
+      return line("grind", 0);
+    case "Combo":
+      return (face(), s.go(1, {}, { light: i % 14 === 0 }));
+    case "Heavy":
+      return (
+        face(),
+        s.go(1, { heavyHeld: i % 90 < 55 }, { heavy: i % 90 === 0 })
+      );
+    case "Launcher":
+      if (l.n < 1)
+        return (face(), s.go(1, { brake: true }, { heavy: i % 40 === 0 }));
+      return s.go(1, {}, { jump: p.mode === "ground", light: i % 6 === 0 });
+    case "Dive kick":
+      if (i % 90 === 0) face(2.6);
+      return s.go(1, {}, { jump: i % 90 === 0, heavy: i % 90 === 18 });
+    case "Weapon":
+      return (face(), s.go(1, {}, { gear: i % 40 === 0 }));
+    case "Lock on":
+      return s.go(1, {}, { lock: i === 10 });
+    case "Guard":
+      return (face(), s.go(1, { brake: true }));
+    case "Parry":
+      return (face(), s.go(1, {}, { parry: blow }));
+    case "Dodge":
+      return (face(), s.go(1, {}, { dodge: blow }));
+    case "Special":
+      return (face(), s.go(1, {}, { signature: i % 60 === 0 }));
+    case "Shockwave": {
+      const e = s.team[3];
+      if (i % 90 === 0 && d.hp && e.hp && !p.move)
+        put(p, (d.x + e.x) / 2, d.y, (d.z + e.z) / 2);
+      return s.go(1, {}, { spin: i % 90 === 0 });
+    }
+    case "Boomerang":
+      if (p.hand === 1) face(6);
+      return s.go(
+        1,
+        {},
+        { slot: i === 0 ? 2 : 0, gear: i > 10 && i % 90 === 20 },
+      );
+    case "Power-up":
+      return s.go(1, {}, { slot: i === 5 ? 4 : 0 });
+    case "Rookie":
+    case "Brute":
+      // Light strings, and a parry for what comes back.
+      face();
+      return s.go(1, {}, { parry: blow, light: !d.move && i % 14 === 0 });
+    default:
+      // Through a guard with charged heavies.
+      face();
+      return s.go(1, { heavyHeld: i % 70 < 50 }, { heavy: i % 70 === 0 });
+  }
+}
+function pass(s, limit = 60 * 30) {
+  const { l } = s,
+    step = l.step;
+  let i = 0;
+  while (!l.done && !s.over && i < limit) obey(s, i++);
+  assert.ok(l.done, `${step.name}: ${l.n} of ${step.need} after ${i} ticks`);
+  return i;
+}
+test("the course is laid out in six stages, and its cards fit", (t) => {
+  assert.deepEqual(
+    STAGES.map((s) => s.name),
+    ["Rolling", "Street lines", "Attack", "Defence", "Power and gear", "Exam"],
+  );
+  assert.equal(STEPS.length, 25);
+  let at = 0,
+    longest = "";
+  STAGES.forEach((g, stage) => {
+    assert.ok(g.say.length < 78);
+    g.drills.forEach((d, part) => {
+      assert.equal(STEPS[at++], d);
+      assert.deepEqual(
+        [d.stage, d.part, d.parts],
+        [stage, part, g.drills.length],
+      );
+    });
+  });
+  for (const s of STEPS)
+    for (const [names, modern, rolls] of [
+      [KEYBOARD, true, false],
+      [KEYBOARD, false, true],
+      [PAD, true, false],
+      [PAD, true, true],
+    ]) {
+      const text = s.text(
+        (k) => (assert.ok(names[k], k), names[k]),
+        modern,
+        rolls,
+      );
+      if (text.length > longest.length) longest = text;
+    }
+  t.diagnostic(`longest card: ${longest.length}: ${longest}`);
+  assert.ok(longest.length <= 78, longest);
+  const stop = STEPS[drillAt("Stop")].text;
   assert.match(
-    stop((k) => k, true, true),
+    stop((k) => k, false, true),
     /brake/,
   );
   assert.match(
     stop((k) => k, true, false),
     /Let go/,
+  );
+});
+test("every drill passes by doing what its card says, with every body and both steerings", () => {
+  for (const id of [0, 1, 2, 3])
+    for (const modern of [true, false])
+      for (let i = 0; i < STEPS.length; i++) {
+        const s = train(i, { id, modern });
+        try {
+          pass(s);
+        } catch (e) {
+          e.message += ` (body ${id}, ${modern ? "modern" : "classic"})`;
+          throw e;
+        }
+        assert.equal(s.count("learned"), 1);
+        assert.ok(!s.l.guide.on && !s.l.guide.tape, STEPS[i].name);
+      }
+});
+test("every showing does its move from where the drill before leaves the player", (t) => {
+  const tight = [];
+  for (const id of [0, 1, 2, 3])
+    for (let i = 1; i < drillAt("Rookie"); i++) {
+      const s = train(i - 1, { id, seed: 7 + i }),
+        { l } = s,
+        g = l.guide,
+        what = `${STEPS[i].name} after ${STEPS[i - 1].name}, body ${id}`;
+      pass(s);
+      while (l.at < i) s.go(1);
+      // (Rolling out of a boost is a stop, and would end that drill.)
+      const p = s.player;
+      if (l.step.name === "Stop") put(p, p.x, p.y, p.z);
+      // Left alone from here: the first showing is a whole one.
+      for (let k = 0; k < 60 * 12 && !(g.shown && !g.on); k++) s.go(1);
+      if (g.stuck) {
+        // Up against a building: no room, until they skate off.
+        tight.push(what);
+        assert.ok(l.phase === 1 && !l.done, what);
+        put(p, 0, 0, -13, 0);
+        for (let k = 0; k < 60 * 12 && !(g.shown && !g.on); k++) s.go(1);
+      }
+      assert.deepEqual([g.shown, g.good], [1, 1], what);
+      assert.equal(l.at, i, what);
+      // And it takes the player no further.
+      assert.ok(l.phase === 1 && !l.done, what);
+    }
+  t.diagnostic("no room at first: " + tight.join("; "));
+  assert.ok(tight.length <= 4, tight.join("; "));
+});
+test("a drill counts only what the player did, and the right thing", () => {
+  const { player: p, l, team } = train("Wall ride"),
+    s = p && l && null,
+    d = team[1],
+    g = team[2];
+  const tally = (name, ...events) => {
+    const s = train(name);
+    s.l.n = 0;
+    const [p, d, g] = s.team;
+    for (const [type, a, b, data] of events)
+      s.l.event(
+        s,
+        type,
+        { p, d, g }[a],
+        { p, d, g }[b] || null,
+        data || null,
+        1,
+      );
+    return s.l.n;
+  };
+  assert.ok(!s && d && g);
+  // The guide's own ride counts for nobody.
+  assert.equal(tally("Wall ride", ["wall", "g"], ["kick", "g"]), 0);
+  assert.equal(tally("Wall ride", ["kick", "p"]), 0);
+  assert.equal(
+    tally("Wall ride", ["wall", "p"], ["wall", "p"], ["kick", "p"]),
+    2,
+  );
+  assert.equal(tally("Guard", ["block", "g", "d"]), 0);
+  assert.equal(tally("Guard", ["block", "d", "p"]), 1);
+  assert.equal(tally("Guard", ["perfect", "p", "d"]), 1);
+  // Any blow on an enemy in the air follows a launcher.
+  assert.equal(
+    tally(
+      "Launcher",
+      ["hit", "p", "d", MOVES.upper],
+      ["hit", "p", "d", MOVES.dive],
+    ),
+    2,
+  );
+  // A thrown weapon is a weapon; a boomerang only counts from the second slot.
+  assert.equal(tally("Weapon", ["hit", "p", "d", { id: "ring" }]), 1);
+  assert.equal(tally("Boomerang", ["hit", "p", "d", { id: "ring" }]), 0);
+  // A quick tap does not break a guard, and running into a wall is no stop.
+  const h = train("Heavy");
+  h.player.charge = 0.2;
+  h.team[1].guard = true;
+  h.l.event(h, "hit", h.player, h.team[1], MOVES.heavy, 9);
+  assert.equal(h.l.n, 0);
+  const w = train("Stop");
+  w.go(1, { push: true });
+  put(w.player, 0, 0, -13, 0);
+  for (let i = 0; i < 90; i++) {
+    w.player.speed = i < 30 ? 12 : 0;
+    w.player.intent.rest = w.player.intent.brake = false;
+    w.player.intent.push = true;
+    w.l.tick(w, DT);
+  }
+  assert.equal(w.l.n, 0);
+  w.go(30);
+  assert.ok(w.l.done, "letting go does it");
+});
+test("the weapon drills hand out a weapon that swings, whatever state it was in", () => {
+  // Emptied, put away, or a find in hand when the drill starts.
+  for (const state of ["empty", "away", "find"]) {
+    const s = train("Dive kick"),
+      p = s.player;
+    if (state === "empty") Object.assign(p.bag[0], { uses: 0, cool: 16 });
+    if (state === "away") p.hand = -1;
+    if (state === "find") ((p.bag[1] = newSlot(p, "STICK", 0)), (p.hand = 1));
+    sync(p);
+    s.l.skip(s);
+    s.go(1);
+    assert.equal(s.l.step.name, "Weapon");
+    assert.deepEqual([p.hand, p.gear, p.uses], [0, "BAT", p.bag[0].max], state);
+    // It never runs out, and never stays away.
+    p.bag[0].uses = 1;
+    s.go(1);
+    assert.equal(p.uses, p.bag[0].max);
+    s.go(1, {}, { slot: 1 });
+    s.go(2);
+    assert.equal(p.gear, "BAT");
+    pass(s);
+  }
+  const s = train("Boomerang"),
+    p = s.player;
+  assert.equal(p.gear, "BAT");
+  assert.equal(p.bag[1].kind, "BOOMERANG");
+  p.bag[1] = null;
+  s.go(1);
+  assert.equal(p.bag[1].kind, "BOOMERANG");
+  pass(s);
+});
+test("what the screen reads is what the guide presses, tick by tick", () => {
+  for (const modern of [true, false])
+    for (let i = 0; i < drillAt("Rookie"); i++) {
+      const s = train(i, { modern, id: i % 4 }),
+        { l } = s,
+        g = l.guide,
+        { held, taps } = l,
+        what = `${l.step.name}, ${modern ? "modern" : "classic"}`,
+        down = {},
+        tapped = {},
+        time = {},
+        order = [],
+        dirs = new Set();
+      let from = s.seen.length,
+        keys = l.keys,
+        open = false;
+      assert.ok(keys.length > 0 && keys.length <= 4, what);
+      for (let k = 0; k < 60 * 9 && !(open && !g.on); k++) {
+        s.go(1);
+        for (; from < s.seen.length; from++) {
+          const e = s.seen[from];
+          if (e.a !== g.a) continue;
+          if (e.type === "rez") open = true;
+          if (e.type === "press") {
+            if (!order.includes(e.data)) order.push(e.data);
+            down[e.data] = s.time;
+            if (e.n === 1) tapped[e.data] = (tapped[e.data] || 0) + 1;
+          } else if (e.type === "release") {
+            time[e.data] = s.time - down[e.data];
+            delete down[e.data];
+          }
+        }
+        assert.ok(l.held === held && l.taps === taps, "the same objects");
+        for (const c in held) {
+          assert.equal(held[c], c in down, `${what}: ${c} held`);
+          assert.equal(
+            taps[c],
+            g.on ? tapped[c] || 0 : 0,
+            `${what}: ${c} tapped`,
+          );
+        }
+        assert.equal(
+          l.dir > 0 || (l.tank && held.guard),
+          held.move || !!(l.tank && held.guard && g.on),
+          what,
+        );
+        if (l.dir) dirs.add(l.dir);
+        if (g.on) keys = l.keys;
+      }
+      assert.ok(open && !g.on, what);
+      assert.equal(l.dir, 0);
+      // The strip says the same: which, in what order, how often, how long.
+      assert.deepEqual(
+        keys.map((e) => e.k),
+        order.slice(0, 4),
+        what,
+      );
+      for (const e of keys) {
+        assert.equal(e.n, tapped[e.k] || 0, `${what}: ${e.k}`);
+        assert.equal(e.hold, !tapped[e.k], `${what}: ${e.k}`);
+        if (e.hold)
+          assert.ok(
+            Math.abs(e.t - time[e.k]) < 0.35,
+            `${what}: ${e.k} for ${time[e.k]}, not ${e.t}`,
+          );
+        assert.equal(typeof e.join, "boolean");
+        if (e.k === "move" && l.tank) assert.match(e.note, /^W( [AD])*$/);
+      }
+      // A tape that turns turns the arrow; the rest go straight on.
+      if (held.move !== undefined && order.includes("move"))
+        assert.equal(dirs.size > 1, l.tape.turns, what + [...dirs]);
+    }
+  const say = (name, modern) => {
+    const { l } = train(name, { modern });
+    return l.keys
+      .map(
+        (e) =>
+          (e.join ? "+ " : "") +
+          e.k +
+          (e.hold ? "" : " x" + e.n) +
+          (e.note && " " + e.note),
+      )
+      .join(", ");
+  };
+  assert.equal(say("Air dash", true), "move, + jump x2");
+  assert.equal(say("Boosted jump", true), "move, + boost, + jump");
+  assert.equal(say("Powerslide", true), "move turn, + guard");
+  assert.equal(say("Powerslide", false), "move W D, + guard");
+  assert.equal(say("Launcher", true), "guard, + heavy x1, jump x1, light x1");
+  assert.equal(say("Combo", true), "light x3");
+  assert.equal(say("Boomerang", true), "weapon x1, gear x1");
+  const { l } = train("Rookie");
+  assert.deepEqual(l.keys, []);
+});
+test("a fight is shown, handed over, and shown again to a player who is stuck", () => {
+  for (const name of ["Combo", "Parry", "Lock on", "Power-up"]) {
+    const s = train(name),
+      { l, player: p } = s,
+      g = l.guide,
+      d = s.team[1],
+      log = [];
+    let was = -1,
+      swung = null;
+    for (let i = 0; i < 60 * 45 && !l.done; i++) {
+      const move = d.move;
+      s.go(1);
+      if (l.phase !== was) log.push([(was = l.phase), s.time]);
+      if (d.move && d.move !== move && !g.on && l.phase)
+        (swung ||= []).push(s.time);
+      if (g.on) assert.equal(l.phase, 0, name);
+    }
+    assert.deepEqual(
+      log.slice(0, 5).map((q) => q[0]),
+      [0, 1, 0, 1, 0],
+      name,
+    );
+    const gap = (i) => log[i + 1][1] - log[i][1];
+    assert.ok(gap(0) < 3.5, `${name}: shown for ${gap(0)}`);
+    assert.ok(gap(1) > 7.9 && gap(1) < 9.6, `${name}: again after ${gap(1)}`);
+    assert.ok(gap(3) > 11.9 && gap(3) < 13.6, `${name}: then after ${gap(3)}`);
+    assert.equal(s.count("turn"), log.filter((q) => q[0]).length, name);
+    if (name === "Parry") {
+      const t = log[1][1];
+      assert.ok(
+        Math.abs(swung[0] - t - COURSE.first) < 0.1,
+        "first " + (swung[0] - t),
+      );
+      assert.ok(Math.abs(swung[1] - swung[0] - LESSON.swing) < 0.1);
+    }
+    assert.ok(p.hp > 0);
+  }
+  // Never in the middle of what the player is doing.
+  const s = train("Parry"),
+    { l } = s;
+  let calm = 9,
+    shown = 0;
+  for (let i = 0; i < 60 * 60; i++) {
+    const press = i % 97 === 0 && i % 1200 < 800,
+      on = l.guide.shown + (l.phase ? 0 : 1),
+      was = l.phase;
+    calm = press ? 0 : calm + DT;
+    s.go(1, {}, { light: press });
+    if (l.step.name !== "Parry") break;
+    if (was && !l.phase) {
+      shown++;
+      assert.ok(
+        calm > COURSE.quiet - 0.1 && !s.player.move,
+        "calm for " + calm,
+      );
+    }
+    assert.ok(on >= 0);
+  }
+  assert.ok(shown > 1);
+});
+test("again and skip work at any moment, also over and over", () => {
+  // Again in a fight and between two rounds of a movement drill.
+  for (const name of ["Combo", "Parry", "Shockwave", "Skate", "Grind"]) {
+    const s = train(name),
+      { l } = s,
+      g = l.guide;
+    for (let i = 0; i < 400 && !(g.shown && !g.on); i++) s.go(1);
+    assert.equal(l.phase, 1);
+    s.go(20);
+    assert.ok(!g.on, name);
+    l.again(s);
+    let n = 0;
+    while (!g.on && n < 60) (s.go(1), n++);
+    assert.ok(n <= 18, `${name}: again after ${n} ticks`);
+    assert.equal(l.phase, l.loops ? 1 : 0);
+    const a = g.shown;
+    for (let i = 0; i < 30; i++) (l.again(s), s.go(1));
+    assert.ok(g.on && g.shown === a, name + ": a showing is not started over");
+  }
+  const random = rng(5);
+  for (let seed = 1; seed < 7; seed++) {
+    const s = train(0, { seed, id: seed % 4 }),
+      { l } = s,
+      steps = () => s.seen.filter((e) => e.type === "step").map((e) => e.n);
+    let held = {};
+    for (let i = 0; i < 60 * 300 && !s.over; i++) {
+      if (random() < 0.05 * seed) l.again(s);
+      if (random() < 0.004 * seed) l.skip(s);
+      if (random() < 0.01) for (let k = 0; k < 5; k++) (l.skip(s), l.again(s));
+      if (i % 20 === 0)
+        held = {
+          push: random() < 0.6,
+          aim: random() * 6,
+          boost: random() < 0.3,
+          brake: random() < 0.1,
+          jumpHeld: random() < 0.3,
+        };
+      s.go(1, held, {
+        light: random() < 0.05,
+        heavy: random() < 0.03,
+        jump: held.jumpHeld && i % 20 === 0,
+        gear: random() < 0.02,
+        spin: random() < 0.01,
+        dodge: random() < 0.02,
+      });
+      const g = l.guide,
+        [p, d, , e] = s.team;
+      assert.ok(p.hp >= p.maxHp * COURSE.health - 1e-6);
+      assert.equal(g.on, g.a.hp > 0);
+      assert.equal(d.inShow, g.on && !!l.step.foe);
+      if (!l.step.pair) assert.equal(e.hp, 0);
+      if (l.live) assert.ok(!g.on && !g.tape);
+      assert.ok([p, d, g.a].every((a) => Number.isFinite(a.x + a.y + a.z)));
+    }
+    assert.ok(s.over && s.won, "seed " + seed);
+    assert.deepEqual(
+      steps(),
+      STEPS.map((_, i) => i),
+    );
+  }
+});
+test("the hologram enemy appears wherever the player is, and never inside anything", (t) => {
+  let n = 0,
+    slowest = 0;
+  for (const name of ["Combo", "Lock on", "Shockwave", "Boomerang", "Rookie"])
+    for (let x = -66; x <= 66; x += 6)
+      for (let z = -66; z <= 66; z += 6)
+        for (const y of new Set([groundAt(x, z, 0), groundAt(x, z, 99)])) {
+          const at = { x, y, z };
+          if (blocker(at)) continue;
+          n++;
+          const s =
+              (train.kept ||= {})[name] || (train.kept[name] = train(name)),
+            [p, d, , e] = s.team,
+            two = s.l.step.pair;
+          // Skated here, off a jump, as the drill begins.
+          put(p, x, y + (n % 3 ? 0 : 1.2), z, n);
+          p.mode = n % 3 ? "ground" : "air";
+          s.l.at--;
+          s.l.enter(s);
+          s.l.at++;
+          s.l.enter(s);
+          let i = 0;
+          const missing = () => !d.hp || (two && !e.hp);
+          for (; i < 240 && missing(); i++) s.go(1);
+          slowest = Math.max(slowest, i);
+          assert.ok(!missing(), `${name} from ${x} ${y} ${z}`);
+          for (const a of two ? [d, e] : [d]) {
+            assert.ok(!blocker(a), `${name}: in a wall from ${x} ${y} ${z}`);
+            assert.ok(
+              !pads.some(
+                (q) =>
+                  Math.hypot(a.x - q.x, a.z - q.z) < q.r &&
+                  Math.abs(a.y - q.y) < 0.5,
+              ),
+            );
+            assert.equal(a.holo, 1);
+          }
+        }
+  t.diagnostic(`${n} places, at most ${(slowest * DT).toFixed(1)} s`);
+  assert.ok(n > 2000);
+});
+test("a hologram enemy takes no pickups, and is fetched when it is left behind", () => {
+  const s = train("Combo"),
+    [p, d] = s.team,
+    bag = JSON.stringify(d.bag);
+  // The course clears them away; it would leave them alone if they lay there.
+  assert.ok(s.drops.every((q) => q.ready > s.time));
+  for (const q of s.drops) q.ready = 0;
+  for (const q of s.drops) {
+    put(d, q.x, q.y, q.z);
+    s.go(2);
+  }
+  assert.equal(JSON.stringify(d.bag), bag);
+  assert.ok(s.drops.every((q) => !q.ready));
+  // From a roof, and from far off, down to the player.
+  const roof = boxes.find(
+    (b) => !b.base && b.top > 6 && b.hx > 3 && b.hz > 3 && b.kind !== "slab",
+  );
+  s.l.guide.stop(s);
+  put(d, roof.x, roof.top, roof.z);
+  put(p, roof.x + roof.hx + 3, 0, roof.z);
+  s.go(150);
+  assert.ok(Math.abs(d.y - p.y) < 2.3 && near(d, p) < 6);
+});
+test("a whole run emits everything in order, and leaves nothing behind", () => {
+  for (const id of [0, 2]) {
+    const s = train(0, { id }),
+      { l } = s,
+      want = [];
+    while (!s.over) {
+      pass(s);
+      for (let i = 0; i < 300 && l.done && !s.over; i++) s.go(1);
+    }
+    assert.ok(s.won);
+    STEPS.forEach((step, i) => {
+      if (!step.part && !i) want.push("warp 0");
+      want.push("step " + i);
+      if (step.show && !step.fight && (step.foe || step.once))
+        want.push("turn " + i);
+      want.push("learned " + i);
+      if (step.part === step.parts - 1 && step.stage < 5)
+        want.push("stage " + step.stage);
+    });
+    want.push("over 0");
+    const got = s.seen
+      .filter((e) => /^(step|turn|learned|stage|over|warp)$/.test(e.type))
+      .map((e) => (assert.equal(e.a, s.player), e.type + " " + e.n))
+      // A turn comes only if the player was not done before it; a replay
+      // brings another.
+      .filter(
+        (x, i, all) => !x.startsWith("turn") || !all.slice(0, i).includes(x),
+      );
+    const turns = got.filter((x) => x.startsWith("turn"));
+    assert.deepEqual(
+      got.filter(
+        (x, i) => !x.startsWith("turn") && !(i && x.startsWith("warp")),
+      ),
+      want.filter((x) => !x.startsWith("turn")),
+    );
+    for (const x of turns) {
+      const i = got.indexOf(x),
+        n = x.slice(5);
+      assert.ok(want.includes(x));
+      assert.ok(
+        got.indexOf("step " + n) < i && i < got.indexOf("learned " + n),
+      );
+    }
+    assert.deepEqual([l.exam.won, l.exam.rounds], [3, 3]);
+    assert.ok(l.exam.time > 3);
+    // The same skaters in an ordinary match: nothing of the course is left.
+    s.start(s.team, false, true);
+    for (const a of s.team) {
+      assert.deepEqual(
+        [a.holo, a.inShow, a.side, a.plateMax, a.wits, a.windup],
+        [0, false, 0, 0, null, 1],
+      );
+      assert.deepEqual(a.bag.slice(1), [null, null, null, null]);
+      assert.ok(a.hp === a.maxHp && !(a.build && a.build.holo));
+    }
+    assert.ok(!s.script && !s.rush.kind && !s.practice);
+    assert.ok(s.goals.tags.every((t) => !t.owner));
+  }
+});
+test("a run with everything skipped ends within a minute", () => {
+  const s = train(0);
+  s.player.hp = 1;
+  while (!s.over && s.time < 60) {
+    s.l.skip(s);
+    s.go(1);
+    assert.ok(s.player.hp > 1);
+  }
+  assert.ok(s.over && s.won && s.time < 5, "after " + s.time);
+  assert.equal(s.l.exam.won, 0);
+  assert.equal(s.count("learned"), 0);
+  assert.deepEqual(
+    s.seen.filter((e) => e.type === "stage").map((e) => e.n),
+    [0, 1, 2, 3, 4],
+  );
+});
+test("a stage picked from the menu starts on the spawn; otherwise only a stray player is moved", () => {
+  const home = { x: 0, z: -13 };
+  for (let from = 0; from < 6; from++) {
+    const s = train(STEPS.findIndex((q) => q.stage === from)),
+      p = s.player;
+    assert.deepEqual(
+      [s.l.stage, s.l.part, s.l.parts],
+      [from, 0, STAGES[from].drills.length],
+    );
+    assert.equal(s.count("warp"), 1);
+    assert.ok(
+      near(p, home) < 0.1 && p.yaw === 0 && p.speed < 1,
+      "stage " + from,
+    );
+    assert.deepEqual([p.hp, p.power, p.bag[0].kind], [p.maxHp, 100, "BAT"]);
+    pass(s);
+  }
+  // From the last drill of a stage into the next, from three places.
+  const over = (put) => {
+    const s = train("Grind"),
+      p = s.player;
+    p.hp = p.maxHp * 0.5;
+    p.score = 77;
+    p.bag[3] = newSlot(p, "ENERGY", 1);
+    put(p);
+    s.l.skip(s);
+    for (let i = 0; i < 120 && s.l.stage < 2; i++) s.go(1);
+    assert.equal(s.l.stage, 2);
+    assert.ok(p.score >= 77 && p.bag[3].kind === "ENERGY");
+    return s.count("warp") - 1
+      ? near(p, home) < 0.5 && p.hp === p.maxHp && p.y < 0.5
+      : null;
+  };
+  assert.equal(
+    over((p) => put(p, 5, groundAt(5, -5, 1), -5)),
+    null,
+  );
+  assert.equal(
+    over((p) => put(p, 0, 0, -13 - 40)),
+    true,
+  );
+  const roof = boxes.find(
+    (b) =>
+      !b.base &&
+      b.top > 6 &&
+      b.hx > 3 &&
+      b.hz > 3 &&
+      Math.hypot(b.x, b.z + 13) < 34,
+  );
+  assert.equal(
+    over((p) => put(p, roof.x, roof.top, roof.z)),
+    true,
+  );
+});
+test("the exam: three rounds, a skipped one, and an enemy that stays", (t) => {
+  // Names and kinds, a real fight, one of them skipped.
+  const s = train("Rookie"),
+    { l } = s,
+    [p, d] = s.team,
+    met = [];
+  for (let k = 0; k < 3; k++) {
+    assert.ok(l.live && l.phase === 1 && !l.guide.tape && l.keys.length === 0);
+    l.again(s);
+    assert.ok(!l.guide.tape && l.phase === 1);
+    const e = s.seen.filter((x) => x.type === "arrive").pop();
+    met.push(e.data.name + " " + e.data.kind);
+    assert.equal(e.a, d);
+    assert.deepEqual([d.side, d.holo], [1, 1]);
+    assert.ok(Math.abs(near(p, d) - COURSE.exam.stand) < 0.5);
+    s.go(5);
+    assert.equal(l.spot.x, d.x);
+    if (k === 1) l.skip(s);
+    else pass(s);
+    assert.ok(!l.live);
+    const from = s.time;
+    while (!s.over && l.done) s.go(1);
+    if (!k) assert.ok(Math.abs(s.time - from - COURSE.exam.rest) < 0.1);
+  }
+  assert.deepEqual(met, ["Rookie rookie", "Blocker blocker", "Brute brute"]);
+  assert.ok(s.over && s.won);
+  assert.deepEqual([l.exam.won, l.exam.rounds], [2, 3]);
+  // A player who only stands there, or skates away: never out, never alone.
+  const near8 = [];
+  for (const name of ["Rookie", "Blocker", "Brute"])
+    for (let seed = 1; seed <= 8; seed++) {
+      const s = train(name, { seed: seed * 31, id: seed % 4 }),
+        [p, d] = s.team,
+        away = seed > 5;
+      let close = 0,
+        lost = 0,
+        worst = 0;
+      for (let i = 0; i < 60 * 30; i++) {
+        s.go(1, away ? { push: true, boost: true, aim: i / 90 } : {});
+        assert.ok(!d.boosting && d.hp > 0);
+        if (near(p, d) < 8) close++;
+        lost = near(p, d) > COURSE.exam.leash ? lost + 1 : 0;
+        worst = Math.max(worst, lost);
+      }
+      assert.equal(s.count("ko"), 0, `${name}, seed ${seed}: knocked out`);
+      assert.ok(
+        worst * DT < COURSE.exam.after + COURSE.loose + 0.1,
+        `${name}: gone for ${worst * DT}`,
+      );
+      if (!away) near8.push(Math.round(close * DT));
+    }
+  t.diagnostic(
+    `seconds of 30 near a player who stands still: ${near8.join(" ")}`,
   );
 });
 test("a lost chapter pays for what was done, not for turning up", () => {

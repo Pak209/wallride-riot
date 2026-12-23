@@ -4,6 +4,7 @@ import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import bytes from "../../models/items.glb";
+import lighter from "../../models/items-far.json";
 import { steps } from "../characters/models.js";
 
 const V = new T.Vector3();
@@ -30,6 +31,14 @@ function unpack(mesh) {
   g.setIndex(from.index);
   return g;
 }
+// The same vertices with fewer triangles (tools/lighten-items.mjs).
+function lighten(full, code) {
+  const raw = Uint8Array.from(atob(code), (c) => c.charCodeAt(0)),
+    g = new T.BufferGeometry();
+  for (const k in full.attributes) g.setAttribute(k, full.attributes[k]);
+  g.setIndex(new T.BufferAttribute(new Uint16Array(raw.buffer), 1));
+  return g;
+}
 export async function loadItems() {
   const gltf = await new GLTFLoader()
     .setMeshoptDecoder(MeshoptDecoder)
@@ -38,15 +47,18 @@ export async function loadItems() {
       "",
     );
   gltf.scene.updateMatrixWorld(true);
-  const geo = {};
+  const geo = {},
+    far = {};
   let map = null;
   gltf.scene.traverse((o) => {
     if (!o.isMesh) return;
     map = o.material.map;
-    geo[o.name || o.parent.name] = unpack(o);
+    const name = o.name || o.parent.name;
+    geo[name] = unpack(o);
+    far[name] = lighten(geo[name], lighter[name]);
   });
   map.anisotropy = 4;
-  return { geo, map };
+  return { geo, far, map };
 }
 // Three-band shading with a rim in the tier's colour. Instanced meshes read the
 // tier from their instance colour, single meshes from `tint`.
