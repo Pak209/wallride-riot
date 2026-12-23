@@ -14,7 +14,8 @@ export const REZ = { in: 0.42, out: 0.36 };
 // What tells the kinds apart besides hue. The guide is pale, hollow and
 // steady. An enemy is dark inside a hot edge, dense and restless.
 // `dense`: quarters of each pixel its body covers. `lift`: how light the body
-// is. `fill`: how much it closes up far away. `fray`: how much it flickers.
+// is. `fill`: how much it closes up and darkens far away. `fray`: how much it
+// flickers.
 export const KINDS = [
   null,
   {
