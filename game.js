@@ -2160,7 +2160,8 @@ const lobby = new Lobby($("#lobby"), {
       lobby: redraw,
       start: startOnline,
       event: handle,
-      left: (who) => say(who + " left. A bot takes over", 1.6),
+      left: (who, why) =>
+        say(who + (why || " left") + ". A bot takes over", why ? 3 : 1.6),
     });
     room.seat = +pick.value;
     room.settings.map = map.id;
@@ -2170,6 +2171,7 @@ const lobby = new Lobby($("#lobby"), {
     rtc.invite((link) => {
       const q = room.add(link),
         hear = link.onmessage;
+      q.refused = fail;
       link.onmessage = (m) => {
         hear(m);
         if (q.seat < 0) return;

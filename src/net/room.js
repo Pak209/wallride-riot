@@ -23,6 +23,7 @@ import {
 } from "./wire.js";
 
 export const PROTOCOL = 4; // raise when packets or rules change
+const OTHER = " has a different version of the game";
 const parse = (m) => {
   try {
     const o = JSON.parse(m);
@@ -109,6 +110,7 @@ export class Host {
       quiet: 0,
       hold: newIntent(),
       actor: null,
+      refused: null, // told why, when the friend cannot come in
     };
     this.peers.push(q);
     link.onmessage = (m) => typeof m === "string" && this.hear(q, parse(m));
@@ -122,13 +124,17 @@ export class Host {
       const free = [m.seat, 0, 1, 2, 3].find(
         (i) => Number.isInteger(i) && i >= 0 && i < 4 && !this.owner(i),
       );
-      const why =
-        m.v !== PROTOCOL
+      const old = m.v !== PROTOCOL,
+        why = old
           ? "The host has a different version of the game"
           : free === undefined
             ? "The room is full"
             : "";
       if (why) {
+        q.refused?.(
+          cleanName(m.name) +
+            (old ? OTHER : " came, but there is no place left"),
+        );
         this.tell(q, { t: "no", why });
         return this.drop(q);
       }
@@ -141,9 +147,10 @@ export class Host {
       if (Number.isInteger(m.seat) && m.seat >= 0 && m.seat < 4)
         if (!this.owner(m.seat)) q.seat = m.seat;
       this.share();
-    } else if (m.t === "bye") this.drop(q);
+    } else if (m.t === "bye") this.drop(q, m.old ? OTHER : "");
   }
-  drop(q) {
+  // `why`: what is wrong with the friend's game, if that is the reason.
+  drop(q, why = "") {
     const i = this.peers.indexOf(q);
     if (i < 0) return;
     this.peers.splice(i, 1);
@@ -151,7 +158,7 @@ export class Host {
     q.link.close();
     // Whoever leaves mid-match is played by a bot from then on.
     if (q.actor) q.actor.bot = true;
-    if (this.playing && q.actor) this.on.left?.(q.name);
+    if (this.playing && q.actor) this.on.left?.(q.name, why);
     this.share();
   }
   start() {
@@ -360,7 +367,13 @@ export class Guest {
       bytes = this.next;
     this.next = null;
     const was = sim.team.map((a) => [a.x, a.y, a.z, a.hp]);
-    unpack(sim, bytes);
+    try {
+      unpack(sim, bytes);
+    } catch {
+      // Same number, other packets: a build from in between.
+      this.link.send(JSON.stringify({ t: "bye", old: true }));
+      return this.end("The host has a different version of the game");
+    }
     const ack = ackOf(bytes);
     while (pending.length && pending[0].seq <= ack)
       this.free.push(pending.shift());
@@ -386,6 +399,7 @@ export class Guest {
     this.late += dt;
     if (this.late > NET.timeout) return this.end("The connection was lost");
     if (this.next) this.correct(dt);
+    if (this.dead) return;
     if (sim.over) {
       this.playing = false;
       this.last = false;
