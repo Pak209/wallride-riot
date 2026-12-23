@@ -373,3 +373,62 @@ export const NET = {
   snap: 4, // metres: bigger corrections are shown at once
   settle: 9, // how fast smaller ones are smoothed away
 };
+// The training course's holograms: how they look and how long they take to
+// come and go. `cells` is one period of the pattern each kind is cut into, in
+// quarters of a pixel's cover: [near, far, metres where it changes]. The guide
+// is thin level rows, bottom to top. An enemy is a slanted hatch, and keeps an
+// open bar at any distance. `crawl`: cells a second.
+export const HOLO = {
+  in: 0.42, // seconds to build up from the skates
+  out: 0.36, // seconds to break into lines
+  thin: 0.35, // how far it has broken up when its cover starts to fall
+  jump: 1, // metres it may move between frames before it counts as put there
+  brisk: 45, // and metres a second on top of that
+  near: 9, // metres: from here to `far` it is drawn bolder
+  far: 30,
+  sway: 0.5, // metres either side of a change before a cell changes back
+  slip: 0.3, // metres its slices slip when it is hit
+  flash: 0.28, // how white a hit turns it
+  fade: 0.2, // seconds the white lasts
+  calm: 0.42, // seconds before a hit may turn it white again
+  heat: 0.5, // how much a charged weapon glows
+  kinds: [
+    null,
+    {
+      glow: 0xff5a6e,
+      deep: 0x1c030c,
+      edge: 0xfff0c8,
+      cells: [
+        [0, 0, 0],
+        [0, 2, 24],
+        [4, 4, 0],
+        [4, 4, 0],
+        [4, 4, 0],
+        [4, 4, 0],
+      ],
+      crawl: 5,
+      lift: 0.05, // how light the body is
+      brim: 0, // quarters its rim adds: none, so the hatch breaks it
+      band: 0.85, // how dark the band inside the rim is
+      pale: 0.3, // how much lighter it is far away
+      fray: 1, // how much it flickers
+    },
+    {
+      glow: 0x19e3f2,
+      deep: 0x0b6a92,
+      edge: 0xf2ffff,
+      cells: [
+        [1, 2, 26],
+        [1, 2, 20],
+        [2, 3, 14],
+        [4, 4, 0],
+      ],
+      crawl: 4,
+      lift: 0.5,
+      brim: 1,
+      band: 0,
+      pale: 0.25,
+      fray: 0.3,
+    },
+  ],
+};

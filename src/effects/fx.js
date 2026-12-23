@@ -349,6 +349,27 @@ export class Effects {
       );
     }
   }
+  // What a hologram leaves where it stood when it is set down elsewhere: its
+  // light comes apart in rings and falls.
+  scatter(x, y, z, color) {
+    this.ring(x, y + 0.35, z, color, 1.1, 0.26);
+    this.ring(x, y + 1.25, z, color, 1.3, 0.34);
+    for (let i = 0; i < 26; i++) {
+      const t = Math.random() * 2 * PI,
+        r = 0.12 + Math.random() * 0.28;
+      this.sparks.add(
+        x + sin(t) * r,
+        y + 0.1 + (i / 26) * 1.7,
+        z + cos(t) * r,
+        sin(t) * 1.6,
+        1.5 + Math.random() * 2.5,
+        cos(t) * 1.6,
+        0.24 + Math.random() * 0.2,
+        0.07 + Math.random() * 0.05,
+        color,
+      );
+    }
+  }
   aura(id, look, loud = 0) {
     this.auras[id].look = look && look.colors ? look : null;
     this.auras[id].loud = loud;
