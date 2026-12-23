@@ -25,12 +25,16 @@
 - District: the signal gantry over the train hangs at 13 m, clear of every jump off the train's ramps. Most straight runs used to hit it.
 - Fixed: a vault onto a roof close under a deck counted as Ramp air.
 - Fixed: two rails just too far apart to link did link at speed, with a jump sideways.
-- Drones stay within a chase of somebody; on the bigger arenas they used to turn up 100 m away.
-- Pickups outside the picture are no longer drawn. A match now peaks at 266,000 to 286,000 triangles; the same view was up to 310,000.
+- Drones never set off for a spot more than 42 m from everybody who may chase them while there is a nearer one; on the bigger arenas they used to turn up 100 m away. They climb over buildings instead of flying through them. Rings and the crown are laid where the closing zone will still be when the rush ends.
+- Pickups outside the picture are no longer drawn, and lighter models stand in from 15 m on. A match now peaks at about 265,000 to 292,000 triangles; it was up to 310,000.
 - Story and lesson after review: crews ease off after a failed try, paint as one, leave pickups and their own drones alone and roll in within sight; tags count in the turf chapter only; plating stays off while its wearer is being hit; a lost chapter pays only for what was done; the lesson's partner stands in reach, any step can be skipped by key, and its card and marker no longer cover each other.
+- Story: standing still on a roof no longer wins Last boat, since a foe is brought up to whoever nobody can roll to for 6 s. Foes roll in within plain sight, also of a player at a wall. Failed tries are remembered in the save until the chapter is won. A lost chapter gets no closing bonus for health and time. In the turf chapter the crew goes by whoever holds the most tags, on one clock.
+- With a wall close behind the skater the camera rises above them and looks down; it used to sit inside the wall. The starter bat stands beside the opening view, no longer in front of it.
+- Health bars of foes out of view wait one below the other at the edge of the window, clear of the bag and the marker. A boss's shout is one smaller line under its bar. Menu screens open at their top and fit short windows better.
+- Online: a guest whose game cannot read the host's packets leaves with a message and can play on without reloading; the host is told when a friend has a different version.
 - Skaters: skin weights repaired, with new collarbone, forearm and finger bones, so shoulders and elbows bend cleanly and hands close round weapons.
 - Menus use the game's own dropdowns.
-- Online protocol is now 3: everyone in a room needs this version.
+- Online protocol is now 4: everyone in a room needs this version.
 
 ## Snappier movement and rushes (branch `claude/gameplay-overhaul`)
 

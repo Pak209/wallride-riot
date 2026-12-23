@@ -29,7 +29,7 @@ All numbers are in `src/core/config.js`; per-skater multipliers are in `src/char
 | Lock on / pause | Tab / Esc | Right stick click / Start (or Select, outside the training course) |
 | Training course: show the move again / skip the drill | H / Enter | Select / Start, then Y |
 
-Classic steering (A and D turn the skater, S brakes, S S reverses) and camera speed are under Controls & credits in the menu and the pause screen.
+Classic steering (A and D turn the skater, S brakes, S S reverses) and camera speed are under Controls & credits in the menu and the pause screen. With a wall close behind you the camera rises above you and looks down.
 
 ## Movement
 
@@ -108,9 +108,9 @@ Twelve chapters, three in each arena, opened one after the other. The third of e
 - **Plating:** takes 40% off a blow and stops light hits from staggering. Heavies crack it twice as fast, a parry shatters it and stuns for 1.5 s. It grows back after 8 s without a hit. Until half of it is back it flakes off again without a stagger. Light hits it shrugs off do not add up to a burst-free.
 - **Harder each chapter:** reaction time 0.42 to 0.17 s, parries 2% to 20%, damage 45% to 66% of a player's, health 70% to 86%, windups 70% to full speed. From chapter 8 two foes press at once. Brutes always wind up slowly, so their blows can be read.
 - **Bosses** have about twice the health and change at set points: Rook speeds up and calls rookies, Sump calls help then rages, Kaze takes a shell and a stick, Magnus changes weapon three times.
-- **Where they come from:** foes roll in 18 to 23 m away, in sight, ahead of you where there is room and on your level. A foe out of view keeps its health bar at the edge of the screen. Nobody is replaced by a namesake of someone still standing.
-- **Tags** count only in Paint the mountain; in the other chapters they are out of play.
-- **Help:** each knockout gives back 18 HP, each new wave 50. After a failed try the crew does 10% less damage and has 6% less health, up to three times. A lost chapter pays for what you did, with no place prize.
+- **Where they come from:** foes roll in within plain sight, 18 to 23 m away where there is room and 10 to 28 m otherwise, ahead of you if they can. Only a player who is boxed in may get one from further off or out of sight. Stay put where nobody can roll to from the street, and if no foe has got to you for 6 seconds one appears on your level. A foe out of view keeps its health bar at the edge of the screen. Nobody is replaced by a namesake of someone still standing.
+- **Tags** count only in Paint the mountain; in the other chapters they are out of play. The crew goes by the name of whoever holds the most, and its clock runs on when that changes.
+- **Help:** each knockout gives back 18 HP, each new wave 50. After a failed try the crew does 10% less damage and has 6% less health, up to three times; the count is kept until you win the chapter. A lost chapter pays for what you did, with no place prize and no closing bonus for health or time.
 - **Stars:** one for finishing, one for the par time (or four knockouts in Last boat), one for ending on half health or more. The first finish of a chapter pays a gift: volts, and a weapon or a look.
 
 ## Arenas
@@ -132,8 +132,8 @@ Choose Play with friends. The host invites each friend with a code and pastes th
 
 About every 11 s something new appears to chase and fight over, 10 s into the match at the earliest. A 3 s warning comes first, and a marker on the screen shows the way and the distance.
 
-- **Drones (28 s):** three couriers, mostly over the street and rarely much more than 40 m from somebody who can chase them. Any blow, boomerang or pellet hurts them. A volt drone pays 45 volts, a supply drone a rare or better item, and one in four rushes has a gold drone with 120 volts and double points.
-- **Race (32 s):** up to five rings in order. Each gives a push, some turbo, 14 power, 5 XP and points. The first through all of them wins 70 volts and 60 XP.
+- **Drones (28 s):** three couriers, mostly over the street. They never set off for a spot more than 42 m from everybody who can chase them while there is a nearer one, and they climb over buildings, not through them. Any blow, boomerang or pellet hurts them. A volt drone pays 45 volts, a supply drone a rare or better item, and one in four rushes has a gold drone with 120 volts and double points.
+- **Race (32 s):** up to five rings in order. Each gives a push, some turbo, 14 power, 5 XP and points. The first through all of them wins 70 volts and 60 XP. Rings, like the crown, lie where the closing zone will still be at the end of the rush.
 - **Crown (24 s):** the holder earns points, 2 volts and 2 XP a second. Any clean hit takes it. Whoever has it at the end wins 60 volts and 50 XP.
 
 Winning a race or the crown fills the power bar and doubles points for 12 s. More points mean more XP and volts. Rivals go for whoever is winning.

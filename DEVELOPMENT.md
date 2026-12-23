@@ -23,12 +23,13 @@
 | `src/core/world.js` | Loads an arena with `useMap(id)` and answers collision and height questions. `floorAt` names the block or ramp underfoot and `heightOn` gives that one surface's height anywhere, which is how a slope is told from a step |
 | `src/net/` | Online play: `wire.js` packets, `room.js` lobby, host and guest, `rtc.js` browser connection and codes |
 | `src/ui/lobby.js` | Room screen |
-| `src/core/nav.js` | Bot route map, built once per arena |
+| `src/core/nav.js` | Bot route map, built once per arena; `rollsTo(p)` tells whether one can roll to a place from the street |
 | `src/core/goals.js` | Turf tags and the practice run |
-| `src/story/` | `lesson.js` the stages and drills of the training course; `tapes.js` what counts as having done a move, and the tapes the hologram guide plays; `guide.js` plays them; `chapters.js` the story's chapters and lines; `foes.js` the kinds of foe; `story.js` runs a chapter. `Sim.start` takes one of them as its script: it gets `begin`, `tick` and `event`, and decides when the match is over. A script with `intent(a, I, sim, dt)` may steer a bot itself: it writes `I` and returns true |
+| `src/story/` | `lesson.js` the stages and drills of the training course; `tapes.js` what counts as having done a move, and the tapes the hologram guide plays; `guide.js` plays them; `chapters.js` the story's chapters and lines; `foes.js` the kinds of foe; `story.js` runs a chapter, and its `reach` brings a foe up to a player who stands where nobody can roll to. `Sim.start` takes one of them as its script: it gets `begin`, `tick` and `event`, and decides when the match is over. A script with `intent(a, I, sim, dt)` may steer a bot itself: it writes `I` and returns true |
 | `src/ui/story.js`, `src/ui/talk.js` | Story map and conversation box |
 | `src/ui/course.js`, `src/ui/keys.js` | The training course's card, lit in time with the guide; what every control is called on keys and on a controller |
-| `src/core/rush.js` | Drones, races and the crown |
+| `src/core/rush.js` | Drones, races and the crown. `sim.zoneAt(time)` gives the size of the zone at a later second |
+| `src/ui/edge.js` | Places the bars of foes out of view. `drawMark` runs before `drawBars`, so that the marker's label gets its place first |
 | `src/core/score.js` | Points, lines, grades. Listens to simulation events |
 | `src/items/bag.js` | Weapons and power-ups data, tiers, the five-slot bag |
 | `src/progress/` | Skills, shop catalogue, saves, modifiers. Pure, tested without a browser |
@@ -39,9 +40,9 @@
 | `src/weapons/`, `src/ai/`, `src/characters/` | Weapons, bots, skater stats |
 | `src/animation/` | Poses, blending, model retargeting, clip adapter, mesh merging |
 | `src/characters/` | Embedded skater models and cel shading |
-| `models/`, `items/` | Packed GLBs; item portraits |
+| `models/`, `items/` | Packed GLBs; item portraits. `items-far.json` is a lighter index over the same vertices, used for pickups from 15 m on (the turbo wheels from 10 m): run `node tools/lighten-items.mjs` again whenever `items.glb` changes |
 | `tools/` | Scripts that pack models, and the playtest agent (`playtest.mjs` rules, `feel.mjs` response times in ms, `playtest-browser.cjs` screen) |
-| `src/camera/`, `src/effects/` | Camera, particles, sound; `city.js` draws the arena in the style `themes.js` gives it, with textures from `paint.js`; `rush.js` drones, rings and crown; `loot.js` pickups and held weapons, `item-fx.js` what items look like in use, built from `shapes.js` |
+| `src/camera/`, `src/effects/` | Camera (`CAMERA.rise` and `CAMERA.skin` set how high it goes with a wall behind and how near it comes to one), particles, sound; `city.js` draws the arena in the style `themes.js` gives it, with textures from `paint.js`, and a new arena is compiled before the old one is freed, so that shared shaders are kept; `rush.js` drones, rings and crown; `loot.js` pickups and held weapons, `item-fx.js` what items look like in use, built from `shapes.js` |
 | `game.js` | Menus, HUD, turning events into feedback |
 | `art.js` | Skater skeletons, weapons, lights |
 
