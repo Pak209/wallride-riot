@@ -230,7 +230,7 @@ async function dropdowns(page) {
     await page.click('[data-key="finish:gold"]');
     assert.ok(await page.locator(".go").isDisabled(), "too expensive");
     await page.reload();
-    // A first match asks about the lesson once; "no" goes straight on.
+    // A first match asks about the training course once; "no" goes straight on.
     await page.click("#play");
     assert.equal(await read(() => riot.state), "talk");
     await page.click("#talk nav button >> nth=1");

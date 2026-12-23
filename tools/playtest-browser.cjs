@@ -23,7 +23,7 @@ async function play(browser, id) {
   await page.evaluate(() => riot.modelsReady.then(() => 0));
   await page.selectOption("select", String(id));
   const before = await page.evaluate(() => riot.save.volts);
-  await page.evaluate(() => (riot.save.lesson = 2)); // no lesson, thanks
+  await page.evaluate(() => (riot.save.lesson = 2)); // no course, thanks
   await page.click("#play");
   const down = new Set();
   const hold = async (key, on) => {
