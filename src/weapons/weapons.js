@@ -177,11 +177,11 @@ export function weaponTick(sim, dt) {
     }
     for (const a of sim.team) {
       // Crews fight with what they brought; the finds are the player's. The
-      // course's guide (holo 2) leaves them lying too.
+      // course's holograms leave them lying too.
       if (
         !a.hp ||
         a.side ||
-        a.holo === 2 ||
+        a.holo ||
         dist(d, a) > LOOT.reach + a.mods.magnet ||
         a.y < d.y - 0.5 - a.mods.magnet ||
         a.y > d.y + 1.4 + a.mods.magnet

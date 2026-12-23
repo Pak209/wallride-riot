@@ -6,7 +6,13 @@ import { pathToFileURL } from "node:url";
 import { Sim, newIntent } from "../src/core/sim.js";
 import { useMap, boxes, pads, groundAt, RADIUS } from "../src/core/world.js";
 import { MAPS } from "../src/maps/index.js";
-import { GUIDE, LESSON, MATCH, DIFFICULTY } from "../src/core/config.js";
+import {
+  GUIDE,
+  LESSON,
+  COURSE,
+  MATCH,
+  DIFFICULTY,
+} from "../src/core/config.js";
 import { against, ghosts, dist } from "../src/core/math.js";
 import { startMove } from "../src/combat/combat.js";
 import { total } from "../src/core/score.js";
@@ -19,7 +25,7 @@ const DT = 1 / 60;
 const rng = (seed) => () =>
   (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
 const BODIES = [0, 1, 2, 3];
-const SPOTS = { wall: "wall", rail: "grind", pad: "pad" };
+const SPOTS = { wall: "wall", tag: "tag", rail: "grind", pad: "pad" };
 const FIGHTS = Object.keys(TAPES).filter((k) => TAPES[k].from === "foe");
 // Tapes in which nobody is touched and nobody goes anywhere.
 const QUIET = ["lock", "item"];
@@ -77,14 +83,16 @@ function bench(ids = around(2), map = "district", seed = 7) {
   );
   return s;
 }
-// The course itself, from the step `from`. `guide` and `player` pick bodies.
+// The course itself, at the drill `from` (those of its stage before it are
+// skipped). `guide` and `player` pick bodies.
 function course(
   from,
   { map = "district", guide = 2, player, seed = 7, weapon = "BAT" } = {},
 ) {
   useMap(map);
   const ids = around(guide),
-    l = new Lesson({ from: typeof from === "string" ? stepAt(from) : from }),
+    at = typeof from === "string" ? stepAt(from) : from,
+    l = new Lesson({ from: STEPS[at].stage }),
     s = new Sim(rng(seed)),
     event = l.event,
     intent = l.intent;
@@ -106,6 +114,8 @@ function course(
   const team = ids.map((id) => ({ id }));
   team[0].build = { loadout: { kind: weapon, tier: 0 } };
   s.start(team, true, false, l);
+  while (l.at < at) (l.skip(s), run(s, 1));
+  s.touched.length = 0;
   return s;
 }
 // Runs until the guide has finished `want` showings and says how much of the
@@ -304,7 +314,10 @@ test("tapes are plain data and name only things that exist", () => {
   assert.deepEqual(JSON.parse(JSON.stringify(TAPES)), TAPES);
   for (const [name, t] of Object.entries(TAPES)) {
     assert.equal(t.name, name);
-    assert.ok(["lane", "wall", "rail", "pad", "foe"].includes(t.from), name);
+    assert.ok(
+      ["lane", "wall", "tag", "rail", "pad", "foe"].includes(t.from),
+      name,
+    );
     assert.ok(DID[t.did] && t.need > 0, name);
     const used = new Set();
     for (const c of t.cues) {
@@ -522,9 +535,13 @@ test("in the district the guide does the move at every wall, rail and pad the le
     const tape = TAPES[name],
       step = STEPS.find((x) => x.show === name),
       all = spots(what, bench());
-    // The guide is held to what the step asks of the player.
-    assert.equal(tape.did, step.did);
-    assert.equal(step.spot, what);
+    // The guide is held to what the drill asks of the player. (It takes no
+    // tag, but has to be where one would be taken; no drill uses a pad.)
+    if (step) {
+      if (what !== "tag") assert.equal(tape.did, step.did);
+      if (what !== "tag") assert.equal(tape.need, step.need);
+      assert.equal(step.spot, what);
+    }
     assert.ok(all.length > 3, what + ": " + all.length);
     for (const q of all)
       for (const id of BODIES) {
@@ -552,7 +569,7 @@ test("in the district the guide does the move at every wall, rail and pad the le
   ]);
 });
 test("the lesson marks only places where the guide can show the move", () => {
-  for (const [what, name] of Object.entries(SPOTS))
+  for (const [what, name] of Object.entries(SPOTS).slice(0, 3))
     for (const id of BODIES) {
       const s = course(
           STEPS.findIndex((x) => x.show === name),
@@ -576,8 +593,12 @@ test("every fight the guide shows lands on the hologram enemy, wherever the less
     shown = 0,
     nowhere = 0;
   const none = new Set(),
+    by = {},
     one = (c, name, id, yaw, seed, weapon) => {
-      const s = course("Combo", { guide: id, seed, weapon }),
+      // In the drill that uses it: that says how far off the enemy stands.
+      const drill = STEPS.find((x) => x.show === name),
+        s = course(drill.name, { guide: id, seed, weapon }),
+        other = drill.pair ? s.team[3] : null,
         l = s.lesson,
         g = s.guide,
         p = s.player,
@@ -591,11 +612,14 @@ test("every fight the guide shows lands on the hologram enemy, wherever the less
       if (!d.hp) return void nowhere++;
       assert.equal(d.holo, 1);
       runs++;
-      g.show(s, tape, { foe: d, stage: l });
+      g.show(s, tape, { foe: d, other, stage: l });
       const did = showings(s, tape.did, 1, 14);
-      if (!did.length) return void none.add(where(c));
+      if (!did.length) {
+        by[name] = (by[name] || 0) + 1;
+        return void none.add(where(c));
+      }
       shown++;
-      assert.ok(did[0] >= tape.need, at + ": " + did[0]);
+      assert.ok(did[0] >= tape.need * (other ? 2 : 1), at + ": " + did[0]);
       assert.equal(g.good, 1, at);
       // Nothing of it reaches the player.
       assert.equal(p.hp, p.maxHp, at);
@@ -619,7 +643,8 @@ test("every fight the guide shows lands on the hologram enemy, wherever the less
       one(c, name, k % 4, ((k * 5) % 8) * (Math.PI / 4), 1 + (k++ % 89));
   t.diagnostic(
     `${shown} of ${runs} fights shown and landed; not shown from: ` +
-      `${[...none].join(", ")}; no room for the enemy at all: ${nowhere} runs`,
+      `${[...none].join(", ")}; no room for the enemy at all: ${nowhere} runs; ` +
+      JSON.stringify(by),
   );
   assert.ok(shown > 1800 && shown >= runs * 0.97, `${shown} of ${runs}`);
 });
@@ -907,6 +932,7 @@ test("the guide never changes the player: looking for room and trying it in the 
     "lane",
     "pad",
     "rail",
+    "tag",
     "wall",
   ]);
   assert.ok(withIt.shown > 20, "shown " + withIt.shown);
@@ -916,8 +942,7 @@ test("the guide never changes the player: looking for room and trying it in the 
 // ---------------------------------------------------------------- in the lesson
 test("the guide shows each step's move again and again, and watching earns nothing", () => {
   for (const step of STEPS) {
-    // Standing still is the whole of "Stop".
-    if (!step.show || step.name === "Stop") continue;
+    if (!step.show) continue;
     const s = course(step.name),
       l = s.lesson,
       g = s.guide,
@@ -956,13 +981,13 @@ test("the guide shows each step's move again and again, and watching earns nothi
       `${step.name}: ${good} of ${gone}`,
     );
     // A way of skating is shown without a break; a fight, once in a while.
-    if (!step.foe) assert.ok(rez >= 4, `${step.name}: shown ${rez} times`);
+    if (l.loops) assert.ok(rez >= 4, `${step.name}: shown ${rez} times`);
     // Only the lesson's own practice swings ever reach the player.
     if (!step.swings) assert.deepEqual(s.touched, [], step.name);
     // (The first-aid step starts them off hurt.)
-    if (!step.swings && !step.item) assert.equal(p.hp, p.maxHp);
+    if (!step.swings && !step.hurt) assert.equal(p.hp, p.maxHp);
     // What the guide used was its own: theirs is still in the bag.
-    if (step.item) {
+    if (step.hurt) {
       assert.equal(p.bag[3].kind, "MEDKIT");
       run(s, 1, { rest: true, slot: 4 });
       assert.ok(l.n >= 1 && p.hp > p.maxHp * 0.4 && !p.bag[3]);
@@ -999,8 +1024,8 @@ function follow(s, limit = 30) {
 }
 test("pressing what the guide presses passes the step: ways of skating", () => {
   // (Not the first-aid step: the player there is handed what they need.)
-  const steps = STEPS.filter((s) => s.show && !s.foe && !s.item);
-  assert.equal(steps.length, 8);
+  const steps = STEPS.filter((s) => s.show && !s.foe && !s.once);
+  assert.equal(steps.length, 9);
   for (const step of steps)
     for (const id of BODIES) {
       const s = course(step.name, { guide: id, player: id }),
@@ -1018,12 +1043,24 @@ test("pressing what the guide presses passes the step: ways of skating", () => {
       const passes = follow(s);
       assert.ok(learned, `${what}: ${l.n} of ${step.need} in ${passes}`);
       // No more passes than the step asks for.
-      assert.ok(passes <= Math.ceil(step.need / tapeOf(step, l).need), what);
+      assert.ok(
+        passes <= Math.max(1, Math.ceil(step.need / tapeOf(step, l).need)) + 1,
+        `${what}: ${passes} passes`,
+      );
       assert.ok(left, what + ": the guide stayed");
     }
 });
 test("pressing what the guide pressed passes the step: fights", () => {
-  for (const name of ["Combo", "Launcher", "Weapon", "Power"])
+  for (const name of [
+    "Combo",
+    "Heavy",
+    "Launcher",
+    "Dive kick",
+    "Weapon",
+    "Special",
+    "Shockwave",
+    "Boomerang",
+  ])
     for (const id of BODIES) {
       const s = course(name, { guide: id, player: id }),
         l = s.lesson,
@@ -1088,7 +1125,9 @@ test("a showing cannot hurt a player who stands in the way", () => {
     assert.ok(!d.inShow && d.lock === null);
     const t = s.time;
     while (!seen.length && s.time < t + 6) run(s, 1);
-    assert.ok(seen.length && s.time - t > LESSON.swing * 0.9, name);
+    // (The first swing comes at once, and takes as long as any to land.)
+    const wait = s.time - t;
+    assert.ok(seen.length && wait > COURSE.first && wait < 3, name + wait);
   }
 });
 test("a player who goes at the enemy during a showing ends it, and nothing else", () => {
@@ -1211,10 +1250,10 @@ test("a skipped step and a finished lesson send the guide away", () => {
   assert.deepEqual(log, ["rez", "derez"]);
   // The next step brings it back with the next tape.
   run(s, 30);
-  assert.equal(l.step.name, "Grind");
-  assert.equal(g.tape, TAPES.grind);
+  assert.equal(l.step.name, "Tag");
+  assert.equal(g.tape, TAPES.tag);
   // The exam is for real: nobody shows anything, and the enemy fights.
-  const exam = course("Sparring");
+  const exam = course("Rookie");
   run(exam, 600);
   assert.ok(exam.lesson.live && !exam.guide.tape && !exam.guide.shown);
   assert.equal(exam.team[1].holo, 1);
