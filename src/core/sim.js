@@ -133,6 +133,7 @@ export class Sim {
   // `actors` are existing objects (with id) so visual rigs can be attached.
   // An actor's `build` holds what its skills, skates and loadout give it.
   start(actors, training, allBots = false, script = null) {
+    if (this.script && this.script.end) this.script.end(this); // cleans up
     this.remote = false;
     this.script = script;
     this.practice = training;

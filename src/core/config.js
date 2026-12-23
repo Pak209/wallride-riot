@@ -198,13 +198,12 @@ export const STORY = {
   starHealth: 0.5, // share of health left for the third star
 };
 export const LESSON = {
-  rest: 1.1, // seconds between two steps
+  rest: 1.1, // seconds between two drills
   stand: 4.5, // metres at which the partner is put down
   reach: 5.5, // and from which it still swings
   bring: 9, // further off than this, it is fetched
   swing: 2.3, // seconds between practice swings
   windup: 0.5, // their speed, against a real blow
-  partner: 2, // sparring partner's health, against a rookie's
   volts: 300,
 };
 // The training course's hologram guide. See src/story/guide.js.
@@ -214,7 +213,6 @@ export const GUIDE = {
   tap: 0.1, // how long a tapped control stays down
   time: 9, // a showing is given up after this long
   patience: 2.5, // and a cue that waits for something, after this long
-  again: 9, // seconds without progress before a fight is shown again
   marks: 6, // places tried for a spot the guide can show a move at
   poses: 10, // places tried for the hologram enemy before a fight is shown
   beside: 2.2, // metres from the player at which a showing on open ground starts
@@ -231,6 +229,42 @@ export const GUIDE = {
   reach: 2.6, // metres from the hologram enemy at which it stands
   read: 0.1, // seconds before a blow lands at which it answers
   charge: 0.85, // share of a full charge at which it lets go
+  tagRun: 5, // metres before a wall tag at which it jumps at the wall
+  hold: 0.25, // a control down for this long is drawn as held, not tapped
+  bend: 0.15, // radians off its heading that are a turn on classic keys
+};
+// The flow of the training course. Times in seconds, places in metres.
+export const COURSE = {
+  again: 8, // without progress for this long, a fight is shown again
+  next: 12, // and then every so often
+  quiet: 1.5, // but never this soon after the player pressed something
+  first: 0.5, // from "Your turn" to the first practice swing
+  patience: 4, // a showing on the enemy that cannot start is given up
+  retry: 0.25, // between two looks for room for the enemy
+  loose: 0.8, // without room for this long, a worse place will do
+  fetch: 1.2, // out of reach for this long, the enemy is fetched
+  level: 2.3, // metres up or down that are out of reach
+  health: 0.35, // the player's never drops below this share
+  hurt: 0.4, // and is set to this for the power-up
+  power: 0.8, // least share of power in drills that spend it
+  heal: 0.4, // below this share the practice enemy is made whole
+  land: 1.5, // a new stage waits this long for a player in the air
+  high: 2.5, // a stage starts at the spawn for a player above this,
+  far: 35, // or further than this from it
+  // Where the enemy stands: `off` radians from where the player faces, and
+  // `far`, the distance from which it is fetched.
+  lock: { stand: 6, off: Math.PI / 3 },
+  ring: { stand: 9, far: 13 },
+  pair: { stand: 4, far: 5.5, wide: 2 }, // two, each `wide` off the middle
+  exam: {
+    stand: 8,
+    leash: 14, // further off than this
+    after: 2, // for this long, it is put back in front of the player
+    rest: 1.5, // between two rounds
+    rookie: { rank: 0, hp: 1.5 }, // hp: against others of its kind
+    blocker: { rank: 0.1, hp: 1 },
+    brute: { rank: 0.2, hp: 0.7 },
+  },
 };
 export const TURF = { need: 5, hold: 12, radius: 2.4, power: 30, heal: 10 };
 export const RACE = { radius: 3.4, power: 12 };

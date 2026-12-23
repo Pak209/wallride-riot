@@ -54,7 +54,7 @@ export const newSave = () => ({
   matches: 0,
   wins: 0,
   best: 0,
-  lesson: 0, // 1: finished, 2: asked about it, and not finished yet
+  lesson: 0, // the training course: see stagesDone
   story: {}, // stars of each finished chapter, as bits: 1 done, 2 quick, 4 healthy
 });
 const whole = (v, lo, hi, d) =>
@@ -68,7 +68,7 @@ export function clean(raw) {
   if (!raw || typeof raw !== "object") return s;
   s.volts = whole(raw.volts, 0, 1e9, s.volts);
   for (const k of ["matches", "wins", "best"]) s[k] = whole(raw[k], 0, 1e9, 0);
-  s.lesson = whole(raw.lesson, 0, 2, 0);
+  s.lesson = whole(raw.lesson, 0, 7, 0);
   if (raw.story && typeof raw.story === "object")
     for (const c of CHAPTERS) {
       const n = own(raw.story, c.id) ? whole(raw.story[c.id], 0, 7, 0) : 0;
@@ -299,7 +299,16 @@ export function clearChapter(s, i, stars) {
     s.cosmetics.push(g.cosmetic);
   return g;
 }
-// The lesson pays once.
+// The training course, in one number: 0 never asked, 2 asked, 3 to 7 one to
+// five stages done, 1 finished and paid. As 1 is the highest of them, only
+// these three read or write it.
+export const stagesDone = (s) =>
+  s.lesson === 1 ? 6 : Math.max(0, s.lesson - 2);
+// Stages 0 to 4; the last one, the exam, is passLesson.
+export function passStage(s, i) {
+  if (s.lesson !== 1 && i >= 0 && i < 5) s.lesson = Math.max(s.lesson, i + 3);
+}
+// The course pays once.
 export function passLesson(s) {
   if (s.lesson === 1) return 0;
   s.lesson = 1;
