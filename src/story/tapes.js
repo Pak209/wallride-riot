@@ -103,6 +103,8 @@ export const WHEN = {
   mark: (p) =>
     (p.a.x - p.mx) * Math.sin(p.yaw) + (p.a.z - p.mz) * Math.cos(p.yaw) >= 0,
   falling: (p) => p.a.mode === "air" && p.a.vy < 0,
+  // Standing well above the street.
+  high: (p) => p.a.mode === "ground" && p.a.y > baseAt(p.a.x, p.a.z) + 2.5,
   still: (p) => p.a.speed < 1,
   landed: (p) => p.a.landed, // its blow has landed
   charged: (p) => p.a.charge >= GUIDE.charge,
@@ -249,7 +251,8 @@ export const TAPES = {
     did: "grind",
     need: 0.6,
   },
-  // Onto the pad, through the air, and a stop on the roof.
+  // Onto the pad, through the air, and a stop on the roof. It ends standing
+  // up there, also where a second pad has thrown it on to a higher one.
   pad: {
     from: "pad",
     cues: [
@@ -257,6 +260,7 @@ export const TAPES = {
       { when: "air", drop: ["move"], within: 2 },
       { when: "ground", hold: ["guard"], within: 5 },
       { wait: 0.7 },
+      { when: "high", wait: 0.3, within: 3 },
     ],
     did: "roof",
     need: 1,

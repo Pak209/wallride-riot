@@ -404,6 +404,41 @@ test("on the streets of the district there is room to show a move almost anywher
   // Narrow streets get the tapes that need less room.
   assert.ok(seen.has("weave") && seen.has("sprint"), [...seen].join());
 });
+test("on a roof the guide stays on it: nothing is shown that runs off an edge", (t) => {
+  const s = bench(),
+    g = s.guide,
+    p = s.player;
+  let roofs = 0,
+    shown = 0,
+    k = 0;
+  for (const c of cells(9, -63)) {
+    if (c.y < 3) continue;
+    roofs++;
+    for (const name of ["dash", "slide"]) {
+      const at = `${name} from ${where(c)}`;
+      put(p, c, (((k++ * 7) % 16) - 8) * 0.39);
+      g.show(s, TAPES[name], {});
+      let low = 0,
+        mode = "";
+      for (let i = 0; i < 700 && g.tape; i++) {
+        run(s, 1);
+        if (!g.shown && i > 90) break;
+        if (!g.on) continue;
+        low = Math.min(low, g.a.y - g.from.y);
+        mode = g.a.mode;
+      }
+      g.stop(s);
+      if (!g.shown) continue;
+      shown++;
+      assert.equal(g.good, 1, at);
+      // Never below the roof it started on, and on its wheels at the end.
+      assert.ok(low > -GUIDE.level, `${at}: ${low.toFixed(1)} m down`);
+      assert.equal(mode, "ground", at);
+    }
+  }
+  t.diagnostic(`${roofs} places on roofs and decks, ${shown} showings`);
+  assert.ok(roofs > 60 && shown > 30, `${shown} showings from ${roofs}`);
+});
 test("a player on the move is met where they will be", () => {
   const east = Math.PI / 2;
   for (const [name, held] of [
@@ -587,6 +622,40 @@ test("every fight the guide shows lands on the hologram enemy, wherever the less
       `${[...none].join(", ")}; no room for the enemy at all: ${nowhere} runs`,
   );
   assert.ok(shown > 1800 && shown >= runs * 0.97, `${shown} of ${runs}`);
+});
+test("on a roof a fight is shown from a side that knocks nobody off it, if there is one", (t) => {
+  let shown = 0,
+    kept = 0,
+    k = 0;
+  for (const c of cells(9, -63)) {
+    if (c.y < 3) continue;
+    const s = course("Combo", { guide: k % 4, seed: 1 + k }),
+      l = s.lesson,
+      g = s.guide,
+      d = s.team[1];
+    put(s.player, c, (((k++ * 7) % 16) - 8) * 0.39);
+    g.stop(s);
+    d.hp = 0;
+    l.bring(s, true);
+    if (!d.hp) continue;
+    g.show(s, TAPES.combo, { foe: d, stage: l });
+    let pose = null;
+    for (let i = 0; i < 700 && g.tape; i++) {
+      run(s, 1);
+      if (g.on) pose = g.from.pose;
+    }
+    if (!g.shown) continue;
+    shown++;
+    assert.equal(g.good, 1, where(c));
+    // Where the enemy comes to rest, with the lesson kept from fetching it.
+    for (let i = 0; i < 120; i++) {
+      l.away = 0;
+      run(s, 1);
+    }
+    if (Math.abs(d.y - pose.y) < GUIDE.fall) kept++;
+  }
+  t.diagnostic(`${kept} of ${shown} combos on roofs left the enemy up there`);
+  assert.ok(shown > 40 && kept >= shown * 0.7, `${kept} of ${shown}`);
 });
 
 // ---------------------------------------------------------------- the player is left alone

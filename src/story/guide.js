@@ -78,6 +78,8 @@ class Showing {
     this.n = 0; // how much of the move it has done, as a step counts it
     this.flown = false;
     this.over = this.won = this.stray = this.cut = false;
+    this.up = false; // off the ground
+    this.sprang = 9; // seconds since it last pressed jump
     this.ask = ""; // what the hologram enemy has been asked for
     this.stance = tape.foe || "stand";
     for (const k of CONTROLS) {
@@ -89,6 +91,7 @@ class Showing {
     this.down[k] = how;
     this.edge[k] = true;
     this.tapT[k] = how === 1 ? GUIDE.tap : 0;
+    if (k === "jump") this.sprang = 0;
     sim.emit("press", this.a, null, k, how);
   }
   lift(k, sim) {
@@ -155,12 +158,19 @@ class Showing {
     this.t += dt;
     const each = DID[tape.did].each;
     if (each) this.n += each(this, sim, dt, a);
-    if (
-      tape.from === "lane" &&
-      a.mode === "ground" &&
-      abs(a.y - this.y) > GUIDE.level
-    )
-      this.stray = true;
+    this.sprang += dt;
+    if (tape.from === "lane") {
+      // On open ground it keeps to the level it started on, and leaves the
+      // ground only by its own jump: never over an edge.
+      const up = a.mode !== "ground";
+      if (
+        up
+          ? !this.up && this.sprang > GUIDE.spring
+          : abs(a.y - this.y) > GUIDE.level
+      )
+        this.stray = true;
+      this.up = up;
+    }
     for (const k of CONTROLS)
       if (this.tapT[k] > 0 && (this.tapT[k] -= dt) <= 1e-6) this.lift(k, sim);
     this.aim = wrap(this.aim + this.rate * dt);
@@ -227,7 +237,9 @@ function hand(a, tape) {
   if (k.hp) a.hp = Math.round(a.maxHp * k.hp);
 }
 // Flies `tape` from the start `at`, for the body and gear of `a`. In a fight
-// the enemy `foe` stands at `at.pose`; otherwise where it is.
+// the enemy `foe` stands at `at.pose`; otherwise where it is. 0: the guide
+// does not do the move from there; 1: it does; 2: and everybody stays on the
+// level they started on.
 function flies(tape, at, a, dt, foe = null) {
   if (!lab) lab = new Sim(() => 0.5);
   if (lab.map !== map || lab.script !== alone) {
@@ -237,8 +249,8 @@ function flies(tape, at, a, dt, foe = null) {
   }
   nobody.hp = stooge.hp = 0;
   for (const q of lab.pellets) q.live = false; // nothing left from last time
+  const pose = foe && (at.pose || foe);
   if (foe) {
-    const pose = at.pose || foe;
     stooge.id = foe.id;
     stooge.build = foe.build;
     lab.place(stooge, pose, pose.yaw, true, true);
@@ -254,7 +266,20 @@ function flies(tape, at, a, dt, foe = null) {
     lab.tick(dt);
     lab.drain(nothing);
   }
-  return trial.won && !trial.stray;
+  if (!trial.won || trial.stray) return 0;
+  if (!foe) return 2;
+  // In a fight it is better still if nobody goes off the roof they stand on:
+  // the guide by the end, the enemy by the time it has come to rest.
+  if (abs(ghost.y - at.y) > GUIDE.fall) return 1;
+  for (
+    let t = 0;
+    t < GUIDE.settle || (stooge.mode !== "ground" && t < 2 * GUIDE.settle);
+    t += dt
+  ) {
+    lab.tick(dt);
+    lab.drain(nothing);
+  }
+  return abs(stooge.y - pose.y) > GUIDE.fall ? 1 : 2;
 }
 // The hologram enemy swings when the tape has asked for it.
 function serve(sim, play) {
@@ -446,7 +471,8 @@ export class Guide {
     this.good = 0; // and those in which it did the move itself
     this.dt = 1 / 60;
     this.wait = 0;
-    this.todo = [];
+    this.todo = []; // starts still to be flown in the lab
+    this.spare = null; // one that works, though it sends somebody off a roof
     this.stuck = false; // no room where the player stands: sx, sz, sYaw
   }
   // The controls the tape works, in order: what the HUD lays out.
@@ -498,6 +524,7 @@ export class Guide {
     this.shown = this.good = 0;
     this.wait = 0;
     this.todo.length = 0;
+    this.spare = null;
     this.stuck = false;
   }
   stop(sim) {
@@ -566,11 +593,16 @@ export class Guide {
       if (!todo.length) this.rest();
       return null;
     }
-    const at = todo.pop();
-    if (flies(at.tape || tape, at, this.a, dt, d)) {
+    const at = todo.pop(),
+      v = flies(at.tape || tape, at, this.a, dt, d);
+    // A start that works is kept in case none turns out better.
+    if (v === 1 && !this.spare) this.spare = at;
+    if (v === 2 || (!todo.length && this.spare)) {
+      const use = v === 2 ? at : this.spare;
       todo.length = 0;
-      if (at.tape) this.tape = at.tape;
-      return at;
+      this.spare = null;
+      if (use.tape) this.tape = use.tape;
+      return use;
     }
     if (!todo.length) this.rest();
     return null;

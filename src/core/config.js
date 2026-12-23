@@ -221,6 +221,9 @@ export const GUIDE = {
   stir: 1, // metres a player must move, where there was no room for one,
   veer: 0.2, // or radians they must turn, before it looks for room again
   level: 0.6, // on open ground it may not climb or drop more than this
+  spring: 0.5, // nor leave the ground later than this after pressing jump
+  fall: 1.5, // metres up or down that count as knocked off a roof in a fight
+  settle: 1, // seconds a hologram enemy is given to come to rest after one
   wallGap: 0.55, // metres between its shoulder and the wall it runs along
   runUp: 4, // metres it needs to get up to speed
   hop: 1.4, // metres before a rail at which it jumps
