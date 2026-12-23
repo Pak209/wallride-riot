@@ -21,6 +21,11 @@ export const held = (g, a) => {
   for (const t of g.tags) if (t.owner && mates(a, t.owner)) n++;
   return n;
 };
+const own = (g, a) => {
+  let n = 0;
+  for (const t of g.tags) if (t.owner === a) n++;
+  return n;
+};
 export function touches(t, a) {
   return (
     hypot(a.x - t.x, a.z - t.z) < TURF.radius &&
@@ -54,6 +59,13 @@ export function turfTick(sim, dt) {
   const enough = (a) => a.hp && held(g, a) >= TURF.need;
   let lead = g.leader && enough(g.leader) ? g.leader : null;
   if (!lead) for (const a of sim.team) if (enough(a)) lead = a;
+  // A crew goes by the name of whoever holds the most of its tags. When that
+  // changes, or one of them is out, the clock runs on.
+  if (lead && lead.side)
+    for (const a of sim.team)
+      if (a.hp && mates(a, lead) && own(g, a) > own(g, lead)) lead = a;
+  if (lead && g.leader && lead !== g.leader && mates(lead, g.leader))
+    g.leader = lead;
   if (lead !== g.leader) {
     if (lead) sim.emit("turf", lead);
     else if (g.leader) sim.emit("turfLost", g.leader);

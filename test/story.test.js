@@ -11,7 +11,8 @@ import {
   groundAt,
 } from "../src/core/world.js";
 import { MAPS } from "../src/maps/index.js";
-import { FOE, STORY } from "../src/core/config.js";
+import { FOE, STORY, SCORE } from "../src/core/config.js";
+import { turfTick } from "../src/core/goals.js";
 import { hit } from "../src/combat/combat.js";
 import { MOVES } from "../src/combat/moves.js";
 import { CHAPTERS, CREWS, rankOf, starText } from "../src/story/chapters.js";
@@ -429,6 +430,21 @@ test("chapters open in order, stars add up and gifts come once", () => {
   assert.equal(Save.passLesson(s), 0);
 });
 
+test("failed tries are remembered in the save until the chapter is won", () => {
+  const s = Save.newSave(),
+    c = CHAPTERS[2];
+  Save.noteTry(s, c, false);
+  Save.noteTry(s, c, false);
+  const back = Save.clean(JSON.parse(JSON.stringify(s)));
+  assert.equal(Save.triesOf(back, c), 2);
+  assert.equal(new Story(c, 0, Save.triesOf(back, c)).ease, 2);
+  Save.noteTry(back, c, true);
+  assert.equal(Save.triesOf(back, c), 0);
+  const odd = Save.clean({ tries: { rook: "x", nobody: 3, wheels: -4 } });
+  assert.deepEqual(odd.tries, {});
+  assert.deepEqual(Save.clean({ tries: 5 }).tries, {});
+});
+
 // ---------------------------------------------------------------- review fixes
 // A chapter of its own, so that nothing an earlier test did to the data shows.
 const fresh = (id, who = 0, seed = 7, ease = 0) => {
@@ -529,6 +545,34 @@ test("a crew paints as one, and tags count in the turf chapter only", () => {
   assert.equal(t.owner, null);
   assert.ok(q.hp <= hp && !other.s.goals.leader);
   assert.equal(count(other.s, "tag"), 0);
+});
+test("a crew on turf goes by whoever holds the most, on one clock", () => {
+  const { s, p } = fresh("paint");
+  s.run(150);
+  const [a, b] = foes(s),
+    g = s.goals;
+  const step = () => {
+    Object.assign(p, { x: LIMIT - 3, z: LIMIT - 3, hp: p.maxHp });
+    for (const f of [a, b]) Object.assign(f, { x: 0, z: 0, y: 40 });
+    turfTick(s, DT);
+  };
+  for (const [few, most] of [
+    [a, b],
+    [b, a],
+  ]) {
+    g.leader = null;
+    g.tags.forEach((t, i) => (t.owner = i === 0 ? few : i < 6 ? most : null));
+    step();
+    assert.equal(g.leader, most);
+    for (let i = 0; i < 120; i++) step();
+    const left = g.hold;
+    assert.ok(left < 10.1);
+    // The named one loses some, the crew still holds five: same clock.
+    for (let i = 1; i < 5; i++) g.tags[i].owner = few;
+    step();
+    assert.equal(g.leader, few);
+    assert.ok(g.hold < left, `${left} s became ${g.hold} s`);
+  }
 });
 test("crews leave their own drones and the finds to the player", async () => {
   const { strikeDrones, rushGoal } = await import("../src/core/rush.js");
@@ -785,6 +829,18 @@ test("a lost chapter pays for what was done, not for turning up", () => {
   const t = Save.newSave();
   Save.reward(t, 0, { score: 0, kos: 0, place: 2, won: false });
   assert.ok(t.volts > s.volts && t.avatars[0].xp > 0, "an ordinary match does");
+});
+test("a lost chapter gets nothing for its health and the time it took", () => {
+  const { s, p } = fresh("post");
+  while (!s.over) s.run(1, { rest: true });
+  assert.ok(!s.won && p.hp > 0 && s.time > 15);
+  assert.equal(p.tally.bonus, 0);
+  assert.equal(p.score, p.tally.trick + p.tally.combat + p.tally.goal);
+  // One that is won does.
+  const w = fresh("wheels");
+  w.s.run(60);
+  w.script.end(w.s, true);
+  assert.ok(w.p.tally.bonus > SCORE.win);
 });
 test("a crew eases off after failed tries, up to a limit", () => {
   const hard = fresh("sump", 0, 7, 0),

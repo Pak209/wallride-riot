@@ -56,6 +56,7 @@ export const newSave = () => ({
   best: 0,
   lesson: 0, // 1: finished, 2: asked about it, and not finished yet
   story: {}, // stars of each finished chapter, as bits: 1 done, 2 quick, 4 healthy
+  tries: {}, // failed tries in a row, by chapter: the crew eases off
 });
 const whole = (v, lo, hi, d) =>
   Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.floor(v))) : d;
@@ -74,6 +75,11 @@ export function clean(raw) {
       const n = own(raw.story, c.id) ? whole(raw.story[c.id], 0, 7, 0) : 0;
       if (!(n & 1)) break; // chapters open one after the other
       s.story[c.id] = n;
+    }
+  if (raw.tries && typeof raw.tries === "object")
+    for (const c of CHAPTERS) {
+      const n = own(raw.tries, c.id) ? whole(raw.tries[c.id], 0, 99, 0) : 0;
+      if (n) s.tries[c.id] = n;
     }
   if (raw.weapons && typeof raw.weapons === "object")
     for (const k in WEAPON)
@@ -284,6 +290,12 @@ export const allStars = (s) => CHAPTERS.reduce((n, c) => n + starsOf(s, c), 0);
 export function nextChapter(s) {
   const i = CHAPTERS.findIndex((c) => !(s.story[c.id] & 1));
   return i < 0 ? CHAPTERS.length - 1 : i;
+}
+// How often this chapter was failed since it was last won.
+export const triesOf = (s, c) => s.tries[c.id] || 0;
+export function noteTry(s, c, won) {
+  if (won) delete s.tries[c.id];
+  else s.tries[c.id] = Math.min(99, triesOf(s, c) + 1);
 }
 // Records a finished chapter. The gift comes once; returns it, or null.
 export function clearChapter(s, i, stars) {

@@ -131,13 +131,15 @@ export function scoreTick(sim, a, dt) {
     bank(sim, a);
 }
 // Closing bonuses, paid once when the match ends.
-export function settle(sim, a) {
+// `bonus`: whether health and time count. Not for a chapter that was lost.
+export function settle(sim, a, bonus = true) {
   if (a.hp > 0) {
     endChain(sim, a);
     bank(sim, a);
-    pay(sim, a, "bonus", "Health", Math.ceil(a.hp) * SCORE.health);
+    if (bonus) pay(sim, a, "bonus", "Health", Math.ceil(a.hp) * SCORE.health);
   }
-  pay(sim, a, "bonus", "Time", (a.hp > 0 ? sim.time : a.outAt) * SCORE.alive);
+  if (bonus)
+    pay(sim, a, "bonus", "Time", (a.hp > 0 ? sim.time : a.outAt) * SCORE.alive);
 }
 export const payWin = (sim, a) => pay(sim, a, "bonus", "Victory", SCORE.win);
 // 1 for the winner, then whoever is still rolling by score, then the others by

@@ -365,7 +365,7 @@ export class Sim {
   // so nobody can end up with more points than the winner.
   finish(winner, onPoints = false) {
     this.over = true;
-    for (const a of this.team) settle(this, a);
+    for (const a of this.team) settle(this, a, !this.script || !!winner);
     if (onPoints)
       for (const a of this.team) if (a.hp && a.score > winner.score) winner = a;
     this.winner = winner;

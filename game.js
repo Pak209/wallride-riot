@@ -581,8 +581,7 @@ function settleUp() {
   });
   if (script) {
     earned.gift = Save.clearChapter(save, script.index, script.stars);
-    const id = script.chapter.id;
-    fails[id] = sim.won ? 0 : (fails[id] || 0) + 1;
+    Save.noteTry(save, script.chapter, sim.won);
   }
   earned.saved = Save.store(disk, save);
 }
@@ -1689,7 +1688,6 @@ function pump(dt) {
 }
 // ------------------------------------------------------- story and lesson
 const told = new Set(), // kinds of foe already explained
-  fails = {}, // failed tries in a row, by chapter: the crew eases off
   talk = new Talk($("#talk"));
 function skipStep() {
   if (!script || !practice) return;
@@ -1799,7 +1797,7 @@ function startChapter(i) {
   if (!Save.isOpenChapter(save, i)) return;
   const c = CHAPTERS[i];
   setMap(c.arena);
-  crew(new Story(c, rankOf(i), fails[c.id] || 0), false);
+  crew(new Story(c, rankOf(i), Save.triesOf(save, c)), false);
   script.index = i;
   converse(voices(c.before, c), () => go(c.task));
 }
