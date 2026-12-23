@@ -153,6 +153,33 @@ export function baseAt(x, z) {
   return terrain ? terrain(x, z) + bank : bank;
 }
 // Highest sloped surface at a point, whatever the height of the asker.
+// The solid a skater at height y stands on at (x, z): a block, a ramp, or
+// null for the arena's own floor. heightOn gives the height of that one
+// surface anywhere, so a slope can be told from a step between two surfaces;
+// at the point itself it equals groundAt.
+export function floorAt(x, z, y) {
+  let h = baseAt(x, z),
+    on = null;
+  for (const w of wedges) {
+    if (
+      abs(x - w.x) > w.hx + (w.axis === "z" ? 0.1 : 0) ||
+      abs(z - w.z) > w.hz + (w.axis === "x" ? 0.1 : 0)
+    )
+      continue;
+    const top = wedgeTop(w, x, z);
+    if (top > h && y >= top - 0.6) ((h = top), (on = w));
+  }
+  for (const b of boxes)
+    if (
+      b.top > h &&
+      y >= b.top - 0.45 &&
+      abs(x - b.x) <= b.hx + 0.2 &&
+      abs(z - b.z) <= b.hz + 0.2
+    )
+      ((h = b.top), (on = b));
+  return on;
+}
+export const heightOn = (on, x, z) => (on ? topOf(on, x, z) : baseAt(x, z));
 export function slopeTop(x, z) {
   let h = baseAt(x, z);
   for (const w of wedges)

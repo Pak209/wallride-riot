@@ -30,6 +30,8 @@ import {
 } from "../core/math.js";
 import {
   groundAt,
+  floorAt,
+  heightOn,
   slopeAt,
   slopeTop,
   baseAt,
@@ -481,14 +483,20 @@ function grindMove(a, I, dt, sim) {
   if (a.rs <= 0 || a.rs >= r.len) {
     offRail(a, 0);
     a.yaw = want;
-    // Join a rail whose end is close by and roughly ahead.
+    // Join a rail whose end is close to this one's and roughly ahead. Measured
+    // from the end of the rail, not from however far past it this tick went,
+    // so the same two rails link at any speed or never.
+    const last = a.rs > 0,
+      lx = last ? r.bx : r.ax,
+      ly = last ? r.by : r.ay,
+      lz = last ? r.bz : r.az;
     for (const n of rails) {
       if (n === r) continue;
       for (const end of [0, 1]) {
         const ex = end ? n.bx : n.ax,
           ey = end ? n.by : n.ay,
           ez = end ? n.bz : n.az;
-        if (hypot(ex - a.x, ey - a.y, ez - a.z) > RAIL.link) continue;
+        if (hypot(ex - lx, ey - ly, ez - lz) > RAIL.link) continue;
         const nd = end ? -1 : 1,
           f = hypot(n.dx, n.dz) * hypot(a.vx, a.vz);
         if (((a.vx * n.dx + a.vz * n.dz) * nd) / f < 0.05) continue;
@@ -645,10 +653,14 @@ function groundMove(a, I, dt, sim, control) {
     sim.emit("reverse", a);
   }
   // Slopes: gravity feeds momentum downhill.
-  const oy = a.y;
+  const ox = a.x,
+    oy = a.y,
+    oz = a.z,
+    from = floorAt(ox, oz, oy);
   a.x += a.vx * dt;
   a.z += a.vz * dt;
-  const h = groundAt(a.x, a.z, a.y);
+  const to = floorAt(a.x, a.z, oy),
+    h = heightOn(to, a.x, a.z);
   const ballistic = oy + a.rise * dt - 0.5 * AIR.gravityUp * dt * dt;
   if ((a.rise > 2 && ballistic > h + 0.015) || oy - h > 0.5) {
     const up = max(0, a.rise);
@@ -662,10 +674,15 @@ function groundMove(a, I, dt, sim, control) {
     }
     return;
   }
-  const step = h - oy;
-  a.rise = clamp(step / dt, -hypot(a.vx, a.vz), hypot(a.vx, a.vz)); // nothing is steeper than 1 in 1
-  a.y = h;
+  // The climb is measured along one surface at a time: the one left behind
+  // and the one now underfoot. A kerb or the low side of a ramp between them
+  // is a step to roll over, not a slope, so it throws nobody into the air.
+  const left = heightOn(from, a.x, a.z) - oy,
+    met = h - heightOn(to, ox, oz),
+    step = abs(left) > abs(met) ? left : met;
   sp = hypot(a.vx, a.vz);
+  a.rise = clamp(step / dt, -sp, sp); // nothing is steeper than 1 in 1
+  a.y = h;
   if (step && sp > 1) {
     const slope = a.rise / sp;
     const n = max(2, sp - slope * MOVE.slopePull * (slope > 0 ? 0.45 : 1) * dt);

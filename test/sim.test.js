@@ -2,13 +2,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Sim, newIntent } from "../src/core/sim.js";
-import { MOVE } from "../src/core/config.js";
+import { MOVE, AIR, RAIL } from "../src/core/config.js";
 import { JOINTS, targetPose, stateOf } from "../src/animation/poses.js";
 import { FALLBACK } from "../src/animation/gltf.js";
 import { hit } from "../src/combat/combat.js";
 import { MOVES } from "../src/combat/moves.js";
 import { boxes, clearance, pads, tags, gates } from "../src/core/world.js";
-import { useMap, LIMIT } from "../src/core/world.js";
+import { useMap, LIMIT, wedges, groundAt } from "../src/core/world.js";
+import { floorAt, heightOn, rails } from "../src/core/world.js";
 import { distanceTo } from "../src/core/nav.js";
 import { weaponTick } from "../src/weapons/weapons.js";
 import {
@@ -27,8 +28,16 @@ const DT = 1 / 60;
 function rng(seed) {
   return () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
 }
-function game({ training = true, id = 0, at, yaw = 0, speed = 0, foe } = {}) {
-  useMap("district"); // other tests may have left another arena
+function game({
+  training = true,
+  id = 0,
+  at,
+  yaw = 0,
+  speed = 0,
+  foe,
+  map = "district", // other tests may have left another arena
+} = {}) {
+  useMap(map);
   const s = new Sim(rng(7));
   const ids = [id, ...[0, 1, 2, 3].filter((i) => i !== id)];
   s.start(
@@ -144,6 +153,87 @@ test("ramp launches carry speed into the air", () => {
   assert.ok(s.log.includes("trick:Ramp air"));
   assert.ok(top > 2.6, "top " + top);
 });
+test("the low side of a ramp is a step to roll over, not a launch", () => {
+  let rode = 0;
+  for (const map of ["district", "drain", "shrine", "harbor"]) {
+    useMap(map);
+    for (let n = 0; n < wedges.length; n++) {
+      const w = wedges[n];
+      const x = w.axis === "x";
+      // Straight across, where the ramp is between a hand and a knee high.
+      for (const f of [0.08, 0.2, 0.3])
+        for (const dir of [1, -1])
+          for (const speed of [15, 30]) {
+            const t = (f * 2 - 1) * w.s,
+              at = x
+                ? [w.x + t * w.hx, w.z - dir * (w.hz + 2.5)]
+                : [w.x - dir * (w.hx + 2.5), w.z + t * w.hz];
+            const far = x
+              ? [at[0], w.z + dir * (w.hz + 2.5)]
+              : [w.x + dir * (w.hx + 2.5), at[1]];
+            // Open, level street on both sides only.
+            if (groundAt(...at, 99) > 0.05 || groundAt(...far, 99) > 0.05)
+              continue;
+            const yaw = x ? (dir > 0 ? 0 : Math.PI) : (dir * Math.PI) / 2,
+              g = game({ map, at, yaw, speed }),
+              p = g.p;
+            let up = 0,
+              on = false;
+            for (let i = 0; i < 24 && !g.s.log.includes("pad"); i++) {
+              const was = p.mode;
+              g.s.run(1, { push: true, aim: p.yaw });
+              on ||=
+                p.mode === "ground" && floorAt(p.x, p.z, p.y) === wedges[n];
+              if (was === "ground" && p.mode === "air") up = Math.max(up, p.vy);
+            }
+            if (on) rode++;
+            if (g.s.log.includes("pad")) continue;
+            assert.ok(up < 3, `${map} ramp ${w.id} at ${at}: thrown at ${up}`);
+            assert.ok(!g.s.log.includes("trick:Ramp air"), map + " " + w.id);
+          }
+    }
+  }
+  assert.ok(rode > 200, "rolled over a ramp's edge " + rode + " times");
+  useMap("district");
+});
+test("a ramp throws as hard as it is steep, whenever the top is reached", () => {
+  useMap("district");
+  const w = wedges.find((r) => r.kind === "road"),
+    len = 2 * (w.axis === "x" ? w.hx : w.hz),
+    ups = [];
+  // The same run-up, begun a hand's width further back each time.
+  for (let n = 0; n < 8; n++) {
+    const back = len / 2 + 3 + n * 0.04,
+      at = w.axis === "x" ? [w.x - w.s * back, w.z] : [w.x, w.z - w.s * back],
+      yaw = w.axis === "x" ? (w.s * Math.PI) / 2 : w.s > 0 ? 0 : Math.PI,
+      { s, p } = game({ at, yaw, speed: 15 });
+    let up = 0,
+      speed = 0;
+    for (let i = 0; i < 90 && !up; i++) {
+      const was = p.mode,
+        v = flat(p);
+      s.run(1, { push: true, aim: yaw });
+      if (was === "ground" && p.mode === "air") ((up = p.vy), (speed = v));
+    }
+    assert.ok(up > 5, "left the top of the ramp");
+    ups.push(up / speed);
+  }
+  const want = (w.top / len) * AIR.rampPop;
+  for (const u of ups) assert.ok(Math.abs(u / want - 1) < 0.04, u + " " + want);
+});
+test("the surface underfoot is the ground everything else stands on", () => {
+  const r = rng(11);
+  for (const map of ["district", "drain", "shrine", "harbor"]) {
+    useMap(map);
+    for (let i = 0; i < 6000; i++) {
+      const x = (r() * 2 - 1) * LIMIT,
+        z = (r() * 2 - 1) * LIMIT,
+        y = [0.1, 0.5, 1.2, 3, 6, 9, 15, 30][i % 8];
+      assert.equal(heightOn(floorAt(x, z, y), x, z), groundAt(x, z, y));
+    }
+  }
+  useMap("district");
+});
 test("held jump rides a wall and release launches off it", () => {
   const { s, p } = game({ at: [LIMIT - 0.5, -10], speed: 14 });
   s.run(14, { jumpHeld: true }, { jump: true });
@@ -193,6 +283,49 @@ test("street rail grinds, keeps speed and transfers to a new line", () => {
   s.run(2, { steer: 1, jumpHeld: true }, { jump: true });
   assert.equal(p.mode, "air");
   assert.ok(p.vx > 5 && p.vz > 10);
+});
+test("rails link by how far apart their ends are, not by the skater's speed", () => {
+  // Rail ends that lie side by side, a little further apart than a link.
+  for (const map of ["district", "drain", "shrine", "harbor"]) {
+    useMap(map);
+    let tried = 0;
+    for (let i = 0; i < rails.length; i++)
+      for (const far of [0, 1]) {
+        const r = rails[i],
+          e = far ? [r.bx, r.by, r.bz] : [r.ax, r.ay, r.az],
+          near = rails.some(
+            (n) =>
+              n !== r &&
+              [
+                [n.ax, n.ay, n.az],
+                [n.bx, n.by, n.bz],
+              ].some((q) => {
+                const d = Math.hypot(q[0] - e[0], q[1] - e[1], q[2] - e[2]);
+                return d >= RAIL.link && d < RAIL.link + 0.7;
+              }),
+          );
+        if (!near) continue;
+        // Ride off that end flat out: the next tick lands well past it.
+        const g = game({ map }),
+          p = g.p,
+          v = 34 * (far ? 1 : -1),
+          on = rails[i];
+        Object.assign(p, { mode: "grind", rail: on, railId: on.id, rv: v });
+        p.rs = far ? on.len - 0.02 : 0.02;
+        g.s.log.length = 0;
+        g.s.run(1, { boost: true });
+        tried++;
+        if (p.mode !== "grind" || p.railId === on.id) continue;
+        const n = p.rail,
+          gap = Math.min(
+            Math.hypot(n.ax - e[0], n.ay - e[1], n.az - e[2]),
+            Math.hypot(n.bx - e[0], n.by - e[1], n.bz - e[2]),
+          );
+        assert.ok(gap < RAIL.link, `${map} rail ${on.id} to ${n.id}: ${gap}`);
+      }
+    assert.ok(tried > 3, map + " has rail ends to try: " + tried);
+  }
+  useMap("district");
 });
 test("coping rail links onto the connecting line", () => {
   const { s, p } = game({ at: [30, 0, 5.2], speed: 18 });
