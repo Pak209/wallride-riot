@@ -125,7 +125,7 @@ Choose Play with friends. The host invites each friend with a code and pastes th
 
 About every 11 s something new appears to chase and fight over, 10 s into the match at the earliest. A 3 s warning comes first, and a marker on the screen shows the way and the distance.
 
-- **Drones (28 s):** three couriers, never much more than 40 m from somebody who can chase them. Any blow, boomerang or pellet hurts them. A volt drone pays 45 volts, a supply drone a rare or better item, and one in four rushes has a gold drone with 120 volts and double points.
+- **Drones (28 s):** three couriers, mostly over the street and rarely much more than 40 m from somebody who can chase them. Any blow, boomerang or pellet hurts them. A volt drone pays 45 volts, a supply drone a rare or better item, and one in four rushes has a gold drone with 120 volts and double points.
 - **Race (32 s):** up to five rings in order. Each gives a push, some turbo, 14 power, 5 XP and points. The first through all of them wins 70 volts and 60 XP.
 - **Crown (24 s):** the holder earns points, 2 volts and 2 XP a second. Any clean hit takes it. Whoever has it at the end wins 60 volts and 50 XP.
 

@@ -119,8 +119,8 @@ function pickSpot(sim, d) {
       const y = groundAt(s.x, s.z, 99) + RUSH.hover;
       if (hypot(s.x - d.x, s.z - d.z) < 8) v -= 20;
       if (clearance(d.x, d.y, d.z, s.x, y, s.z, 0.6) < 1) v -= 30;
-      // Mostly at street level, where everybody can reach it.
-      v -= y * 0.7;
+      // Mostly over the street, where everybody can reach it.
+      v -= y * RUSH.highCost;
     }
     if (v > score) ((score = v), (best = s));
   }

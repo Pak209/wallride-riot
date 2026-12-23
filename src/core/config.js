@@ -228,6 +228,7 @@ export const RUSH = {
   scare: 11, // metres
   far: 42, // a spot further than this from every chaser is a poor one
   farCost: 0.5, // by this much a metre
+  highCost: 1.8, // what a spot loses for each metre it is above the street
   assist: 6.5, // swings home in from this far
   assistArc: 1.5, // and this far to either side
   chip: 3, // volts for each hit

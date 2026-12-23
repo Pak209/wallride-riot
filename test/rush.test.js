@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Sim, newIntent } from "../src/core/sim.js";
 import { MOVE, RUSH, POWER, MATCH } from "../src/core/config.js";
-import { useMap, MAPS, gates } from "../src/core/world.js";
+import { useMap, MAPS, gates, groundAt } from "../src/core/world.js";
 import { ringAt, ringCount, rushGoal } from "../src/core/rush.js";
 import { Input } from "../src/core/input.js";
 import { pack, unpack } from "../src/net/wire.js";
@@ -172,6 +172,36 @@ test("drones turn up within a chase of somebody, on every arena", () => {
     assert.ok(
       far <= all * 0.1,
       `${m.id}: ${far} of ${all} drones out of reach`,
+    );
+  }
+  useMap("district");
+});
+test("drones fly over the street more than over the roofs, on every arena", () => {
+  for (const m of MAPS) {
+    let high = 0,
+      all = 0;
+    for (let seed = 1; seed <= 8; seed++) {
+      const { s } = game(0, seed * 7);
+      useMap(m.id);
+      for (let i = 0; i < 40 && s.rush.kind !== 1; i++) {
+        s.rush.kind = 0;
+        s.rush.last = 2;
+        s.rush.next = 0;
+        s.run(1, { rest: true });
+      }
+      assert.equal(s.rush.kind, 1, m.id);
+      // Twenty seconds of flying from spot to spot with nobody chasing.
+      for (let i = 0; i < 1200; i++) {
+        s.run(1, { rest: true });
+        if (i % 30 === 0)
+          for (const d of s.rush.drones)
+            if (d.live) (all++, groundAt(d.tx, d.tz, 99) > 2.5 && high++);
+      }
+    }
+    // Most loot spots are on roofs; left to chance, so are most drones.
+    assert.ok(
+      all > 300 && high < all * 0.5,
+      `${m.id}: heading for a roof ${high} times of ${all}`,
     );
   }
   useMap("district");
