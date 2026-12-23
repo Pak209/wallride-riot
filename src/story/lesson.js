@@ -5,7 +5,17 @@
 // `need`; `text` gets a function that names a control on whatever the player
 // is holding. `show` names the tape the guide plays for it.
 import { LESSON, POWER, COURSE, FOE } from "../core/config.js";
-import { hypot, min, max, sin, cos, abs, dist, angle } from "../core/math.js";
+import {
+  hypot,
+  min,
+  max,
+  sin,
+  cos,
+  abs,
+  dist,
+  angle,
+  wrap,
+} from "../core/math.js";
 import {
   rails,
   pads,
@@ -406,6 +416,8 @@ export class Lesson {
     this.once = false; // a move wanted twice has been done once
     this.sought = false; // the player has asked to see it again
     this.live = !!s.fight;
+    this.pause = 0; // seconds until an exam enemy that stands may swing again
+    this.bide = 0; // and how long it has stood there
     this.phase = s.fight ? 1 : 0;
     this.away = this.late = this.wait = this.hang = 0;
     this.idle = 0; // seconds since the player last got anywhere
@@ -508,16 +520,31 @@ export class Lesson {
     if (this.live && a === sim.team[1]) {
       botIntent(a, I, sim, dt);
       I.boost = false;
-      // One that hides behind its guard only opens it to swing.
-      if (
-        dist(a, sim.player) < (COURSE.exam[this.step.fight].shut || 0) &&
-        !(I.light || I.heavy || I.heavyHeld || I.parry || I.jump)
-      ) {
-        I.brake = true;
-        I.steer = 0;
-      }
+      const x = COURSE.exam[this.step.fight];
+      if (x.stand) this.hold(sim, a, I, x, dt);
     } else stand(I, g.on ? g.stance === "guard" : !!this.step.guards);
     return true;
+  }
+  // The two that are met with heavies: with the player near one stands and
+  // turns to face them, behind its guard (`guard`) but for its own swings, and
+  // rests between two blows. Left standing for a while, it comes for them.
+  hold(sim, a, I, x, dt) {
+    const p = sim.player,
+      off = wrap(angle(a, p) - a.yaw);
+    if (a.move) {
+      this.pause = x.pace;
+      this.bide = 0;
+    } else if ((this.pause -= dt) > 0)
+      I.light = I.heavy = I.heavyHeld = I.gear = I.spin = I.signature = false;
+    if (dist(a, p) > x.stand || a.mode !== "ground") return;
+    if ((this.bide += dt) > x.bide) return;
+    if (able(a)) a.yaw = wrap(a.yaw + max(-x.turn * dt, min(x.turn * dt, off)));
+    I.boost = I.push = I.jump = I.jumpHeld = I.dodge = I.reverse = false;
+    I.aim = null;
+    I.steer = 0;
+    // (With the guard down for a heavy: together they are the launcher.)
+    I.brake = x.guard && !(I.light || I.heavy || I.heavyHeld);
+    I.rest = true;
   }
   // Where the enemy could stand, the best place first: in front of the player,
   // on open ground. Without room for a while, a worse place will do.
@@ -587,7 +614,12 @@ export class Lesson {
     const kind = this.step.fight,
       x = kind && COURSE.exam[kind],
       who = kind
-        ? { kind, name: this.step.name, hp: x.hp, mods: { guard: x.chip ?? 1 } }
+        ? {
+            kind,
+            name: this.step.name,
+            hp: x.hp,
+            mods: { guard: x.chip ?? 1 },
+          }
         : DUMMY;
     if (fresh || !d.hp) {
       // Practice swings are slow enough to read; the exam is for real.
@@ -595,7 +627,7 @@ export class Lesson {
         ? {
             ...foeBuild(who, d.id, x.rank, sim.random),
             soft: x.light,
-            cover: !!x.shut,
+            cover: x.guard,
             holo: 1,
           }
         : { windup: LESSON.windup, holo: 1 };

@@ -281,11 +281,31 @@ export const COURSE = {
     after: 2, // for this long, it is put back in front of the player
     rest: 1.5, // between two rounds
     rookie: { rank: 0, hp: 1.5 }, // hp: against others of its kind
-    // Its guard is up within `shut` metres of the player, even against light
-    // hits as it swings, and lets this share (`chip`) of the usual through.
-    blocker: { rank: 0.1, hp: 1, shut: 6, chip: 0 },
-    // Light hits do this share of their damage while its plating holds.
-    brute: { rank: 0, hp: 0.5, light: 0.25 },
+    // With the player within `stand` metres these stand still for up to `bide`
+    // seconds, turning to them by `turn` radians a second, and rest for `pace`
+    // seconds between two blows. Light hits from the front meet a `guard` even
+    // as it swings, and `chip` is the share of what one usually lets through.
+    blocker: {
+      rank: 0.1,
+      hp: 1,
+      stand: 6,
+      bide: 3,
+      turn: 2.5,
+      pace: 0.8,
+      guard: true,
+      chip: 0,
+    },
+    // Light hits do the share `light` of their damage while its plating holds.
+    brute: {
+      rank: 0,
+      hp: 0.6,
+      stand: 6,
+      bide: 2,
+      turn: 2.5,
+      pace: 1.2,
+      guard: false,
+      light: 0.15,
+    },
   },
 };
 export const TURF = { need: 5, hold: 12, radius: 2.4, power: 30, heal: 10 };
@@ -381,6 +401,9 @@ export const WATCH = {
   back: 1.2, // seconds until it is fully the player's again
   close: 3, // how fast it closes in
   open: 5, // and opens up again once it is the player's
+  edgeWide: 0.16, // metres: the light along a marked wall or rail
+  edgeOut: 0.2, // how far it stands out from a wall
+  edgeLow: 0.6, // and how far below a wall's mark it runs
   name: 1.4, // metres above the guide's feet its name is on a wall
 };
 export const DIFFICULTY = {
