@@ -1154,8 +1154,8 @@ const harbor = {
     solid.add(0xf2ead8, 47.9, 25.6, 66, 4, 2.6, 4);
     neon.add(0xffe6a8, 47.9, 25.6, 63.95, 3.2, 1.1, 0.1);
     // The harbour light: painted bands and a lantern on four posts.
-    solid.add(0xf2ead8, -58, 11.3, 58, 5.06, 7.38, 5.06);
-    for (const y of [8.6, 11.2, 13.8])
+    solid.add(0xf2ead8, -58, 8.9, 58, 5.06, 12.18, 5.06);
+    for (const y of [6, 8.6, 11.2, 13.8])
       solid.add(0xd8452f, -58, y, 58, 5.12, 1.3, 5.12);
     for (const a of [-2.3, 2.3])
       for (const b of [-2.3, 2.3])

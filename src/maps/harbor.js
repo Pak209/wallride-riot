@@ -88,27 +88,29 @@ export default {
     pad(-25.5, 0.5, -34, 5.5);
     pad(24.6, 8.5, 31.5, 13.5);
     pad(24.6, -4, 32, -8);
+    // Back from the ship's bridge to the crane.
+    pad(29.6, 35.2, 22, 9, 12);
 
+    // The rim. Pads stand at the edges of the ring road and throw you along
+    // the roof beside it, so the middle of the road is free for a full loop.
     // City.js gives every fourth solid the same facade. The buildings below
     // are placed in that rhythm, so they share the ship's and cost no draws.
     // ---------------------------------------------- the second quay, z+
     // A freighter you can skate from ramp to ramp, with cargo and a bridge.
     block(-27, 21, 51.5, 60.5, 4.4, "hull");
-    block(11, 20, 54.5, 60, 10.4, "tower");
-    wedge("x", -36, -27, 52.5, 59.5, 4.4, 1, "ramp");
-    wedge("x", 21, 30, 52.5, 59.5, 4.4, -1, "ramp");
+    block(8, 17, 54.5, 60, 10.4, "tower");
+    wedge("x", -36, -27, 51.5, 60.5, 4.4, 1, "ramp");
+    wedge("x", 21, 30, 51.5, 60.5, 4.4, -1, "ramp");
     rail(-26, 4.5, 51.65, 20, 4.5, 51.65, "coping");
     stack(-24, -12, 55, 60, 7.2);
     stack(-7, 3, 55, 60, 10);
-    rail(-22, 12.1, 39.4, -18, 7.7, 54.6, "cable");
-    rail(25.5, 12.5, 41.4, 18, 10.9, 54.1, "cable");
-    pad(-3, 46.5, -3, 53);
-    pad(7, 53, 14, 57.5, 4.4);
-    // Across the water between the two bridges, both ways.
-    pad(22.4, 39.4, 14, 57.5, 12);
-    pad(18.6, 58.2, 23, 38, 10.4);
-    pad(22, 10.5, 27, 35.6, 13.4);
-    pad(23.4, 34, 22, 9, 12);
+    // High lines from the old ship: its cargo and its bridge both lead to the
+    // edge of the wheelhouse, where the tag is.
+    rail(16, 10.5, 54.65, 9, 10.5, 54.65, "coping");
+    rail(-16.6, 12.1, 39.4, -7.2, 10.4, 54.2, "cable");
+    rail(22.6, 12.5, 41.4, 17.2, 10.8, 53.7, "cable");
+    pad(-10, 48.9, -0.5, 52.8);
+    pad(4.4, 58.4, 11.6, 57.3, 4.4);
 
     // Corner: the quay crane, its beam on a machine house and one leg.
     block(35, 61, 57.9, 60.1, 13.4, "gantry", 12.4);
@@ -118,83 +120,82 @@ export default {
     for (const e of [-0.95, 0.95])
       rail(36, 13.5, 59 + e, 60, 13.5, 59 + e, "coping");
     rail(34.6, 13.4, 59, 20.5, 10.9, 57.5, "cable");
-    pad(46.5, 46.5, 54, 54);
-    pad(57, 52.6, 57, 59, 8.4);
+    pad(43.5, 50.4, 53, 54.2);
+    pad(59.4, 55.5, 50, 59, 8.4);
 
-    // Corner: the harbour light.
+    // Corner: the harbour light, on a terrace as high as the flatcars. A
+    // slipway from the rail yard and a ramp from the freighter lead over it.
+    // Both end short of the road's middle, so you can also go straight on.
     block(-60.5, -55.5, 55.5, 60.5, 15, "pier");
-    block(-61, -50.6, 50.6, 61, 7.6, "building");
+    block(-61, -50.6, 50.6, 61, 2.8, "building");
+    wedge("z", -61, -50.6, 45.4, 50.6, 2.8, 1, "ramp");
+    wedge("x", -50.6, -45.9, 51.5, 60.5, 2.8, -1, "ramp");
     rail(-55.2, 15.4, 57.5, -24.4, 7.7, 55.9, "cable");
     rail(-58.5, 15.4, 55.2, -60.85, 6.1, 42, "cable");
-    pad(-46.5, 46.5, -53, 58);
-    pad(-53, 53, -58, 58, 7.6);
+    pad(-58.6, 52, -58, 57.4, 2.8);
 
     // -------------------------------------------------- the rail yard, x-
-    // Long flatcars by the road, double stacks behind, one rail 80 m long.
-    for (const z of [-44, -15, 14])
-      block(-54, -50.4, z, z + 27, 2.8, "container");
-    for (const x of [-50.55, -53.85]) rail(x, 2.9, -43, x, 2.9, 40, "coping");
-    wedge("z", -54, -50.4, -50, -44, 2.8, 1, "ramp");
-    wedge("z", -54, -50.4, 41, 47, 2.8, -1, "ramp");
+    // Two long flatcars by the road and double stacks behind. A gap between
+    // the cars lets you into the yard, and the rails run on across it.
+    block(-54, -50.4, -41, -8, 2.8, "container");
+    block(-54, -50.4, -3, 37, 2.8, "container");
+    for (const x of [-50.55, -53.85]) rail(x, 2.9, -40, x, 2.9, 36, "coping");
+    wedge("z", -54, -50.4, -47, -41, 2.8, 1, "ramp");
+    wedge("z", -54, -50.4, 37, 43, 2.8, -1, "ramp");
+    stack(-61, -57.4, -42, -14, 5.6);
     // The signal box, with a footbridge to it from the old stacks.
     block(-61, -56, 1, 11, 8.4, "building");
-    stack(-61, -57.4, -42, -14, 5.6);
     stack(-61, -57.4, 18, 42, 5.6);
     block(-56, -41, 4, 8, 8.4, "overpass", 7.6);
     for (const z of [4.15, 7.85]) rail(-55.5, 8.5, z, -41.5, 8.5, z, "line");
-    pad(-46, 16, -58.5, 9);
-    pad(-55.7, -9, -59, -17);
-    pad(-52.2, 16.5, -58.5, 8.5, 2.8);
-    pad(-52.2, -6, -58.5, 4, 2.8);
-    wedge("z", -47.6, -44.4, 24, 28, 1.6, 1, "kicker");
-    wedge("z", -47.6, -44.4, 28, 32, 1.6, -1, "kicker");
+    pad(-48.3, 20, -57, 7.4);
+    pad(-59.5, -9.5, -59.4, -20);
+    // A jump off this goes under the footbridge, a boosted jump over it.
+    wedge("z", -47.6, -44.4, 24, 29, 1.5, 1, "kicker");
+    wedge("z", -47.6, -44.4, 29, 34, 1.5, -1, "kicker");
 
     // -------------------------------------------------- warehouses, z-
-    // Two ridges on the long roof throw you towards the cold store.
-    block(-26, 10, -61, -51, 5.6, "building");
-    wedge("x", -38, -26, -60, -53, 5.6, 1, "ramp");
-    for (const x of [-14, -2]) {
-      wedge("x", x - 12, x, -60, -54.4, 7.6, 1, "ramp");
-      wedge("x", x, x + 12, -60, -54.4, 7.6, -1, "ramp");
-    }
     // Corner: a mountain of containers.
     block(50, 55.5, -61, -50, 2.8, "container");
-    block(55.5, 61, -55.5, -50, 8.4, "container");
-    block(55.5, 61, -61, -55.5, 14, "container");
-    rail(50.15, 2.9, -60, 50.15, 2.9, -51, "coping");
-    rail(56.5, 8.5, -50.15, 60, 8.5, -50.15, "coping");
-    rail(55.65, 14.1, -60.5, 55.65, 14.1, -56, "coping");
-    rail(55.2, 14.5, -57, 35.4, 7.5, -56.5, "cable");
-    pad(58, -43.5, 58, -52.5);
-    pad(57, -51.5, 58, -58, 8.4);
-
-    // The cold store between them.
-    block(15, 35, -61, -52, 7, "tower");
+    // Two ridges on the long roof throw you towards the cold store.
+    block(-26, 10, -61, -51, 5.6, "building");
+    wedge("x", -38, -26, -61, -51, 5.6, 1, "ramp");
+    for (const x of [-14, -2]) {
+      wedge("x", x - 12, x, -60.9, -54.4, 7.6, 1, "ramp");
+      wedge("x", x, x + 12, -60.9, -54.4, 7.6, -1, "ramp");
+    }
     rail(-25, 5.7, -51.15, -9, 5.7, -51.15, "coping");
     rail(-1, 5.7, -51.15, 9.5, 5.7, -51.15, "coping");
     rail(10.3, 5.8, -51.3, 14.7, 7.1, -52, "line");
-    rail(15.5, 7.1, -52.15, 34, 7.1, -52.15, "coping");
     rail(-14, 11.7, -38.4, -14, 6.2, -50.7, "cable");
-    rail(31, 8.9, -38.4, 28, 7.5, -51.7, "cable");
-    pad(-20, -46, -20, -52.3);
-    pad(24, -45.5, 24, -55);
-    pad(-11, -44.5, -11, -35);
-    // Over the road: from the yard's roofs to the warehouses and back.
-    pad(-5, -52.4, -13, -35.5, 5.6);
-    pad(-10, -37, -6, -56, 11.2);
-    pad(-1, -35, -11, -35, 5.6);
-    pad(16.5, -36, 24, -56, 8.4);
-    pad(17.5, -54, 16.5, -33, 7);
-    wedge("x", -2, 2, -47.6, -44.4, 1.6, 1, "kicker");
-    wedge("x", 2, 6, -47.6, -44.4, 1.6, -1, "kicker");
+    pad(-24.5, -48.4, -14.5, -52.3);
+    pad(-23, -42.7, -13.5, -35);
+    wedge("x", -3, 2, -47.6, -44.4, 1.5, 1, "kicker");
+    wedge("x", 2, 7, -47.6, -44.4, 1.5, -1, "kicker");
+
+    // The top of the mountain.
+    block(55.5, 61, -55.5, -50, 8.4, "container");
+    block(55.5, 61, -61, -55.5, 14, "container");
+    rail(50.15, 2.9, -60, 50.15, 2.9, -51, "coping");
+    rail(55.2, 14.5, -57, 35.4, 7.5, -56.5, "cable");
+    pad(58, -43.5, 57.2, -52.8);
+    pad(59.7, -51.4, 57.8, -58.3, 8.4);
 
     // Corner: the scrapyard, a spine under a wall to ride.
     block(-61, -60, -61, -50, 12, "billboard");
     rail(-60.5, 12.1, -60, -60.5, 12.1, -51, "coping");
-    wedge("x", -59, -55, -60, -53, 2.4, 1, "kicker");
-    wedge("x", -55, -51, -60, -53, 2.4, -1, "kicker");
+    // It leaves the lane from the flatcars free, for the turn to the ramp.
+    wedge("x", -60, -56.5, -60, -53, 2, 1, "kicker");
+    wedge("x", -56.5, -53, -60, -53, 2, -1, "kicker");
     rail(-60.4, 12.3, -49.6, -60.85, 6.1, -42, "cable");
     rail(-56.8, 6.1, -42.6, -26.2, 6, -51.6, "cable");
+
+    // The cold store.
+    block(15, 35, -61, -52, 7, "tower");
+    rail(15.5, 7.1, -52.15, 34, 7.1, -52.15, "coping");
+    rail(31, 8.9, -38.4, 28, 7.5, -51.7, "cable");
+    pad(33, -48.5, 23, -54);
+    pad(16.5, -36, 24, -56, 8.4);
 
     // -------------------------------------------------- tall stacks, x+
     stack(50.5, 61, -38, -32, 11.2);
@@ -209,28 +210,29 @@ export default {
       rail(57 + e, 15.5, -20, 57 + e, 15.5, 24, "coping");
     rail(53, 14.1, -23.85, 60, 14.1, -23.85, "coping");
     rail(51.5, 14.1, 27.85, 60, 14.1, 27.85, "coping");
+    // Lines run on from it: down to the crane's machine house one way, over
+    // the next stack to the mountain the other way.
+    rail(57, 15.7, 25.5, 57.5, 8.9, 35.6, "cable");
+    rail(57.5, 8.8, 42.4, 57.5, 8.8, 48.8, "line");
+    rail(57.5, 11.6, -38.4, 57.5, 8.9, -49.6, "cable");
+    // Or over the corner of the road, to the edges of cold store, warehouse
+    // and yard stacks: one grind along the whole south side.
+    rail(50.2, 11.6, -38.3, 34.6, 7.5, -51.9, "cable");
+    // A road bridge and a cable from the old stacks.
     block(41, 50.5, 0.5, 5.5, 5.6, "overpass", 4.8);
     for (const z of [0.65, 5.35]) rail(41.5, 5.7, z, 50, 5.7, z, "line");
     rail(41.4, 11.7, 11.7, 50.2, 8.8, 11, "cable");
-    rail(57, 15.8, 25.5, 56, 8.9, 35.6, "cable");
-    rail(56, 8.8, 42.4, 56, 8.8, 50.6, "line");
-    rail(60, 11.6, -38.4, 60, 8.9, -49.6, "cable");
     pad(52.5, -44, 53, -35);
+    pad(57.5, -33.4, 56.1, -17.5, 11.2);
     pad(54, -12, 54, -21);
-    pad(52.8, -51.8, 54, -35, 2.8);
-    pad(52.4, -33.6, 54, -21, 11.2);
-    pad(58, -36.4, 53, -55, 11.2);
-    pad(59.6, -22.4, 57, -35, 14);
-    pad(54, -6.5, 54, -21, 5.6);
-    pad(53, 12, 53, 25, 8.4);
-    pad(55.5, 31.5, 55.5, 39);
+    pad(48.9, 29.5, 55.5, 38.7);
   },
   tags: [
     [-12, 3.1, 0, "wall"],
     [12, 3.1, 0, "wall"],
     [-22, 13.4, 0, "roof"],
     [22, 13.4, 0, "roof"],
-    [13.8, 10.4, 57.3, "roof"],
+    [12.6, 10.4, 57.3, "roof"],
     [-14, 11.2, -35, "roof"],
     [27, 7, -57, "roof"],
   ],
@@ -280,7 +282,7 @@ export default {
     [-30, -46, "item", 1],
     [60, -13, "weapon", 1],
     [-48.5, 6, "weapon", 2],
-    [7, 57.5, "item", 1],
+    [-9.5, 57.5, "item", 1],
     [-52.2, -36, "item", 2],
     [-18, 57.5, "weapon", 2],
     [5, -52.3, "weapon", 2],
@@ -300,11 +302,11 @@ export default {
     [15.4, 11.8, 57],
     [-2, 5.8, 53],
     [-22, 5.8, 53],
-    [-53, 9, 54],
+    [-53, 4.4, 54],
     [-52.2, 4.2, 30],
     [-52.2, 4.2, 5],
     [-52.2, 4.2, -20],
-    [-55, 3.8, -53.2],
+    [-50, 2.2, -54.5],
     [-23, 7, -53.5],
     [-1, 7.6, -54],
     [-13, 12.2, -35],
@@ -319,38 +321,37 @@ export default {
   ],
   props: [
     // By the freighter.
-    ["lamp", -40, 51],
-    ["lamp", 33, 51],
-    ["vent", -25.6, 58.5],
-    ["mast", 9, 59],
-    ["vent", 19, 55.4],
-    ["vent", 60, 52.4],
+    ["lamp", -34.5, 50.6],
+    ["lamp", 28.5, 50.6],
+    ["vent", -25, 59.9],
+    ["mast", 8.8, 59.4],
+    ["vent", 18.2, 59.9],
+    ["vent", 60.2, 51.8],
     // The rail yard.
-    ["lamp", -56, -46],
+    ["lamp", -61.5, -45.5],
     ["lamp", -49.6, -1],
-    ["lamp", -56, 14.6],
-    ["lamp", -56, 45],
-    ["vent", -60, 2.2],
+    ["lamp", -57, 11.8],
+    ["lamp", -61.6, 43.4],
+    ["vent", -57, 1.8],
     ["mast", -60, 10],
-    ["mast", -52, 60],
+    ["mast", -54.6, 60.4],
     // The warehouses.
-    ["lamp", -40, -52],
-    ["lamp", 12.5, -50.3],
-    ["lamp", 40, -52],
-    ["vent", -25, -60.4],
+    ["lamp", -37, -50.3],
+    ["lamp", 16.5, -51.3],
+    ["lamp", 35.7, -51.4],
+    ["vent", -8, -60.3],
     ["tank", 33, -59],
     ["vent", 16.5, -59.5],
     ["lamp", 45, -60],
     // The tall stacks.
-    ["lamp", 50.3, -28],
-    ["lamp", 50.3, -11],
-    ["lamp", 50.3, 19],
-    ["lamp", 50.3, 32],
-    ["lamp", 50.3, 46],
+    ["lamp", 51.3, -31.2],
+    ["lamp", 51.3, -17.2],
+    ["lamp", 51.3, 21.2],
+    ["lamp", 51.3, 35.2],
+    ["lamp", 51.3, 42.8],
     ["mast", 60, -19],
-    ["mast", 60, 27],
+    ["mast", 60.2, 22.8],
     ["mast", 60, -60],
-    ["vent", 60, -33],
     ["vent", 60, 15],
   ],
 };
