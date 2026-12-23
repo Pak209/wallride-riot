@@ -1,6 +1,6 @@
 // Fixed-step match simulation. No DOM and no Three.js, so it runs in Node.
 import { MATCH, DIFFICULTY, COMBAT, POWER, FOE } from "./config.js";
-import { max, hypot, PI, dist, against } from "./math.js";
+import { max, hypot, PI, dist, against, ghosts } from "./math.js";
 import { collide, slopeAt, spawns, map } from "./world.js";
 import { PROFILES } from "../characters/profiles.js";
 import { moveActor } from "../movement/skate.js";
@@ -275,6 +275,8 @@ export class Sim {
       plateT: 0,
       plateFirm: !!build.plate, // enough of it to stagger its wearer on breaking
       windup: build.windup || 1,
+      // Only the training course uses this: 1 a hologram enemy, 2 the guide.
+      holo: build.holo || 0,
       stage: 0,
       brain: newBrain(),
       intent: newIntent(),
@@ -309,7 +311,9 @@ export class Sim {
             MATCH.zoneTime,
       );
     let low = 1e9;
-    for (const a of this.team) if (a.hp && a.hp < low) low = a.hp;
+    // The course's guide is nobody's rival: its health is not in the count.
+    for (const a of this.team)
+      if (a.hp && a.hp < low && a.holo !== 2) low = a.hp;
     for (const a of this.team) {
       a.px = a.x;
       a.py = a.y;
@@ -391,7 +395,8 @@ export class Sim {
     }
     if (a.lock && (!a.lock.hp || dist(a, a.lock) > COMBAT.lock)) a.lock = null;
     const I = a.intent;
-    if (a.bot) {
+    // A script may be a bot's hands: the course's guide plays its tape here.
+    if (a.bot && !this.script?.intent?.(a, I, this, dt)) {
       if (this.practice && !(this.script && this.script.live))
         Object.assign(I, { idle: true, steer: 0, push: false });
       else if (!this.remote) botIntent(a, I, this, dt);
@@ -434,7 +439,8 @@ export class Sim {
           b.dodgeT ||
           a.down ||
           b.down ||
-          Math.abs(a.y - b.y) > 1.5
+          Math.abs(a.y - b.y) > 1.5 ||
+          ghosts(a, b)
         )
           continue;
         const d = dist(a, b);

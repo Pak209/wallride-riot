@@ -22,7 +22,7 @@ import {
   INTENT_SIZE,
 } from "./wire.js";
 
-export const PROTOCOL = 3; // raise when packets or rules change
+export const PROTOCOL = 4; // raise when packets or rules change
 const parse = (m) => {
   try {
     const o = JSON.parse(m);
