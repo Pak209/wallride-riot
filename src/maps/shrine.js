@@ -50,7 +50,9 @@ export default {
     // Side halls whose roofs come down to the courtyard.
     for (const s of [-1, 1]) {
       wedge("x", s * 32 - 4, s * 32 + 4, -10, 10, 6, -s, "roof");
-      wedge("x", s * 24 - 4, s * 24 + 4, -10, 10, 6, s, "roof");
+      // Shallow enough that push speed drops you on the torii over the ring
+      // road, not past it.
+      wedge("x", s * 23.6 - 4.4, s * 23.6 + 4.4, -10, 10, 6, s, "roof");
       rail(s * 28, 6.1, -10, s * 28, 6.1, 10, "coping");
       // Courtyard walls carry the wall tags.
       block(s * 15 - 0.5, s * 15 + 0.5, -7, 8, 5, "slab");

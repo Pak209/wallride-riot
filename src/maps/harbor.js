@@ -159,8 +159,9 @@ export default {
     // -------------------------------------------------- warehouses, z-
     // Corner: a mountain of containers.
     block(50, 55.5, -61, -50, 2.8, "container");
-    // Two ridges on the long roof throw you towards the cold store.
-    block(-26, 10, -61, -51, 5.6, "building");
+    // Two ridges on the long roof throw you towards the cold store. The roof is
+    // long enough that push speed off the first always comes down on it.
+    block(-26, 12.5, -61, -51, 5.6, "building");
     wedge("x", -38, -26, -61, -51, 5.6, 1, "ramp");
     for (const x of [-14, -2]) {
       wedge("x", x - 12, x, -60.9, -54.4, 7.6, 1, "ramp");
