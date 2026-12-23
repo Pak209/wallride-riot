@@ -283,9 +283,17 @@ test("a guest who cannot read a packet leaves, and the host hears why", () => {
   // What a build with other packets under the same number would send.
   const g = list[0].g,
     packet = g.packet.bind(g);
-  g.packet = (bytes, last) => packet(bytes.slice(0, bytes.length - 40), last);
+  g.packet = (bytes, last) => {
+    const odd = bytes.slice();
+    const view = new DataView(odd.buffer),
+      n = view.getUint16(4);
+    view.setUint16(4, n % 8 === 1 ? n + 1 : n - 1); // values, not bytes
+    packet(odd, last);
+  };
   run(20, circle);
   assert.ok(g.dead && !g.playing && !g.sim.remote);
+  // What it drew last is still whole, for the frame before the lobby opens.
+  assert.deepEqual(pack(g.sim).slice(4), g.good.slice(4));
   assert.match(log.closed.at(-1), /different version/);
   assert.deepEqual(left, ["Guest 0 has a different version of the game"]);
   assert.ok(hs.team[1].bot, "a bot takes over");

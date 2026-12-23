@@ -337,6 +337,7 @@ export class Guest {
       this.on.start(m.plan, m.you); // starts this.sim
       this.sim.remote = true;
       this.me = this.sim.team[m.you];
+      this.good = pack(this.sim); // the last state that could be read
       this.fixes = this.sim.team.map(() => ({ x: 0, y: 0, z: 0 }));
     } else if (m.t === "ev" && this.playing && Array.isArray(m.list))
       for (const r of m.list) {
@@ -369,8 +370,11 @@ export class Guest {
     const was = sim.team.map((a) => [a.x, a.y, a.z, a.hp]);
     try {
       unpack(sim, bytes);
+      this.good = bytes;
     } catch {
-      // Same number, other packets: a build from in between.
+      // Same number, other packets: a build from in between. The match is
+      // still drawn until the page has changed, so not half of a packet.
+      unpack(sim, this.good);
       this.link.send(JSON.stringify({ t: "bye", old: true }));
       return this.end("The host has a different version of the game");
     }
