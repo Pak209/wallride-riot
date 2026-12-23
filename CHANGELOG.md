@@ -8,7 +8,13 @@
 - Timing: matches last 240 s (210 before). The zone now waits 60 s, then closes from 98 m to 42 m over 150 s; before it closed from 66 m to 22 m from the start. No attack timings changed for players. Story foes wind up blows slower than players, brutes slowest; the lesson's partner swings at half speed.
 - Timing: on keys, F and a way to go pressed within 0.26 s of each other, in either order, start a powerslide; before, F had to be down first. F by itself always guards, also in a curve or while the view turns.
 - Timing: Rooftop post runs 13 gates with a par of 40 s (9 gates, 60 s). Paint the mountain has 250 s on the clock (220): on the bigger arena a bot that chases tags ran out of time twice as often.
-- Fixed: rolling across the low edge of a ramp, or up a kerb, threw the skater up to 26 m into the air, about once every 2.5 skater-minutes. A ramp that ends at a deck threw anything between its true rate and half as much again; it now throws its true rate every time, about 5% lower on average.
+- Fixed: rolling across the low edge of a ramp, or up a kerb, threw the skater up to 26 m into the air, about once every 2.5 skater-minutes. A ramp that ends at a deck threw anything between about its true rate and twice that; it now throws the same every time.
+- Timing: ramps throw harder at cruising speed. Ramps that end at a deck throw as high as they used to on average. Kickers and sloped roofs throw higher than in any earlier build: a kicker 1.9 m high and 14.4 m far (1.1 m and 12.1 m), a shrine hall roof up to 6.7 m (4.1 m). Boost jumps are unchanged. `AIR.rampPop` in `src/core/config.js` sets it.
+- Timing: a straight climb up a wall that is stopped by a deck overhead lets go after 0.15 s; before, the skater hung there for up to 1.6 s.
+- Harbor: straight up the ship ramp at cruising speed takes you over the old ship to the second freighter every time. The long warehouse roof reaches 2.5 m further, so the gap to the cold store is 2.5 m.
+- Shrine: the gatehouse ramp is longer and flatter and lands you on the path, short of the great torii. The inner slopes of the side halls are a little flatter.
+- District: the signal gantry over the train hangs at 13 m, clear of every jump off the train's ramps. Most straight runs used to hit it.
+- Fixed: a vault onto a roof close under a deck counted as Ramp air.
 - Fixed: two rails just too far apart to link did link at speed, with a jump sideways.
 - Drones stay within a chase of somebody; on the bigger arenas they used to turn up 100 m away.
 - Pickups outside the picture are no longer drawn. A match now peaks at 266,000 to 286,000 triangles; the same view was up to 310,000.
