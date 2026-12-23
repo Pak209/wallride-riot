@@ -382,7 +382,7 @@ export const HOLO = {
   in: 0.42, // seconds to build up from the skates
   out: 0.36, // seconds to break into lines
   thin: 0.35, // how far it has broken up when its cover starts to fall
-  jump: 1, // metres it may move between frames before it counts as put there
+  jump: 1.2, // metres it may move between frames before it counts as put there
   brisk: 45, // and metres a second on top of that
   near: 9, // metres: from here to `far` it is drawn bolder
   far: 30,
