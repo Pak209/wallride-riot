@@ -11,7 +11,7 @@
 
 1. **District art.** `src/effects/city.js` draws every arena from its file in `src/maps/`, styled by `src/effects/themes.js`: painted canvas textures, merged and instanced. Restyle it freely, but keep shapes aligned. Lamps and roof clutter have no collision.
 2. **HUD.** Values worth designing for: `p.flow`, `p.power`, `p.combo`, `p.uses`, `p.counter`, `p.fade`, `p.charge`, `p.boostCool`, `p.shield`, `p.score`, `p.tally`, `p.bag`, `p.hypeT`, `p.ring`, `sim.rush`.
-3. **Story screens.** `#chapters`, `#talk`, `#coach` and `#boss` in `index.html`; `src/ui/story.js` and `src/ui/talk.js` build them. Foes' portraits are the skaters' with a colour filter (`TINT` in `game.js`).
+3. **Story screens.** `#chapters`, `#talk`, `#coach` and `#boss` in `index.html`; `src/ui/story.js`, `src/ui/talk.js` and, for the training course's card, `src/ui/course.js` build them. Foes' portraits are the skaters' with a colour filter (`TINT` in `game.js`).
 3. **Difficulty menu.** Set `sim.level = DIFFICULTY.easy | normal | hard`.
 4. **Skater models.** `src/characters/models.js` lists the GLBs and heights. `RetargetAnimator` copies the procedural skeleton's motion onto any humanoid rig, so new poses need no clips. `GltfAnimator` remains for clip-based models. Weapons follow `actor.grip`.
 

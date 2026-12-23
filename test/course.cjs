@@ -680,6 +680,12 @@ async function pad(browser) {
   assert.ok((await page.textContent("#coach p")).includes("Click R stick"));
   assert.equal(await page.getAttribute("#keys .k", "data-a"), "Click");
   assert.equal(await page.textContent("#keys .stick"), "R");
+  // Select, Start and the rest at any moment.
+  await read(() => riot.startLesson(0));
+  let seed = 11;
+  const rnd = (n) => (seed = (seed * 16807) % 2147483647) % n;
+  for (let i = 0; i < 120 && (await state()) !== "result"; i++)
+    await press([8, 9, 8, 3, 0, 9, 8, 2][rnd(8)], 1 + rnd(20));
   // Outside the course Select is the second pause button it always was.
   await read(() => riot.start(false));
   await run(3);

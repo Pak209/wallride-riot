@@ -11,7 +11,7 @@
 | `node test/friends.cjs DIR` | Two real browsers join by code and play; needs the debug build |
 | `npm run shots -- DIR` | Stages key moments and saves screenshots |
 
-`node build.cjs --debug` makes `Wallride-Riot-Debug.html`, which exposes `window.riot` (the match, the scene, the renderer, and `setMap`, `start`, `startChapter`, `startLesson`). Browser tests use `CHROMIUM` if set, then common install paths.
+`node build.cjs --debug` makes `Wallride-Riot-Debug.html`, which exposes `window.riot` (the match, the scene, the renderer, and `setMap`, `start`, `startChapter`, `startLesson(stage)`). Browser tests use `CHROMIUM` if set, then common install paths.
 
 ## Layout
 
@@ -25,8 +25,9 @@
 | `src/ui/lobby.js` | Room screen |
 | `src/core/nav.js` | Bot route map, built once per arena |
 | `src/core/goals.js` | Turf tags and the practice run |
-| `src/story/` | `lesson.js` the steps of the lesson; `tapes.js` what counts as having done a move, and the tapes the hologram guide plays; `guide.js` plays them; `chapters.js` the story's chapters and lines; `foes.js` the kinds of foe; `story.js` runs a chapter. `Sim.start` takes one of them as its script: it gets `begin`, `tick` and `event`, and decides when the match is over. A script with `intent(a, I, sim, dt)` may steer a bot itself: it writes `I` and returns true |
+| `src/story/` | `lesson.js` the stages and drills of the training course; `tapes.js` what counts as having done a move, and the tapes the hologram guide plays; `guide.js` plays them; `chapters.js` the story's chapters and lines; `foes.js` the kinds of foe; `story.js` runs a chapter. `Sim.start` takes one of them as its script: it gets `begin`, `tick` and `event`, and decides when the match is over. A script with `intent(a, I, sim, dt)` may steer a bot itself: it writes `I` and returns true |
 | `src/ui/story.js`, `src/ui/talk.js` | Story map and conversation box |
+| `src/ui/course.js`, `src/ui/keys.js` | The training course's card, lit in time with the guide; what every control is called on keys and on a controller |
 | `src/core/rush.js` | Drones, races and the crown |
 | `src/core/score.js` | Points, lines, grades. Listens to simulation events |
 | `src/items/bag.js` | Weapons and power-ups data, tiers, the five-slot bag |
@@ -46,14 +47,17 @@
 
 The simulation emits events (`hit`, `wall`, `kick`...). `HANDLERS` in `game.js` turns them into effects, so presentation can change without touching rules. Rendering interpolates between ticks, so high refresh screens stay smooth.
 
-## Story and lesson
+## Story and training course
 
 - A chapter is one entry in `CHAPTERS`: arena, goal (`waves`, `race`, `drones`, `turf`, `crown` or `survive`), waves of foes, lines before and after, par time and gift. `test/story.test.js` checks that everything it names exists.
 - A foe borrows one of the four skater bodies. `foeBuild` gives it `side` (crews do not hurt their own), `wits` (its own reflexes, in place of `sim.level`), `traits` (its habits, in place of the skater's personality), `plate` and `windup`. `FOE` and `STORY` in `config.js` hold the numbers.
 - `node tools/story-balance.mjs [tries] [chapter] [failed tries]` lets a bot try each chapter. It fights slower than people do, so read its numbers as easier or harder, not as how often a person would win.
-- A lesson step is one entry in `STEPS`: its text, `did` (what is counted: an entry of `DID` in `tapes.js`, with `each` for every tick or `on` for events), `need` (how much of it) and `show` (the tape the hologram guide plays for it).
+- A drill of the training course is one entry in `STAGES` (`STEPS` is all of them in order): its text, `did` (what is counted: an entry of `DID` in `tapes.js`, with `each` for every tick or `on` for events), `need` (how much of it) and `show` (the tape the hologram guide plays for it). To add one, write the entry, add a tape if no tape shows the move, and run `test/story.test.js`, `test/course.test.js` and `test/keys.test.js`; then look at it in the game: its text may take two lines at 800x600, on keys and on a controller.
+- What the screen reads from the course (`Lesson`), once a frame: `at`, `stage`, `part`, `parts`, `step`; `share` (0 to 1) and `done`; `phase` (0 watch, 1 your turn) and `live` (an exam fight); `keys`, the strip of controls, the same list until it changes; `held`, `taps` and `dir`, what the guide has down, how often it tapped each control in this showing and which way it pushes; `spot`, where the marker leads; `exam`. The screen writes `modern` and `tank` (how a skater stops, and whether A and D turn) and calls `again(sim)` and `skip(sim)`. Events: `step`, `turn` (a showing is over), `learned`, `stage` (one is over: the save is written here), `warp` (the player is back on the spawn: cut the camera), `arrive`, `rez`, `derez`.
+- `watchGuide` in `game.js` and `watch` in `camera.js` turn the camera to a showing; the numbers are `WATCH` in `config.js`.
 - `holo` on a skater is 0, 1 for a hologram enemy or 2 for the hologram guide; a build with `holo` sets it in `Sim.place`. A hologram enemy is an ordinary skater apart from its look. The guide and solid skaters are not there for each other: they cannot push, hit, lock on to or target one another (`ghosts` and `against` in `math.js`), and the guide takes no pickups, tags, gates, drones, crown or points. While the guide shows a move on a hologram enemy that enemy has `inShow` set and can hit only the guide, so a blow that is part of a showing never lands on the player; the showing ends as soon as anybody else hits that enemy.
-- A tape (`TAPES`) is plain data: where a showing starts (`from`), cues that work the controls by their names in `KEYS`, and what the guide must have done by the end (`did`, `need`); `or` names the tape to show where there is no room for this one, and `kit` what the guide is handed for it (a power-up, less health). The guide plays it through the intent object, like a player. `Guide` first flies each start in a match of its own (the lab in `guide.js`) and shows only what worked there, so `Lesson.mark` marks only walls, rails and pads where the move can be shown, and the hologram enemy is rezzed in where a fight can be. On open ground a start counts only if the guide stays on the level it began on and never goes over an edge; in a fight one from which nobody is knocked off a roof is taken first. It emits `rez` and `derez` (`n` is the skater's `holo`) and `press` and `release` (`data` is the control; `n` 1 for a tap, 2 for a hold).
+- A tape (`TAPES`) is plain data: where a showing starts (`from`), cues that work the controls by their names in `KEYS` (`src/ui/keys.js`), and what the guide must have done by the end (`did`, `need`); `or` names the tape to show where there is no room for this one, and `kit` what the guide is handed for it (a power-up, less health). The guide plays it through the intent object, like a player. `Guide` first flies each start in a match of its own (the lab in `guide.js`) and shows only what worked there, so `Lesson.mark` marks only walls, rails and pads where the move can be shown, and the hologram enemy is rezzed in where a fight can be. On open ground a start counts only if the guide stays on the level it began on and never goes over an edge; in a fight one from which nobody is knocked off a roof is taken first. It emits `rez` and `derez` (`n` is the skater's `holo`) and `press` and `release` (`data` is the control; `n` 1 for a tap, 2 for a hold).
+- `test/course.cjs`, run by `test/story.cjs`, plays the whole course in a browser by key presses and its first stage by a made-up controller, and holds the lit keys against the guide's presses after every frame.
 - `test/course.test.js` sweeps the district for all of that. Its last test plays bot matches in this code and in a copy from before the holograms and wants them equal to the last event; it runs when `RIOT_BASE` names such a copy: `B=$(mktemp -d) && git archive 2245767 | tar -x -C $B && ln -s "$PWD/node_modules" $B/node_modules && RIOT_BASE=$B node --test test/course.test.js`.
 
 ## Adding an arena

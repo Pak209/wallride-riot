@@ -33,7 +33,10 @@ const { chromium } = require("playwright"),
     );
     await page.keyboard.press("Enter"); // the first answer has the focus
     await reach(() => riot.state === "play" && riot.script, "course started");
-    assert.equal(await page.textContent("#coach b"), "Skate");
+    await reach(
+      () => document.querySelector("#coach b").textContent === "Skate",
+      "the first card",
+    );
     // An enemy turns up for the fighting drills and nobody can lose.
     await read(() => {
       const S = riot.script;

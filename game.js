@@ -1515,7 +1515,10 @@ function drawMark() {
     x = x < 0 ? -0.9 : 0.9;
     y = T.MathUtils.clamp(behind ? -0.1 : y, -0.5, 0.45);
   } else y = T.MathUtils.clamp(y, -0.6, 0.62);
-  // Never underneath the lesson's card.
+  // In the exam it leads to an enemy with a bar of its own: only while that
+  // is out of view.
+  if (here && script.live && !side) return void (el.hidden = true);
+  // Never underneath the course's card.
   const c = here && practice && card.box;
   if (c) {
     const px = innerWidth * 0.5 * (1 + x),
