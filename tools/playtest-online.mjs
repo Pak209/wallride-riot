@@ -4,6 +4,7 @@
 //   node tools/playtest-online.mjs [--matches 8] [--seed 1] [--delay 60] [--loss 5]
 import { Sim } from "../src/core/sim.js";
 import { MAPS, useMap, LIMIT } from "../src/core/world.js";
+import { MATCH } from "../src/core/config.js";
 import { botIntent } from "../src/ai/ai.js";
 import * as Save from "../src/progress/save.js";
 import { Host, Guest, pair } from "../src/net/room.js";
@@ -77,7 +78,8 @@ for (let n = 0; n < arg("matches", 8); n++) {
   }
   for (
     let i = 0;
-    i < 60 * 240 && (host.playing || list.some((q) => q.g.playing));
+    i < 60 * (MATCH.time + 5) && // the last word needs time to arrive
+    (host.playing || list.some((q) => q.g.playing));
     i++
   ) {
     mail();
