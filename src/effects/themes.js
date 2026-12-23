@@ -726,7 +726,7 @@ const shrine = {
       };
       paved(50, 62, -46, 47);
       paved(-49, 49, 50, 62);
-      paved(-41, -8.6, -62, -50.4);
+      paved(-50.5, -8.6, -62, -50.4);
       g.strokeStyle = "rgba(110,98,78,.42)";
       g.lineWidth = 0.07 * p.k;
       for (let z = -28; z < 14; z += 2)
@@ -858,9 +858,9 @@ const shrine = {
       [41, 27],
       [-20.5, 27.5],
       [20.5, 27.5],
-      [44, 60.5],
-      [-44, 60.5],
-      [60.5, 41],
+      [45, 61],
+      [-45, 61],
+      [61.5, 46.5],
       [4, -61.5],
       [-4, -61.5],
     ])
@@ -889,7 +889,8 @@ const shrine = {
       neon.add(0xffd98a, x, y + 1.7, z, 0.6, 0.6, 0.6);
       solid.add(0x7e8078, x, y + 2.15, z, 1, 0.22, 1);
     }
-    // Bamboo behind the garden walls: stalks with a few blades of leaf.
+    // Bamboo: stalks with a few blades of leaf. They stand in clumps against
+    // the bank, so the lanes behind the garden walls stay open.
     const lean = new T.Quaternion(),
       tilt = new T.Euler(),
       bamboo = (x, z) => {
@@ -921,10 +922,23 @@ const shrine = {
           );
         }
       };
-    for (let i = 0; i < 28; i++)
-      bamboo(-60.2 - rnd() * 1.6, -30 + i * 1.92 + rnd() * 0.5);
-    for (let i = 0; i < 19; i++)
-      bamboo(10.5 + i * 1.6 + rnd() * 0.5, -59.6 - rnd() * 2);
+    for (const [x, z] of [
+      [-61.4, -25],
+      [-61.4, -19.5],
+      [-61.4, -14],
+      [-61.4, 6],
+      [-61.4, 11.5],
+      [-61.4, 17],
+      [13, -61.4],
+      [19, -61.4],
+      [25, -61.4],
+      [37, -61.4],
+    ])
+      for (let i = 0; i < 5; i++)
+        bamboo(
+          x + sin(i * 2.4) * (0.25 + i * 0.12),
+          z + cos(i * 2.4) * (0.25 + i * 0.12),
+        );
     // Paper lanterns and blue cloth on the fronts of the tea houses.
     for (const [x0, x1, z, top] of [
       [-19.6, -9.4, -51.8, 6.5],
