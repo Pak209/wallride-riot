@@ -14,6 +14,7 @@ import {
   TIERS,
   RUSH,
   STORY,
+  HOLO,
 } from "./src/core/config.js";
 import { Input } from "./src/core/input.js";
 import { ChaseCamera } from "./src/camera/camera.js";
@@ -29,12 +30,7 @@ import { buildCity } from "./src/effects/city.js";
 import { held } from "./src/core/goals.js";
 import { Loot, hex } from "./src/effects/loot.js";
 import { ItemFx, LOOK } from "./src/effects/item-fx.js";
-import {
-  Hologram,
-  KINDS as LIGHTS,
-  REZ,
-  tune,
-} from "./src/effects/hologram.js";
+import { Hologram, tune } from "./src/effects/hologram.js";
 import { loadItems } from "./src/effects/item-models.js";
 import { ICONS } from "./src/ui/icons.js";
 import { USE_TIME } from "./src/animation/poses.js";
@@ -146,7 +142,7 @@ function dress(i, look = PLAIN) {
     finishes[i].loud.value = look.loud.finish || 0;
   }
   // A hologram leaves a trail of its own light and wears no aura.
-  const lit = LIGHTS[holos[i].kind];
+  const lit = HOLO.kinds[holos[i].kind];
   fx.trails[i].paint(
     lit ? [lit.glow, lit.edge] : COSMETICS.trail[look.trail].colors,
     lit ? 1 : look.loud.trail,
@@ -356,7 +352,9 @@ function begin(team, training, story = null) {
   for (const a of roster) {
     a.victory = false;
     a.ko = a.useT = a.shellHit = 0;
-    // Everyone starts in their own paint, the locker's skater too.
+    // Everyone starts in their own paint, the locker's skater too. A course
+    // that wants holograms sets them after this.
+    a.holo = 0;
     wear(a, 0);
     if (!team.includes(a))
       a.root.visible = a.pad.visible = loot.held[a.id].visible = false;
@@ -777,7 +775,7 @@ const HANDLERS = {
     if (a === p) say("Broke free");
   },
   // The course set a hologram down: it builds up there, even where it stood.
-  rez: ({ a }) => (holos[a.id].live = false),
+  rez: ({ a }) => (holos[a.id].again = true),
   arrive({ a, data: foe }) {
     const look = {
       ...PLAIN,
@@ -847,7 +845,8 @@ const HANDLERS = {
         mv.heavy ? 2200 : 3200,
       );
     // The ring closes as the blow lands, however slowly it is wound up.
-    if (a.bot && mv.heavy)
+    // It warns of a blow to parry: the course's guide aims none at the player.
+    if (a.bot && mv.heavy && a.holo !== 2)
       fx.ring(a.x, a.y + 1.2, a.z, 0xff3b28, 1.9, mv.w / (a.windup || 1));
   },
   contact({ a, data: mv }) {
@@ -1294,7 +1293,7 @@ function render(dt, alpha) {
   for (const a of sim.team) {
     const holo = holos[a.id];
     // A hologram that is knocked out or sent away breaks up where it stands.
-    if (!a.hp && holo.live) a.ko = REZ.out;
+    if (!a.hp && holo.live) a.ko = HOLO.out;
     if (!a.hp && a.ko > 0) {
       a.ko -= dt;
       if (!holo.kind) {
@@ -1316,11 +1315,19 @@ function render(dt, alpha) {
     }
     const seen = a.hp > 0 || a.ko > 0;
     a.root.visible = a.pad.visible = seen;
+    const safe = a.hp > 0 && a.inv > 0 && !a.dodgeT && !a.move;
     if (seen) {
-      // Blink through invulnerable get-ups so they are readable.
-      if (a.hp && a.inv > 0 && !a.dodgeT && !a.move)
-        a.root.visible = floor(clock * 22) % 2 === 0;
-      anims[a.id].update(freeze > 0 ? 0 : dt, a.rx, a.ry, a.rz, clock);
+      // Blink through invulnerable get-ups so they are readable. A hologram
+      // turns thin instead, and one just set down takes its pose at once.
+      if (safe && !a.holo) a.root.visible = floor(clock * 22) % 2 === 0;
+      const set = a.holo && holo.placed(dt);
+      anims[a.id].update(
+        set ? 1 : freeze > 0 ? 0 : dt,
+        a.rx,
+        a.ry,
+        a.rz,
+        clock,
+      );
       if (freeze > 0 && a.stun > 0)
         ((a.root.position.x += (Math.random() - 0.5) * 0.12),
           (a.root.position.z += (Math.random() - 0.5) * 0.12));
@@ -1329,7 +1336,7 @@ function render(dt, alpha) {
       a.pad.scale.setScalar(max(0.35, 1 - (a.ry - h) * 0.13));
     }
     a.root.updateMatrixWorld(true);
-    light(a, seen, dt);
+    light(a, seen, safe, dt);
     loot.hold(a, seen, clock, freeze > 0 ? 0 : dt);
   }
   if (city)
@@ -1369,22 +1376,23 @@ function groundUnder(a) {
 // The one place that decides how a skater is drawn: in its own paint, or as a
 // hologram (`holo` 1: an enemy to practise on, 2: the guide). A hologram
 // builds up where it is placed and leaves as it was.
-function light(a, seen, dt) {
+function light(a, seen, safe, dt) {
   const h = holos[a.id];
   // One that is breaking up stays what it was until it is gone.
   wear(a, a.hp > 0 || !seen ? a.holo | 0 : h.kind);
   if (!h.kind) return;
-  const turn = h.update(seen, dt);
+  const turn = h.update(seen, safe, camera.position, dt);
   if (turn > 0) {
     // It did not skate here: no streak from where it was.
     fx.trails[a.id].reset(a.rx, a.ry, a.rz);
-    fx.ring(a.rx, a.ry + 0.1, a.rz, a.c, 2.2, REZ.in);
+    fx.ring(a.rx, a.ry + 0.1, a.rz, a.c, 2.2, HOLO.in);
+    if (turn > 1) fx.scatter(h.ox, h.oy, h.oz, a.c);
   }
   if (!turn || !near(a)) return;
-  if (turn > 0) sound.tone(180, 1080, REZ.in, 0.07, "triangle");
+  if (turn > 0) sound.tone(180, 1080, HOLO.in, 0.07, "triangle");
   else {
-    sound.tone(900, 110, REZ.out, 0.08, "sawtooth");
-    sound.hiss(5200, REZ.out, 0.07, "bandpass", 900);
+    sound.tone(900, 110, HOLO.out, 0.08, "sawtooth");
+    sound.hiss(5200, HOLO.out, 0.07, "bandpass", 900);
   }
 }
 // Puts a skater, the weapon in its hand, its trail and its sparks in a
@@ -1554,7 +1562,8 @@ function drawBars() {
         "%,#20172a 0)";
     }
     b.el.style.outline = p.lock === a ? "2px solid white" : "none";
-    const tag = a.move && a.move.heavy && a.mt < a.move.w ? "Heavy!" : "";
+    const tag =
+      a.move && a.move.heavy && a.mt < a.move.w && a.holo !== 2 ? "Heavy!" : "";
     if (tag !== b.tag) b.el.textContent = b.tag = tag;
   }
 }

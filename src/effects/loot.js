@@ -3,7 +3,7 @@
 import * as T from "three";
 import { weapon } from "../../art.js";
 import { mergeJoints } from "../animation/merge.js";
-import { TIERS } from "../core/config.js";
+import { HOLO, TIERS } from "../core/config.js";
 import { MAPS } from "../core/world.js";
 import { WEAPON, ITEMS } from "../items/bag.js";
 import { sin, hypot, min, max, PI, clamp } from "../core/math.js";
@@ -345,6 +345,11 @@ export class Loot {
     const swing = mv && mv.gear;
     o.paint.userData.heat.value =
       (a.rageT > 0 ? 0.5 : 0) + (swing ? 0.5 : 0) + (a.charge || 0) * 0.8;
+    if (o.light) {
+      const u = o.light.uniforms;
+      u.tint.value.copy(o.paint.userData.tint.value);
+      u.heat.value = o.paint.userData.heat.value * HOLO.heat;
+    }
     if (a.shot.live) {
       // Banks over as it turns for home.
       o.scale.setScalar(1.25);
