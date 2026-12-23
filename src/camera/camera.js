@@ -26,6 +26,7 @@ export class ChaseCamera {
     this.shake = 0;
     this.punch = 0;
     this.clear = 1;
+    this.rise = 1; // less under a ceiling, where it cannot be lifted
     this.y = 0;
     this.dist = CAMERA.distance;
     this.fov = CAMERA.fov;
@@ -150,14 +151,18 @@ export class ChaseCamera {
     const cx = x + wx,
       cz = z + wz,
       cy = max(slopeTop(cx, cz) + 0.7, this.y + high);
-    const t = max(0.18, clearance(x, hy, z, cx, cy, cz));
+    // On the line from the skater's head to its place, as far as that is free,
+    // and higher the nearer it has to come, up to whatever hangs there.
+    const t = room(x, hy, z, cx, cy, cz);
     this.clear = t < this.clear ? t : damp(this.clear, t, 4, dt);
+    const px = lerp(x, cx, this.clear),
+      py = lerp(hy, cy, this.clear),
+      pz = lerp(z, cz, this.clear),
+      up = C.rise * (1 - this.clear),
+      over = room(px, py, pz, px, py + up, pz);
+    this.rise = over < this.rise ? over : damp(this.rise, over, 4, dt);
     const cam = this.camera;
-    cam.position.set(
-      lerp(x, cx, this.clear),
-      lerp(hy + 2.3, cy, this.clear),
-      lerp(z, cz, this.clear),
-    );
+    cam.position.set(px, py + up * this.rise, pz);
     this.shake = max(0, this.shake - dt * 2.4);
     const q = this.shake * this.shake * C.shake;
     cam.position.x += (Math.random() - 0.5) * q;
@@ -185,5 +190,12 @@ export class ChaseCamera {
     cam.updateMatrixWorld();
   }
 }
+// How much of the way from a to b the camera may go. Whoever stands within
+// the wide margin of a wall already is held by the narrow one.
+const room = (ax, ay, az, bx, by, bz) =>
+  min(
+    clearance(ax, ay, az, bx, by, bz),
+    clearance(ax, ay, az, bx, by, bz, CAMERA.skin),
+  );
 // +1 when the wall is on the skater's right.
 const sideOf = (p) => (p.wnx * cos(p.yaw) - p.wnz * sin(p.yaw) > 0 ? 1 : -1);

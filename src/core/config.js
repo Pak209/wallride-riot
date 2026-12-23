@@ -329,6 +329,8 @@ export const CAMERA = {
   distance: 4.7,
   distanceFast: 6.1,
   height: 2.25,
+  rise: 2.3, // higher by this much where a wall leaves no room behind
+  skin: 0.12, // never nearer to a wall than this
   look: 5,
   fov: 68,
   fovFast: 86,
