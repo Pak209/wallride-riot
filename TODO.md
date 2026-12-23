@@ -13,6 +13,8 @@
 - [ ] Play the lesson. Is any step unclear or too fiddly?
 - [ ] Play the story and say where it gets too hard or too easy. Nobody has played it by hand.
 - [ ] Are the bigger arenas the right size now, or do fights take too long to find?
+- [ ] Skate each arena's rim. Which lines feel good, and where do you stop dead?
+- [ ] Ramps throw a little lower than before, but the same every time. Say if any jump you used to make now falls short.
 
 ## Done
 

@@ -11,7 +11,7 @@
 | `node test/friends.cjs DIR` | Two real browsers join by code and play; needs the debug build |
 | `npm run shots -- DIR` | Stages key moments and saves screenshots |
 
-`node build.cjs --debug` makes `Wallride-Riot-Debug.html`, which exposes `window.riot`. Browser tests use `CHROMIUM` if set, then common install paths.
+`node build.cjs --debug` makes `Wallride-Riot-Debug.html`, which exposes `window.riot` (the match, the scene, the renderer, and `setMap`, `start`, `startChapter`, `startLesson`). Browser tests use `CHROMIUM` if set, then common install paths.
 
 ## Layout
 
@@ -20,7 +20,7 @@
 | `src/core/sim.js` | Match state and the 60 Hz tick. No DOM or Three.js |
 | `src/core/config.js` | Every tuning number |
 | `src/maps/` | The arenas: solids, ramps, rails, pads, tags, gates, loot spots |
-| `src/core/world.js` | Loads an arena with `useMap(id)` and answers collision and height questions |
+| `src/core/world.js` | Loads an arena with `useMap(id)` and answers collision and height questions. `floorAt` names the block or ramp underfoot and `heightOn` gives that one surface's height anywhere, which is how a slope is told from a step |
 | `src/net/` | Online play: `wire.js` packets, `room.js` lobby, host and guest, `rtc.js` browser connection and codes |
 | `src/ui/lobby.js` | Room screen |
 | `src/core/nav.js` | Bot route map, built once per arena |

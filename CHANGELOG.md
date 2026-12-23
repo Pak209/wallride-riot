@@ -4,8 +4,14 @@
 
 - Learn the moves: 18 steps with a sparring partner. Offered once to new players.
 - Story: 12 chapters over the four arenas with six kinds of foe and four bosses. See GAMEPLAY.md.
-- Arenas are 136 m square; they were 95 m. Each has a ring road and new places outside it.
-- Timing: matches last 240 s (210 before). The zone now waits 60 s, then closes from 98 m to 42 m over 150 s; before it closed from 66 m to 22 m from the start. No move timings changed for players. Story foes wind up blows slower than players, brutes slowest.
+- Arenas are 136 m square; they were 95 m. Each has a ring road and four new districts outside it, with a landmark in every corner, 18 more loot spots and a 21 or 22 gate tour. See GAMEPLAY.md.
+- Timing: matches last 240 s (210 before). The zone now waits 60 s, then closes from 98 m to 42 m over 150 s; before it closed from 66 m to 22 m from the start. No attack timings changed for players. Story foes wind up blows slower than players, brutes slowest; the lesson's partner swings at half speed.
+- Timing: on keys, F and a turn pressed within 0.32 s of each other start a powerslide; before, F had to be down first.
+- Fixed: rolling across the low edge of a ramp, or up a kerb, threw the skater up to 26 m into the air, about once every 2.5 skater-minutes. A ramp that ends at a deck threw anything between its true rate and half as much again; it now throws its true rate every time, about 5% lower on average.
+- Fixed: two rails just too far apart to link did link at speed, with a jump sideways.
+- Drones stay within a chase of somebody; on the bigger arenas they used to turn up 100 m away.
+- Pickups outside the picture are no longer drawn. A match now peaks at 266,000 to 286,000 triangles; the same view was up to 310,000.
+- Story and lesson after review: crews ease off after a failed try, paint as one, leave pickups and their own drones alone and roll in within sight; tags count in the turf chapter only; plating stays off while its wearer is being hit; a lost chapter pays only for what was done; the lesson's partner stands in reach, any step can be skipped by key, and its card and marker no longer cover each other.
 - Skaters: skin weights repaired, with new collarbone, forearm and finger bones, so shoulders and elbows bend cleanly and hands close round weapons.
 - Menus use the game's own dropdowns.
 - Online protocol is now 3: everyone in a room needs this version.

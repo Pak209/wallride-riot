@@ -20,6 +20,8 @@
 - `GltfAnimator` is tested with a synthetic skeleton only. The shipped models use `RetargetAnimator`.
 - `tools/pack-model.mjs` repairs skin weights and adds collarbone, forearm twist, finger and thumb bones (`tools/rig-fix.mjs`). `tools/skin-lab.cjs` renders the test poses and counts stretched triangles. Juno's closed fingers and raised armpits still stretch more than the others'.
 - Story foes are the four skaters with a finish and a name; they have no models of their own. Dez is a drawn radio. Chapter difficulty is set from a bot's results, not from people.
+- The arena descriptions in the menu changed for Night district and Iron harbor (`text` in `src/maps/`), to match what is there now.
+- The rim districts are drawn with the same boxes, awnings and props as the middle; they are yours to restyle. Props have no collision.
 - Bo, Juno and Vale were auto-rigged back to front. `RetargetAnimator` detects this from the mesh and swaps sides.
 - Rush visuals (`src/effects/rush.js`) are simple built shapes; drone and crown models are yours to replace.
 - Gamepad is tested with simulated input, not a physical pad.
@@ -28,7 +30,7 @@
 - Some roofs, such as the two on the east side, are only reachable with a boosted jump or a wallride.
 - Online play is tested in memory and between two browsers on one computer, not between two homes.
 - Online matches cannot be joined or rejoined once running.
-- Battles peak near 310,000 triangles in Cloud shrine and Iron harbor, just over the 300,000 budget, at 60 fps. Two thirds are the skaters.
+- Battles peak at 266,000 to 286,000 triangles (Cloud shrine highest) against a 300,000 budget, at 60 fps in headless Chrome. 201,000 of those are the four skaters; pickups are drawn only when in view.
 - Nobody has judged feel by hand yet; numbers come from tests and staged screenshots.
 - `?difficulty=` is the only way to change difficulty when playing alone.
 
