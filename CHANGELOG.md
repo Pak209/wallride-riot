@@ -7,6 +7,7 @@
 - Arenas are 136 m square; they were 95 m. Each has a ring road and four new districts outside it, with a landmark in every corner, 18 more loot spots and a 21 or 22 gate tour. See GAMEPLAY.md.
 - Timing: matches last 240 s (210 before). The zone now waits 60 s, then closes from 98 m to 42 m over 150 s; before it closed from 66 m to 22 m from the start. No attack timings changed for players. Story foes wind up blows slower than players, brutes slowest; the lesson's partner swings at half speed.
 - Timing: on keys, F and a turn pressed within 0.32 s of each other start a powerslide; before, F had to be down first.
+- Timing: Rooftop post runs 13 gates with a par of 40 s (9 gates, 60 s). Paint the mountain has 250 s on the clock (220): on the bigger arena a bot that chases tags ran out of time twice as often.
 - Fixed: rolling across the low edge of a ramp, or up a kerb, threw the skater up to 26 m into the air, about once every 2.5 skater-minutes. A ramp that ends at a deck threw anything between its true rate and half as much again; it now throws its true rate every time, about 5% lower on average.
 - Fixed: two rails just too far apart to link did link at speed, with a jump sideways.
 - Drones stay within a chase of somebody; on the bigger arenas they used to turn up 100 m away.

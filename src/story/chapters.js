@@ -184,7 +184,9 @@ export const CHAPTERS = [
     id: "paint",
     arena: "shrine",
     name: "Paint the mountain",
-    goal: { kind: "turf", time: 220 },
+    // 250 s since the arena grew: with 220 a tag-chasing bot ran out of time
+    // twice as often, mostly while leading.
+    goal: { kind: "turf", time: 250 },
     task: "Hold five tags for 12 seconds",
     par: 130,
     waves: [[f("flyer", "Wren"), f("blocker", "Stone")]],
