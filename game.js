@@ -183,10 +183,14 @@ let city = null,
 // Builds the scenery of the current arena, replacing the last one.
 function drawMap() {
   if (drawn === map) return;
-  if (city) city.dispose();
+  const old = city;
+  if (old) old.leave();
   drawn = map;
   city = buildCity(scene, map);
   warm();
+  // Freed last, so that shaders both arenas use are kept: throwing them away
+  // before they were ever drawn with makes the browser complain.
+  if (old) old.dispose();
 }
 // Compiles every shader the scene can need, the holograms' included: the
 // first one to appear would otherwise stall the frame it appears in.

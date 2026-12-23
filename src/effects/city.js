@@ -109,7 +109,8 @@ function sky(scene, K) {
 }
 
 // Draws one arena in the chosen theme. Returns `update`, called every drawn
-// frame with the live match, and `dispose`, which frees it for the next arena.
+// frame with the live match, `leave`, which takes it out of the
+// picture, and `dispose`, which frees it once the next arena stands.
 export function buildCity(root, map) {
   const theme = THEMES[map.id],
     NEON = theme.neon,
@@ -756,8 +757,9 @@ export function buildCity(root, map) {
       hoop.scale.setScalar(1 + 0.05 * sin(clock * 7));
     }
   }
+  const leave = () => root.remove(scene);
   function dispose() {
-    root.remove(scene);
+    leave();
     scene.traverse((o) => {
       if (o.geometry) o.geometry.dispose();
       if (o.isInstancedMesh) o.dispose();
@@ -765,7 +767,7 @@ export function buildCity(root, map) {
       if (m) (m.map && m.map.dispose(), m.dispose());
     });
   }
-  return { update, dispose };
+  return { update, leave, dispose };
 }
 // The floor. Maps with their own terrain say where the mesh needs vertices.
 function ground(map) {
