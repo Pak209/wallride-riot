@@ -6,7 +6,7 @@
 | --- | --- |
 | `npm run test:sim` | Headless physics, combat, AI and 30 bot-only matches (seconds) |
 | `npm run test:browser` | Builds, then plays in Chrome or Chromium with keys and a fake gamepad |
-| `npm run playtest` | 200 bot matches over all arenas and skill paths, every tick checked. `-- --map drain` for one arena |
+| `npm run playtest` | 240 bot matches over all arenas and skill paths, every tick checked. `-- --map drain` for one arena |
 | `npm run playtest:online` | Online matches in memory over a slow, lossy line |
 | `node test/friends.cjs DIR` | Two real browsers join by code and play; needs the debug build |
 | `npm run shots -- DIR` | Stages key moments and saves screenshots |
