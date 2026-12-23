@@ -11,7 +11,7 @@ All numbers are in `src/core/config.js`; per-skater multipliers are in `src/char
 | Stop | Let go | Let go |
 | Boost | Shift | RT |
 | Brake and guard | Hold F | LT |
-| Powerslide | F + a new direction (pressed together or within a third of a second), release F for a burst | LT + stick |
+| Powerslide | F + a direction key pressed together (within a quarter of a second), release F for a burst; F alone guards | LT + stick |
 | Quick turn | Press the opposite way | Flick stick backwards |
 | Jump / air dash | Space / Space again | A |
 | Wallride | Touch a wall in the air, hold Space near one, or boost into one | Same |
