@@ -1338,9 +1338,8 @@ test(
           .sort()
           .filter(
             (k) =>
-              // The two fields a skater has gained since.
-              k !== "holo" &&
-              k !== "inShow" &&
+              // The fields a skater has gained since.
+              !["holo", "inShow", "soft", "cover"].includes(k) &&
               (o[k] === null || typeof o[k] !== "object"),
           )
           .map((k) => k + "=" + o[k])
