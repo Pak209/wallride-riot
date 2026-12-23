@@ -60,7 +60,13 @@ export const AIR = {
   terminal: 34,
   glide: 0.42, // share of gravity while gliding with the Glide skill
   softFall: 13, // landing speed that counts as a height
-  rampPop: 1.18,
+  // A ramp throws at slope x speed x this: rampPop up to push speed, easing to
+  // rampPopFast at boost speed. Speed x pop must keep rising, so that a faster
+  // skater is never thrown lower.
+  rampPop: 1.5,
+  rampPopFast: 1.18,
+  rampSlow: 15.5,
+  rampFast: 23,
 };
 // Boosted jump: hold boost and jump together. Then boost needs a rest.
 export const LEAP = {

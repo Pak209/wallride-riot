@@ -32,6 +32,7 @@ import {
   groundAt,
   floorAt,
   heightOn,
+  wedgeRate,
   slopeAt,
   slopeTop,
   baseAt,
@@ -531,6 +532,13 @@ export function touchDown(a, sim, impact) {
   sim.emit("land", a, null, impact);
   if (a.tumble) sim.knockDown(a);
 }
+// How much of a ramp's climb rate the launch gets, by speed over the ground.
+export const rampPop = (sp) =>
+  lerp(
+    AIR.rampPop,
+    AIR.rampPopFast,
+    clamp((sp - AIR.rampSlow) / (AIR.rampFast - AIR.rampSlow), 0, 1),
+  );
 function groundMove(a, I, dt, sim, control) {
   const p = a.prof;
   let sp = hypot(a.vx, a.vz);
@@ -665,7 +673,7 @@ function groundMove(a, I, dt, sim, control) {
   if ((a.rise > 2 && ballistic > h + 0.015) || oy - h > 0.5) {
     const up = max(0, a.rise);
     leaveGround(a);
-    a.vy = up * AIR.rampPop;
+    a.vy = up * rampPop(hypot(a.vx, a.vz));
     a.y = max(ballistic, h);
     a.coyote = AIR.coyote;
     if (up > 3) {
@@ -676,9 +684,12 @@ function groundMove(a, I, dt, sim, control) {
   }
   // The climb is measured along one surface at a time: the one left behind
   // and the one now underfoot. A kerb or the low side of a ramp between them
-  // is a step to roll over, not a slope, so it throws nobody into the air.
-  const left = heightOn(from, a.x, a.z) - oy,
-    met = h - heightOn(to, ox, oz),
+  // is a step to roll over, not a slope, so it throws nobody into the air, and
+  // neither does being set back on a roof the head's clearance pushed you into.
+  let left = heightOn(from, a.x, a.z) - heightOn(from, ox, oz);
+  // A ramp that ends inside this tick still throws at its full rate.
+  if (left > 0 && from && from.wedge) left = wedgeRate(from, a.vx, a.vz) * dt;
+  const met = h - heightOn(to, ox, oz),
     step = abs(left) > abs(met) ? left : met;
   sp = hypot(a.vx, a.vz);
   a.rise = clamp(step / dt, -sp, sp); // nothing is steeper than 1 in 1

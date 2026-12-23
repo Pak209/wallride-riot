@@ -47,6 +47,11 @@ export const wedgeTop = (w, x, z) => {
     h = w.axis === "x" ? w.hx : w.hz;
   return w.top * clamp((d * w.s + h) / (2 * h), 0, 1);
 };
+// How fast a skater moving at (vx, vz) climbs a ramp.
+export const wedgeRate = (w, vx, vz) =>
+  w.axis === "x"
+    ? (w.top / (2 * w.hx)) * w.s * vx
+    : (w.top / (2 * w.hz)) * w.s * vz;
 // Height of a solid's upper edge beside the point (x, z).
 export const topOf = (b, x, z) => (b.wedge ? wedgeTop(b, x, z) : b.top);
 

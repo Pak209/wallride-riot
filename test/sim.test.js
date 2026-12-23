@@ -2,10 +2,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Sim, newIntent } from "../src/core/sim.js";
-import { MOVE, AIR, RAIL } from "../src/core/config.js";
+import { MOVE, RAIL } from "../src/core/config.js";
 import { JOINTS, targetPose, stateOf } from "../src/animation/poses.js";
 import { FALLBACK } from "../src/animation/gltf.js";
 import { hit } from "../src/combat/combat.js";
+import { rampPop } from "../src/movement/skate.js";
 import { MOVES } from "../src/combat/moves.js";
 import { boxes, clearance, pads, tags, gates } from "../src/core/world.js";
 import { useMap, LIMIT, wedges, groundAt } from "../src/core/world.js";
@@ -197,29 +198,46 @@ test("the low side of a ramp is a step to roll over, not a launch", () => {
   useMap("district");
 });
 test("a ramp throws as hard as it is steep, whenever the top is reached", () => {
-  useMap("district");
-  const w = wedges.find((r) => r.kind === "road"),
-    len = 2 * (w.axis === "x" ? w.hx : w.hz),
-    ups = [];
-  // The same run-up, begun a hand's width further back each time.
-  for (let n = 0; n < 8; n++) {
-    const back = len / 2 + 3 + n * 0.04,
-      at = w.axis === "x" ? [w.x - w.s * back, w.z] : [w.x, w.z - w.s * back],
-      yaw = w.axis === "x" ? (w.s * Math.PI) / 2 : w.s > 0 ? 0 : Math.PI,
-      { s, p } = game({ at, yaw, speed: 15 });
-    let up = 0,
-      speed = 0;
-    for (let i = 0; i < 90 && !up; i++) {
-      const was = p.mode,
-        v = flat(p);
-      s.run(1, { push: true, aim: yaw });
-      if (was === "ground" && p.mode === "air") ((up = p.vy), (speed = v));
-    }
-    assert.ok(up > 5, "left the top of the ramp");
-    ups.push(up / speed);
+  // Run-ups begun 1 cm further back each time, on every shape of ramp: onto a
+  // deck, over a free end, and up one side of a hump and down the other.
+  for (const [map, top, speeds] of [
+    ["district", 5.4, [12, 15.5, 19, 23]],
+    ["district", 2, [15.5]],
+    ["harbor", 1.5, [15.5]],
+  ]) {
+    useMap(map);
+    const w = wedges.findLast((r) => r.top === top && r.s > 0),
+      len = 2 * (w.axis === "x" ? w.hx : w.hz),
+      yaw = w.axis === "x" ? (w.s * Math.PI) / 2 : w.s > 0 ? 0 : Math.PI;
+    for (const speed of speeds)
+      for (let n = 0; n < 60; n++) {
+        const back = len / 2 + 3 + n * 0.01,
+          at =
+            w.axis === "x" ? [w.x - w.s * back, w.z] : [w.x, w.z - w.s * back],
+          { s, p } = game({ at, yaw, speed, map });
+        let up = 0,
+          v = 0;
+        for (let i = 0; i < 90 && !up; i++) {
+          const was = p.mode;
+          v = flat(p);
+          s.run(1, { push: true, boost: speed > 20, aim: yaw });
+          if (was === "ground" && p.mode === "air") up = p.vy;
+        }
+        const ratio = up / ((w.top / len) * v * rampPop(v));
+        assert.ok(
+          Math.abs(ratio - 1) < 0.02,
+          [map, top, speed, n, ratio].join(" "),
+        );
+      }
   }
-  const want = (w.top / len) * AIR.rampPop;
-  for (const u of ups) assert.ok(Math.abs(u / want - 1) < 0.04, u + " " + want);
+  useMap("district");
+});
+test("a faster skater is never thrown lower by the same ramp", () => {
+  let last = 0;
+  for (let v = 4; v <= MOVE.maxSpeed; v += 0.25) {
+    assert.ok(v * rampPop(v) > last, "at " + v + " m/s");
+    last = v * rampPop(v);
+  }
 });
 test("the surface underfoot is the ground everything else stands on", () => {
   const r = rng(11);
