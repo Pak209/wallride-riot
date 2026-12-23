@@ -395,7 +395,10 @@ test("on the streets of the district there is room to show a move almost anywher
   );
   assert.ok(places > 120);
   for (const name of asked)
-    assert.ok(shown[name] >= places * 0.7, `${name}: ${shown[name]}`);
+    assert.ok(
+      shown[name] >= places * (name === "slide" ? 0.7 : 0.85),
+      `${name}: ${shown[name]} of ${places}`,
+    );
   // Narrow streets get the tapes that need less room.
   assert.ok(seen.has("weave") && seen.has("sprint"), [...seen].join());
 });

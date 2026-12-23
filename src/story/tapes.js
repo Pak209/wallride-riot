@@ -126,20 +126,19 @@ export const TAPES = {
     need: 24,
     or: "weave",
   },
-  // In a narrow street: straight off, weaving.
+  // In a narrow street: a shorter way straight off, weaving.
   weave: {
     from: "lane",
-    run: 26,
+    run: 17,
     cues: [
       { hold: ["move"] },
-      { wait: 0.4, aim: 0.3 },
-      { wait: 0.35, aim: -0.3 },
-      { wait: 0.5, aim: 0.3 },
-      { wait: 0.35, aim: 0 },
-      { wait: 0.35 },
+      { wait: 0.3, aim: 0.3 },
+      { wait: 0.3, aim: -0.3 },
+      { wait: 0.4, aim: 0 },
+      { wait: 0.3 },
     ],
     did: "skate",
-    need: 24,
+    need: 15,
   },
   // The same with boost held: further off, and faster back.
   boost: {
@@ -210,13 +209,13 @@ export const TAPES = {
   // Guard and a turn together at speed; letting go of guard is the burst.
   slide: {
     from: "lane",
-    run: 12,
+    run: 8,
     cues: [
       { hold: ["move"] },
-      { wait: 0.6, hold: ["guard"], aim: 1.1 },
-      { wait: 0.5, drop: ["guard"] },
-      { wait: 0.4, drop: ["move"] },
-      { wait: 0.3 },
+      { wait: 0.4, hold: ["guard"], aim: 1.1 },
+      { wait: 0.42, drop: ["guard"] },
+      { wait: 0.25, drop: ["move"] },
+      { wait: 0.1 },
     ],
     did: "burst",
     need: 1,
