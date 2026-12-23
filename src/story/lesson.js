@@ -708,7 +708,9 @@ export class Lesson {
   }
   // The enemy, or both: there, whole, within reach, and facing the player.
   foes(sim, dt) {
-    const [p, d, , e] = sim.team,
+    const p = sim.team[0],
+      d = sim.team[1],
+      e = sim.team[3],
       s = this.step,
       g = this.guide,
       two = s.pair && e;

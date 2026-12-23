@@ -772,6 +772,36 @@ test("every drill passes by doing what its card says, with every body and both s
         assert.ok(!s.l.guide.on && !s.l.guide.tape, STEPS[i].name);
       }
 });
+test("every showing does its move from where the drill before leaves the player", (t) => {
+  const tight = [];
+  for (const id of [0, 1, 2, 3])
+    for (let i = 1; i < drillAt("Rookie"); i++) {
+      const s = train(i - 1, { id, seed: 7 + i }),
+        { l } = s,
+        g = l.guide,
+        what = `${STEPS[i].name} after ${STEPS[i - 1].name}, body ${id}`;
+      pass(s);
+      while (l.at < i) s.go(1);
+      // (Rolling out of a boost is a stop, and would end that drill.)
+      const p = s.player;
+      if (l.step.name === "Stop") put(p, p.x, p.y, p.z);
+      // Left alone from here: the first showing is a whole one.
+      for (let k = 0; k < 60 * 12 && !(g.shown && !g.on); k++) s.go(1);
+      if (g.stuck) {
+        // Up against a building: no room, until they skate off.
+        tight.push(what);
+        assert.ok(l.phase === 1 && !l.done, what);
+        put(p, 0, 0, -13, 0);
+        for (let k = 0; k < 60 * 12 && !(g.shown && !g.on); k++) s.go(1);
+      }
+      assert.deepEqual([g.shown, g.good], [1, 1], what);
+      assert.equal(l.at, i, what);
+      // And it takes the player no further.
+      assert.ok(l.phase === 1 && !l.done, what);
+    }
+  t.diagnostic("no room at first: " + tight.join("; "));
+  assert.ok(tight.length <= 4, tight.join("; "));
+});
 test("a drill counts only what the player did, and the right thing", () => {
   const { player: p, l, team } = train("Wall ride"),
     s = p && l && null,

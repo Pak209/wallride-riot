@@ -152,12 +152,11 @@ class Showing {
   }
   event(sim, type, a, b, data, n) {
     if (this.over) return;
-    const foe = (x) => !!x && (x === this.foe || x === this.other);
-    if (a === this.a ? this.avoid(type) : foe(a) && AWAY.includes(type))
+    if (a === this.a ? this.avoid(type) : this.foes(a) && AWAY.includes(type))
       this.stray = true;
     // Somebody else has started on the enemy: the guide steps aside. (One
     // enemy knocked into the other is still the guide's doing.)
-    if (foe(b) && a !== this.a && !foe(a) && TOUCH.includes(type))
+    if (this.foes(b) && a !== this.a && !this.foes(a) && TOUCH.includes(type))
       this.cut = true;
     const on = DID[this.tape.did].on;
     if (!on) return;
@@ -167,6 +166,9 @@ class Showing {
     event.data = data;
     event.n = n;
     this.n += on(this, sim, event, this.a);
+  }
+  foes(x) {
+    return !!x && (x === this.foe || x === this.other);
   }
   avoid(type) {
     return STRAY.includes(type) && type !== PART[this.tape.from];
