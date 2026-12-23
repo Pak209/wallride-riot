@@ -25,17 +25,15 @@ export const smooth = (t) => ((t = clamp(t, 0, 1)), t * t * (3 - 2 * t));
 // a solid skater (holo 0) are not there for each other.
 export const ghosts = (a, b) =>
   (a.holo === 2 && !b.holo) || (b.holo === 2 && !a.holo);
-// A hologram enemy that the course has locked on to the guide is part of the
-// show: it goes for the guide and for nobody else. Otherwise it leaves the
-// guide alone.
-const staged = (a) => a.holo === 1 && !!a.lock && a.lock.holo === 2;
 // True if `a` may hurt `b`. Skaters on the same side (a crew in the story)
-// leave each other alone; side 0 fights everybody.
+// leave each other alone; side 0 fights everybody. A hologram enemy that the
+// guide is showing a move on (`inShow`) is part of the show: it can hit the
+// guide and nobody else. Otherwise it leaves the guide alone.
 export const against = (a, b) =>
   b !== a &&
   b.hp > 0 &&
   !(a.side && a.side === b.side) &&
   !(
     (a.holo || b.holo) &&
-    (ghosts(a, b) || (a.holo === 1 && (b.holo === 2) !== staged(a)))
+    (ghosts(a, b) || (a.holo === 1 && (b.holo === 2) !== !!a.inShow))
   );

@@ -275,8 +275,10 @@ export class Sim {
       plateT: 0,
       plateFirm: !!build.plate, // enough of it to stagger its wearer on breaking
       windup: build.windup || 1,
-      // Only the training course uses this: 1 a hologram enemy, 2 the guide.
+      // Only the training course uses these: 1 a hologram enemy, 2 the guide;
+      // and a hologram enemy the guide is showing a move on.
       holo: build.holo || 0,
+      inShow: false,
       stage: 0,
       brain: newBrain(),
       intent: newIntent(),

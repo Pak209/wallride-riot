@@ -32,6 +32,8 @@ const STRAY = ["bump", "pad", "grind", "wall", "lip", "reverse"];
 const PART = { wall: "wall", rail: "grind", pad: "pad" };
 // And to a hologram enemy that has been knocked out of a fight.
 const AWAY = ["pad", "grind", "wall"];
+// A blow that reached somebody, whether or not they had their guard up.
+const TOUCH = ["hit", "block"];
 const event = { type: "", a: null, b: null, data: null, n: 0 };
 
 // One showing of a tape: which cue is next, what is pressed, what was done.
@@ -64,7 +66,7 @@ class Showing {
     this.pause = GUIDE.rez;
     this.n = 0; // how much of the move it has done, as a step counts it
     this.flown = false;
-    this.over = this.won = this.stray = false;
+    this.over = this.won = this.stray = this.cut = false;
     this.ask = ""; // what the hologram enemy has been asked for
     this.stance = tape.foe || "stand";
     for (const k of CONTROLS) {
@@ -116,6 +118,9 @@ class Showing {
     if (this.over) return;
     if (a === this.a ? this.avoid(type) : a === this.foe && AWAY.includes(type))
       this.stray = true;
+    // Somebody else has started on the enemy: the guide steps aside.
+    if (b === this.foe && b && a !== this.a && TOUCH.includes(type))
+      this.cut = true;
     const on = DID[this.tape.did].on;
     if (!on) return;
     event.type = type;
@@ -131,6 +136,7 @@ class Showing {
   // Called once a tick, after everybody has moved.
   step(sim, dt) {
     if (this.over) return;
+    if (this.cut) return this.end(sim, false);
     if (this.pause > 0) return void (this.pause -= dt);
     const tape = this.tape,
       a = this.a;
@@ -220,7 +226,7 @@ function flies(tape, at, a, dt, foe = null) {
   ghost.id = a.id;
   ghost.build = a.build;
   lab.place(ghost, at, at.yaw, true, true);
-  if (foe) stooge.lock = ghost;
+  if (foe) ((stooge.lock = ghost), (stooge.inShow = true));
   lab.over = false;
   trial.begin(tape, ghost, foe ? stooge : null, at);
   for (let t = 0; t < GUIDE.time + 2 && !trial.over; t += dt) {
@@ -552,7 +558,7 @@ export class Guide {
     this.on = true;
     this.shown++;
     // The enemy turns to the guide, and can hit nobody else meanwhile.
-    if (d) d.lock = a;
+    if (d) ((d.lock = a), (d.inShow = true));
     sim.emit("rez", a, null, this.tape.name, 2);
   }
   leave(sim) {
@@ -561,9 +567,10 @@ export class Guide {
       p = this.play;
     if (!p.over) p.end(sim, false);
     if (p.won) this.good++;
-    if (d && d.lock === a) {
+    if (d && d.inShow) {
       if (d.move) cancelAttack(d);
-      d.lock = null;
+      d.inShow = false;
+      if (d.lock === a) d.lock = null;
     }
     a.hp = 0;
     // Nothing it threw outlasts it. (Its boomerang goes with its health.)

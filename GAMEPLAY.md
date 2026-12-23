@@ -84,7 +84,7 @@ Tricks build a line, shown under the score, multiplied by flow. It is banked aft
 
 ## Learn the moves
 
-A new player is asked once whether they want the lesson; it is also on the title screen. It teaches 18 moves one at a time, from skating to a sparring match, with the keys or buttons of whatever is held. A partner stands still for the fighting steps and swings at half speed for parry and dodge; it is brought back if it ends up out of reach. Nobody can be knocked out. Enter skips a step (Start, then Y on a controller; the pause screen has the same button), and finishing pays 300 volts once.
+A new player is asked once whether they want the lesson; it is also on the title screen. It teaches 18 moves one at a time, from skating to a sparring match, with the keys or buttons of whatever is held. A hologram guide shows each move first, with the same controls a player has: beside you for skating, at the marked wall, rail or pad, and on your partner for fighting. It passes through you and cannot hurt or be hurt by you, and doing the move yourself counts at any moment, also while it is still showing. Your partner is a hologram too: it stands still for the fighting steps and swings at half speed for parry and dodge; it is brought back if it ends up out of reach. Nobody can be knocked out. Enter skips a step (Start, then Y on a controller; the pause screen has the same button), and finishing pays 300 volts once.
 
 ## Story
 

@@ -184,6 +184,7 @@ export const STEPS = [
   },
 ];
 const PARTNER = { kind: "rookie", name: "Partner", hp: LESSON.partner };
+const seen = { type: "", a: null, b: null, data: null, n: 0 }; // the event in hand
 
 export class Lesson {
   constructor({ modern = true, from = 0 } = {}) {
@@ -323,7 +324,12 @@ export class Lesson {
     const s = this.step,
       on = s && DID[s.did].on;
     if (!on || this.done || type === "step") return;
-    this.count(on(this, sim, { type, a, b, data, n }, sim.player));
+    seen.type = type;
+    seen.a = a;
+    seen.b = b;
+    seen.data = data;
+    seen.n = n;
+    this.count(on(this, sim, seen, sim.player));
   }
   count(n) {
     if (n > 0) this.idle = 0;

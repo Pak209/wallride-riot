@@ -175,10 +175,10 @@ const where = (q) => [q.x, q.y, q.z].map((v) => +v.toFixed(1)).join(" ");
 
 // ---------------------------------------------------------------- the rules
 test("a hologram guide and solid skaters cannot touch each other", () => {
-  const solid = { hp: 100, holo: 0, lock: null },
-    guide = { hp: 100, holo: 2, lock: null },
-    enemy = { hp: 100, holo: 1, lock: null },
-    other = { hp: 100, holo: 1, lock: null };
+  const solid = { hp: 100, holo: 0, inShow: false },
+    guide = { hp: 100, holo: 2, inShow: false },
+    enemy = { hp: 100, holo: 1, inShow: false },
+    other = { hp: 100, holo: 1, inShow: false };
   assert.ok(ghosts(solid, guide) && ghosts(guide, solid));
   assert.ok(!ghosts(solid, enemy) && !ghosts(enemy, guide));
   assert.ok(!ghosts(guide, guide) && !ghosts(solid, solid));
@@ -187,14 +187,15 @@ test("a hologram guide and solid skaters cannot touch each other", () => {
   // A hologram enemy is anybody's to fight, and fights anybody solid.
   assert.ok(against(solid, enemy) && against(enemy, solid));
   assert.ok(against(enemy, other));
-  // The guide can always hit one. It hits back only once it has turned to the
-  // guide, and then it can hit nobody else.
+  // The guide can always hit one. It hits back only while the guide is
+  // showing a move on it, and then it can hit nobody else.
   assert.ok(against(guide, enemy) && !against(enemy, guide));
-  enemy.lock = guide;
+  enemy.inShow = true;
   assert.ok(against(enemy, guide) && against(guide, enemy));
   assert.ok(!against(enemy, solid) && !against(enemy, other));
-  assert.ok(against(solid, enemy));
-  enemy.lock = solid;
+  // Anybody may still hit it.
+  assert.ok(against(solid, enemy) && against(other, enemy));
+  enemy.inShow = false;
   assert.ok(against(enemy, solid) && !against(enemy, guide));
 });
 test("on top of each other, the guide and the player neither push nor hit", () => {
@@ -323,6 +324,7 @@ test("tapes are plain data and name only things that exist", () => {
       assert.ok(o && !o.or, name + " or " + t.or);
       assert.ok(t.from === "lane" && o.from === "lane", name);
       assert.equal(o.did, t.did, name);
+      assert.deepEqual(o.keys, t.keys, name); // the HUD's row stays as it is
     }
   }
   // Every step counts something that exists and shows a tape that exists.
@@ -713,6 +715,78 @@ test("the guide never changes the player: all its tapes around one long fight", 
       assert.ok(types.has(type), "the player's fight had no " + type);
   }
 });
+test("the guide never changes the player: looking for room and trying it in the lab", () => {
+  // A player all over the district, with new inputs every half second, while
+  // the guide looks for a place for one tape after another and flies each
+  // start in the lab first.
+  const play = (guided) => {
+    const s = bench(around(1), "district", 5),
+      g = s.guide,
+      [p, , a, d] = s.team,
+      random = rng(99),
+      tapes = Object.values(TAPES),
+      out = { frames: [], events: [], from: new Set(), shown: 0 };
+    let held = REST,
+      next = 0;
+    // For the fights, an enemy that nothing solid can touch either.
+    d.build = { windup: LESSON.windup, holo: 2 };
+    s.place(d, { x: p.x + 5, y: p.y, z: p.z + 5 }, 0, true, true);
+    s.watch = (e) => {
+      if (e.a === a && e.type === "rez") out.shown++;
+      if (e.a === p || e.b === p)
+        out.events.push([out.frames.length, e.type, e.n].join());
+    };
+    for (let i = 0; i < 60 * 100; i++) {
+      const fresh = i % 30 === 0;
+      if (fresh)
+        held = {
+          push: random() < 0.8,
+          aim: (random() * 2 - 1) * Math.PI,
+          boost: random() < 0.3,
+          brake: random() < 0.15,
+          jumpHeld: random() < 0.3,
+          pick: random(),
+        };
+      if (guided && !g.tape) {
+        const tape = tapes[next++ % tapes.length],
+          skip = [];
+        // The nearest wall, rail or pad at which it can be shown, as the
+        // lesson would mark it.
+        let spot = SPOTS[tape.from] ? find(tape.from, p, s) : null;
+        while (spot && !g.fits(tape, spot)) {
+          skip.push(spot.of);
+          spot = find(tape.from, p, s, skip);
+        }
+        g.show(s, tape, { spot, foe: tape.from === "foe" ? d : null });
+      }
+      Object.assign(p.intent, newIntent(), held, {
+        rest: !held.push,
+        jump: fresh && held.jumpHeld,
+        light: fresh && held.pick < 0.2,
+        heavy: fresh && held.pick > 0.9,
+        dodge: fresh && held.pick > 0.8 && held.pick < 0.9,
+      });
+      s.tick(DT);
+      s.drain(nothing);
+      if (g.on) out.from.add(g.tape.from);
+      out.frames.push(snap(p, s.team) + ";draws=" + s.draws);
+    }
+    return out;
+  };
+  const withIt = play(true),
+    without = play(false);
+  same(withIt, without, "a player all over the district");
+  // It found room on open ground, at walls, rails and pads, and for fights.
+  assert.deepEqual([...withIt.from].sort(), [
+    "foe",
+    "lane",
+    "pad",
+    "rail",
+    "wall",
+  ]);
+  assert.ok(withIt.shown > 20, "shown " + withIt.shown);
+  assert.ok(new Set(without.frames).size > 5000);
+});
 
 // ---------------------------------------------------------------- in the lesson
 test("the guide shows each step's move again and again, and watching earns nothing", () => {
@@ -866,6 +940,7 @@ test("a showing cannot hurt a player who stands in the way", () => {
     for (let i = 0; i < 600 && (g.tape || !g.shown); i++) {
       if (g.on) put(p, g.a, g.a.yaw);
       run(s, 1);
+      assert.equal(d.inShow, g.on);
       if (g.on) assert.equal(d.lock, g.a);
     }
     assert.equal(g.good, 1, name);
@@ -875,11 +950,93 @@ test("a showing cannot hurt a player who stands in the way", () => {
     assert.equal(l.n, 0);
     // Afterwards it is the player's turn: the enemy lets go of the guide,
     // waits a moment and swings at them.
-    assert.equal(d.lock, null);
+    assert.ok(!d.inShow && d.lock === null);
     const t = s.time;
     while (!seen.length && s.time < t + 6) run(s, 1);
     assert.ok(seen.length && s.time - t > LESSON.swing * 0.9, name);
   }
+});
+test("a player who goes at the enemy during a showing ends it, and nothing else", () => {
+  // The first blow that reaches the enemy sends the guide away, and the
+  // player's own three hits pass the step while it was still showing.
+  {
+    const s = course("Combo"),
+      l = s.lesson,
+      g = s.guide,
+      p = s.player,
+      d = s.team[1];
+    while (!g.on) run(s, 1);
+    run(s, 20);
+    assert.ok(g.on && d.inShow);
+    put(p, { x: d.x, y: d.y, z: d.z - 1.6 });
+    let hits = 0,
+      left = -1;
+    s.watch = (e) => {
+      if (e.type === "hit" && e.a === p && e.b === d) hits++;
+      if (e.type === "derez" && e.a === g.a && left < 0) left = hits;
+    };
+    for (let i = 0; i < 240 && l.step.name === "Combo" && !l.done; i++)
+      run(s, 1, { rest: true, light: i % 8 === 0 });
+    assert.equal(left, 1, "the guide left after " + left + " hits");
+    assert.ok(l.done && hits >= 3, `the player's combo: ${hits} hits`);
+    assert.ok(!g.on && !g.tape && !d.inShow);
+    assert.equal(g.good, 0);
+  }
+  // Then a player who never stops: at the enemy with whatever comes to hand,
+  // through every drill that is shown on it.
+  let cut = 0,
+    shown = 0;
+  for (const step of STEPS.filter((q) => q.foe && q.show))
+    for (let seed = 1; seed <= 5; seed++) {
+      const s = course(step.name, {
+          guide: seed % 4,
+          seed,
+          weapon: Object.keys(WEAPON)[seed % 5],
+        }),
+        l = s.lesson,
+        g = s.guide,
+        p = s.player,
+        d = s.team[1],
+        random = rng(seed * 7919),
+        what = `${step.name}, seed ${seed}`;
+      let held = {},
+        hp = p.hp;
+      s.watch = (e) => {
+        // Nothing ever passes between the player and the guide.
+        assert.ok(!(e.b && [e.a, e.b].includes(p) && [e.a, e.b].includes(g.a)));
+        if (e.a !== g.a || e.type !== "derez") return;
+        shown++;
+        if (g.play.cut) cut++;
+      };
+      for (let i = 0; i < 60 * 25 && l.step === step; i++) {
+        const fresh = i % 12 === 0,
+          was = g.on;
+        if (fresh)
+          held = {
+            push: random() < 0.7,
+            aim: Math.atan2(d.x - p.x, d.z - p.z) + (random() - 0.5) * 0.4,
+            pick: random(),
+          };
+        run(s, 1, {
+          push: held.push,
+          rest: !held.push,
+          aim: held.aim,
+          light: fresh && held.pick < 0.5,
+          heavy: fresh && held.pick >= 0.5 && held.pick < 0.65,
+          gear: fresh && held.pick >= 0.65 && held.pick < 0.75,
+          dodge: fresh && held.pick >= 0.75 && held.pick < 0.82,
+          spin: fresh && held.pick >= 0.82 && held.pick < 0.88,
+          jump: fresh && held.pick >= 0.88 && held.pick < 0.94,
+        });
+        // The enemy is the guide's exactly as long as the guide is there,
+        assert.equal(d.inShow, g.on, what);
+        assert.ok(g.on || (d.lock !== g.a && !g.a.hp), what);
+        // and meanwhile it cannot hurt the player.
+        if (was && g.on) assert.ok(p.hp >= hp, `${what}: hurt in a showing`);
+        hp = p.hp;
+      }
+    }
+  assert.ok(shown > 40 && cut > shown * 0.6, `${cut} of ${shown} cut short`);
 });
 test("a skipped step and a finished lesson send the guide away", () => {
   const s = course("Wall ride"),
@@ -985,7 +1142,11 @@ test(
         Object.keys(o)
           .sort()
           .filter(
-            (k) => k !== "holo" && (o[k] === null || typeof o[k] !== "object"),
+            (k) =>
+              // The two fields a skater has gained since.
+              k !== "holo" &&
+              k !== "inShow" &&
+              (o[k] === null || typeof o[k] !== "object"),
           )
           .map((k) => k + "=" + o[k])
           .join(),
