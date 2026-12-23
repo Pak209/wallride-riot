@@ -238,6 +238,7 @@ export const COURSE = {
   next: 12, // and then every so often
   quiet: 1.5, // but never this soon after the player pressed something
   first: 0.5, // from "Your turn" to the first practice swing
+  turn: 0.9, // the camera's time to find a marked spot, before a showing there
   say: 6, // Dez's line for a stage stays on screen this long
   patience: 4, // a showing on the enemy that cannot start is given up
   retry: 0.25, // between two looks for room for the enemy
@@ -339,6 +340,21 @@ export const CAMERA = {
   stickUp: 2,
   stickCurve: 1.8,
   shake: 1,
+};
+// How the camera turns to a move the course's guide is showing. Angles in
+// radians from the middle of the screen, where the player stands.
+export const WATCH = {
+  side: 0.24, // at least this far to the right of the player
+  edge: 0.7, // and no further out than this share of half the screen
+  beside: 2.3, // nearer than this it needs no turn
+  lead: 0.3, // seconds ahead of the guide it looks
+  rate: 3.2,
+  turn: 1.9, // radians per second at most
+  soft: 7,
+  near: 10, // metres from which it closes in
+  far: 28,
+  zoom: 0.55, // on what is that far away, the field of view times this
+  back: 1.2, // seconds until it is fully the player's again
 };
 export const DIFFICULTY = {
   easy: { react: 0.36, parry: 0.1, aggression: 0.5, attackers: 1, damage: 0.7 },
@@ -459,15 +475,15 @@ export const HOLO = {
       deep: 0x1c030c,
       edge: 0xfff0c8,
       cells: [
-        [0, 1, 19],
-        [0, 3, 10],
+        [1, 2, 19],
+        [2, 3, 10],
         [4, 4, 0],
         [4, 4, 0],
         [4, 4, 0],
         [4, 4, 0],
       ],
       crawl: 5,
-      lift: 0.05, // how light the body is
+      lift: 0.2, // how light the body is
       brim: 0, // quarters its rim adds: none, so the hatch breaks it
       band: 0.85, // how dark the band inside the rim is
       pale: 0.3, // how much lighter it is far away

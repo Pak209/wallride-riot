@@ -1,4 +1,4 @@
-import { CAMERA } from "../core/config.js";
+import { CAMERA, WATCH } from "../core/config.js";
 import {
   sin,
   cos,
@@ -32,11 +32,62 @@ export class ChaseCamera {
     this.fight = 0;
     this.side = 1;
     this.fx = this.fz = 0;
+    this.spin = 0; // how fast it turns to watch somebody
+    this.zoom = 1;
+    this.down = 1; // how far it looks down where there is no room behind
+    this.watching = false;
+    this.ease = 1; // back behind the skater, slowly at first
     this.free = 0; // seconds left before the camera may move by itself
   }
   hit(shake, punch = 0) {
     this.shake = max(this.shake, shake);
     this.punch = max(this.punch, punch);
+  }
+  // Turns gently until `a`, and `b` if there is one, are in view to the right
+  // of the skater at (x, z), who would hide them otherwise. Closes in on what
+  // is far away. To be called before update(), each frame that it is wanted.
+  watch(a, b, x, z, dt) {
+    const W = WATCH,
+      edge = Math.atan(
+        Math.tan((this.camera.fov * Math.PI) / 360) *
+          this.camera.aspect *
+          W.edge,
+      ),
+      p = this.aside(a.rx - x, a.rz - z),
+      q = b ? this.aside(b.rx - x, b.rz - z) : p,
+      low = min(p, q),
+      high = max(p, q),
+      // The edge comes first, and somebody right beside the skater is seen
+      // as it is.
+      need = min(max(0, W.side - low), edge - high),
+      d = Math.hypot(a.rx - x, a.rz - z),
+      off = need * clamp((d - W.beside) / 2, 0, 1);
+    this.swing(wrap(off), dt);
+    const far = clamp((d - W.near) / (W.far - W.near), 0, 1);
+    this.zoom = damp(this.zoom, lerp(1, W.zoom, far), 3, dt);
+  }
+  // Turns gently to look the way `yaw` points.
+  face(yaw, dt) {
+    this.swing(wrap(yaw - this.yaw), dt);
+    this.zoom = damp(this.zoom, 1, 3, dt);
+  }
+  swing(off, dt) {
+    const W = WATCH;
+    this.spin = damp(
+      this.spin,
+      clamp(off * W.rate, -W.turn, W.turn),
+      W.soft,
+      dt,
+    );
+    this.yaw = wrap(this.yaw + this.spin * dt);
+    this.watching = true;
+    this.ease = 0;
+  }
+  // How far to the right of the middle something is, in radians.
+  aside(dx, dz) {
+    const s = sin(this.yaw),
+      c = cos(this.yaw);
+    return Math.atan2(dz * s - dx * c, dx * s + dz * c + this.dist);
   }
   // `view` is how far the player turned it this frame. `own` is false in the
   // classic scheme, where it always stays behind the skater.
@@ -66,7 +117,14 @@ export class ChaseCamera {
         : p.sliding
           ? 4
           : lerp(C.follow, C.followTurn, min(1, abs(off)));
-    this.yaw = wrap(this.yaw + off * (1 - exp(-rate * dt)));
+    const watching = this.watching;
+    if (!watching) {
+      this.ease = min(1, this.ease + dt / WATCH.back);
+      this.spin = 0;
+      this.zoom = damp(this.zoom, 1, 5, dt);
+      this.yaw = wrap(this.yaw + off * (1 - exp(-rate * this.ease * dt)));
+    }
+    this.watching = false;
     if (own) this.yaw = wrap(this.yaw + view.x);
     this.pitch = clamp(this.pitch + view.y, -0.45, 0.5);
     if (!this.free) this.pitch = damp(this.pitch, 0, own ? 1.6 : 0.8, dt);
@@ -105,7 +163,9 @@ export class ChaseCamera {
     cam.position.x += (Math.random() - 0.5) * q;
     cam.position.y += (Math.random() - 0.5) * q;
     // Squeezed against a wall: rise and look down at the skater instead of past.
-    const tight = clamp((0.75 - this.clear) / 0.4, 0, 1);
+    // (Not while it watches somebody: they are not down there.)
+    this.down = damp(this.down, watching ? 0 : 1, 5, dt);
+    const tight = clamp((0.75 - this.clear) / 0.4, 0, 1) * this.down;
     cam.lookAt(
       lerp(lerp(x + s * C.look, hx, this.fight * 0.7), x + s * 0.8, tight),
       lerp(hy - 0.25 - this.pitch * 2, y + 0.9, tight),
@@ -120,7 +180,7 @@ export class ChaseCamera {
     this.punch = damp(this.punch, 0, 9, dt);
     const fov = lerp(C.fov, C.fovFast, fast) + (p.dashT > 0 ? 5 : 0);
     this.fov = damp(this.fov, fov, 7, dt);
-    cam.fov = this.fov - this.punch * 9;
+    cam.fov = this.fov * this.zoom - this.punch * 9;
     cam.updateProjectionMatrix();
     cam.updateMatrixWorld();
   }

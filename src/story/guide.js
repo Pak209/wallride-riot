@@ -350,12 +350,16 @@ const fan = (i, step) => (i % 2 ? 1 : -1) * Math.ceil(i / 2) * step;
 // runs (every arena is built square), then round the clock. Each start is
 // flown a tick after the one before, so a player on the move is met where
 // they will be by the time it sets off.
-const SIDES = [1, -1, 0, 1, -1, 0],
-  TURN = [-1, 1, 1, 1, -1, -1];
+// On the right, clear of the card, if there is room; turning to the right.
+const STRAIGHT = [-1, 1, 0],
+  SIDES = [-1, -1, 1, 0, 1, 0],
+  TURN = [-1, 1, -1, -1, 1, 1];
 function lanes(p, tape, dt, out) {
   const py = groundAt(p.x, p.z, p.y + 0.1),
     street = Math.round(p.yaw / (PI / 2)) * (PI / 2);
-  for (let i = 0; i < 20; i++) {
+  // First everything on the right that heads roughly the player's way.
+  for (let n = 0; n < 40; n++) {
+    const i = n % 20;
     const h =
       i === 1
         ? street
@@ -367,8 +371,9 @@ function lanes(p, tape, dt, out) {
     for (let t = tape; t; t = TAPES[t.or])
       // Either way round, if the tape turns at all.
       for (let k = 0; k < (t.turns ? 6 : 3); k++) {
-        const side = SIDES[k],
+        const side = (t.turns ? SIDES : STRAIGHT)[k],
           lead = GUIDE.rez + (out.length + 1) * dt;
+        if ((side < 0 && i < 5) !== n < 20) continue;
         let ox = p.x + p.vx * lead,
           oz = p.z + p.vz * lead;
         if (
@@ -393,7 +398,8 @@ function lanes(p, tape, dt, out) {
           ) < 1
         )
           continue;
-        // Turns go the player's way first, across what they see.
+        // Turns go to the right first: away from the card, and not behind
+        // the player.
         const at = start(x, y, z, h, 0, TURN[k]);
         // A player right up against a wall hides it from clearance().
         if (blocker(at)) continue;

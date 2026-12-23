@@ -1155,12 +1155,15 @@ test("a hologram enemy takes no pickups, and is fetched when it is left behind",
   const s = train("Combo"),
     [p, d] = s.team,
     bag = JSON.stringify(d.bag);
+  // The course clears them away; it would leave them alone if they lay there.
+  assert.ok(s.drops.every((q) => q.ready > s.time));
+  for (const q of s.drops) q.ready = 0;
   for (const q of s.drops) {
     put(d, q.x, q.y, q.z);
     s.go(2);
   }
   assert.equal(JSON.stringify(d.bag), bag);
-  assert.ok(s.drops.every((q) => !q.ready || q.ready <= s.time));
+  assert.ok(s.drops.every((q) => !q.ready));
   // From a roof, and from far off, down to the player.
   const roof = boxes.find(
     (b) => !b.base && b.top > 6 && b.hx > 3 && b.hz > 3 && b.kind !== "slab",

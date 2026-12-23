@@ -374,6 +374,9 @@ export class Lesson {
     const [, d, a, e] = sim.team;
     this.was = sim.team.map((b) => b.build);
     this.rest = 0;
+    // Nothing lies about: its light would hide the holograms, and a find
+    // would take the place of what a drill hands out.
+    for (const q of sim.drops) q.ready = Infinity;
     for (const b of [d, e]) if (b) ((b.hp = 0), (b.holo = 1)); // whoever the course puts in front of you
     this.guide.take(a, { kind: "BAT", tier: 0 });
     this.enter(sim, true);
@@ -480,6 +483,8 @@ export class Lesson {
       stage: this,
       now,
     });
+    // The screen turns to the marked spot first.
+    if (s.spot && !now) g.wait = COURSE.turn;
   }
   // The guide plays its tape. A hologram enemy stands, with its guard up if
   // the drill asks for that; in the exam it thinks for itself, but does not

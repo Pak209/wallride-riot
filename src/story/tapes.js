@@ -12,8 +12,8 @@
 //          "stand"                           keeps turning
 //   count  start counting from here
 //   about  seconds its `when` takes, if not the usual (ABOUT, below)
-// Beside the player a tape may be mirrored: its turns go across what the
-// player sees if there is room, the other way if not.
+// Beside the player a tape may be mirrored: its turns go to the right if
+// there is room, the other way if not.
 // The showing is over when the last cue has come up. `did` names what the
 // guide must have done by then and `need` how much of it, counted exactly as
 // for the player. `from` picks the start: "lane" (open ground beside the

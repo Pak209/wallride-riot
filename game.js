@@ -15,6 +15,7 @@ import {
   RUSH,
   STORY,
   COURSE,
+  WATCH,
   HOLO,
 } from "./src/core/config.js";
 import { Input } from "./src/core/input.js";
@@ -439,7 +440,7 @@ onkeydown = (e) => {
   e.preventDefault();
   if (e.code === "Escape" || e.code === "KeyB") return overlay("pause");
   if (e.code === "Enter" && script && practice) return void script.skip(sim);
-  if (e.code === "KeyH" && script && practice) return void script.again(sim);
+  if (e.code === "KeyH" && script && practice) return showAgain();
   input.down(e.code);
 };
 onkeyup = (e) => input.up(e.code);
@@ -1396,7 +1397,9 @@ function render(dt, alpha) {
   // Out of an online match early: follow whoever is still rolling.
   const eye =
     p.hp || p.ko > 0 || !room ? p : sim.team.find((a) => a.hp > 0) || p;
-  chase.update(eye, eye.rx, eye.ry, eye.rz, dt, input.look(dt), input.modern);
+  const view = input.look(dt);
+  if (script && practice) watchGuide(view, dt);
+  chase.update(eye, eye.rx, eye.ry, eye.rz, dt, view, input.modern);
   // After the camera has moved: pickups are culled against this frame's view.
   loot.update(sim, clock, camera);
   fx.update(freeze > 0 ? dt * 0.25 : dt, sim.team, p, camera);
@@ -1406,6 +1409,49 @@ function render(dt, alpha) {
   renderer.render(scene, camera);
   drawHud();
   sound.ride(p, p.hp > 0 && state === "play");
+}
+// While the guide shows a move, the camera turns until the player can see it.
+// It is theirs again at the first touch, and stays so for the rest of the
+// drill unless they ask for the move once more.
+const eyes = {
+  at: -1,
+  quiet: 0,
+  turned: false,
+  off: false,
+  seen: { rx: 0, rz: 0 },
+};
+function watchGuide(view, dt) {
+  const g = script.guide,
+    I = p.intent,
+    touch =
+      view.used ||
+      input.keys.size > 0 ||
+      I.push ||
+      I.brake ||
+      script.quiet < eyes.quiet;
+  eyes.quiet = script.quiet;
+  if (eyes.at !== script.at) {
+    eyes.at = script.at;
+    eyes.turned = eyes.off = false;
+  } else if (touch && eyes.turned) eyes.off = true;
+  if (touch || eyes.off) return;
+  // A little ahead of the guide; before it is there, to the marked spot.
+  const at = eyes.seen,
+    to = g.on ? g.a : g.tape && script.spot;
+  if (!to) {
+    // Back to where the next showing starts.
+    if (eyes.turned && script.loops) chase.face(p.yaw, dt);
+    return;
+  }
+  at.rx = to.x + (to.vx || 0) * WATCH.lead;
+  at.rz = to.z + (to.vz || 0) * WATCH.lead;
+  eyes.turned = true;
+  chase.watch(at, script.step.foe ? sim.team[1] : null, p.rx, p.rz, dt);
+}
+function showAgain() {
+  if (!script || !practice) return;
+  eyes.turned = eyes.off = false;
+  script.again(sim);
 }
 function groundUnder(a) {
   return groundAt(a.rx, a.rz, a.ry + 0.1);
@@ -1751,7 +1797,7 @@ function loop(now) {
   // Select shows the course's move again. Anywhere else it pauses, like Start.
   if (input.tap.has("pad:again")) {
     input.tap.delete("pad:again");
-    if (state === "play" && script && practice) script.again(sim);
+    if (state === "play" && script && practice) showAgain();
     else input.tap.add("pad:pause");
   }
   if (input.tap.has("pad:pause")) {
@@ -1914,6 +1960,7 @@ function startLesson(from = 0) {
   setMap("district");
   const course = new Lesson({ modern: input.modern, from });
   steer(course);
+  eyes.at = -1;
   crew(course, true);
   go("");
   sim.drain(handle);
@@ -2026,7 +2073,7 @@ function drawEnding() {
   $("#map").hidden = practice || (won && script.index + 1 === CHAPTERS.length);
 }
 const card = new CourseCard($("#coach"), {
-  again: () => script && practice && script.again(sim),
+  again: showAgain,
   skip: () => skipStep(),
 });
 addEventListener("resize", () => card.stale());
