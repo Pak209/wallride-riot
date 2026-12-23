@@ -2,6 +2,7 @@
 // middle, a ring road round them, and one more district on each side:
 // skyline (north), expressway (east, -x), night market (south) and train yard
 // with a parking deck (west, +x).
+const { min, max } = Math;
 export default {
   id: "district",
   name: "Night district",
@@ -125,30 +126,35 @@ export default {
     );
     wedge("x", -5, 0, 44, 48, 2, 1, "kicker");
     wedge("x", 0, 5, 44, 48, 2, -1, "kicker");
-    pad(41, 43.5, 41, 54.5);
-    pad(-39, 43.5, -39, 54.5);
-    pad(13, 43, 11, 53.8);
-    // Corner blocks: stepped towers.
+    // Pads round the ring stand on its inner kerb, so that a skater who holds
+    // boost down the middle of the road is never thrown off it.
+    pad(41, 42.5, 41, 54.5);
+    pad(-39, 42.5, -39, 54.5);
+    pad(13, 42.5, 11, 53.8);
+    // Corner blocks: stepped towers. Whoever climbs the front is still in the
+    // air at the tower, and so climbs on.
     block(-61.5, -52, 52, 61.5, 8, "building");
-    block(-61.2, -56.5, 56.5, 61.2, 14, "tower");
+    block(-61.2, -56.5, 55.3, 60.2, 14, "tower");
     block(52, 61.5, 52, 61.5, 8, "building");
-    block(56.5, 61.2, 56.5, 61.2, 13, "tower");
+    block(56.5, 61.2, 55.3, 60.2, 13, "tower");
 
     // East: the expressway, 88 m from ramp to ramp, with two blocks to ride.
-    block(-57.5, -51.5, -32, 32, 6, "overpass", 5.4);
-    // Closed ends, so nobody walks into a ramp from underneath.
+    block(-57.5, -51.5, -30.5, 30.5, 6, "overpass", 5.4);
+    // Closed ends, so nobody walks into a ramp from underneath. They reach up
+    // to the deck's level: a climb up their sides ends on it, not inside it.
     for (const s of [-1, 1])
-      block(-57.5, -51.5, s * 31.5 - 0.5, s * 31.5 + 0.5, 5.4, "pier");
+      block(-57.5, -51.5, s * 31.25 - 0.75, s * 31.25 + 0.75, 6, "pier");
     wedge("z", -57.5, -51.5, 32, 44, 6, -1, "road");
     wedge("z", -57.5, -51.5, -44, -32, 6, 1, "road");
     for (const z of [-24, -8, 8, 24])
       block(-55.1, -53.9, z - 0.6, z + 0.6, 5.4, "pillar");
     block(-61.8, -57.5, -26, -10, 10, "building");
     block(-61.8, -57.5, 6, 24, 11.5, "building");
+    // Gantries reach over the deck from the street side only: the roof line
+    // along the blocks runs past their open ends.
     for (const z of [-29, 0, 28]) {
-      block(-58.3, -50.7, z - 0.5, z + 0.5, 11.2, "gantry", 10.4);
+      block(-56.6, -50.7, z - 0.5, z + 0.5, 11.2, "gantry", 10.4);
       block(-51.1, -50.7, z - 0.2, z + 0.2, 10.4, "post");
-      block(-58.3, -57.9, z - 0.2, z + 0.2, 10.4, "post");
     }
     line(
       [
@@ -160,29 +166,43 @@ export default {
       "line",
       "coping",
     );
-    rail(-57.65, 10.1, -25.5, -57.65, 10.1, -10.5, "coping");
-    rail(-57.65, 11.6, 6.5, -57.65, 11.6, 23.5, "coping");
-    pad(-44.5, -14, -54.5, -14);
+    line(
+      [
+        [-57.65, 10.1, -25.5],
+        [-57.65, 10.1, -10.5],
+        [-57.65, 11.6, 6.5],
+        [-57.65, 11.6, 23.5],
+      ],
+      "coping",
+      "line",
+    );
+    pad(-42.7, -14, -54.5, -14);
+    // A launch bay behind the deck: one pad for each block's roof.
+    pad(-59.7, -4.2, -59.7, -14.5);
+    pad(-59.7, 0.4, -59.7, 10.6);
 
     // South: the night market. Low roofs, ramps, and a line of lanterns.
     for (const s of [-1, 1]) {
-      block(s * 40.5 - 6.5, s * 40.5 + 6.5, -61.5, -57, 3.6, "hall");
-      wedge("z", s * 41 - 3.5, s * 41 + 3.5, -57, -49.5, 3.6, -1, "ramp");
+      // Ramps are as wide as their halls and shop fronts run flush, so that
+      // nobody who comes off the street rails ends up in a corner.
+      block(s * 39 - 5, s * 39 + 5, -61.5, -57, 3.6, "hall");
+      wedge("z", s * 39 - 5, s * 39 + 5, -57, -49.5, 3.6, -1, "ramp");
       block(s * 19.5 - 7.5, s * 19.5 + 7.5, -61.5, -53.5, 4.4, "hall");
-      block(s * 30.5 - 2, s * 30.5 + 2, -61, -57, 2.4, "hall");
-      wedge("x", s * 19 - 5, s * 19, -52.5, -49.5, 1.8, 1, "kicker");
-      wedge("x", s * 19, s * 19 + 5, -52.5, -49.5, 1.8, -1, "kicker");
+      block(s * 29 - 2, s * 29 + 2, -61.5, -53.5, 2.4, "hall");
+      // Kickers in line with the street rails: grind, leap, grind.
+      wedge("x", s * 19 - 5, s * 19, -51.6, -49, 1.8, 1, "kicker");
+      wedge("x", s * 19, s * 19 + 5, -51.6, -49, 1.8, -1, "kicker");
       // Gates over the ring road.
-      block(s * 46 - 4.6, s * 46 + 4.6, -40.5, -39.5, 8, "torii", 7.3);
+      block(s * 45 - 4.6, s * 45 + 4.6, -40.5, -39.5, 8, "torii", 7.3);
       for (const x of [-4.2, 4.2])
-        block(s * 46 + x - 0.3, s * 46 + x + 0.3, -40.3, -39.7, 7.3, "post");
-      rail(s * 27, 0.85, -50.5, s * 36, 0.85, -50.5, "street");
+        block(s * 45 + x - 0.3, s * 45 + x + 0.3, -40.3, -39.7, 7.3, "post");
+      rail(s * 26.4, 0.85, -50.3, s * 33.4, 0.85, -50.3, "street");
     }
     block(-6, 6, -61.5, -52, 6.4, "pagoda");
     block(-4, 4, -61.2, -56.5, 10, "pagoda");
     line(
       [
-        [-46.6, 3.7, -61.3],
+        [-43.6, 3.7, -61.3],
         [-34.2, 3.7, -61.3],
         [-26.8, 4.5, -53.65],
         [-12.2, 4.5, -53.65],
@@ -191,73 +211,93 @@ export default {
         [12.2, 4.5, -53.65],
         [26.8, 4.5, -53.65],
         [34.2, 3.7, -61.3],
-        [46.6, 3.7, -61.3],
+        [43.6, 3.7, -61.3],
       ],
       "coping",
       "cable",
     );
-    rail(-12, 0.85, -50, 12, 0.85, -50, "street");
-    pad(0, -43.5, 0, -54.3);
+    rail(-12, 0.85, -50.3, 12, 0.85, -50.3, "street");
+    // Beside the temple, not in front: a leap off its front lands clear.
+    pad(9, -42.7, 1, -54.3);
     // Corner blocks: the pagoda and the engine shed.
     block(-61.5, -51.5, -61.5, -51.5, 5, "pagoda");
     block(-60, -54, -60, -54, 9.4, "pagoda");
-    block(51.5, 61.5, -61.5, -51.5, 6.6, "building");
-    pad(45.5, -48.5, 55.5, -56);
+    block(52.5, 61.5, -61.5, -51.5, 6.6, "building");
+    // Both ends of the market street: up onto the corner.
+    pad(46, -49.8, 57, -56.5);
+    pad(-46, -49.8, -55, -52.8);
 
-    // West: the train yard, then the parking deck with its two levels.
+    // West: the train yard, then the parking deck with its two levels. Cars
+    // are coupled: nobody fits between them, and skates roll across the gap.
     for (const [x, z] of [
-      [52.5, -34],
-      [52.5, -21],
+      [52.5, -34.8],
+      [52.5, -22.4],
       [59, -39],
-      [59, -26],
+      [59, -26.6],
     ])
       block(x - 1.5, x + 1.5, z - 6, z + 6, 3.4, "car");
-    block(55.5, 61.5, -16, -10, 10, "tower");
-    block(49.4, 61.9, -28.1, -26.9, 7.4, "gantry", 6.6);
-    for (const x of [49.6, 61.7])
-      block(x - 0.2, x + 0.2, -27.7, -27.3, 6.6, "post");
-    block(50, 61.5, 4, 30, 4.1, "overpass", 3.5);
+    // One straight line from corner to corner: over the train, down its ramp and
+    // up onto the parking deck. Or stay low, between the tracks.
+    wedge("z", 51, 54, -46.5, -40.8, 3.4, 1, "ramp");
+    wedge("z", 51, 54, -16.4, -10.6, 3.4, -1, "ramp");
+    block(57.5, 61.9, -16, -10, 10, "tower");
+    block(48.8, 56.6, -28.4, -27.2, 7.4, "gantry", 6.6);
+    block(48.8, 49.2, -28, -27.6, 6.6, "post");
+    block(50, 61.5, 4, 30, 3.6, "overpass", 3);
     block(50, 61.5, 16, 30, 8.2, "overpass", 7.6);
-    block(51, 57, 4, 5, 3.5, "pier");
-    block(55, 61.5, 29, 30, 7.6, "pier");
-    for (const [x, z] of [
-      [60.5, 5.2],
-      [51.2, 17.2],
-      [60.5, 17.2],
-      [51.2, 28.8],
-    ]) {
-      block(x - 0.4, x + 0.4, z - 0.4, z + 0.4, 3.5, "pillar");
-      if (z > 16) block(x - 0.4, x + 0.4, z - 0.4, z + 0.4, 7.6, "post", 4.1);
+    block(51, 57, 4, 5, 3, "pier");
+    block(57, 61, 29, 30, 7.6, "pier");
+    // Both decks rest on their outer side: the inner 7 m are clear on every
+    // level, from the ramp in to the drop at the far end.
+    for (const x of [57.4, 60.6]) {
+      block(x - 0.4, x + 0.4, 16.8, 17.6, 3, "pillar");
+      block(x - 0.4, x + 0.4, 16.8, 17.6, 7.6, "post", 3.6);
     }
-    wedge("z", 51, 57, -8, 4, 4.1, 1, "road");
-    wedge("z", 55, 61.5, 30, 44, 8.2, -1, "road");
+    wedge("z", 51, 57, -10, 4, 3.6, 1, "road");
+    wedge("z", 57, 61.5, 30, 44, 8.2, -1, "road");
     line(
       [
-        [51.15, 3.5, -39.8],
-        [51.15, 3.5, -15.2],
-        [50.15, 4.2, 4],
-        [50.15, 4.2, 29.8],
+        [51.15, 3.5, -40.6],
+        [51.15, 3.5, -16.6],
+        [50.15, 3.7, 4],
+        [50.15, 3.7, 29.8],
       ],
       "coping",
       "line",
     );
-    rail(60.35, 3.5, -44.8, 60.35, 3.5, -20.2, "coping");
-    rail(50.3, 8.3, 16.15, 61.2, 8.3, 16.15, "coping");
-    pad(45, -12, 58.5, -13);
-    pad(45, -30, 34.5, -30); // back in, to the tallest southern roof
-    pad(56, 9, 56, 20, 4.1);
-    pad(45, 8, 56, 21);
+    rail(60.35, 3.5, -44.8, 60.35, 3.5, -20.8, "coping");
+    // The corner cable runs on along the top deck, right over the line below.
+    rail(53.2, 8.1, 52.2, 50.4, 8.3, 30.8, "cable");
+    rail(50.15, 8.3, 29.7, 50.15, 8.3, 16.3, "coping");
+    pad(42.7, -12, 59.7, -13);
+    pad(42.7, -30, 34.5, -30); // back in, to the tallest southern roof
+    pad(56, 9, 56, 20, 3.6);
+    pad(42.7, 8, 56, 21);
+
+    // The long straights all end at a block. A kicker with a ledge behind it
+    // throws whoever comes down them at its front, and a skater in the air
+    // climbs the wall instead of stopping at it.
+    for (const [x0, x1, front, s] of [
+      [-61.5, -52, 52, 1],
+      [52, 61.5, 52, 1],
+      [-61.5, -51.5, -51.5, -1],
+      [52.5, 61.5, -51.5, -1],
+      [56.9, 61.9, -10, -1],
+    ]) {
+      const [ledge, foot] = [front - s * 1.5, front - s * 5];
+      block(x0, x1, min(front, ledge), max(front, ledge), 1.8, "deck");
+      wedge("z", x0, x1, min(ledge, foot), max(ledge, foot), 1.8, s, "kicker");
+    }
 
     // Cables from the old roofs out over the ring road, and between corners.
     rail(3.85, 15.1, 38.8, 10.5, 11, 51, "cable");
     rail(-34, 8.5, 37.9, -39, 9.8, 50.9, "cable");
-    rail(37.9, 5.1, 26, 49.9, 4.3, 11, "cable");
-    rail(40.9, 7.1, -3, 55.7, 10.1, -12, "cable");
+    rail(37.9, 5.1, 26, 49.9, 3.8, 11, "cable");
+    rail(40.9, 7.1, -3, 57.7, 10.1, -12, "cable");
     rail(-40.9, 5.9, 8, -51.3, 6.2, 19, "cable");
     rail(-15, 6.5, -37, -19.5, 4.6, -53.4, "cable");
     rail(20, 6.1, -36, 19.5, 4.6, -53.4, "cable");
-    rail(37.9, 9.1, -37, 51.8, 6.7, -52, "cable");
-    rail(54.5, 8.1, 52.2, 53.5, 8.3, 29.5, "cable");
+    rail(37.9, 9.1, -37, 52.8, 6.7, -52, "cable");
     rail(-55.4, 8.1, 52.2, -55.4, 6.2, 31, "cable");
     rail(-55.5, 9.5, -54.2, -55.4, 6.2, -31, "cable");
   },
@@ -312,8 +352,8 @@ export default {
     [10, 59, "item", 3],
     [-21, 59, "weapon", 3],
     [43, 58, "item", 2],
-    [-59, 59, "weapon", 4],
-    [59, 59, "weapon", 3],
+    [-59, 58, "weapon", 4],
+    [59, 58, "weapon", 3],
     // East
     [-54.5, 16, "item", 1],
     [-54.5, -20, "weapon", 2],
@@ -321,12 +361,12 @@ export default {
     [-59.7, -18, "item", 3],
     // South
     [-19, -58, "weapon", 1],
-    [40, -59.3, "item", 1],
+    [39, -59.3, "item", 1],
     [0, -54.5, "item", 2],
     [-57, -57, "weapon", 3],
     // West
     [59, -38, "item", 1],
-    [58.5, -13, "weapon", 3],
+    [59.7, -13, "weapon", 3],
     [55, 10, "item", 2],
     [57, -57, "item", 2],
   ],
@@ -363,34 +403,35 @@ export default {
     ["tank", -26, 59],
     ["vent", -34, 60.3],
     ["vent", 36.5, 60.3],
-    ["mast", -60.6, 60.6],
-    ["mast", 60.6, 60.6],
+    ["mast", -60.6, 59.6],
+    ["mast", 60.6, 59.6],
     ["tank", 22, 59.3],
     ["vent", -60.8, -11.4],
     ["vent", -60.8, 22.6],
-    ["lamp", -59, 1.5],
-    ["lamp", -59, -28.5],
-    ["lamp", -59, 26.5],
-    ["mast", 60.8, -15.3],
-    ["vent", 60.3, -60.3],
-    ["vent", 53, -60.3],
-    ["mast", 60.8, -52.3],
-    ["lamp", 49.7, -14],
-    ["lamp", 56, -45],
-    ["lamp", 49.6, 31],
-    ["lamp", 49.8, 53],
-    ["lamp", 33, 53],
-    ["lamp", 3, 50],
-    ["lamp", -13, 52],
-    ["lamp", -30, 52],
-    ["lamp", -9, -54],
-    ["lamp", 9, -54],
-    ["lamp", -30.5, -55.5],
-    ["lamp", 30.5, -55.5],
-    ["tree", -10, -59],
-    ["tree", 10, -59],
-    ["tree", -49.3, -54],
-    ["tree", 49.3, -56],
-    ["tree", -49, 53],
+    ["mast", 57.9, -15.6],
+    ["vent", 54.2, -59.4],
+    ["vent", 55.9, -59.4],
+    ["mast", 55, -58.2],
+    // Lamps and trees stand in the quiet spots, off the lines people skate.
+    ["lamp", -61, 2.6],
+    ["lamp", -59.4, -31.8],
+    ["lamp", -60.8, 26.2],
+    ["lamp", 59.1, -19.3],
+    ["lamp", 62, -42.4],
+    ["lamp", 61.8, 33.1],
+    ["lamp", 50.8, 59.2],
+    ["lamp", 33.3, 56.8],
+    ["lamp", 2.6, 53.6],
+    ["lamp", -13.4, 53.6],
+    ["lamp", -30.9, 55.1],
+    ["lamp", -9.3, -60.9],
+    ["lamp", 8.4, -60.6],
+    ["lamp", -31.3, -60.6],
+    ["lamp", 31.3, -60.2],
+    ["tree", -9.3, -57.9],
+    ["tree", 10.1, -57.4],
+    ["tree", -48.3, -58.9],
+    ["tree", 45.4, -59.3],
+    ["tree", -48.2, 58.3],
   ],
 };
