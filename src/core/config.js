@@ -216,7 +216,7 @@ export const GUIDE = {
   patience: 2.5, // and a cue that waits for something, after this long
   again: 9, // seconds without progress before a fight is shown again
   marks: 6, // places tried for a spot the guide can show a move at
-  poses: 6, // places tried for the hologram enemy before a fight is shown
+  poses: 10, // places tried for the hologram enemy before a fight is shown
   beside: 2.2, // metres from the player at which a showing on open ground starts
   stir: 1, // metres a player must move, where there was no room for one,
   veer: 0.2, // or radians they must turn, before it looks for room again
