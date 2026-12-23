@@ -4,11 +4,22 @@
 // A move on the street is first flown in a match of its own, where nobody
 // sees it: a start from which the guide cannot finish is never shown.
 // Pure rules, no DOM.
-import { GUIDE } from "../core/config.js";
-import { sin, cos, abs, max, PI, clamp, wrap, angle } from "../core/math.js";
+import { GUIDE, BAG } from "../core/config.js";
+import {
+  sin,
+  cos,
+  abs,
+  max,
+  hypot,
+  PI,
+  clamp,
+  wrap,
+  angle,
+} from "../core/math.js";
 import { groundAt, clearance, RADIUS, map } from "../core/world.js";
 import { Sim } from "../core/sim.js";
 import { startMove, cancelAttack } from "../combat/combat.js";
+import { newSlot } from "../items/bag.js";
 import { DID, WHEN, TAPES } from "./tapes.js";
 
 export const CONTROLS = [
@@ -208,8 +219,15 @@ const alone = {
     serve(sim, trial);
   },
 };
+// What a tape hands the guide as it is rezzed in (`kit`).
+function hand(a, tape) {
+  const k = tape.kit;
+  if (!k) return;
+  if (k.item) a.bag[BAG.weapons] = newSlot(a, k.item, 1);
+  if (k.hp) a.hp = Math.round(a.maxHp * k.hp);
+}
 // Flies `tape` from the start `at`, for the body and gear of `a`. In a fight
-// the enemy `foe` stands at `at.pose`.
+// the enemy `foe` stands at `at.pose`; otherwise where it is.
 function flies(tape, at, a, dt, foe = null) {
   if (!lab) lab = new Sim(() => 0.5);
   if (lab.map !== map || lab.script !== alone) {
@@ -220,13 +238,15 @@ function flies(tape, at, a, dt, foe = null) {
   nobody.hp = stooge.hp = 0;
   for (const q of lab.pellets) q.live = false; // nothing left from last time
   if (foe) {
+    const pose = at.pose || foe;
     stooge.id = foe.id;
     stooge.build = foe.build;
-    lab.place(stooge, at.pose, at.pose.yaw, true, true);
+    lab.place(stooge, pose, pose.yaw, true, true);
   }
   ghost.id = a.id;
   ghost.build = a.build;
   lab.place(ghost, at, at.yaw, true, true);
+  hand(ghost, tape);
   if (foe) ((stooge.lock = ghost), (stooge.inShow = true));
   lab.over = false;
   trial.begin(tape, ghost, foe ? stooge : null, at);
@@ -427,6 +447,7 @@ export class Guide {
     this.dt = 1 / 60;
     this.wait = 0;
     this.todo = [];
+    this.stuck = false; // no room where the player stands: sx, sz, sYaw
   }
   // The controls the tape works, in order: what the HUD lays out.
   get keys() {
@@ -477,6 +498,7 @@ export class Guide {
     this.shown = this.good = 0;
     this.wait = 0;
     this.todo.length = 0;
+    this.stuck = false;
   }
   stop(sim) {
     if (this.on) this.leave(sim);
@@ -518,7 +540,21 @@ export class Guide {
       return at;
     }
     if (!todo.length) {
-      if (tape.from === "lane") lanes(this.by, tape, dt, todo);
+      if (tape.from === "lane") {
+        // Where there was no room a moment ago there is none now.
+        const by = this.by;
+        if (
+          this.stuck &&
+          hypot(by.x - this.sx, by.z - this.sz) < GUIDE.stir &&
+          abs(wrap(by.yaw - this.sYaw)) < GUIDE.veer
+        )
+          return null;
+        this.stuck = false;
+        lanes(by, tape, dt, todo);
+        this.sx = by.x;
+        this.sz = by.z;
+        this.sYaw = by.yaw;
+      }
       // A fight waits until the enemy is on its feet and has nothing on.
       else if (!d || !able(d)) return null;
       else {
@@ -539,11 +575,12 @@ export class Guide {
     if (!todo.length) this.rest();
     return null;
   }
-  // Nowhere to show it from here: on open ground, a walk further on there
-  // may be.
+  // Nowhere to show it from here: on open ground there may be once the
+  // player has moved on or turned.
   rest() {
-    if (this.tape.from === "lane") this.wait = GUIDE.gap;
-    else this.tape = null;
+    if (this.tape.from !== "lane") return void (this.tape = null);
+    this.wait = GUIDE.gap;
+    this.stuck = true;
   }
   rez(sim, at) {
     const a = this.a,
@@ -554,6 +591,7 @@ export class Guide {
       else sim.place(d, at.pose, at.pose.yaw, true, true);
     }
     sim.place(a, at, at.yaw, true, true);
+    hand(a, this.tape);
     this.play.begin(this.tape, a, d, at);
     this.from = at;
     this.on = true;

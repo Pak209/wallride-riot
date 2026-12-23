@@ -218,6 +218,8 @@ export const GUIDE = {
   marks: 6, // places tried for a spot the guide can show a move at
   poses: 6, // places tried for the hologram enemy before a fight is shown
   beside: 2.2, // metres from the player at which a showing on open ground starts
+  stir: 1, // metres a player must move, where there was no room for one,
+  veer: 0.2, // or radians they must turn, before it looks for room again
   level: 0.6, // on open ground it may not climb or drop more than this
   wallGap: 0.55, // metres between its shoulder and the wall it runs along
   runUp: 4, // metres it needs to get up to speed

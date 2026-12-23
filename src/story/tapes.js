@@ -19,7 +19,8 @@
 // player, `run` metres of it), "wall", "rail" and "pad" (the marked spot) or
 // "foe" (beside the hologram enemy, which takes the stance `foe`). `or` names
 // the tape to show where there is no room for this one. A showing may take
-// `time` seconds, or GUIDE.time.
+// `time` seconds, or GUIDE.time. `kit` is what the guide is handed for it:
+// `item`, a power-up for its bag, and `hp`, the share of its health it has.
 import { MOVE, GUIDE } from "../core/config.js";
 import { baseAt } from "../core/world.js";
 
@@ -84,6 +85,7 @@ export const DID = {
   // A blow taken on the guard.
   block: { on: (c, sim, e, a) => (e.type === "block" && e.b === a ? 1 : 0) },
   use: { on: by("use") },
+  lock: { each: (c, sim, dt, a) => (a.lock ? dt : 0) }, // seconds locked on
   tag: { on: by("tag") },
   scrap: { on: by("scrap") },
   ko: { on: by("ko") },
@@ -348,6 +350,22 @@ export const TAPES = {
     from: "foe",
     cues: [{ wait: 0.4, tap: ["spin"] }, { wait: 0.9 }],
     did: "spin",
+    need: 1,
+  },
+  // Eyes on the hologram enemy.
+  lock: {
+    from: "foe",
+    cues: [{ wait: 0.3, tap: ["lock"] }, { wait: 1.2 }],
+    did: "lock",
+    need: 1,
+  },
+  // Hurt, with first aid in the bag.
+  item: {
+    from: "lane",
+    run: 1,
+    kit: { item: "MEDKIT", hp: 0.4 },
+    cues: [{ wait: 0.4, tap: ["item"] }, { wait: 0.8 }],
+    did: "use",
     need: 1,
   },
 };

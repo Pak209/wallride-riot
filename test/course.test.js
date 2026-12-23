@@ -21,6 +21,8 @@ const rng = (seed) => () =>
 const BODIES = [0, 1, 2, 3];
 const SPOTS = { wall: "wall", rail: "grind", pad: "pad" };
 const FIGHTS = Object.keys(TAPES).filter((k) => TAPES[k].from === "foe");
+// Tapes in which nobody is touched and nobody goes anywhere.
+const QUIET = ["lock", "item"];
 const REST = { rest: true };
 const nothing = () => {};
 const stepAt = (name) => STEPS.findIndex((s) => s.name === name);
@@ -428,6 +430,56 @@ test("a player on the move is met where they will be", () => {
     assert.ok(dist(g.a, p) < 5, name);
   }
 });
+test("where there is no room the guide looks once, then waits for the player to move", () => {
+  const s = bench(),
+    g = s.guide,
+    p = s.player,
+    home = { x: p.x, y: p.y, z: p.z, yaw: p.yaw };
+  // How many starts it has tried in the lab.
+  let flights = 0,
+    left = 0;
+  const look = (n) => {
+    for (let i = 0; i < n && !g.on; i++) {
+      run(s, 1);
+      if (g.todo.length < left) flights++;
+      left = g.todo.length;
+    }
+  };
+  // A place at street level too tight for a powerslide, though not at a glance.
+  let tight = null;
+  for (const c of cells(9, -63)) {
+    if (c.y > 0.3 || pads.some((q) => dist(q, c) < 2.5)) continue;
+    put(p, c, 0.4);
+    g.show(s, TAPES.slide, { loop: true });
+    flights = left = 0;
+    look(400);
+    if (!g.on && flights > 3) {
+      tight = c;
+      break;
+    }
+    g.stop(s);
+  }
+  assert.ok(tight);
+  assert.ok(g.stuck);
+  // Standing there, it does not fly the same starts again.
+  const before = flights;
+  look(600);
+  assert.equal(flights, before);
+  assert.equal(g.shown, 0);
+  assert.equal(g.tape, TAPES.slide);
+  // A turn on the spot, and it looks again.
+  put(p, tight, 2);
+  look(Math.round(GUIDE.gap * 60) + 300);
+  assert.ok(g.on || flights > before, `${flights} flights`);
+  // Back where there is room, it is there within a moment.
+  put(p, home, home.yaw);
+  look(Math.round(GUIDE.gap * 60) + 300);
+  for (let i = 0; i < 600 && !g.good; i++) {
+    put(p, home, home.yaw);
+    run(s, 1);
+  }
+  assert.equal(g.good, 1);
+});
 test("in the district the guide does the move at every wall, rail and pad the lesson can mark", (t) => {
   const left = new Set();
   let n = 0;
@@ -677,6 +729,7 @@ test("the guide never changes the player: every tape, done right on top of them"
       // It was there, on top of them, and it was not idle.
       assert.ok(withIt.shown >= 2, what + ": shown " + withIt.shown);
       assert.ok(withIt.near > 30, what + ": near for " + withIt.near);
+      if (QUIET.includes(name)) continue;
       if (rec.tape.from === "foe")
         assert.ok(withIt.met > 0, what + ": the guide met nobody");
       // And the player did something worth disturbing.
@@ -837,7 +890,16 @@ test("the guide shows each step's move again and again, and watching earns nothi
     if (!step.foe) assert.ok(rez >= 4, `${step.name}: shown ${rez} times`);
     // Only the lesson's own practice swings ever reach the player.
     if (!step.swings) assert.deepEqual(s.touched, [], step.name);
-    if (!step.swings) assert.equal(p.hp, p.maxHp);
+    // (The first-aid step starts them off hurt.)
+    if (!step.swings && !step.item) assert.equal(p.hp, p.maxHp);
+    // What the guide used was its own: theirs is still in the bag.
+    if (step.item) {
+      assert.equal(p.bag[3].kind, "MEDKIT");
+      run(s, 1, { rest: true, slot: 4 });
+      assert.ok(l.n >= 1 && p.hp > p.maxHp * 0.4 && !p.bag[3]);
+      run(s, 2);
+      assert.ok(l.done && !g.on && !g.tape);
+    }
   }
 });
 // The player placed where the guide starts, pressing what it presses a tick
@@ -867,7 +929,8 @@ function follow(s, limit = 30) {
   return passes;
 }
 test("pressing what the guide presses passes the step: ways of skating", () => {
-  const steps = STEPS.filter((s) => s.show && !s.foe);
+  // (Not the first-aid step: the player there is handed what they need.)
+  const steps = STEPS.filter((s) => s.show && !s.foe && !s.item);
   assert.equal(steps.length, 8);
   for (const step of steps)
     for (const id of BODIES) {
@@ -1119,7 +1182,7 @@ test("the HUD can follow the guide's controls from the script and the events", (
     }
     assert.equal(g.good, 1, name);
     assert.deepEqual([...used].sort(), [...tape.keys].sort(), name);
-    assert.ok(held > 0 || tape.from === "foe", name);
+    assert.equal(held > 0, tape.keys.includes("move"), name);
     // Nothing is left down when it has gone.
     for (const k of CONTROLS) assert.equal(g.down[k], 0);
     assert.deepEqual(g.keys, []);

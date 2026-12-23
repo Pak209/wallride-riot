@@ -153,6 +153,7 @@ export const STEPS = [
     text: (k) => `You are hurt. Use the first aid with ${k("item")}`,
     need: 1,
     did: "use",
+    show: "item",
     item: true,
   },
   {
