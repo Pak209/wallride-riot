@@ -1381,9 +1381,10 @@ test("a crew eases off after failed tries, up to a limit", () => {
   assert.ok(b.maxHp < a.maxHp && b.wits.damage < a.wits.damage);
   assert.ok(c.maxHp < b.maxHp && most.script.ease === 3);
 });
-test("on keys, a turn pressed with F starts a powerslide", async () => {
+test("on keys, F and a turn pressed together slide; in a turn under way F guards", async () => {
   const { Input } = await import("../src/core/input.js");
-  const drive = (keys) => {
+  // `keys` are [tick, key]; the view turns `spin` radians a second.
+  const drive = (keys, spin = 0) => {
     useMap("district");
     const s = new Sim(rng(5)),
       input = new Input();
@@ -1391,16 +1392,43 @@ test("on keys, a turn pressed with F starts a powerslide", async () => {
     const p = s.player;
     Object.assign(p, { x: 0, z: -LIMIT + 14, yaw: 0, vx: 0, vz: 0 });
     input.down("KeyW");
-    let slid = false;
-    for (let i = 0; i < 150; i++) {
-      if (i === 90) for (const k of keys) input.down(k);
-      input.read(p.intent, p, 0, s.time);
+    let slid = false,
+      held = 0;
+    for (let i = 0; i < 125; i++) {
+      for (const [t, k] of keys) if (t === i) input.down(k);
+      input.read(p.intent, p, spin * Math.max(0, i / 60 - 1), s.time);
       s.tick(DT);
       slid ||= p.sliding;
+      held += p.guard;
     }
-    return slid;
+    return slid ? "slide" : held > 10 ? "guard" : "";
   };
-  assert.equal(drive(["KeyF", "KeyA"]), true, "F and A together");
-  assert.equal(drive(["KeyA", "KeyF"]), true, "A and F together");
-  assert.equal(drive(["KeyF"]), false, "F alone brakes");
+  for (const gap of [0, 3, 8, 12, 15]) {
+    const to = 90 + gap,
+      late = `, ${gap} ticks apart`;
+    for (const [a, b] of ["FA", "AF"])
+      assert.equal(
+        drive([
+          [90, "Key" + a],
+          [to, "Key" + b],
+        ]),
+        "slide",
+        `${a}, then ${b}${late}`,
+      );
+  }
+  assert.equal(drive([[90, "KeyF"]]), "guard", "F alone");
+  assert.equal(
+    drive([
+      [60, "KeyA"],
+      [100, "KeyF"],
+    ]),
+    "guard",
+    "F in a curve",
+  );
+  for (const spin of [0.7, 1.5, 2.5])
+    assert.equal(
+      drive([[100, "KeyF"]], spin),
+      "guard",
+      "F while looking round",
+    );
 });

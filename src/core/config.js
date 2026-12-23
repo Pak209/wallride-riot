@@ -31,7 +31,7 @@ export const MOVE = {
   slideDrag: 0.22,
   slideMin: 7,
   slideCharge: 0.3, // slide this long to earn a release burst
-  slideGrace: 0.32, // keys: seconds after F in which a turn still starts a slide
+  slideGrace: 0.26, // keys: F and a turn pressed this close together start a slide
   slideBurst: 3.5,
   slideBurstMax: 8,
   reverseTap: 0.28, // double-tap window
@@ -286,6 +286,7 @@ export const RUSH = {
   scare: 11, // metres
   far: 42, // a spot further than this from every chaser is a poor one
   farCost: 0.5, // by this much a metre
+  highCost: 1.8, // what a spot loses for each metre it is above the street
   assist: 6.5, // swings home in from this far
   assistArc: 1.5, // and this far to either side
   chip: 3, // volts for each hit

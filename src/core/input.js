@@ -29,8 +29,10 @@ export class Input {
     // Classic: A and D turn the skater, who never stops rolling.
     this.modern = true;
     this.speed = 1; // camera speed chosen by the player
-    this.guardT = 0;
-    this.guardYaw = 0;
+    this.guardT = 0; // seconds F has been down
+    this.turnT = 9; // and since a way to go was last pressed
+    this.turnYaw = 0; // where the skater was heading then
+    this.slide = false; // the two came together: a powerslide, not a guard
     this.view = { x: 0, y: 0, used: false };
   }
   down(code) {
@@ -113,9 +115,28 @@ export class Input {
         I.push = false;
       }
       I.steer = 0;
-      // F parries when pressed and guards while it stays down.
-      if (p("KeyF")) this.guardYaw = a.yaw;
+      // F parries when pressed and guards while it stays down, however the
+      // view turns and whatever keys are held. A way to go pressed with it,
+      // just before or while it is down, makes it a powerslide.
+      const turn =
+        p("KeyW") ||
+        p("KeyA") ||
+        p("KeyS") ||
+        p("KeyD") ||
+        p("ArrowUp") ||
+        p("ArrowLeft") ||
+        p("ArrowDown") ||
+        p("ArrowRight");
       this.guardT = h("KeyF") ? this.guardT + 1 / 60 : 0;
+      this.turnT += 1 / 60;
+      if (p("KeyF")) {
+        this.slide = turn || this.turnT < MOVE.slideGrace;
+        if (!this.slide) this.turnYaw = a.yaw;
+      } else if (turn && this.guardT) this.slide = true;
+      if (turn) {
+        this.turnT = 0;
+        if (!this.guardT || p("KeyF")) this.turnYaw = a.yaw;
+      }
       I.brake = this.guardT > 0.14;
     }
     I.boost = h("ShiftLeft") || h("ShiftRight");
@@ -164,14 +185,16 @@ export class Input {
       if (abs(g.axes[2]) > 0.15 && !this.modern) I.look -= g.axes[2] * 0.05;
     }
     // Braking with a direction held is a powerslide. On keys the guard takes
-    // a moment to come up, so a turn begun in that moment counts from where
-    // the skater was heading when F went down.
+    // a moment to come up, and by then the skater has turned: a turn pressed
+    // together with F counts from where they were heading at the first of the
+    // two.
     if (I.brake && I.aim != null) {
-      const from =
-        this.modern && !g && this.guardT < MOVE.slideGrace
-          ? this.guardYaw
-          : a.yaw;
-      I.steer = Math.max(-1, Math.min(1, wrap(I.aim - from) * 1.6));
+      const keys = this.modern && this.guardT > 0,
+        from = keys && this.guardT < MOVE.slideGrace ? this.turnYaw : a.yaw;
+      I.steer =
+        keys && !this.slide
+          ? 0
+          : Math.max(-1, Math.min(1, wrap(I.aim - from) * 1.6));
     }
     t.clear();
   }
