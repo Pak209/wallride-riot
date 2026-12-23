@@ -37,10 +37,11 @@ export const CONTROLS = [
   "item",
   "lock",
   "swap",
+  "weapon",
 ];
 // Things that happen to a skater who has left the line of a move.
 const STRAY = ["bump", "pad", "grind", "wall", "lip", "reverse"];
-const PART = { wall: "wall", rail: "grind", pad: "pad" };
+const PART = { wall: "wall", tag: "wall", rail: "grind", pad: "pad" };
 // And to a hologram enemy that has been knocked out of a fight.
 const AWAY = ["pad", "grind", "wall"];
 // A blow that reached somebody, whether or not they had their guard up.
@@ -53,18 +54,27 @@ class Showing {
     this.down = {}; // each control: 0 up, 1 tapped, 2 held
     this.edge = {}; // pressed since the last tick
     this.tapT = {};
-    for (const k of CONTROLS) {
-      this.down[k] = this.tapT[k] = 0;
-      this.edge[k] = false;
-    }
-    this.tape = this.a = this.foe = null;
+    // For the screen: what is down now, and the taps since the showing began.
+    this.held = {};
+    this.taps = {};
+    this.clear();
+    this.tape = this.a = this.foe = this.other = null;
     this.over = true;
   }
+  clear() {
+    for (const k of CONTROLS) {
+      this.down[k] = this.tapT[k] = this.taps[k] = 0;
+      this.edge[k] = this.held[k] = false;
+    }
+  }
   // `at`: the start, with the mark its cues may wait for.
-  begin(tape, a, foe, at) {
+  // `other`: the second enemy, where the move is shown on two.
+  begin(tape, a, foe, at, other = null) {
     this.tape = tape;
     this.a = a;
     this.foe = foe;
+    this.other = other;
+    this.need = tape.need * (other ? 2 : 1);
     this.yaw = this.aim = at.yaw;
     this.mx = at.mx;
     this.mz = at.mz;
@@ -76,20 +86,18 @@ class Showing {
     this.t = this.clock = 0;
     this.pause = GUIDE.rez;
     this.n = 0; // how much of the move it has done, as a step counts it
-    this.flown = false;
+    this.flown = this.fast = false;
     this.over = this.won = this.stray = this.cut = false;
     this.up = false; // off the ground
     this.sprang = 9; // seconds since it last pressed jump
     this.ask = ""; // what the hologram enemy has been asked for
     this.stance = tape.foe || "stand";
-    for (const k of CONTROLS) {
-      this.down[k] = this.tapT[k] = 0;
-      this.edge[k] = false;
-    }
+    this.clear();
   }
   press(k, how, sim) {
     this.down[k] = how;
-    this.edge[k] = true;
+    this.edge[k] = this.held[k] = true;
+    if (how === 1) this.taps[k]++;
     this.tapT[k] = how === 1 ? GUIDE.tap : 0;
     if (k === "jump") this.sprang = 0;
     sim.emit("press", this.a, null, k, how);
@@ -97,7 +105,20 @@ class Showing {
   lift(k, sim) {
     if (!this.down[k]) return;
     this.down[k] = this.tapT[k] = 0;
+    this.held[k] = false;
     sim.emit("release", this.a, null, k);
+  }
+  // Which way `move` is pushed: 0 not at all, 1 ahead, 3 right, 5 back, 7
+  // left of the way it set off. On classic keys (`tank`): 1 straight on, 8
+  // and 2 on and turning left or right, 7 and 3 only turning, as when braking.
+  dir(tank) {
+    if (this.over || !this.down.move) return 0;
+    if (!tank)
+      return ((8 - Math.round((wrap(this.aim - this.yaw) * 4) / PI)) % 8) + 1;
+    const off = wrap(this.aim - this.a.yaw),
+      only = this.down.guard > 0;
+    if (abs(off) < GUIDE.bend) return only ? 0 : 1;
+    return off > 0 ? (only ? 7 : 8) : only ? 3 : 2;
   }
   // The controls as an intent, the way a pad would send them.
   write(I) {
@@ -123,17 +144,19 @@ class Showing {
     I.signature = e.special;
     I.gear = e.gear;
     I.lock = e.lock;
-    I.slot = e.item ? 4 : 0;
+    I.slot = e.item ? 4 : e.weapon ? 2 : 0;
     I.swap = d.swap > 0;
     I.reverse = I.idle = I.next = I.quick = I.drop = false;
     for (const k of CONTROLS) e[k] = false;
   }
   event(sim, type, a, b, data, n) {
     if (this.over) return;
-    if (a === this.a ? this.avoid(type) : a === this.foe && AWAY.includes(type))
+    const foe = (x) => !!x && (x === this.foe || x === this.other);
+    if (a === this.a ? this.avoid(type) : foe(a) && AWAY.includes(type))
       this.stray = true;
-    // Somebody else has started on the enemy: the guide steps aside.
-    if (b === this.foe && b && a !== this.a && TOUCH.includes(type))
+    // Somebody else has started on the enemy: the guide steps aside. (One
+    // enemy knocked into the other is still the guide's doing.)
+    if (foe(b) && a !== this.a && !foe(a) && TOUCH.includes(type))
       this.cut = true;
     const on = DID[this.tape.did].on;
     if (!on) return;
@@ -194,13 +217,16 @@ class Showing {
       this.met = false;
       this.t = 0;
     }
-    if (this.cue >= tape.cues.length) this.end(sim, this.n >= tape.need - 1e-6);
+    if (this.cue >= tape.cues.length) this.end(sim, this.n >= this.need - 1e-6);
     else if (this.clock > (tape.time || GUIDE.time)) this.end(sim, false);
   }
   end(sim, won) {
     this.over = true;
     this.won = won;
-    for (const k of CONTROLS) this.lift(k, sim);
+    for (const k of CONTROLS) {
+      this.lift(k, sim);
+      this.taps[k] = 0;
+    }
   }
 }
 
@@ -213,6 +239,7 @@ let lab = null;
 const nobody = { id: 0, build: null },
   stooge = { id: 0, build: null },
   ghost = { id: 0, build: null },
+  second = { id: 0, build: null },
   trial = new Showing(),
   nothing = () => {};
 const alone = {
@@ -234,29 +261,36 @@ function hand(a, tape) {
   const k = tape.kit;
   if (!k) return;
   if (k.item) a.bag[BAG.weapons] = newSlot(a, k.item, 1);
+  if (k.weapon) a.bag[1] = newSlot(a, k.weapon, 0);
   if (k.hp) a.hp = Math.round(a.maxHp * k.hp);
 }
 // Flies `tape` from the start `at`, for the body and gear of `a`. In a fight
 // the enemy `foe` stands at `at.pose`; otherwise where it is. 0: the guide
 // does not do the move from there; 1: it does; 2: and everybody stays on the
-// level they started on.
-function flies(tape, at, a, dt, foe = null) {
-  const pose = foe && (at.pose || foe);
+// level they started on. `other`: a second enemy, at `at.pose.other`.
+function flies(tape, at, a, dt, foe = null, other = null) {
+  const pose = foe && (at.pose || foe),
+    two = other && pose.other;
   // Nobody is rezzed in inside something solid: they would be pushed out of
   // it, to wherever that leaves them.
   if (blocker(at) || (pose && blocker(pose))) return 0;
   if (!lab) lab = new Sim(() => 0.5);
   if (lab.map !== map || lab.script !== alone) {
     // The same places in line as on the street: player, enemy, guide.
-    lab.start([nobody, stooge, ghost], true, false, alone);
+    lab.start([nobody, stooge, ghost, second], true, false, alone);
     lab.drops.length = 0;
   }
-  nobody.hp = stooge.hp = 0;
+  nobody.hp = stooge.hp = second.hp = 0;
   for (const q of lab.pellets) q.live = false; // nothing left from last time
   if (foe) {
     stooge.id = foe.id;
     stooge.build = foe.build;
     lab.place(stooge, pose, pose.yaw, true, true);
+  }
+  if (two) {
+    second.id = other.id;
+    second.build = other.build;
+    lab.place(second, two, two.yaw, true, true);
   }
   ghost.id = a.id;
   ghost.build = a.build;
@@ -264,7 +298,7 @@ function flies(tape, at, a, dt, foe = null) {
   hand(ghost, tape);
   if (foe) ((stooge.lock = ghost), (stooge.inShow = true));
   lab.over = false;
-  trial.begin(tape, ghost, foe ? stooge : null, at);
+  trial.begin(tape, ghost, foe ? stooge : null, at, two ? second : null);
   for (let t = 0; t < GUIDE.time + 2 && !trial.over; t += dt) {
     lab.tick(dt);
     lab.drain(nothing);
@@ -282,7 +316,10 @@ function flies(tape, at, a, dt, foe = null) {
     lab.tick(dt);
     lab.drain(nothing);
   }
-  return abs(stooge.y - pose.y) > GUIDE.fall ? 1 : 2;
+  return abs(stooge.y - pose.y) > GUIDE.fall ||
+    (two && abs(second.y - two.y) > GUIDE.fall)
+    ? 1
+    : 2;
 }
 // The hologram enemy swings when the tape has asked for it.
 function serve(sim, play) {
@@ -385,6 +422,22 @@ function wallRuns(q, out) {
     }
   }
 }
+// Past the tag on the marked face, either way, jumping at the wall just short
+// of it.
+function tagRuns(q, out) {
+  const off = RADIUS + GUIDE.wallGap;
+  for (const jump of [GUIDE.tagRun, GUIDE.tagRun * 0.7, GUIDE.tagRun * 1.3])
+    for (const s of [1, -1])
+      for (const run of [GUIDE.runUp * 1.5, GUIDE.runUp, GUIDE.runUp / 2]) {
+        const tx = -q.nz * s,
+          tz = q.nx * s,
+          x = q.x - tx * (jump + run) + q.nx * off,
+          z = q.z - tz * (jump + run) + q.nz * off,
+          y = groundAt(x, z, 1);
+        if (abs(y - q.low) > 0.3) continue;
+        out.push(start(x, y, z, Math.atan2(tx, tz), run));
+      }
+}
 // In line with the rail, from beyond either end, with a hop onto it.
 function railRuns(q, out) {
   const r = q.of,
@@ -427,13 +480,21 @@ function padRuns(q, out) {
 // Beside the hologram enemy where it stands at `pose`, so that the player sees
 // both and no blow sends the enemy their way.
 const TURNS = [0.5, -0.5, 0.33, -0.33, 0.67, -0.67];
-function sides(pose, p, out) {
+function sides(pose, p, out, reach = GUIDE.reach) {
   if (blocker(pose)) return;
   const to = angle(pose, p);
+  if (pose.other) {
+    // Between the two of them, facing the way the player does.
+    const m = pose.mid,
+      at = start(m.x, m.y, m.z, wrap(angle(m, p) + PI));
+    at.pose = pose;
+    if (!blocker(at) && !blocker(pose.other)) out.push(at);
+    return;
+  }
   for (const turn of TURNS) {
     const t = to + turn * PI,
-      x = pose.x + sin(t) * GUIDE.reach,
-      z = pose.z + cos(t) * GUIDE.reach,
+      x = pose.x + sin(t) * reach,
+      z = pose.z + cos(t) * reach,
       y = groundAt(x, z, pose.y + 0.6);
     if (
       abs(y - pose.y) > 0.3 ||
@@ -455,6 +516,7 @@ function planFor(tape, q, a, dt) {
   if (plans.has(key)) return plans.get(key);
   list.length = 0;
   if (tape.from === "wall") wallRuns(q, list);
+  else if (tape.from === "tag") tagRuns(q, list);
   else if (tape.from === "rail") railRuns(q, list);
   else padRuns(q, list);
   const at = list.find((c) => flies(tape, c, a, dt)) || null;
@@ -513,17 +575,30 @@ export class Guide {
   // With `loop` it goes on until stop(); otherwise once. `at` fixes the start:
   // a plan, or just a place and a heading.
   // `stage` is whoever puts the enemy down: places(sim) lists where it could
-  // stand, best first, and bring(sim, true, pose) rezzes it in there.
+  // stand, best first, and bring(sim, true, pose) rezzes it in there. `other`
+  // is a second enemy, which stands at a place's `other`. With `now` the enemy
+  // may still be busy: it is rezzed in afresh all the same.
   show(
     sim,
     tape,
-    { spot = null, foe = null, by = sim.player, loop, at, stage } = {},
+    {
+      spot = null,
+      foe = null,
+      other = null,
+      by = sim.player,
+      loop,
+      at,
+      stage,
+      now,
+    } = {},
   ) {
     this.stop(sim);
     if (!this.a) return;
     this.tape = this.asked = tape;
     this.spot = spot;
     this.foe = foe;
+    this.other = other;
+    this.now = !!now;
     this.by = by;
     this.loop = !!loop;
     this.at = at || null;
@@ -590,18 +665,18 @@ export class Guide {
         this.sYaw = by.yaw;
       }
       // A fight waits until the enemy is on its feet and has nothing on.
-      else if (!d || !able(d)) return null;
+      else if (!d || !(this.now || able(d))) return null;
       else {
         const all = this.stage ? this.stage.places(sim) : [poseOf(d)];
         for (let i = 0; i < all.length && i < GUIDE.poses; i++)
-          sides(all[i], this.by, todo);
+          sides(all[i], this.by, todo, tape.reach);
       }
       todo.reverse();
       if (!todo.length) this.rest();
       return null;
     }
     const at = todo.pop(),
-      v = flies(at.tape || tape, at, this.a, dt, d);
+      v = flies(at.tape || tape, at, this.a, dt, d, this.other);
     // A start that works is kept in case none turns out better.
     if (v === 1 && !this.spare) this.spare = at;
     if (v === 2 || (!todo.length && this.spare)) {
@@ -631,12 +706,13 @@ export class Guide {
     }
     sim.place(a, at, at.yaw, true, true);
     hand(a, this.tape);
-    this.play.begin(this.tape, a, d, at);
+    this.play.begin(this.tape, a, d, at, this.other);
     this.from = at;
     this.on = true;
     this.shown++;
     // The enemy turns to the guide, and can hit nobody else meanwhile.
     if (d) ((d.lock = a), (d.inShow = true));
+    if (this.other) this.other.inShow = true;
     sim.emit("rez", a, null, this.tape.name, 2);
   }
   leave(sim) {
@@ -650,6 +726,7 @@ export class Guide {
       d.inShow = false;
       if (d.lock === a) d.lock = null;
     }
+    if (this.other) this.other.inShow = false;
     a.hp = 0;
     // Nothing it threw outlasts it. (Its boomerang goes with its health.)
     for (const q of sim.pellets) if (q.owner === a) q.live = false;

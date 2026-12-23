@@ -4,25 +4,30 @@
 // GUIDE.patience; then the showing is given up), and then `wait` seconds
 // more. Then it works the controls, which carry the names the HUD uses: move,
 // boost, guard, jump, light, heavy, dodge, parry, gear, special, spin, item,
-// lock, swap.
+// lock, swap, weapon (take the second weapon).
 //   hold   press and keep down       drop    let go
 //   tap    press for a moment        aim     where `move` points, in radians
 //   foe    ask the hologram enemy            left of the way it started
 //          to "swing", "guard" or    turn    radians a second by which that
 //          "stand"                           keeps turning
 //   count  start counting from here
+//   about  seconds its `when` takes, if not the usual (ABOUT, below)
 // Beside the player a tape may be mirrored: its turns go across what the
 // player sees if there is room, the other way if not.
 // The showing is over when the last cue has come up. `did` names what the
 // guide must have done by then and `need` how much of it, counted exactly as
 // for the player. `from` picks the start: "lane" (open ground beside the
-// player, `run` metres of it), "wall", "rail" and "pad" (the marked spot) or
-// "foe" (beside the hologram enemy, which takes the stance `foe`). `or` names
+// player, `run` metres of it), "wall", "tag", "rail" and "pad" (the marked
+// spot) or "foe" (`reach` metres beside the hologram enemy, which takes the
+// stance `foe`; between the two of them if there are two, and then `need` is
+// for each). `or` names
 // the tape to show where there is no room for this one. A showing may take
 // `time` seconds, or GUIDE.time. `kit` is what the guide is handed for it:
-// `item`, a power-up for its bag, and `hp`, the share of its health it has.
+// `item`, a power-up for its bag, `weapon`, a second weapon for it, and `hp`,
+// the share of its health it has.
 import { MOVE, GUIDE } from "../core/config.js";
 import { baseAt } from "../core/world.js";
+import { touches } from "../core/goals.js";
 
 // What counts as having done a move. `a` is whoever is being watched, `c` what
 // keeps their count: the lesson for the player, a showing for the guide.
@@ -37,10 +42,23 @@ export const DID = {
   boost: {
     each: (c, sim, dt, a) => (a.boosting && a.speed > MOVE.push ? dt : 0),
   },
-  stop: { each: (c, sim, dt, a) => (a.speed < 3 ? dt : 0) },
+  // Down from speed by letting go or braking, not by running into a wall.
+  stop: {
+    each: (c, sim, dt, a) => {
+      if (a.speed > 7) c.fast = true;
+      return c.fast && a.speed < 3 && (a.intent.rest || a.intent.brake)
+        ? dt
+        : 0;
+    },
+  },
   dash: { on: by("dash") },
   burst: { on: by("burst") },
-  kick: { on: by("kick") },
+  leap: { on: by("leap") }, // a boosted jump
+  // On to a wall, then a kick off it.
+  ride: {
+    on: (c, sim, e, a) =>
+      e.a === a && c.n < 2 && e.type === (c.n < 1 ? "wall" : "kick") ? 1 : 0,
+  },
   grind: { each: (c, sim, dt, a) => (a.mode === "grind" ? dt : 0) },
   roof: {
     each: (c, sim, dt, a) =>
@@ -74,6 +92,11 @@ export const DID = {
           : +(e.type === "hit" && c.n < 2),
   },
   gear: { on: by("hit", (e) => e.data.gear || thrown(e)) },
+  // Only the boomerang in the second slot, going out or coming back.
+  ring: {
+    on: by("hit", (e) => e.data.id === "ring" && e.a.hand === 1),
+  },
+  dive: { on: by("hit", (e) => e.data.id === "dive" || e.data.id === "slam") },
   special: { on: by("swing", (e) => e.data.id === e.a.prof.signature) },
   // The same, but it has to land.
   sig: { on: by("hit", (e) => e.data.id === e.a.prof.signature) },
@@ -82,13 +105,27 @@ export const DID = {
   crush: {
     on: by("hit", (e) => e.data.heavy && e.b.guard && e.a.charge > 0.6),
   },
-  // A blow taken on the guard.
-  block: { on: (c, sim, e, a) => (e.type === "block" && e.b === a ? 1 : 0) },
+  // A blow taken on the guard, or parried by whoever only tapped it.
+  block: {
+    on: (c, sim, e, a) =>
+      (e.type === "block" && e.b === a) ||
+      ((e.type === "parry" || e.type === "perfect") && e.a === a)
+        ? 1
+        : 0,
+  },
   use: { on: by("use") },
   lock: { each: (c, sim, dt, a) => (a.lock ? dt : 0) }, // seconds locked on
   tag: { on: by("tag") },
-  scrap: { on: by("scrap") },
-  ko: { on: by("ko") },
+  // Where a tag would be taken: the guide paints nothing.
+  touch: {
+    each: (c, sim, dt, a) => {
+      for (const t of sim.goals.tags)
+        if (t.kind === "wall" && a.mode === "wall" && touches(t, a)) return 1;
+      return 0;
+    },
+  },
+  // The hologram enemy is out, whoever or whatever finished it.
+  ko: { on: (c, sim, e) => (e.type === "ko" && e.b === sim.team[1] ? 1 : 0) },
 };
 
 // What a cue may wait for. `p` is the showing: `p.a` the guide, `p.foe` the
@@ -207,10 +244,24 @@ export const TAPES = {
       { hold: ["move"] },
       { wait: 0.4, tap: ["jump"] },
       { when: "air", wait: 0.3, tap: ["jump"] },
-      { when: "ground", wait: 0.1, drop: ["move"], hold: ["guard"] },
-      { wait: 0.5 },
+      { when: "ground", wait: 0.1, drop: ["move"] },
+      { wait: 0.3 },
     ],
     did: "dash",
+    need: 1,
+  },
+  // Boost and jump held together. It fades as it starts to come down.
+  leap: {
+    from: "lane",
+    run: 12,
+    cues: [
+      { hold: ["move"] },
+      { wait: 0.3, hold: ["boost"] },
+      { wait: 0.15, hold: ["jump"] },
+      { when: "air", wait: 0.3, drop: ["jump", "boost"] },
+      { when: "falling", within: 2 },
+    ],
+    did: "leap",
     need: 1,
   },
   // Guard and a turn together at speed; letting go of guard is the burst.
@@ -227,16 +278,28 @@ export const TAPES = {
     did: "burst",
     need: 1,
   },
-  // Along the wall, a jump at it, and a second jump to kick off.
+  // Along the wall, jump held to ride it, and let go to kick off.
   wall: {
     from: "wall",
     cues: [
       { hold: ["move"] },
-      { when: "mark", tap: ["jump"], within: 3 },
-      { when: "wall", wait: 0.4, tap: ["jump"], within: 0.5 },
+      { when: "mark", hold: ["jump"], within: 3 },
+      { when: "wall", wait: 0.4, drop: ["jump"], within: 0.5 },
       { wait: 0.45 },
     ],
-    did: "kick",
+    did: "ride",
+    need: 2,
+  },
+  // The same ride, through the tag on that wall.
+  tag: {
+    from: "tag",
+    cues: [
+      { hold: ["move"] },
+      { when: "mark", hold: ["jump"], within: 3 },
+      { when: "wall", wait: 0.5, drop: ["jump"], within: 0.5 },
+      { wait: 0.45 },
+    ],
+    did: "touch",
     need: 1,
   },
   // In line with the rail, a hop onto it, and off its far end.
@@ -246,10 +309,10 @@ export const TAPES = {
       { hold: ["move"] },
       { when: "mark", tap: ["jump"], within: 3 },
       { when: "rail", within: 1 },
-      { when: "air", wait: 0.1, within: 4 },
+      { when: "air", wait: 0.1, within: 4, about: 0.9 },
     ],
     did: "grind",
-    need: 0.6,
+    need: 0.7,
   },
   // Onto the pad, through the air, and a stop on the roof. It ends standing
   // up there, also where a second pad has thrown it on to a higher one.
@@ -302,6 +365,17 @@ export const TAPES = {
     did: "launch",
     need: 2,
   },
+  // Off the ground, and heavy on the way down.
+  dive: {
+    from: "foe",
+    cues: [
+      { wait: 0.3, tap: ["jump"] },
+      { when: "air", wait: 0.25, tap: ["heavy"], within: 0.5 },
+      { when: "landed", wait: 0.6, within: 1 },
+    ],
+    did: "dive",
+    need: 1,
+  },
   // Guard held against a slow swing.
   guard: {
     from: "foe",
@@ -349,6 +423,19 @@ export const TAPES = {
     did: "sig",
     need: 1,
   },
+  // The second weapon in hand, and thrown: a hit going out, one coming back.
+  toss: {
+    from: "foe",
+    reach: 6,
+    kit: { weapon: "BOOMERANG" },
+    cues: [
+      { wait: 0.3, tap: ["weapon"] },
+      { wait: 0.45, tap: ["gear"] },
+      { wait: 1.4 },
+    ],
+    did: "ring",
+    need: 2,
+  },
   // The shockwave.
   spin: {
     from: "foe",
@@ -382,4 +469,77 @@ for (const [name, t] of Object.entries(TAPES)) {
   for (const c of t.cues)
     for (const k of [...(c.hold || []), ...(c.tap || [])])
       if (!t.keys.includes(k)) t.keys.push(k);
+}
+
+// ---------------------------------------------------------------- the strip
+// About how long each thing takes that a cue may wait for, to say for how
+// long a control is held (test/course.test.js times it on the guide).
+const ABOUT = {
+  air: 0.03,
+  ground: 0.6,
+  wall: 0.1,
+  rail: 0.25,
+  mark: 0.4,
+  falling: 0.6,
+  high: 0.1,
+  still: 1,
+  landed: 0.2,
+  charged: 0.65,
+  slipped: 0.05,
+  blow: 0.45,
+  up: 0.1,
+};
+// What a player would press for `tape`: at most four controls in the order
+// they first come up, each { k, hold, n, join, note, t }: `hold` with the
+// seconds `t` if it is held, `n` how often it is tapped, `join` if the one
+// before is still down, and a `note` on `move`: "turn" if it turns or, on
+// classic keys (`tank`), the keys pushed, "W A". `flip`: as the showing is
+// mirrored. The same list every time, so a new one means a change.
+const strips = new Map();
+export function strip(tape, tank = false, flip = 1) {
+  let all = strips.get(tape);
+  if (!all) strips.set(tape, (all = [null, null, null, null]));
+  const i = (tank ? 2 : 0) + (tape.turns && flip < 0 ? 1 : 0);
+  return (all[i] ||= Object.freeze(lay(tape, tank, i % 2 ? -1 : 1)));
+}
+function lay(tape, tank, flip) {
+  const out = [],
+    since = {}; // when each control that is down went down
+  let t = 0,
+    aim = 0,
+    push = "W";
+  const up = (k) => {
+      if (since[k] == null) return;
+      const e = out.find((q) => q.k === k);
+      e.t = Math.max(e.t, t - since[k]);
+      delete since[k];
+    },
+    press = (k, tap) => {
+      const last = out[out.length - 1];
+      let e = out.find((q) => q.k === k);
+      if (!e) {
+        const join = !!last && since[last.k] != null;
+        out.push((e = { k, hold: false, n: 0, join, note: "", t: 0 }));
+      }
+      if (tap) e.n++;
+      else since[k] = t;
+    };
+  for (const c of tape.cues) {
+    t += (c.about ?? (c.when ? ABOUT[c.when] : 0)) + (c.wait || 0);
+    const by = c.turn || (c.aim != null ? c.aim - aim : 0),
+      key = by * flip > 0 ? "A" : "D";
+    if (c.aim != null) aim = c.aim;
+    if (by && !push.includes(key)) push += " " + key;
+    for (const k of c.drop || []) up(k);
+    for (const k of c.hold || []) press(k, false);
+    for (const k of c.tap || []) press(k, true);
+  }
+  for (const e of out) {
+    up(e.k);
+    e.hold = e.t >= GUIDE.hold;
+    e.t = e.hold ? Math.round(e.t * 10) / 10 : 0;
+    if (e.k === "move") e.note = tank ? push : tape.turns ? "turn" : "";
+    Object.freeze(e);
+  }
+  return out.slice(0, 4);
 }
