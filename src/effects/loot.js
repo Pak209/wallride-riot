@@ -29,6 +29,7 @@ const colors = TIERS.map((t) => new T.Color(t.color));
 // by one, and a dozen pickups behind the camera cost as much as a skater.
 const FAR = 40,
   NEAR = 15, // from here on in the full model, beyond it a lighter one
+  HEAVY = { TURBO: 10 }, // three times the triangles of any other
   LARGEST = 1.12 * 1.1, // a flourish, as a pickup pops into place
   FLY = 0.32; // seconds for a pickup to reach the skater
 // Overshoots, then settles at 1.
@@ -227,7 +228,7 @@ export class Loot {
         BALL.center.set(d.x, d.y + 0.62, d.z);
         BALL.radius = this.reach[d.type] * size * LARGEST + 0.1;
         if (!VIEW.intersectsSphere(BALL)) continue;
-        const near = hypot(far, d.y - eye.y) < NEAR,
+        const near = hypot(far, d.y - eye.y) < (HEAVY[d.type] || NEAR),
           grown = pop(clamp((sim.time - d.ready) * 2.6, 0, 1));
         // Turn as it hangs, with a quick flourish now and then.
         const t = clock * 1.4 + d.x,

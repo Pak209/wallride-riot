@@ -11,7 +11,7 @@ import { writeFileSync } from "node:fs";
 const at = (f) => new URL("../models/" + f, import.meta.url).pathname,
   keep = +process.argv[2] || 0.42,
   most = 900, // triangles
-  room = { TURBO: 2400 }, // its wheels fall apart with fewer
+  room = { TURBO: 2700 }, // its wheels fall apart with fewer
   out = {};
 await MeshoptDecoder.ready;
 await MeshoptSimplifier.ready;
