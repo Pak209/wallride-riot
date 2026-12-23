@@ -124,7 +124,7 @@ const { chromium } = require("playwright"),
     assert.equal(await state(), "play");
     await reach(
       () =>
-        document.querySelector("#clock").textContent.includes("Gate 0 of 9"),
+        document.querySelector("#clock").textContent.includes("Gate 0 of 13"),
       "the race clock",
     );
     const g = await read(() => {

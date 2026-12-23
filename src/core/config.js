@@ -226,6 +226,8 @@ export const RUSH = {
   cruise: 9,
   flee: 15, // slower than a boosting skater
   scare: 11, // metres
+  far: 42, // a spot further than this from every chaser is a poor one
+  farCost: 0.5, // by this much a metre
   assist: 6.5, // swings home in from this far
   assistArc: 1.5, // and this far to either side
   chip: 3, // volts for each hit

@@ -40,9 +40,11 @@ export const CHAPTERS = [
     id: "post",
     arena: "district",
     name: "Rooftop post",
-    goal: { kind: "race", gates: 9 },
-    task: "Carry the parcel through 9 gates",
-    par: 60,
+    // The first stretch of the arena's tour: streets, the expressway and up
+    // onto the first roof of the skyline.
+    goal: { kind: "race", gates: 13 },
+    task: "Carry the parcel through 13 gates",
+    par: 40,
     waves: [
       [f("flyer", "Swift")],
       [f("rookie", "Dash")],

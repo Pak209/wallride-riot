@@ -164,7 +164,7 @@ test("bosses change their ways and call for help", () => {
 });
 test("each kind of goal can be won, and time runs out", () => {
   let { s, script, p } = play("post");
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < script.goal.gates; i++) {
     const g = MAPS.find((m) => m.id === "district") && s.goals.gate;
     p.inv = 9;
     p.hp = p.maxHp;

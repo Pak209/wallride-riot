@@ -143,6 +143,39 @@ test("a smashed drone pays volts once, and gives chase first", () => {
   assert.equal(p.tally.purse, RUSH.prize[0].volts + RUSH.chip);
   assert.equal(r.kind, 0, "the rush is over");
 });
+test("drones turn up within a chase of somebody, on every arena", () => {
+  for (const m of MAPS) {
+    let far = 0,
+      all = 0;
+    for (let seed = 1; seed <= 12; seed++) {
+      const { s } = game(0, seed * 7);
+      useMap(m.id);
+      // Everybody in one corner: most of the arena is a long way off.
+      s.team.forEach((a, i) =>
+        Object.assign(a, { x: 40 + i * 3, z: -44, y: 0 }),
+      );
+      for (let i = 0; i < 40 && s.rush.kind !== 1; i++) {
+        s.rush.kind = 0;
+        s.rush.last = 2;
+        s.rush.next = 0;
+        s.run(1, { rest: true });
+      }
+      assert.equal(s.rush.kind, 1, m.id);
+      for (const d of s.rush.drones) {
+        all++;
+        const near = Math.min(
+          ...s.team.map((a) => Math.hypot(a.x - d.x, a.z - d.z)),
+        );
+        if (near > RUSH.far + 18) far++;
+      }
+    }
+    assert.ok(
+      far <= all * 0.1,
+      `${m.id}: ${far} of ${all} drones out of reach`,
+    );
+  }
+  useMap("district");
+});
 test("a supply drone hands over gear", () => {
   const { s, p, r } = game(1);
   const d = r.drones[0];

@@ -109,11 +109,12 @@ function pickSpot(sim, d) {
   for (let i = 0; i < 14; i++) {
     const s = all[(sim.random() * all.length) | 0];
     if (!inside(sim, s)) continue;
-    let near = 40,
+    // A little way off from whoever may chase it, but never across the arena.
+    let near = 1e9,
       v = sim.random() * 12;
     for (const a of sim.team)
-      if (a.hp) near = min(near, hypot(a.x - s.x, a.z - s.z));
-    v += min(near, 18) * 0.6;
+      if (a.hp && !a.side) near = min(near, hypot(a.x - s.x, a.z - s.z));
+    v += min(near, 18) * 0.6 - max(0, near - RUSH.far) * RUSH.farCost;
     if (d) {
       const y = groundAt(s.x, s.z, 99) + RUSH.hover;
       if (hypot(s.x - d.x, s.z - d.z) < 8) v -= 20;
