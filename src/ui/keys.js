@@ -1,0 +1,45 @@
+// What the controls are called on screen. No DOM, so that a test can hold it
+// against what the training course names.
+export const KEYS = {
+  jump: ["Space", "A"],
+  boost: ["Shift", "RT"],
+  guard: ["F", "LT"],
+  heavy: ["X", "Y"],
+  light: ["Click", "X"],
+  lock: ["Tab", "Click R stick"],
+  swap: ["V", "D-pad down"],
+  gear: ["E", "RB"],
+  dodge: ["C", "B"],
+  parry: ["F", "LB"],
+  spin: ["Q", "D-pad up"],
+  special: ["R", "Click L stick"],
+  move: ["W A S D", "Left stick"],
+  look: ["Mouse", "Right stick"],
+  item: ["4", "D-pad right"],
+  weapon: ["2", "D-pad left"],
+  again: ["H", "Select"],
+};
+// What a control does, under its key on the course's card.
+export const ACTS = {
+  move: "Skate",
+  boost: "Boost",
+  guard: "Guard",
+  jump: "Jump",
+  light: "Light",
+  heavy: "Heavy",
+  dodge: "Dodge",
+  parry: "Parry",
+  gear: "Weapon",
+  special: "Special",
+  spin: "Shockwave",
+  item: "Power-up",
+  lock: "Lock on",
+  swap: "Swap",
+  weapon: "Take",
+};
+// Sticks that are pressed down, by the letter on them.
+export const CLICKS = { special: "L", lock: "R" };
+// The name of a control on a controller (`pad`), or with classic steering
+// (`tank`). One that is not listed goes by its own name.
+export const keyName = (k, pad, tank) =>
+  k === "guard" && tank && !pad ? "S" : KEYS[k] ? KEYS[k][pad ? 1 : 0] : k;

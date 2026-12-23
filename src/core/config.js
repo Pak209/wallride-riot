@@ -238,6 +238,7 @@ export const COURSE = {
   next: 12, // and then every so often
   quiet: 1.5, // but never this soon after the player pressed something
   first: 0.5, // from "Your turn" to the first practice swing
+  say: 6, // Dez's line for a stage stays on screen this long
   patience: 4, // a showing on the enemy that cannot start is given up
   retry: 0.25, // between two looks for room for the enemy
   loose: 0.8, // without room for this long, a worse place will do

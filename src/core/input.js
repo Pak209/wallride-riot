@@ -8,7 +8,7 @@ const PAD = {
   3: "heavy",
   4: "parry",
   5: "gear",
-  8: "pause",
+  8: "again", // shows the course's move again; elsewhere it pauses
   9: "pause",
   10: "signature",
   11: "lock",

@@ -189,7 +189,7 @@ export const STAGES = [
       {
         name: "Lock on",
         text: (k) =>
-          `${k("lock")} locks on to the hologram and keeps it in view. Again to let go`,
+          `${k("lock")} locks on and keeps the hologram in view. Again to let go`,
         need: 1,
         did: "lock",
         show: "lock",

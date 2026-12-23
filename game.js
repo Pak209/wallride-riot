@@ -14,6 +14,7 @@ import {
   TIERS,
   RUSH,
   STORY,
+  COURSE,
   HOLO,
 } from "./src/core/config.js";
 import { Input } from "./src/core/input.js";
@@ -44,7 +45,9 @@ import { StoryPage, stars, giftText } from "./src/ui/story.js";
 import { CHAPTERS, rankOf } from "./src/story/chapters.js";
 import { KINDS } from "./src/story/foes.js";
 import { Story, casting } from "./src/story/story.js";
-import { Lesson, STEPS } from "./src/story/lesson.js";
+import { Lesson, STAGES, NAMES } from "./src/story/lesson.js";
+import { CourseCard } from "./src/ui/course.js";
+import { keyName } from "./src/ui/keys.js";
 import { Host, Guest, cleanName } from "./src/net/room.js";
 import * as rtc from "./src/net/rtc.js";
 import * as Save from "./src/progress/save.js";
@@ -367,6 +370,11 @@ function begin(team, training, story = null) {
   tipT = 0;
   bars = [...$("#bars").children].map((el, i) => {
     if (rivals[i].who) el.dataset.who = rivals[i].who;
+    // The guide has a name over its head and no health to show.
+    if (rivals[i].holo === 2) {
+      el.className = "guide";
+      el.dataset.who = NAMES.guide;
+    }
     return { el, tag: "", hp: -1 };
   });
   for (const a of sim.team) ((a.rx = a.x), (a.ry = a.y), (a.rz = a.z));
@@ -394,7 +402,7 @@ $("#play").onclick = () =>
           ? start(practice)
           : invite(() => start(false));
 $("#story").onclick = () => invite(openStory);
-$("#lesson").onclick = () => startLesson();
+$("#lesson").onclick = () => openCourse();
 $("#map").onclick = () => openStory();
 $("#practice").onclick = () => start(true);
 $("#skip").onclick = () => skipStep();
@@ -410,9 +418,12 @@ onkeydown = (e) => {
   if (state === "talk") {
     // A held key must not answer a question that has only just appeared.
     if (e.repeat) return void e.preventDefault();
-    if (e.target.closest?.("nav, .skip")) return;
-    if (["Space", "Enter"].includes(e.code)) (e.preventDefault(), talk.next());
-    else if (e.code === "Escape")
+    if (["Space", "Enter"].includes(e.code)) {
+      // An answer that has the focus takes these itself.
+      if (e.target.closest?.("nav, .skip")) return;
+      e.preventDefault();
+      talk.next();
+    } else if (e.code === "Escape")
       // A question has no Skip: Escape leaves it unanswered.
       talk.choices ? ((talk.live = false), overlay("menu")) : talk.finish();
     return;
@@ -428,6 +439,7 @@ onkeydown = (e) => {
   e.preventDefault();
   if (e.code === "Escape" || e.code === "KeyB") return overlay("pause");
   if (e.code === "Enter" && script && practice) return void script.skip(sim);
+  if (e.code === "KeyH" && script && practice) return void script.again(sim);
   input.down(e.code);
 };
 onkeyup = (e) => input.up(e.code);
@@ -793,6 +805,8 @@ const HANDLERS = {
     const bar = bars[rivals.indexOf(a)];
     if (bar) bar.el.dataset.who = foe.name;
     fx.trails[a.id].reset(a.x, a.y, a.z);
+    // A hologram builds up instead, and the course's card says what it does.
+    if (a.holo) return;
     fx.ring(a.x, a.y + 0.2, a.z, a.c, 4, 0.5);
     fx.burst(a.x, a.y + 1, a.z, a.c, 26, 9, 0, 5, 0);
     sound.tone(240, 620, 0.22, 0.12, "sawtooth");
@@ -825,13 +839,35 @@ const HANDLERS = {
     if (a === p)
       (say("Plating broken!", 1), stop(0.1, 0.3), chase.hit(0.6, 0.5));
   },
-  step({ n }) {
-    coach.at = -1;
+  // A drill begins. The first one of a stage names it, and Dez says what it
+  // is about; in the first stage, how to read the card.
+  step({ n, data: s }) {
     if (n) sound.tone(520, 780, 0.12, 0.1, "square");
+    if (s.part) return;
+    say(STAGES[s.stage].name, 1.4);
+    tip = s.stage
+      ? STAGES[s.stage].say
+      : NAMES.guide + " shows each move　 /　 The card lights the keys";
+    tipT = COURSE.say;
   },
-  learned() {
+  // A showing is over: the move is the player's.
+  turn: () => sound.tone(520, 780, 0.12, 0.1, "square"),
+  // The player was put back on the spawn.
+  warp() {
+    p.rx = p.x;
+    p.ry = p.y;
+    p.rz = p.z;
+    fx.trails[p.id].reset(p.x, p.y, p.z);
+    chase.reset(p.yaw);
+  },
+  stage: ({ n }) => keepStage(n),
+  learned({ data: s }) {
     fx.ring(p.x, p.y + 1, p.z, 0x7dffb0, 5, 0.5);
-    say("Got it!", 0.9);
+    if (s.part < s.parts - 1 || s.fight) say("Got it!", 0.9);
+    else {
+      say("Stage " + (s.stage + 1) + " clear", 1.1);
+      keepStage(s.stage);
+    }
     sound.tone(659, 659, 0.1, 0.12, "square");
     sound.tone(988, 988, 0.22, 0.12, "square", 0.1);
   },
@@ -1281,6 +1317,7 @@ const buttons = (I) => input.read(I, p, chase.yaw, sim.time);
 function update(dt) {
   if (room) return room.tick(dt, buttons);
   buttons(p.intent);
+  if (script && practice) steer();
   sim.tick(dt);
   sim.drain(handle);
 }
@@ -1407,15 +1444,18 @@ function wear(a, kind) {
 }
 // A label on the nearest thing to chase. Off the screen, it waits at the edge
 // nearest to it.
+const spot = { x: 0, y: 0, z: 0, d: 0 };
 function drawMark() {
   const el = $("#mark"),
     r = sim.rush,
     here = script && script.spot,
-    g = here
-      ? { ...here, d: Math.hypot(here.x - p.x, here.y - p.y, here.z - p.z) }
-      : p.hp && r && r.kind
-        ? rushGoal(sim, p)
-        : null;
+    g = here ? spot : p.hp && r && r.kind ? rushGoal(sim, p) : null;
+  if (here) {
+    spot.x = here.x;
+    spot.y = here.y;
+    spot.z = here.z;
+    spot.d = Math.hypot(here.x - p.x, here.y - p.y, here.z - p.z);
+  }
   if (el.hidden !== !g) el.hidden = !g;
   if (!g) return;
   v.set(g.x, g.y + 1.3, g.z).applyMatrix4(camera.matrixWorldInverse);
@@ -1430,7 +1470,7 @@ function drawMark() {
     y = T.MathUtils.clamp(behind ? -0.1 : y, -0.5, 0.45);
   } else y = T.MathUtils.clamp(y, -0.6, 0.62);
   // Never underneath the lesson's card.
-  const c = here && practice && coach.box;
+  const c = here && practice && card.box;
   if (c) {
     const px = innerWidth * 0.5 * (1 + x),
       py = innerHeight * 0.5 * (1 - y);
@@ -1474,27 +1514,7 @@ function rushText() {
   );
 }
 // The name of a control on whatever the player is holding.
-const KEYS = {
-    jump: ["Space", "A"],
-    boost: ["Shift", "RT"],
-    guard: ["F", "LT"],
-    heavy: ["X", "Y"],
-    light: ["Click", "X"],
-    lock: ["Tab", "Right stick"],
-    swap: ["V", "D-pad down"],
-    gear: ["E", "RB"],
-    dodge: ["C", "B"],
-    parry: ["F", "LB"],
-    spin: ["Q", "D-pad up"],
-    special: ["R", "Left stick"],
-    move: ["W A S D", "Left stick"],
-    look: ["Mouse", "Right stick"],
-    item: ["4", "D-pad right"],
-  },
-  key = (k) =>
-    k === "guard" && !input.modern && !input.usingPad
-      ? "S"
-      : KEYS[k][input.usingPad ? 1 : 0];
+const key = (k) => keyName(k, input.usingPad, !input.modern);
 function drawBagBar() {
   let t = "" + p.hand;
   for (const s of p.bag)
@@ -1524,15 +1544,16 @@ function drawBars() {
   for (let i = 0; i < bars.length; i++) {
     const a = rivals[i],
       b = bars[i];
-    v.set(a.rx, a.ry + 2.45, a.rz).applyMatrix4(camera.matrixWorldInverse);
+    // The guide lies flat on a wall, and keeps its name close there.
+    const up = a.holo === 2 && a.mode === "wall" ? 1.4 : 2.45;
+    v.set(a.rx, a.ry + up, a.rz).applyMatrix4(camera.matrixWorldInverse);
     const behind = v.z > 0;
     v.applyMatrix4(camera.projectionMatrix);
     // A story foe out of view keeps its bar, at the edge it will come from.
     const out = behind || Math.abs(v.z) > 1,
       hunted = !!script && !practice,
       off = hunted && (out || Math.abs(v.x) > 0.94 || Math.abs(v.y) > 0.94);
-    b.el.hidden =
-      !a.hp || (out && !hunted) || !!(script && practice && !script.live);
+    b.el.hidden = !a.hp || (out && !hunted);
     if (b.el.hidden) continue;
     let x = v.x,
       y = v.y;
@@ -1544,6 +1565,7 @@ function drawBars() {
     if (b.off !== off) b.el.classList.toggle("off", (b.off = off));
     b.el.style.left = 50 * (1 + x) + "%";
     b.el.style.top = 50 * (1 - y) + "%";
+    if (a.holo === 2) continue;
     const hp = (a.hp / a.maxHp) * 100;
     const plate = a.plateMax ? (a.plate / a.plateMax) * 100 : 0;
     if (b.hp !== hp || b.plate !== plate) {
@@ -1562,8 +1584,7 @@ function drawBars() {
         "%,#20172a 0)";
     }
     b.el.style.outline = p.lock === a ? "2px solid white" : "none";
-    const tag =
-      a.move && a.move.heavy && a.mt < a.move.w && a.holo !== 2 ? "Heavy!" : "";
+    const tag = a.move && a.move.heavy && a.mt < a.move.w ? "Heavy!" : "";
     if (tag !== b.tag) b.el.textContent = b.tag = tag;
   }
 }
@@ -1691,14 +1712,16 @@ function drawHud() {
                         " dive kick　 /　 Touch a wall to ride"
                       : p.lock
                         ? "Locked on · " + key("lock") + " to release"
-                        : key("boost") +
-                          " boost　 /　 " +
-                          key("boost") +
-                          " + " +
-                          key("jump") +
-                          " boosted jump　 /　 Hold " +
-                          key("guard") +
-                          " and turn to powerslide",
+                        : script && practice && !script.live
+                          ? card.hint
+                          : key("boost") +
+                            " boost　 /　 " +
+                            key("boost") +
+                            " + " +
+                            key("jump") +
+                            " boosted jump　 /　 Hold " +
+                            key("guard") +
+                            " and turn to powerslide",
   );
 }
 // Which way to the next gate, relative to the camera.
@@ -1725,6 +1748,12 @@ function loop(now) {
   const dt = min((now - last) / 1000, 0.1);
   last = now;
   input.poll();
+  // Select shows the course's move again. Anywhere else it pauses, like Start.
+  if (input.tap.has("pad:again")) {
+    input.tap.delete("pad:again");
+    if (state === "play" && script && practice) script.again(sim);
+    else input.tap.add("pad:pause");
+  }
   if (input.tap.has("pad:pause")) {
     input.tap.delete("pad:pause");
     if (state === "play") overlay("pause");
@@ -1816,7 +1845,7 @@ function converse(lines, done, choices, behind = true) {
   overlay("talk");
   talk.open(lines, done, choices);
 }
-// Asks a newcomer once whether they want the lesson first. Either answer
+// Asks a newcomer once whether they want the course first. Either answer
 // settles it; leaving with Escape does not.
 function invite(then) {
   if (save.lesson || save.matches) return then();
@@ -1828,12 +1857,12 @@ function invite(then) {
     voices([
       [
         "dez",
-        "New wheels? I am Dez. Give me three minutes and I will show you every move.",
+        "New wheels? I am Dez. Give me seven minutes and my holograms will show you every move.",
       ],
     ]),
     null,
     [
-      ["Show me", settle(2, startLesson)],
+      ["Show me", settle(2, () => startLesson(0))],
       ["I know how to skate", settle(2, then)],
     ],
     false,
@@ -1880,11 +1909,72 @@ function startChapter(i) {
   script.index = i;
   converse(voices(c.before, c), () => go(c.task));
 }
-function startLesson() {
+// The training course, from stage `from` through the exam.
+function startLesson(from = 0) {
   setMap("district");
-  crew(new Lesson({ modern: input.modern }), true);
+  const course = new Lesson({ modern: input.modern, from });
+  steer(course);
+  crew(course, true);
+  go("");
   sim.drain(handle);
-  go("Welcome");
+}
+// How skaters stop, and whether A and D turn: the showings follow it.
+function steer(course = script) {
+  course.modern = input.modern;
+  course.tank = !input.modern && !input.usingPad;
+}
+function keepStage(i) {
+  Save.passStage(save, i);
+  Save.store(disk, save);
+}
+// The title screen's button. A newcomer goes straight in; anybody with a
+// stage behind them is asked where to go on. Two answers at a time, because
+// a controller has a button for each of two.
+function openCourse() {
+  const next = min(Save.stagesDone(save), STAGES.length - 1),
+    passed = save.lesson === 1,
+    called = (i) => (i === STAGES.length - 1 ? "the Exam" : STAGES[i].name),
+    ask = (i, text) =>
+      converse(
+        voices([["dez", text]]),
+        null,
+        [
+          ["Start " + called(i) + "　 »", () => startLesson(i)],
+          i
+            ? [
+                "An earlier stage",
+                () =>
+                  ask(i - 1, "Stage " + i + ", " + STAGES[i - 1].name + "."),
+              ]
+            : ["Back to " + called(next), first],
+        ],
+        false,
+      ),
+    first = () =>
+      ask(
+        next,
+        passed
+          ? "You passed. Want a stage again? The holograms do not mind."
+          : "You stopped at stage " +
+              (next + 1) +
+              ", " +
+              STAGES[next].name +
+              ". Carry on?",
+      );
+  if (next) first();
+  else startLesson(0);
+}
+// The line under "Ready to roll" when the course is over.
+function courseLine() {
+  const { won, rounds, time } = script.exam;
+  return (
+    "Course complete　 /　 Exam " +
+    won +
+    " of " +
+    rounds +
+    (won ? "　 /　 " + floor(time) + " sec" : "") +
+    (earned && earned.volts ? "　 /　 +" + earned.volts + " volts" : "")
+  );
 }
 // The match is over and the dust has settled.
 function finished() {
@@ -1916,8 +2006,7 @@ function drawEnding() {
           ? "Turf lost"
           : "Too late";
   $("#menu > p").textContent = practice
-    ? "That is every move" +
-      (earned && earned.volts ? "　 /　 +" + earned.volts + " volts" : "")
+    ? courseLine()
     : script.chapter.name +
       "　 /　 " +
       floor(sim.time) +
@@ -1936,12 +2025,13 @@ function drawEnding() {
         : "Story map";
   $("#map").hidden = practice || (won && script.index + 1 === CHAPTERS.length);
 }
-const coach = { at: -1, share: -1, done: null, pad: null };
-$("#coach button").onclick = () => skipStep();
-addEventListener("resize", () => (coach.at = -1));
+const card = new CourseCard($("#coach"), {
+  again: () => script && practice && script.again(sim),
+  skip: () => skipStep(),
+});
+addEventListener("resize", () => card.stale());
 function scriptText() {
-  if (practice)
-    return "Lesson　 /　 " + (script.at + 1) + " of " + STEPS.length;
+  if (practice) return card.clock;
   const t = ceil(script.clock),
     left = floor(t / 60) + ":" + String(t % 60).padStart(2, "0"),
     text = script.progress(sim);
@@ -1954,9 +2044,9 @@ function scriptText() {
         ":" +
         String(floor(sim.time) % 60).padStart(2, "0");
 }
-// The boss's bar and the lesson's card.
+// The boss's bar and the training course's card.
 function drawScript() {
-  const box = $("#coach"),
+  const box = card.root,
     lesson = script && practice,
     big = $("#boss");
   if (box.hidden !== !lesson) box.hidden = !lesson;
@@ -1974,38 +2064,7 @@ function drawScript() {
       (boss.plateMax ? boss.plate / boss.plateMax : 0).toFixed(3) +
       ")";
   }
-  if (!lesson) return;
-  if (
-    coach.at !== script.at ||
-    coach.pad !== input.usingPad ||
-    coach.modern !== input.modern
-  ) {
-    coach.at = script.at;
-    coach.pad = input.usingPad;
-    coach.modern = input.modern;
-    const s = script.step;
-    put("#coach span", "Step " + (script.at + 1) + " of " + STEPS.length);
-    put("#coach b", s.name);
-    $("#coach p").innerHTML = s.text(
-      (k) => "<kbd>" + key(k) + "</kbd>",
-      input.modern || input.usingPad,
-      !input.modern,
-      script,
-    );
-    put(
-      "#coach button",
-      input.usingPad ? "Skip: Start, then Y" : "Skip this step (Enter)",
-    );
-    coach.share = -1;
-    coach.box = box.getBoundingClientRect();
-  }
-  const share = script.done ? 1 : script.share;
-  if (coach.share !== share) {
-    coach.share = share;
-    box.style.setProperty("--v", share);
-  }
-  if (coach.done !== script.done)
-    box.classList.toggle("done", (coach.done = script.done));
+  if (lesson) card.draw(script, input.usingPad, input.modern);
 }
 
 // ---------------------------------------------------------------- friends
@@ -2165,6 +2224,8 @@ if (typeof DEBUG !== "undefined" && DEBUG)
     openStory,
     startChapter,
     startLesson,
+    openCourse,
+    card,
     talk,
     get script() {
       return script;
