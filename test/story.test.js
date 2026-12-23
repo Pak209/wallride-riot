@@ -801,7 +801,10 @@ function obey(s, i) {
     case "Parry":
       return (face(), s.go(1, {}, { parry: blow }));
     case "Dodge":
-      return (face(), s.go(1, {}, { dodge: blow }));
+      return (
+        face(),
+        s.go(1, {}, { dodge: blow, light: p.counter > 0 && !p.dodgeT })
+      );
     case "Special":
       return (face(), s.go(1, {}, { signature: i % 60 === 0 }));
     case "Shockwave": {
@@ -825,8 +828,9 @@ function obey(s, i) {
       face();
       return s.go(1, {}, { parry: blow, light: !d.move && i % 14 === 0 });
     default:
-      // Through a guard with charged heavies.
+      // Through a guard with charged heavies, each from a standstill.
       face();
+      if (i % 70 === 0 && !p.move && d.hp) put(p, d.x, d.y, d.z - 2, 0);
       return s.go(1, { heavyHeld: i % 70 < 50 }, { heavy: i % 70 === 0 });
   }
 }
@@ -1427,6 +1431,118 @@ test("a stage picked from the menu starts on the spawn; otherwise only a stray p
     over((p) => put(p, roof.x, roof.top, roof.z)),
     true,
   );
+});
+test("a stop from the speed of the drill before is not the player's doing", () => {
+  // Fast out of Boost, and the keys let go to watch: nothing counts.
+  const s = train("Boost"),
+    { l, player: p } = s;
+  s.go(60, { push: true, boost: true });
+  l.skip(s);
+  s.go(1, { push: true });
+  assert.equal(l.step.name, "Stop");
+  assert.ok(p.speed > COURSE.fast);
+  while (!l.phase) (s.go(1), assert.equal(l.n, 0));
+  s.go(60);
+  assert.ok(!l.done && l.guide.shown > 0);
+  // Then off, and let go.
+  s.go(60, { push: true });
+  s.go(120);
+  assert.ok(l.at > drillAt("Stop"));
+});
+test("a drill that wants a move twice says so once", () => {
+  for (const name of ["Air dash", "Weapon", "Parry"]) {
+    const s = train(name);
+    pass(s);
+    assert.equal(s.count("more"), 1, name);
+    const [more, done] = ["more", "learned"].map(
+      (t) => s.seen.findLast((e) => e.type === t).t,
+    );
+    assert.ok(more < done, name);
+  }
+  assert.ok(STEPS.every((q) => !q.twice || q.need === 2));
+});
+test("a dodge has to be answered with a hit", () => {
+  const s = train("Dodge"),
+    { l, player: p } = s,
+    d = s.team[1];
+  while (!l.phase) s.go(1);
+  for (let i = 0; i < 60 * 15; i++) {
+    if (!p.move) p.yaw = Math.atan2(d.x - p.x, d.z - p.z);
+    s.go(1, {}, { dodge: !!d.move && d.mt > d.move.w - 0.08 });
+  }
+  assert.ok(s.count("slip") > 2 && !l.done);
+  assert.equal(l.n, 1);
+});
+test("a lock is let go of when its drill is over", () => {
+  const s = train("Lock on");
+  pass(s);
+  assert.ok(s.player.lock);
+  while (s.l.step.name === "Lock on") s.go(1);
+  assert.equal(s.player.lock, null);
+});
+test("asked to show a move where there is no room, the course says so", () => {
+  // Beside a tower, where nobody could slide.
+  for (const [name, x, z] of [
+    ["Powerslide", -54, -36],
+    ["Combo", -63, -54],
+  ]) {
+    let told = 0,
+      shown = 0;
+    for (let k = 0; k < 4; k++) {
+      const s = train(name),
+        { l } = s;
+      while (!l.phase) s.go(1);
+      l.guide.stop(s);
+      put(s.player, x, 0, z, (k * Math.PI) / 2);
+      if (l.loops) l.show(s);
+      s.go(200);
+      if (l.guide.on) continue;
+      const before = s.count("cramped");
+      l.again(s);
+      for (let i = 0; i < 300 && s.count("cramped") === before; i++) {
+        s.go(1);
+        if (l.guide.on) break;
+      }
+      // Always one or the other, and only once.
+      if (l.guide.on) shown++;
+      else told++;
+      assert.equal(s.count("cramped") - before, l.guide.on ? 0 : 1, name);
+    }
+    assert.ok(told, name + " told " + told + ", shown " + shown);
+  }
+});
+test("in the exam the Blocker is broken by heavies, the Brute shrugs off light hits", () => {
+  const face = (s) => {
+      const [p, d] = s.team;
+      if (!p.move && !d.move && near(p, d) > 2.4) put(p, d.x, d.y, d.z - 2.2);
+      if (!p.move) p.yaw = Math.atan2(d.x - p.x, d.z - p.z);
+      if (!d.stun) d.yaw = Math.atan2(p.x - d.x, p.z - d.z);
+    },
+    fight = (name, seed, act) => {
+      const s = train(name, { seed });
+      let i = 0;
+      for (; !s.l.done && i < 60 * 90; i++) (face(s), act(s, i));
+      return i / 60;
+    },
+    light = (s, i) => s.go(1, {}, { light: i % 10 === 0 }),
+    heavy = (s, i) =>
+      s.go(1, { heavyHeld: i % 70 < 50 }, { heavy: i % 70 === 0 }),
+    sum = (name, act) =>
+      [1, 2, 3, 4, 5, 6].reduce((n, seed) => n + fight(name, seed, act), 0);
+  const slow = sum("Blocker", light),
+    quick = sum("Blocker", heavy);
+  assert.ok(slow > 1.5 * quick, `Blocker: light ${slow}, heavy ${quick}`);
+  // Heavies crack the plating several times as fast.
+  const s = train("Brute"),
+    [p, d] = s.team,
+    left = (mv) => {
+      d.plate = d.plateMax;
+      p.charge = 0;
+      hit(p, d, mv, s, null);
+      return d.plateMax - d.plate;
+    };
+  const small = left(MOVES.light1);
+  assert.ok(small > 0 && left(MOVES.heavy) > 8 * small);
 });
 test("the exam: three rounds, a skipped one, and an enemy that stays", (t) => {
   // Names and kinds, a real fight, one of them skipped.

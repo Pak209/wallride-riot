@@ -173,6 +173,8 @@ async function keys(browser) {
       await k.up("Shift");
     },
     Stop: async () => {
+      // Past the first showing: until then the speed of Boost is no start.
+      await until(() => riot.script.phase === 1, "no turn");
       await run(30);
       await k.up("w");
       await until(name("Stop"), "not passed");
@@ -298,7 +300,6 @@ async function keys(browser) {
     "Lock on": async () => {
       await tap("Tab");
       await until(name("Lock on"), "not passed");
-      await tap("Tab");
     },
     Guard: async () => {
       await k.down("f");
@@ -313,6 +314,8 @@ async function keys(browser) {
       }
     },
     Dodge: async () => {
+      // The lock of an earlier drill has been let go: the red ring shows.
+      assert.equal(await read(() => riot.player.lock), null);
       for (let i = 0; i < 6 && (await read(drill)) === "Dodge"; i++) {
         await until(blow, "no swing");
         await tap("c");
@@ -470,7 +473,7 @@ async function keys(browser) {
 
 // Everything a player may press at the wrong moment, and the questions.
 async function odd(browser) {
-  const { page, run, read } = await open(browser),
+  const { page, run, read, until } = await open(browser),
     k = page.keyboard,
     state = () => read(() => riot.state),
     again = () => read(() => riot.script.guide.shown);
@@ -582,6 +585,67 @@ async function odd(browser) {
   await k.press("j");
   await run(3);
   assert.ok((await page.textContent("#coach p")).includes("S to brake"));
+  // One pixel of the mouse does not take the camera from the showing; a real
+  // turn does, and it comes back once the hand is still.
+  const off = () => {
+    const g = riot.sim.team[2],
+      v = riot.camera.position.clone().set(g.rx, g.ry + 1, g.rz);
+    v.project(riot.camera);
+    return v.z > 1 || Math.abs(v.x) > 0.97;
+  };
+  await read(() => {
+    riot.input.modern = true;
+    riot.startLesson(1);
+    riot.script.skip(riot.sim);
+    frames_(20);
+    riot.input.lookX += 1;
+  });
+  await until(() => riot.script.guide.on, "no showing");
+  await run(75);
+  assert.equal(await read(off), false, "a twitch lost the guide");
+  const yaw = await read(() => {
+    const a = riot.chase.yaw;
+    riot.input.lookX += 300;
+    frames_(3);
+    return Math.abs(riot.chase.yaw - a);
+  });
+  assert.ok(yaw > 0.5, "the view is the player's: " + yaw);
+  await until(() => !riot.script.guide.on, "the showing goes on");
+  await until(() => riot.script.guide.on, "no second showing");
+  await run(90);
+  assert.equal(await read(off), false, "the camera did not come back");
+  // The place is named, and its label goes when the drill is done.
+  assert.match(await page.textContent("#mark"), /^(< )?Wall \d+ m/);
+  assert.deepEqual(
+    await read(() => {
+      riot.script.n = 2;
+      frames_(3);
+      return [riot.script.done, document.querySelector("#mark").hidden];
+    }),
+    [true, true],
+  );
+  // No room for the move: the screen says so. And what the pause screen says.
+  await read(() => {
+    riot.startLesson(2);
+    frames_(3);
+  });
+  await until(() => riot.script.phase === 1, "no turn");
+  await read(() => {
+    const at = { x: -63, z: -54, y: 0, px: -63, pz: -54, py: 0, yaw: 0 };
+    Object.assign(riot.player, at, { vx: 0, vz: 0, speed: 0 });
+    frames_(150);
+  });
+  await k.press("h");
+  await run(40);
+  assert.equal(await page.textContent("#msg"), "No room here");
+  assert.match(await page.textContent("#hint"), /^Skate to open ground/);
+  await k.press("Escape");
+  await run(2);
+  assert.match(
+    await page.textContent("#menu > p"),
+    /^Training.*Stage 3 of 6.*Combo$/,
+  );
+  await k.press("Escape");
   void again;
   assert.deepEqual(page.errors, []);
   assert.deepEqual((await read(() => caps.wrong)).slice(0, 5), []);
@@ -641,7 +705,12 @@ async function pad(browser) {
   await set({ b: { 7: true } });
   await until(name("Boost"), "not passed");
   await set({ b: { 7: false } });
-  await run(30);
+  // The speed of the last drill does not count as a start: watch, then go.
+  await set({ stick: [0, 0] });
+  await turn();
+  assert.equal(await read(drill), "Stop");
+  await set({ stick: [0, -1] });
+  await run(60);
   await set({ stick: [0, 0] });
   await until(name("Stop"), "not passed");
   await read(put, ROAD);

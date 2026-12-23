@@ -72,6 +72,15 @@ export class CourseCard {
       this.share = share;
       this.root.style.setProperty("--v", share);
     }
+    // How often, for what is wanted twice.
+    const n = script.step.twice
+      ? Math.min(script.step.need, Math.floor(script.n))
+      : -1;
+    if (this.count !== n) {
+      this.count = n;
+      if (n < 0) delete this.name.dataset.n;
+      else this.name.dataset.n = n + " of " + script.step.need;
+    }
     this.light(script);
   }
   build(script) {
@@ -94,6 +103,7 @@ export class CourseCard {
       "Training　 /　 Stage " + (script.stage + 1) + " of " + STAGES.length;
     this.root.style.setProperty("--n", script.parts);
     this.state = this.share = -1;
+    this.count = null;
   }
   // The strip of keys, for the device in use.
   lay(script, keys) {

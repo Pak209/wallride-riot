@@ -25,7 +25,7 @@ const DT = 1 / 60;
 const rng = (seed) => () =>
   (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
 const BODIES = [0, 1, 2, 3];
-const SPOTS = { wall: "wall", tag: "tag", rail: "grind", pad: "pad" };
+const SPOTS = { wall: "wall", tag: "tag", rail: "grind" };
 const FIGHTS = Object.keys(TAPES).filter((k) => TAPES[k].from === "foe");
 // Tapes in which nobody is touched and nobody goes anywhere.
 const QUIET = ["lock", "item"];
@@ -314,10 +314,7 @@ test("tapes are plain data and name only things that exist", () => {
   assert.deepEqual(JSON.parse(JSON.stringify(TAPES)), TAPES);
   for (const [name, t] of Object.entries(TAPES)) {
     assert.equal(t.name, name);
-    assert.ok(
-      ["lane", "wall", "tag", "rail", "pad", "foe"].includes(t.from),
-      name,
-    );
+    assert.ok(["lane", "wall", "tag", "rail", "foe"].includes(t.from), name);
     assert.ok(DID[t.did] && t.need > 0, name);
     const used = new Set();
     for (const c of t.cues) {
@@ -528,7 +525,7 @@ test("where there is no room the guide looks once, then waits for the player to 
   }
   assert.equal(g.good, 1);
 });
-test("in the district the guide does the move at every wall, rail and pad the lesson can mark", (t) => {
+test("in the district the guide does the move at every wall, tag and rail the lesson can mark", (t) => {
   const left = new Set();
   let n = 0;
   for (const [what, name] of Object.entries(SPOTS)) {
@@ -536,7 +533,7 @@ test("in the district the guide does the move at every wall, rail and pad the le
       step = STEPS.find((x) => x.show === name),
       all = spots(what, bench());
     // The guide is held to what the drill asks of the player. (It takes no
-    // tag, but has to be where one would be taken; no drill uses a pad.)
+    // tag, but has to be where one would be taken.)
     if (step) {
       if (what !== "tag") assert.equal(tape.did, step.did);
       if (what !== "tag") assert.equal(tape.need, step.need);
@@ -569,7 +566,7 @@ test("in the district the guide does the move at every wall, rail and pad the le
   ]);
 });
 test("the lesson marks only places where the guide can show the move", () => {
-  for (const [what, name] of Object.entries(SPOTS).slice(0, 3))
+  for (const [what, name] of Object.entries(SPOTS))
     for (const id of BODIES) {
       const s = course(
           STEPS.findIndex((x) => x.show === name),
@@ -926,11 +923,10 @@ test("the guide never changes the player: looking for room and trying it in the 
   const withIt = play(true),
     without = play(false);
   same(withIt, without, "a player all over the district");
-  // It found room on open ground, at walls, rails and pads, and for fights.
+  // It found room on open ground, at walls and rails, and for fights.
   assert.deepEqual([...withIt.from].sort(), [
     "foe",
     "lane",
-    "pad",
     "rail",
     "tag",
     "wall",
@@ -1342,9 +1338,8 @@ test(
           .sort()
           .filter(
             (k) =>
-              // The two fields a skater has gained since.
-              k !== "holo" &&
-              k !== "inShow" &&
+              // The fields a skater has gained since.
+              !["holo", "inShow", "soft", "cover"].includes(k) &&
               (o[k] === null || typeof o[k] !== "object"),
           )
           .map((k) => k + "=" + o[k])

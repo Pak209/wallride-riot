@@ -225,6 +225,7 @@ export const LESSON = {
 export const GUIDE = {
   rez: 0.5, // seconds it stands there before it starts
   gap: 0.9, // and between two showings
+  tries: 4, // looks for room come up to this many gaps apart while there is none
   tap: 0.1, // how long a tapped control stays down
   time: 9, // a showing is given up after this long
   patience: 2.5, // and a cue that waits for something, after this long
@@ -239,13 +240,18 @@ export const GUIDE = {
   wallGap: 0.55, // metres between its shoulder and the wall it runs along
   runUp: 4, // metres it needs to get up to speed
   hop: 1.4, // metres before a rail at which it jumps
-  padRun: 3.5, // metres from a pad at which it starts
   reach: 2.6, // metres from the hologram enemy at which it stands
   read: 0.1, // seconds before a blow lands at which it answers
   charge: 0.85, // share of a full charge at which it lets go
   tagRun: 5, // metres before a wall tag at which it jumps at the wall
   hold: 0.25, // a control down for this long is drawn as held, not tapped
   bend: 0.15, // radians off its heading that are a turn on classic keys
+  // Starts tried in turn: metres before a marked wall begins (or, below 0,
+  // beside it), shares of `tagRun`, and turns round the hologram enemy, in
+  // half circles from the player.
+  wallRuns: [4, 2, -0.5, -3],
+  tagRuns: [1, 0.7, 1.3],
+  sides: [0.5, -0.5, 0.33, -0.33, 0.67, -0.67],
 };
 // The flow of the training course. Times in seconds, places in metres.
 export const COURSE = {
@@ -267,6 +273,18 @@ export const COURSE = {
   land: 1.5, // a new stage waits this long for a player in the air
   high: 2.5, // a stage starts at the spawn for a player above this,
   far: 35, // or further than this from it
+  // What passes a drill: a stop from over `fast` to under `slow` metres a
+  // second, a combo of so many hits, a heavy charged past this share.
+  fast: 7,
+  slow: 3,
+  own: 0.8, // seconds of pushing that make a speed brought along their own
+  combo: 3,
+  charge: 0.6,
+  // Places for the enemy: shares of its distance tried when a worse one will
+  // do, and what a metre up or down and each step to the side count against one.
+  loosely: [1, 0.6, 1.5],
+  climb: 0.4,
+  aside: 0.02,
   // Where the enemy stands: `off` radians from where the player faces, and
   // `far`, the distance from which it is fetched.
   lock: { stand: 6, off: Math.PI / 3 },
@@ -278,8 +296,31 @@ export const COURSE = {
     after: 2, // for this long, it is put back in front of the player
     rest: 1.5, // between two rounds
     rookie: { rank: 0, hp: 1.5 }, // hp: against others of its kind
-    blocker: { rank: 0.1, hp: 1 },
-    brute: { rank: 0.2, hp: 0.7 },
+    // With the player within `stand` metres these stand still for up to `bide`
+    // seconds, turning to them by `turn` radians a second, and rest for `pace`
+    // seconds between two blows. Light hits from the front meet a `guard` even
+    // as it swings, and `chip` is the share of what one usually lets through.
+    blocker: {
+      rank: 0.1,
+      hp: 1,
+      stand: 6,
+      bide: 3,
+      turn: 2.5,
+      pace: 0.8,
+      guard: true,
+      chip: 0,
+    },
+    // Light hits do the share `light` of their damage while its plating holds.
+    brute: {
+      rank: 0,
+      hp: 0.6,
+      stand: 6,
+      bide: 2,
+      turn: 2.5,
+      pace: 1.2,
+      guard: false,
+      light: 0.15,
+    },
   },
 };
 export const TURF = { need: 5, hold: 12, radius: 2.4, power: 30, heal: 10 };
@@ -366,13 +407,24 @@ export const WATCH = {
   edge: 0.7, // and no further out than this share of half the screen
   beside: 2.3, // nearer than this it needs no turn
   lead: 0.3, // seconds ahead of the guide it looks
+  sway: 0.052, // a view turned by less than this
+  within: 0.3, // in so many seconds is a hand at rest, not a touch
+  still: 0.5, // seconds after a touch until it may turn to a showing again
   rate: 3.2,
   turn: 1.9, // radians per second at most
+  round: 3.4, // and when what it turns to is right behind
   soft: 7,
   near: 10, // metres from which it closes in
   far: 28,
+  dip: 0.12, // metres it looks down for each metre ahead, at most
   zoom: 0.55, // on what is that far away, the field of view times this
   back: 1.2, // seconds until it is fully the player's again
+  close: 3, // how fast it closes in
+  open: 5, // and opens up again once it is the player's
+  edgeWide: 0.16, // metres: the light along a marked wall or rail
+  edgeOut: 0.2, // how far it stands out from a wall
+  edgeLow: 0.6, // and how far below a wall's mark it runs
+  name: 1.4, // metres above the guide's feet its name is on a wall
 };
 export const DIFFICULTY = {
   easy: { react: 0.36, parry: 0.1, aggression: 0.5, attackers: 1, damage: 0.7 },

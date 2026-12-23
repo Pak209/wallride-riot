@@ -330,7 +330,9 @@ function overlay(m) {
         " hit combo / " +
         Math.floor(sim.time) +
         " sec"
-      : "Last skater standing　 /　 or hold five tags";
+      : script && practice
+        ? card.clock + "　 /　 " + script.step.name
+        : "Last skater standing　 /　 or hold five tags";
   $("#play").textContent =
     m === "menu"
       ? "Enter arena　　 »"
@@ -860,6 +862,17 @@ const HANDLERS = {
   },
   // A showing is over: the move is the player's.
   turn: () => sound.tone(520, 780, 0.12, 0.1, "square"),
+  // Done once, and wanted twice.
+  more: () => say("Good! Once more", 1.2),
+  // Asked to see the move where there is no room for it. A way of skating is
+  // shown by itself once there is.
+  cramped() {
+    say("No room here", 1.2);
+    tip =
+      "Skate to open ground" +
+      (script.loops ? "" : "　 /　 " + key("again") + " shows the move there");
+    tipT = COURSE.say;
+  },
   // The player was put back on the spawn.
   warp() {
     p.rx = p.x;
@@ -1413,15 +1426,21 @@ function render(dt, alpha) {
   itemFx.update(freeze > 0 ? dt * 0.25 : dt, sim.team, loot.held, camera);
   drawMark();
   drawBars();
+  drawEdge();
   renderer.render(scene, camera);
   drawHud();
   sound.ride(p, p.hp > 0 && state === "play");
 }
 // While the guide shows a move, the camera turns until the player can see it.
-// It is theirs again at the first touch, and stays so for the rest of the
-// drill unless they ask for the move once more.
+// It is theirs at the first touch. While they are to watch, it turns back when
+// they have let go for a moment; on their own turn only when a new showing
+// starts, or they ask for one. A hand resting on the mouse is no touch.
+// Before Dez is there a touch only holds the turn up.
 const eyes = {
   at: -1,
+  shown: 0,
+  sway: 0, // how far they turned the view just now
+  calm: 0, // seconds since the last touch
   quiet: 0,
   turned: false,
   off: false,
@@ -1430,17 +1449,30 @@ const eyes = {
 function watchGuide(view, dt) {
   const g = script.guide,
     I = p.intent,
+    rest = (WATCH.sway / WATCH.within) * dt,
+    sway = (eyes.sway = max(
+      0,
+      min(eyes.sway, WATCH.sway) + Math.abs(view.x) + Math.abs(view.y) - rest,
+    )),
     touch =
-      view.used ||
+      sway > WATCH.sway ||
       input.keys.size > 0 ||
       I.push ||
       I.brake ||
       script.quiet < eyes.quiet;
   eyes.quiet = script.quiet;
+  eyes.calm = touch ? 0 : eyes.calm + dt;
   if (eyes.at !== script.at) {
     eyes.at = script.at;
     eyes.turned = eyes.off = false;
-  } else if (touch && eyes.turned) eyes.off = true;
+  } else if (touch && eyes.turned && g.on) eyes.off = true;
+  else if (
+    eyes.calm > WATCH.still &&
+    (!script.phase || (g.on && eyes.shown !== g.shown))
+  )
+    eyes.off = false;
+  // A showing that starts under their hands is still new once they let go.
+  if (!g.on || !eyes.off) eyes.shown = g.shown;
   if (touch || eyes.off) return;
   // A little ahead of the guide; before it is there, to the marked spot.
   const at = eyes.seen,
@@ -1495,13 +1527,52 @@ function wear(a, kind) {
   a.c = kind ? h.color : colors[a.id];
   dress(a.id, looks[a.id]);
 }
+// The wall or rail a drill is about, lit from end to end in the guide's blue.
+const edge = new T.Mesh(
+  new T.BoxGeometry(1, 1, 1),
+  new T.MeshBasicMaterial({ color: 0x19e3f2, fog: false }),
+);
+edge.visible = false;
+scene.add(edge);
+let edged = null;
+function drawEdge() {
+  const q = script && practice && !script.done ? script.spot : null;
+  if (q === edged) return;
+  edged = q;
+  const what = q && script.step.spot,
+    b = q && q.of;
+  edge.visible = what === "wall" || what === "rail";
+  if (what === "rail") {
+    edge.position.set(q.x, q.y, q.z);
+    edge.lookAt(b.bx, b.by, b.bz);
+    edge.scale.set(
+      WATCH.edgeWide,
+      WATCH.edgeWide,
+      Math.hypot(b.bx - b.ax, b.by - b.ay, b.bz - b.az),
+    );
+  } else if (what === "wall") {
+    edge.rotation.set(0, 0, 0);
+    edge.position.set(
+      q.x + q.nx * WATCH.edgeOut,
+      q.y - WATCH.edgeLow,
+      q.z + q.nz * WATCH.edgeOut,
+    );
+    edge.scale.set(
+      q.nx ? WATCH.edgeWide : 2 * b.hx,
+      WATCH.edgeWide,
+      q.nx ? 2 * b.hz : WATCH.edgeWide,
+    );
+  }
+}
+const SPOTS = { wall: "Wall ", rail: "Rail ", tag: "Tag " };
 // A label on the nearest thing to chase. Off the screen, it waits at the edge
 // nearest to it.
 const spot = { x: 0, y: 0, z: 0, d: 0 };
 function drawMark() {
   const el = $("#mark"),
     r = sim.rush,
-    here = script && script.spot,
+    // Not over a drill that is done, or an exam enemy that is out.
+    here = script && !(practice && script.done) && script.spot,
     g = here ? spot : p.hp && r && r.kind ? rushGoal(sim, p) : null;
   if (here) {
     spot.x = here.x;
@@ -1531,12 +1602,16 @@ function drawMark() {
   if (c) {
     const px = innerWidth * 0.5 * (1 + x),
       py = innerHeight * 0.5 * (1 - y);
-    if (px < c.right + 50 && py > c.top - 22 && py < c.bottom + 22)
-      x = ((c.right + 62) / innerWidth) * 2 - 1;
+    if (px < c.right + 70 && py > c.top - 22 && py < c.bottom + 22)
+      x = ((c.right + 82) / innerWidth) * 2 - 1;
   }
-  el.style.left = 50 * (1 + x) + "%";
+  // Whole on the screen, also at its edge.
+  el.style.left = "clamp(66px," + 50 * (1 + x) + "%,100% - 66px)";
   el.style.top = 50 * (1 - y) + "%";
-  clearEdges(innerWidth * 0.5 * (1 + x), innerHeight * 0.5 * (1 - y));
+  clearEdges(
+    Math.max(66, Math.min(innerWidth - 66, innerWidth * 0.5 * (1 + x))),
+    innerHeight * 0.5 * (1 - y),
+  );
   el.style.setProperty(
     "--c",
     here
@@ -1548,6 +1623,7 @@ function drawMark() {
   put(
     "#mark",
     side +
+      ((here && practice && SPOTS[script.step.spot]) || "") +
       Math.round(g.d) +
       " m" +
       (here && g.y - p.y > 3 ? " up" : here && p.y - g.y > 3 ? " down" : "") +
@@ -1603,7 +1679,7 @@ function drawBars() {
     const a = rivals[i],
       b = bars[i];
     // The guide lies flat on a wall, and keeps its name close there.
-    const up = a.holo === 2 && a.mode === "wall" ? 1.4 : 2.45;
+    const up = a.holo === 2 && a.mode === "wall" ? WATCH.name : 2.45;
     v.set(a.rx, a.ry + up, a.rz).applyMatrix4(camera.matrixWorldInverse);
     const behind = v.z > 0;
     v.applyMatrix4(camera.projectionMatrix);
