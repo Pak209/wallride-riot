@@ -1428,6 +1428,7 @@ function render(dt, alpha) {
 // It is theirs at the first touch. While they are to watch, it turns back when
 // they have let go for a moment; on their own turn only when a new showing
 // starts, or they ask for one. A hand resting on the mouse is no touch.
+// Before Dez is there a touch only holds the turn up.
 const eyes = {
   at: -1,
   shown: 0,
@@ -1457,7 +1458,7 @@ function watchGuide(view, dt) {
   if (eyes.at !== script.at) {
     eyes.at = script.at;
     eyes.turned = eyes.off = false;
-  } else if (touch && eyes.turned) eyes.off = true;
+  } else if (touch && eyes.turned && g.on) eyes.off = true;
   else if (
     eyes.calm > WATCH.still &&
     (!script.phase || (g.on && eyes.shown !== g.shown))

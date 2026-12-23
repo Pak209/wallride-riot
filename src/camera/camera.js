@@ -72,22 +72,23 @@ export class ChaseCamera {
     this.zoom = damp(this.zoom, 1, WATCH.close, dt);
   }
   swing(off, dt) {
-    const W = WATCH;
-    this.spin = damp(
-      this.spin,
-      clamp(off * W.rate, -W.turn, W.turn),
-      W.soft,
-      dt,
-    );
+    const W = WATCH,
+      // Faster when it has to turn right round: a showing is short.
+      most = lerp(W.turn, W.round, min(1, abs(off) / Math.PI));
+    this.spin = damp(this.spin, clamp(off * W.rate, -most, most), W.soft, dt);
     this.yaw = wrap(this.yaw + this.spin * dt);
     this.watching = true;
     this.ease = 0;
   }
-  // How far to the right of the middle something is, in radians.
+  // How far to the right of the middle something is, in radians, from where
+  // the camera is: a wall behind the skater pushes it in.
   aside(dx, dz) {
     const s = sin(this.yaw),
       c = cos(this.yaw);
-    return Math.atan2(dz * s - dx * c, dx * s + dz * c + this.dist);
+    return Math.atan2(
+      dz * s - dx * c,
+      dx * s + dz * c + this.dist * this.clear,
+    );
   }
   // `view` is how far the player turned it this frame. `own` is false in the
   // classic scheme, where it always stays behind the skater.
@@ -166,11 +167,19 @@ export class ChaseCamera {
     // (Not while it watches somebody: they are not down there.)
     this.down = damp(this.down, watching ? 0 : 1, 5, dt);
     const tight = clamp((0.75 - this.clear) / 0.4, 0, 1) * this.down;
-    cam.lookAt(
-      lerp(lerp(x + s * C.look, hx, this.fight * 0.7), x + s * 0.8, tight),
-      lerp(hy - 0.25 - this.pitch * 2, y + 0.9, tight),
-      lerp(lerp(z + c * C.look, hz, this.fight * 0.7), z + c * 0.8, tight),
-    );
+    const lx = lerp(
+        lerp(x + s * C.look, hx, this.fight * 0.7),
+        x + s * 0.8,
+        tight,
+      ),
+      lz = lerp(lerp(z + c * C.look, hz, this.fight * 0.7), z + c * 0.8, tight),
+      low = lerp(hy - 0.25 - this.pitch * 2, y + 0.9, tight),
+      // Pushed in it stands high. To watch somebody it looks no further down
+      // from there than it does with room behind.
+      level =
+        cam.position.y -
+        Math.hypot(lx - cam.position.x, lz - cam.position.z) * WATCH.dip;
+    cam.lookAt(lx, lerp(max(low, level), low, this.down), lz);
     const lean =
       p.mode === "wall" && abs(p.wt) > 4
         ? sideOf(p) * C.wallRoll

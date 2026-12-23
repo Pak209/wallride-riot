@@ -394,9 +394,11 @@ export const WATCH = {
   still: 0.5, // seconds after a touch until it may turn to a showing again
   rate: 3.2,
   turn: 1.9, // radians per second at most
+  round: 3.4, // and when what it turns to is right behind
   soft: 7,
   near: 10, // metres from which it closes in
   far: 28,
+  dip: 0.12, // metres it looks down for each metre ahead, at most
   zoom: 0.55, // on what is that far away, the field of view times this
   back: 1.2, // seconds until it is fully the player's again
   close: 3, // how fast it closes in
