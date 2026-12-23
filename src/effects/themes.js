@@ -1059,6 +1059,13 @@ const harbor = {
             (b.hz * 2 + 1.4) * p.k,
           );
         }
+      // Sleepers and rails of the yard, under the flatcars and between them.
+      for (const x of [-59.2, -55.7, -52.2]) {
+        for (let z = -48; z < 48; z += 1.4)
+          p.rect("#2c3a40", x - 1.25, x + 1.25, z, z + 0.45);
+        for (const e of [-0.72, 0.72])
+          p.rect("#93a7ad", x + e - 0.08, x + e + 0.08, -48, 48);
+      }
       // Hatched loading square.
       p.g.save();
       p.g.beginPath();
@@ -1113,6 +1120,50 @@ const harbor = {
     solid.add(0xf2ead8, 25.5, 17.2, 40, 3.1, 1, 1.7);
     solid.add(0x22343e, 21, 17, 40.4, 0.3, 10, 0.3);
     neon.add(0xff3a3a, 21, 22, 40.4, 0.5, 0.5, 0.5);
+    // Flatcars: a dark bed on bogies under the long containers.
+    for (const b of boxes)
+      if (b.kind === "container" && b.x < -50 && b.hz > 10) {
+        solid.add(
+          0x141f26,
+          b.x,
+          0.45,
+          b.z,
+          b.hx * 2 + 0.16,
+          0.3,
+          b.hz * 2 + 0.3,
+        );
+        for (const e of [-0.8, 0.8])
+          solid.add(
+            0x141f26,
+            b.x,
+            0.2,
+            b.z + e * b.hz,
+            b.hx * 2 + 0.24,
+            0.4,
+            2.6,
+          );
+      }
+    // The quay crane's frame and its boom, out over the water.
+    for (const x of [36, 59.8]) {
+      solid.add(0xe0812a, x, 20.4, 59, 0.7, 14, 0.7);
+      solid.add(0xe0812a, x, 27.4, 72, 0.7, 0.8, 34);
+      neon.add(0xff3a3a, x, 28.2, 88.5, 0.7, 0.7, 0.7);
+    }
+    solid.add(0xe0812a, 47.9, 27.4, 59, 24.5, 0.9, 0.9);
+    solid.add(0xe0812a, 47.9, 27.4, 84, 24.5, 0.7, 0.7);
+    solid.add(0xf2ead8, 47.9, 25.6, 66, 4, 2.6, 4);
+    neon.add(0xffe6a8, 47.9, 25.6, 63.95, 3.2, 1.1, 0.1);
+    // The harbour light: painted bands and a lantern on four posts.
+    solid.add(0xf2ead8, -58, 11.3, 58, 5.06, 7.38, 5.06);
+    for (const y of [8.6, 11.2, 13.8])
+      solid.add(0xd8452f, -58, y, 58, 5.12, 1.3, 5.12);
+    for (const a of [-2.3, 2.3])
+      for (const b of [-2.3, 2.3])
+        solid.add(0xf2ead8, -58 + a, 17, 58 + b, 0.25, 4, 0.25);
+    solid.add(0xf2ead8, -58, 19.1, 58, 5.4, 0.3, 5.4);
+    neon.add(0xfff3c0, -58, 20.3, 58, 2.6, 2.1, 2.6);
+    solid.add(0xd8452f, -58, 21.7, 58, 4, 0.7, 4);
+    solid.add(0xd8452f, -58, 22.4, 58, 2.2, 0.8, 2.2);
     // A freighter crosses beyond the wall.
     const ship = new T.Group(),
       hull = new Cubes(),
