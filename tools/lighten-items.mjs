@@ -11,6 +11,7 @@ import { writeFileSync } from "node:fs";
 const at = (f) => new URL("../models/" + f, import.meta.url).pathname,
   keep = +process.argv[2] || 0.42,
   most = 900, // triangles
+  room = { TURBO: 2400 }, // its wheels fall apart with fewer
   out = {};
 await MeshoptDecoder.ready;
 await MeshoptSimplifier.ready;
@@ -35,7 +36,9 @@ for (const node of doc.getRoot().listNodes()) {
       i * 5 + 3,
     );
   }
-  const want = Math.min(most, Math.round((from.length / 3) * keep)) * 3,
+  const name = node.getName() || mesh.getName(),
+    want =
+      Math.min(room[name] || most, Math.round((from.length / 3) * keep)) * 3,
     [index, error] = MeshoptSimplifier.simplifyWithAttributes(
       from,
       pos,
@@ -47,8 +50,7 @@ for (const node of doc.getRoot().listNodes()) {
       want,
       0.15,
       ["Permissive"],
-    ),
-    name = node.getName() || mesh.getName();
+    );
   out[name] = Buffer.from(Uint16Array.from(index).buffer).toString("base64");
   console.log(
     name,
