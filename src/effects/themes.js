@@ -43,9 +43,28 @@ const streetPlan = () =>
           rnd() < 0.5 ? "rgba(255,220,255,.05)" : "rgba(10,5,30,.09)";
         g.fillRect(rnd() * S, rnd() * S, 3 + rnd() * 9, 2 + rnd() * 5);
       }
+      // The night market is paved, the train yard is gravel with two tracks.
+      for (let x = -62; x < 62; x += 2)
+        for (let z = -62; z < -50; z += 2) {
+          g.fillStyle = (x + z) % 4 ? "#7a4f7c" : "#6a4574";
+          rect(x + 0.05, x + 1.95, z + 0.05, z + 1.95);
+        }
+      g.fillStyle = "#3a3258";
+      rect(50, 62, -49, -9);
+      for (const x of [52.5, 59]) {
+        g.fillStyle = "#6b5a72";
+        for (let z = -48.6; z < -9.4; z += 1.1)
+          rect(x - 1.3, x + 1.3, z, z + 0.4);
+        g.fillStyle = "#c9b8dc";
+        for (const e of [-0.75, 0.75])
+          rect(x + e - 0.09, x + e + 0.09, -49, -9);
+      }
+      // Bays under the parking deck.
+      g.fillStyle = "rgba(255,239,204,.7)";
+      for (let z = 6; z < 29; z += 3) rect(56.5, 61, z, z + 0.16);
       // Pavement round every block.
       for (const b of [...boxes, ...wedges]) {
-        if (b.base || b.kind === "pillar") continue;
+        if (b.base || ["pillar", "post", "car"].includes(b.kind)) continue;
         const m = b.kind === "slab" || b.kind === "kicker" ? 0.6 : 1.3;
         g.fillStyle = "#8d7a9c";
         rect(b.x - b.hx - m, b.x + b.hx + m, b.z - b.hz - m, b.z + b.hz + m);
@@ -165,6 +184,95 @@ function skyline(
       }
 }
 
+// What makes each outer district of the city a place of its own.
+function rim({ solid, neon }) {
+  const lit = [GOLD, HOT, CYAN];
+  for (const b of boxes) {
+    const x0 = b.x - b.hx,
+      x1 = b.x + b.hx,
+      front = b.z + b.hz;
+    if (b.kind === "car") {
+      // Train cars: a dark skirt, a stripe, and lights at both ends.
+      solid.add(INK, b.x, 0.45, b.z, 3.14, 0.9, 11.6);
+      neon.add(HOT, b.x, 2.95, b.z, 3.1, 0.14, 12.06);
+      for (const s of [-1, 1])
+        for (const e of [-1, 1])
+          neon.add(GOLD, b.x + s, 1.2, b.z + e * 6.04, 0.5, 0.3, 0.1);
+      for (const s of [-1, 0, 1])
+        solid.add(INK, b.x, b.top + 0.03, b.z + s * 3.6, 1.7, 0.05, 1.5);
+    } else if (b.kind === "hall") {
+      // Market stalls: striped awnings above head height, lanterns below.
+      const n = round(b.hx),
+        w = (b.hx * 2) / n;
+      for (let i = 0; i < n; i++) {
+        const x = x0 + (i + 0.5) * w;
+        // Not where a ramp meets the roof.
+        if (slopeTop(x, front + 0.5) > 0.5) continue;
+        const y = min(2.95, b.top - 0.35);
+        solid.add(i % 2 ? CREAM : 0xd8405f, x, y, front + 0.55, w, 0.12, 1.1);
+        solid.add(
+          i % 2 ? CREAM : 0xd8405f,
+          x,
+          y - 0.2,
+          front + 1.1,
+          w,
+          0.4,
+          0.08,
+        );
+        if (i % 2)
+          neon.add(lit[i % 3], x, y - 0.65, front + 1.1, 0.34, 0.46, 0.34);
+      }
+    } else if (b.kind === "pagoda") {
+      // Red columns and a row of lanterns under the eaves.
+      for (let i = 0; i <= 4; i++) {
+        const x = x0 + 0.4 + (i * (b.hx * 2 - 0.8)) / 4,
+          y = b.top - 0.75;
+        neon.add(lit[i % 3], x, y, front + 0.2, 0.4, 0.55, 0.4);
+        if (b.top < 7)
+          solid.add(0xc7355a, x, b.top / 2, front + 0.1, 0.4, b.top - 0.4, 0.3);
+      }
+    } else if (b.kind === "overpass" && b.hz > b.hx) {
+      // Decks that run north to south: lanes, lit sides, lights underneath.
+      const wide = b.hx > 4,
+        y = b.top + 0.02;
+      for (const s of [-1, 1])
+        neon.add(
+          HOT,
+          b.x + s * (b.hx + 0.03),
+          (b.top + b.base) / 2,
+          b.z,
+          0.06,
+          0.16,
+          b.hz * 2,
+        );
+      if (wide)
+        for (let z = b.z - b.hz + 2; z < b.z + b.hz - 1; z += 3)
+          solid.add(CREAM, x1 - 2.6, y, z, 4.4, 0.02, 0.14); // parking bays
+      else
+        for (let z = b.z - b.hz + 3; z < b.z + b.hz - 2; z += 6)
+          solid.add(GOLD, b.x, y, z, 0.16, 0.02, 2.6);
+      for (let z = b.z - b.hz + 4; z < b.z + b.hz - 1; z += 8)
+        neon.add(0xbfe9ff, b.x, b.base - 0.03, z, 0.3, 0.05, 2.4);
+    } else if (b.kind === "gantry")
+      // Direction signs hang on the gantries.
+      for (const s of [-1, 1]) {
+        const x = b.x + s * b.hx * 0.4;
+        solid.add(0x1d5a6e, x, b.top + 0.55, b.z, 2.6, 1.3, 0.2);
+        for (const e of [-1, 1])
+          for (const k of [0, 1])
+            neon.add(
+              k ? CYAN : CREAM,
+              x - k * 0.3,
+              b.top + 0.8 - k * 0.45,
+              b.z + e * 0.12,
+              1.9 - k * 0.6,
+              0.18,
+              0.04,
+            );
+      }
+  }
+}
+
 const district = {
   neon: [GOLD, CYAN, HOT, VIOLET],
   sky: {
@@ -244,6 +352,8 @@ const district = {
       solid.add(0x8f82b5, x, y + h / 2, z, w, h, l);
       solid.add(0x2a2148, x, y + h + 0.04, z, w * 0.7, 0.08, l * 0.7);
     }
+
+    rim(kit);
 
     // ------------------------------------------------------------- the crown
     const crown = new T.Group();

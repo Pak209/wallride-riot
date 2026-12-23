@@ -1,8 +1,11 @@
-// Night District: the first arena. Rooftops, an overpass and a plaza.
+// Night District: the first arena. Rooftops, an overpass and a plaza in the
+// middle, a ring road round them, and one more district on each side:
+// skyline (north), expressway (east, -x), night market (south) and train yard
+// with a parking deck (west, +x).
 export default {
   id: "district",
   name: "Night district",
-  text: "Rooftops, an overpass and long cables",
+  text: "Rooftops, an expressway and long cables",
   wallTop: 9,
   spawns: [
     [0, -13],
@@ -82,6 +85,181 @@ export default {
     pad(-34, 24.8, -14, 30, 8.4);
     pad(-17, 27, -1.2, 34, 6.6);
     for (const s of [-1, 1]) pad(s * 33.3, 9, s * 24, 16.5);
+
+    // A long line: rails joined end to end through these points.
+    const line = (points, ...kinds) =>
+      points.slice(1).forEach((b, i) => {
+        rail(...points[i], ...b, kinds[i % kinds.length]);
+      });
+
+    // North: the skyline. A run of roofs with small steps along the front, and
+    // towers behind it to wallride and climb.
+    block(34.5, 47.5, 51, 61.5, 8.4, "building");
+    block(19.5, 31.5, 52, 61.5, 9.6, "building");
+    block(4.5, 16, 51, 56.5, 10.8, "building");
+    block(4.5, 16, 56.5, 61.5, 16.5, "tower");
+    block(-11.5, 1.5, 50.5, 56.5, 12, "building");
+    block(-11.5, 1.5, 56.5, 61.5, 18.8, "tower");
+    block(-28, -14.5, 52, 56.5, 10.8, "building");
+    block(-28, -14.5, 56.5, 61.5, 15, "tower");
+    block(-46, -32, 51, 61.5, 9.6, "building");
+    line(
+      [
+        [52.4, 8.1, 52.15],
+        [47.4, 8.5, 51.15],
+        [35.3, 8.5, 51.15],
+        [30.9, 9.7, 52.15],
+        [20, 9.7, 52.15],
+        [15.4, 10.9, 51.15],
+        [5.4, 10.9, 51.15],
+        [0.8, 12.1, 50.65],
+        [-11, 12.1, 50.65],
+        [-15.2, 10.9, 52.15],
+        [-27.9, 10.9, 52.15],
+        [-32.1, 9.7, 51.15],
+        [-46, 9.7, 51.15],
+        [-52.1, 8.1, 52.15],
+      ],
+      "line",
+      "coping",
+    );
+    wedge("x", -5, 0, 44, 48, 2, 1, "kicker");
+    wedge("x", 0, 5, 44, 48, 2, -1, "kicker");
+    pad(41, 43.5, 41, 54.5);
+    pad(-39, 43.5, -39, 54.5);
+    pad(13, 43, 11, 53.8);
+    // Corner blocks: stepped towers.
+    block(-61.5, -52, 52, 61.5, 8, "building");
+    block(-61.2, -56.5, 56.5, 61.2, 14, "tower");
+    block(52, 61.5, 52, 61.5, 8, "building");
+    block(56.5, 61.2, 56.5, 61.2, 13, "tower");
+
+    // East: the expressway, 88 m from ramp to ramp, with two blocks to ride.
+    block(-57.5, -51.5, -32, 32, 6, "overpass", 5.4);
+    // Closed ends, so nobody walks into a ramp from underneath.
+    for (const s of [-1, 1])
+      block(-57.5, -51.5, s * 31.5 - 0.5, s * 31.5 + 0.5, 5.4, "pier");
+    wedge("z", -57.5, -51.5, 32, 44, 6, -1, "road");
+    wedge("z", -57.5, -51.5, -44, -32, 6, 1, "road");
+    for (const z of [-24, -8, 8, 24])
+      block(-55.1, -53.9, z - 0.6, z + 0.6, 5.4, "pillar");
+    block(-61.8, -57.5, -26, -10, 10, "building");
+    block(-61.8, -57.5, 6, 24, 11.5, "building");
+    for (const z of [-29, 0, 28]) {
+      block(-58.3, -50.7, z - 0.5, z + 0.5, 11.2, "gantry", 10.4);
+      block(-51.1, -50.7, z - 0.2, z + 0.2, 10.4, "post");
+      block(-58.3, -57.9, z - 0.2, z + 0.2, 10.4, "post");
+    }
+    line(
+      [
+        [-51.65, 0.6, 43.4],
+        [-51.65, 6.1, 32],
+        [-51.65, 6.1, -32],
+        [-51.65, 0.6, -43.4],
+      ],
+      "line",
+      "coping",
+    );
+    rail(-57.65, 10.1, -25.5, -57.65, 10.1, -10.5, "coping");
+    rail(-57.65, 11.6, 6.5, -57.65, 11.6, 23.5, "coping");
+    pad(-44.5, -14, -54.5, -14);
+
+    // South: the night market. Low roofs, ramps, and a line of lanterns.
+    for (const s of [-1, 1]) {
+      block(s * 40.5 - 6.5, s * 40.5 + 6.5, -61.5, -57, 3.6, "hall");
+      wedge("z", s * 41 - 3.5, s * 41 + 3.5, -57, -49.5, 3.6, -1, "ramp");
+      block(s * 19.5 - 7.5, s * 19.5 + 7.5, -61.5, -53.5, 4.4, "hall");
+      block(s * 30.5 - 2, s * 30.5 + 2, -61, -57, 2.4, "hall");
+      wedge("x", s * 19 - 5, s * 19, -52.5, -49.5, 1.8, 1, "kicker");
+      wedge("x", s * 19, s * 19 + 5, -52.5, -49.5, 1.8, -1, "kicker");
+      // Gates over the ring road.
+      block(s * 46 - 4.6, s * 46 + 4.6, -40.5, -39.5, 8, "torii", 7.3);
+      for (const x of [-4.2, 4.2])
+        block(s * 46 + x - 0.3, s * 46 + x + 0.3, -40.3, -39.7, 7.3, "post");
+      rail(s * 27, 0.85, -50.5, s * 36, 0.85, -50.5, "street");
+    }
+    block(-6, 6, -61.5, -52, 6.4, "pagoda");
+    block(-4, 4, -61.2, -56.5, 10, "pagoda");
+    line(
+      [
+        [-46.6, 3.7, -61.3],
+        [-34.2, 3.7, -61.3],
+        [-26.8, 4.5, -53.65],
+        [-12.2, 4.5, -53.65],
+        [-5.8, 6.5, -52.15],
+        [5.8, 6.5, -52.15],
+        [12.2, 4.5, -53.65],
+        [26.8, 4.5, -53.65],
+        [34.2, 3.7, -61.3],
+        [46.6, 3.7, -61.3],
+      ],
+      "coping",
+      "cable",
+    );
+    rail(-12, 0.85, -50, 12, 0.85, -50, "street");
+    pad(0, -43.5, 0, -54.3);
+    // Corner blocks: the pagoda and the engine shed.
+    block(-61.5, -51.5, -61.5, -51.5, 5, "pagoda");
+    block(-60, -54, -60, -54, 9.4, "pagoda");
+    block(51.5, 61.5, -61.5, -51.5, 6.6, "building");
+    pad(45.5, -48.5, 55.5, -56);
+
+    // West: the train yard, then the parking deck with its two levels.
+    for (const [x, z] of [
+      [52.5, -34],
+      [52.5, -21],
+      [59, -39],
+      [59, -26],
+    ])
+      block(x - 1.5, x + 1.5, z - 6, z + 6, 3.4, "car");
+    block(55.5, 61.5, -16, -10, 10, "tower");
+    block(49.4, 61.9, -28.1, -26.9, 7.4, "gantry", 6.6);
+    for (const x of [49.6, 61.7])
+      block(x - 0.2, x + 0.2, -27.7, -27.3, 6.6, "post");
+    block(50, 61.5, 4, 30, 4.1, "overpass", 3.5);
+    block(50, 61.5, 16, 30, 8.2, "overpass", 7.6);
+    block(51, 57, 4, 5, 3.5, "pier");
+    block(55, 61.5, 29, 30, 7.6, "pier");
+    for (const [x, z] of [
+      [60.5, 5.2],
+      [51.2, 17.2],
+      [60.5, 17.2],
+      [51.2, 28.8],
+    ]) {
+      block(x - 0.4, x + 0.4, z - 0.4, z + 0.4, 3.5, "pillar");
+      if (z > 16) block(x - 0.4, x + 0.4, z - 0.4, z + 0.4, 7.6, "post", 4.1);
+    }
+    wedge("z", 51, 57, -8, 4, 4.1, 1, "road");
+    wedge("z", 55, 61.5, 30, 44, 8.2, -1, "road");
+    line(
+      [
+        [51.15, 3.5, -39.8],
+        [51.15, 3.5, -15.2],
+        [50.15, 4.2, 4],
+        [50.15, 4.2, 29.8],
+      ],
+      "coping",
+      "line",
+    );
+    rail(60.35, 3.5, -44.8, 60.35, 3.5, -20.2, "coping");
+    rail(50.3, 8.3, 16.15, 61.2, 8.3, 16.15, "coping");
+    pad(45, -12, 58.5, -13);
+    pad(45, -30, 34.5, -30); // back in, to the tallest southern roof
+    pad(56, 9, 56, 20, 4.1);
+    pad(45, 8, 56, 21);
+
+    // Cables from the old roofs out over the ring road, and between corners.
+    rail(3.85, 15.1, 38.8, 10.5, 11, 51, "cable");
+    rail(-34, 8.5, 37.9, -39, 9.8, 50.9, "cable");
+    rail(37.9, 5.1, 26, 49.9, 4.3, 11, "cable");
+    rail(40.9, 7.1, -3, 55.7, 10.1, -12, "cable");
+    rail(-40.9, 5.9, 8, -51.3, 6.2, 19, "cable");
+    rail(-15, 6.5, -37, -19.5, 4.6, -53.4, "cable");
+    rail(20, 6.1, -36, 19.5, 4.6, -53.4, "cable");
+    rail(37.9, 9.1, -37, 51.8, 6.7, -52, "cable");
+    rail(54.5, 8.1, 52.2, 53.5, 8.3, 29.5, "cable");
+    rail(-55.4, 8.1, 52.2, -55.4, 6.2, 31, "cable");
+    rail(-55.5, 9.5, -54.2, -55.4, 6.2, -31, "cable");
   },
   // Tags are claimed by touching them. Wall tags need a wallride.
   tags: [
@@ -89,8 +267,8 @@ export default {
     [30, 3.1, 1, "wall"],
     [0, 15, 36, "roof"],
     [-33, 8.4, 32, "roof"],
-    [33, 5, 32, "roof"],
-    [-13.5, 6.4, -33.5, "roof"],
+    [56, 8.2, 24, "roof"],
+    [0, 10, -59, "roof"],
     [20.5, 6, -32.5, "roof"],
   ],
   // Loot spots: x, z, "weapon" | "item" | a fixed weapon, and a grade from 0
@@ -129,21 +307,90 @@ export default {
     [34.5, -34, "weapon", 3],
     [34.5, -26, "item", 3],
     [0, 33, "weapon", 4],
+    // North
+    [-5, 59, "weapon", 4],
+    [10, 59, "item", 3],
+    [-21, 59, "weapon", 3],
+    [43, 58, "item", 2],
+    [-59, 59, "weapon", 4],
+    [59, 59, "weapon", 3],
+    // East
+    [-54.5, 16, "item", 1],
+    [-54.5, -20, "weapon", 2],
+    [-59.7, 15, "weapon", 3],
+    [-59.7, -18, "item", 3],
+    // South
+    [-19, -58, "weapon", 1],
+    [40, -59.3, "item", 1],
+    [0, -54.5, "item", 2],
+    [-57, -57, "weapon", 3],
+    // West
+    [59, -38, "item", 1],
+    [58.5, -13, "weapon", 3],
+    [55, 10, "item", 2],
+    [57, -57, "item", 2],
   ],
-  // Practice run: one lap that uses every kind of terrain.
+  // Practice run: a grand tour through the plaza and right round the rim.
   gates: [
-    [10, 1.6, 4],
-    [33.2, 2.6, -2],
-    [20.5, 7, -29],
-    [4, 4, -34],
-    [-13.5, 7.4, -31],
-    [-31, 3, -18],
-    [-33.3, 2.6, 4],
-    [-24, 6.4, 16.5],
-    [-31, 9.4, 31],
-    [-14, 7.6, 30],
-    [0, 16, 35],
-    [22, 9.6, 18.2],
-    [0, 1.2, 0],
+    [4, 1.6, -3],
+    [31, 1.8, -13],
+    [46, 1.6, -20],
+    [52.5, 4.8, -33],
+    [46, 1.6, -47],
+    [20, 1.8, -47],
+    [0, 7.8, -54.3],
+    [-19, 5.8, -56],
+    [-46, 1.6, -46],
+    [-54.5, 7.4, -20],
+    [-54.5, 7.4, 14],
+    [-53, 1.6, 47],
+    [-39, 11, 54],
+    [-22, 12.2, 54],
+    [-5, 13.4, 53.5],
+    [10, 12.2, 53.5],
+    [25, 11, 54],
+    [41, 9.8, 54],
+    [56, 9.6, 27],
+    [44, 1.6, 14],
+    [12.5, 1.6, 11.5],
+  ],
+  // Looks only: what stands about, on whatever is under it.
+  props: [
+    ["mast", -10.8, 60.8],
+    ["tank", 14, 59],
+    ["vent", 26, 60.3],
+    ["vent", 29.6, 60.3],
+    ["tank", -26, 59],
+    ["vent", -34, 60.3],
+    ["vent", 36.5, 60.3],
+    ["mast", -60.6, 60.6],
+    ["mast", 60.6, 60.6],
+    ["tank", 22, 59.3],
+    ["vent", -60.8, -11.4],
+    ["vent", -60.8, 22.6],
+    ["lamp", -59, 1.5],
+    ["lamp", -59, -28.5],
+    ["lamp", -59, 26.5],
+    ["mast", 60.8, -15.3],
+    ["vent", 60.3, -60.3],
+    ["vent", 53, -60.3],
+    ["mast", 60.8, -52.3],
+    ["lamp", 49.7, -14],
+    ["lamp", 56, -45],
+    ["lamp", 49.6, 31],
+    ["lamp", 49.8, 53],
+    ["lamp", 33, 53],
+    ["lamp", 3, 50],
+    ["lamp", -13, 52],
+    ["lamp", -30, 52],
+    ["lamp", -9, -54],
+    ["lamp", 9, -54],
+    ["lamp", -30.5, -55.5],
+    ["lamp", 30.5, -55.5],
+    ["tree", -10, -59],
+    ["tree", 10, -59],
+    ["tree", -49.3, -54],
+    ["tree", 49.3, -56],
+    ["tree", -49, 53],
   ],
 };
