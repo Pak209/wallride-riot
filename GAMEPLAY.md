@@ -39,7 +39,7 @@ Velocity is stored separately from heading. Grip pulls one toward the other, so 
 - **Long line:** tower crown, cable, ride wall, cable, south roofs, in one grind.
 - **Walls:** momentum continues on the wall in two dimensions. Head-on speed becomes climb, and riding down becomes ground speed. A different wall before landing is a chain, which adds speed and refreshes the timer.
 - **Over the top:** the perimeter pops you off its lip, slabs start a grind, decks vault you on top.
-- **Ramps:** a ramp throws you at its slope times your speed, the same every time. Rolling across a ramp's low edge or up a kerb is a step, not a launch.
+- **Ramps:** at cruising speed a ramp throws you up at 1.5 times its slope times your speed, easing to 1.18 times at boost speed. Going faster never throws you lower. Ride over the top and it is the same every time; clipping the foot or side can give less. Rolling across a ramp's low edge or up a kerb is a step, not a launch.
 - **Rails:** a grind carries on to another rail whose end is within 3.4 m of the one you leave and roughly ahead.
 - **Flow (x1 to x5):** each different trick raises top speed and power gain. Repeating the same trick does not. It fades on flat ground.
 - **Forgiveness:** 0.13 s coyote time, 0.16 s jump buffer, variable jump height.

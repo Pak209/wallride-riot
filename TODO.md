@@ -14,7 +14,7 @@
 - [ ] Play the story and say where it gets too hard or too easy. Nobody has played it by hand.
 - [ ] Are the bigger arenas the right size now, or do fights take too long to find?
 - [ ] Skate each arena's rim. Which lines feel good, and where do you stop dead?
-- [ ] Ramps throw a little lower than before, but the same every time. Say if any jump you used to make now falls short.
+- [ ] Kickers and sloped roofs throw higher than in any earlier build. Say if that is too much; it is one number, `AIR.rampPop`.
 
 ## Done
 
