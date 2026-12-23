@@ -163,10 +163,11 @@ export default {
     // ------------------------------------------------ south: the viaduct
     // A piece of motorway high over streets and canal, with a ramp up from
     // the south-west corner. It ends on the roof of the depot.
-    block(-50.5, 44, -61, -56, 9, "overpass", 8.2);
+    block(-50.5, 42.8, -61, -56, 9, "overpass", 8.2);
     for (const x of [-32, -13, 13, 32])
       block(x - 0.8, x + 0.8, -59.3, -57.7, 8.2, "pillar");
-    block(42.8, 44, -61, -56, 8.2, "pier");
+    // The end pier is as high as the deck, so a wallride up it comes out on top.
+    block(42.8, 44, -61, -56, 9, "pier");
     wedge("x", 44, 61.5, -61, -56, 9, -1, "ramp");
     block(-61.5, -50.5, -61.5, -50.5, 9, "building");
     block(-61.5, -55, -56, -50.5, 13.5, "tower");
