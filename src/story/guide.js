@@ -16,7 +16,7 @@ import {
   wrap,
   angle,
 } from "../core/math.js";
-import { groundAt, clearance, RADIUS, map } from "../core/world.js";
+import { groundAt, clearance, blocker, RADIUS, map } from "../core/world.js";
 import { Sim } from "../core/sim.js";
 import { startMove, cancelAttack } from "../combat/combat.js";
 import { newSlot } from "../items/bag.js";
@@ -241,6 +241,10 @@ function hand(a, tape) {
 // does not do the move from there; 1: it does; 2: and everybody stays on the
 // level they started on.
 function flies(tape, at, a, dt, foe = null) {
+  const pose = foe && (at.pose || foe);
+  // Nobody is rezzed in inside something solid: they would be pushed out of
+  // it, to wherever that leaves them.
+  if (blocker(at) || (pose && blocker(pose))) return 0;
   if (!lab) lab = new Sim(() => 0.5);
   if (lab.map !== map || lab.script !== alone) {
     // The same places in line as on the street: player, enemy, guide.
@@ -249,7 +253,6 @@ function flies(tape, at, a, dt, foe = null) {
   }
   nobody.hp = stooge.hp = 0;
   for (const q of lab.pellets) q.live = false; // nothing left from last time
-  const pose = foe && (at.pose || foe);
   if (foe) {
     stooge.id = foe.id;
     stooge.build = foe.build;
@@ -352,6 +355,8 @@ function lanes(p, tape, dt, out) {
           continue;
         // Turns go the player's way first, across what they see.
         const at = start(x, y, z, h, 0, TURN[k]);
+        // A player right up against a wall hides it from clearance().
+        if (blocker(at)) continue;
         at.tape = t;
         out.push(at);
       }
@@ -423,6 +428,7 @@ function padRuns(q, out) {
 // both and no blow sends the enemy their way.
 const TURNS = [0.5, -0.5, 0.33, -0.33, 0.67, -0.67];
 function sides(pose, p, out) {
+  if (blocker(pose)) return;
   const to = angle(pose, p);
   for (const turn of TURNS) {
     const t = to + turn * PI,
@@ -435,6 +441,7 @@ function sides(pose, p, out) {
     )
       continue;
     const at = start(x, y, z, wrap(t + PI));
+    if (blocker(at)) continue;
     at.pose = pose;
     out.push(at);
   }

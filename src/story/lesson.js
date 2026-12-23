@@ -13,6 +13,7 @@ import {
   baseAt,
   clearance,
   slopeTop,
+  blocker,
 } from "../core/world.js";
 import { rushTick } from "../core/rush.js";
 import { newSlot } from "../items/bag.js";
@@ -294,10 +295,11 @@ export class Lesson {
         z = p.z + cos(t) * LESSON.stand,
         y = groundAt(x, z, p.y + 0.6),
         open = clearance(p.x, p.y + 1, p.z, x, y + 1, z, 0.6);
-      const v = open - abs(y - p.y) * 0.4 - i * 0.02;
-      // Not on a launch pad: nobody stands there for long.
-      if (v > -1 && !onPad(x, y, z))
-        all.push({ x, y, z, yaw: Math.atan2(p.x - x, p.z - z), v });
+      const v = open - abs(y - p.y) * 0.4 - i * 0.02,
+        at = { x, y, z, yaw: Math.atan2(p.x - x, p.z - z), v };
+      // Not on a launch pad: nobody stands there for long. And not inside a
+      // building, which a player right up against its wall cannot see into.
+      if (v > -1 && !onPad(x, y, z) && !blocker(at)) all.push(at);
     }
     return all.sort((a, b) => b.v - a.v);
   }
