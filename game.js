@@ -29,6 +29,12 @@ import { buildCity } from "./src/effects/city.js";
 import { held } from "./src/core/goals.js";
 import { Loot, hex } from "./src/effects/loot.js";
 import { ItemFx, LOOK } from "./src/effects/item-fx.js";
+import {
+  Hologram,
+  KINDS as LIGHTS,
+  REZ,
+  tune,
+} from "./src/effects/hologram.js";
 import { loadItems } from "./src/effects/item-models.js";
 import { ICONS } from "./src/ui/icons.js";
 import { USE_TIME } from "./src/animation/poses.js";
@@ -56,6 +62,7 @@ onresize = () => {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  tune(renderer);
 };
 onresize();
 const names = ["Kiri Vance", "Bo Mardell", "Juno Reyes", "Vale Sato"],
@@ -138,19 +145,30 @@ function dress(i, look = PLAIN) {
     finishes[i].finish.value = max(0, FINISHES.indexOf(look.finish));
     finishes[i].loud.value = look.loud.finish || 0;
   }
-  fx.trails[i].paint(COSMETICS.trail[look.trail].colors, look.loud.trail);
-  fx.aura(i, COSMETICS.aura[look.aura], look.loud.aura);
+  // A hologram leaves a trail of its own light and wears no aura.
+  const lit = LIGHTS[holos[i].kind];
+  fx.trails[i].paint(
+    lit ? [lit.glow, lit.edge] : COSMETICS.trail[look.trail].colors,
+    lit ? 1 : look.loud.trail,
+  );
+  fx.aura(i, lit ? null : COSMETICS.aura[look.aura], look.loud.aura);
 }
 const hitColor = (a) => COSMETICS.spark[looks[a.id].spark].color ?? a.c;
+// Test builds: ?bare=13 leaves skaters 1 and 3 without their models.
+const bare =
+  typeof DEBUG !== "undefined" && DEBUG
+    ? new URLSearchParams(location.search).get("bare") || ""
+    : "";
 // Rigged models replace the procedural bodies as each one finishes decoding.
 const modelsReady = Promise.all(
   roster.map(async (a, i) => {
     try {
-      const m = await loadModel(i, colors[i]);
+      const m = bare.includes(i) ? null : await loadModel(i, colors[i]);
       if (m) {
         anims[i] = new RetargetAnimator(a, m.model, m.height);
         finishes[i] = m;
         dress(i, looks[i]);
+        warm();
       }
     } catch (e) {
       console.warn("Model " + names[i] + " unavailable: " + e.message);
@@ -167,7 +185,15 @@ function drawMap() {
   if (city) city.dispose();
   drawn = map;
   city = buildCity(scene, map);
+  warm();
+}
+// Compiles every shader the scene can need, the holograms' included: the
+// first one to appear would otherwise stall the frame it appears in.
+function warm() {
+  for (const h of holos) (h.put(true), loot.shine(h.a.id, h.tool));
   renderer.compile(scene, camera);
+  for (const h of holos)
+    (h.put(h.kind > 0), loot.shine(h.a.id, h.kind ? h.tool : null));
 }
 const cityReady = document.fonts
   .load("italic 40px race")
@@ -214,6 +240,7 @@ const curtain = new T.Mesh(
 );
 scene.add(curtain);
 const loot = new Loot(scene, sim.drops, roster);
+const holos = roster.map((a) => new Hologram(a));
 const itemFx = new ItemFx(scene, fx, roster);
 const itemsReady = loadItems()
   .then((m) => loot.adopt(m))
@@ -329,6 +356,8 @@ function begin(team, training, story = null) {
   for (const a of roster) {
     a.victory = false;
     a.ko = a.useT = a.shellHit = 0;
+    // Everyone starts in their own paint, the locker's skater too.
+    wear(a, 0);
     if (!team.includes(a))
       a.root.visible = a.pad.visible = loot.held[a.id].visible = false;
   }
@@ -747,6 +776,8 @@ const HANDLERS = {
     fx.ring(a.x, a.y + 1, a.z, a.c, 4, 0.35);
     if (a === p) say("Broke free");
   },
+  // The course set a hologram down: it builds up there, even where it stood.
+  rez: ({ a }) => (holos[a.id].live = false),
   arrive({ a, data: foe }) {
     const look = {
       ...PLAIN,
@@ -1261,14 +1292,19 @@ function render(dt, alpha) {
   if ((notice -= dt) <= 0) put("#msg", "");
   tipT = max(0, tipT - dt);
   for (const a of sim.team) {
+    const holo = holos[a.id];
+    // A hologram that is knocked out or sent away breaks up where it stands.
+    if (!a.hp && holo.live) a.ko = REZ.out;
     if (!a.hp && a.ko > 0) {
-      // Knocked out skaters fly off before they vanish.
       a.ko -= dt;
-      a.kvy -= 24 * dt;
-      a.rx = T.MathUtils.clamp(a.rx + a.kvx * dt, -LIMIT, LIMIT);
-      a.rz = T.MathUtils.clamp(a.rz + a.kvz * dt, -LIMIT, LIMIT);
-      a.ry = max(groundUnder(a), a.ry + a.kvy * dt);
-      a.flip = 0.6 - ((1.1 - a.ko) % 0.6);
+      if (!holo.kind) {
+        // Knocked out skaters fly off before they vanish.
+        a.kvy -= 24 * dt;
+        a.rx = T.MathUtils.clamp(a.rx + a.kvx * dt, -LIMIT, LIMIT);
+        a.rz = T.MathUtils.clamp(a.rz + a.kvz * dt, -LIMIT, LIMIT);
+        a.ry = max(groundUnder(a), a.ry + a.kvy * dt);
+        a.flip = 0.6 - ((1.1 - a.ko) % 0.6);
+      }
     } else {
       const k = Math.hypot(a.x - a.px, a.z - a.pz) > 3 ? 1 : alpha;
       a.rx = a.px + (a.x - a.px) * k;
@@ -1293,6 +1329,7 @@ function render(dt, alpha) {
       a.pad.scale.setScalar(max(0.35, 1 - (a.ry - h) * 0.13));
     }
     a.root.updateMatrixWorld(true);
+    light(a, seen, dt);
     loot.hold(a, seen, clock, freeze > 0 ? 0 : dt);
   }
   if (city)
@@ -1328,6 +1365,34 @@ function render(dt, alpha) {
 }
 function groundUnder(a) {
   return groundAt(a.rx, a.rz, a.ry + 0.1);
+}
+// The one place that decides how a skater is drawn: in its own paint, or as a
+// hologram (`holo` 1: an enemy to practise on, 2: the guide). A hologram
+// builds up where it is placed and leaves as it was.
+function light(a, seen, dt) {
+  const h = holos[a.id];
+  // One that is breaking up stays what it was until it is gone.
+  wear(a, a.hp > 0 || !seen ? a.holo | 0 : h.kind);
+  if (!h.kind) return;
+  const turn = h.update(seen, dt);
+  if (!turn || !near(a)) return;
+  if (turn > 0) {
+    fx.ring(a.rx, a.ry + 0.1, a.rz, a.c, 2.2, REZ.in);
+    sound.tone(180, 1080, REZ.in, 0.07, "triangle");
+  } else {
+    sound.tone(900, 110, REZ.out, 0.08, "sawtooth");
+    sound.hiss(5200, REZ.out, 0.07, "bandpass", 900);
+  }
+}
+// Puts a skater, the weapon in its hand, its trail and its sparks in a
+// hologram's light, or back in its own paint (0).
+function wear(a, kind) {
+  const h = holos[a.id];
+  if (kind === h.kind) return;
+  h.wear(kind);
+  loot.shine(a.id, kind ? h.tool : null);
+  a.c = kind ? h.color : colors[a.id];
+  dress(a.id, looks[a.id]);
 }
 // A label on the nearest thing to chase. Off the screen, it waits at the edge
 // nearest to it.
@@ -2069,6 +2134,7 @@ if (typeof DEBUG !== "undefined" && DEBUG)
   window.riot = {
     modelsReady: Promise.all([modelsReady, cityReady, itemsReady]),
     anims,
+    holos,
     loot,
     itemFx,
     sim,
