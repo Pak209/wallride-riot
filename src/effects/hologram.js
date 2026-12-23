@@ -117,7 +117,7 @@ const FRAGMENT = /* glsl */ `
         count * grain) / grain)),
       // The guide's rows fade downward. A bar of the hatch has dark sides.
       tone = kind > 1.5 ? cell / (count - 1.0)
-        : 1.0 - smoothstep(0.5, 1.5, abs(cell - 3.5));
+        : 1.0 - smoothstep(0.5, 1.5, abs(cell - 3.5)) * (1.0 - 0.6 * away);
     float beat = floor(time * 11.0) + seed * 57.0,
       dip = fray * step(0.93, rnd(beat));
     // Quarters of the pixel to cover, from the pattern.
