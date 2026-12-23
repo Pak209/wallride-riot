@@ -64,7 +64,7 @@ test("the camera stays out of a wall right behind the skater, and off his head",
   assert.ok(tried > 30, `only ${tried} walls`);
 });
 
-test("the camera is never inside a wall for longer than a frame or two in a match", () => {
+test("the camera is never inside a wall for longer than a frame or two in a match, nor in the ground", () => {
   for (const m of MAPS) {
     world.useMap(m.id);
     const s = new Sim(rng(1866));
@@ -78,15 +78,19 @@ test("the camera is never inside a wall for longer than a frame or two in a matc
       cam = lens(),
       chase = new ChaseCamera(cam);
     chase.reset(p.yaw);
-    let bad = 0;
+    let bad = 0,
+      low = 0;
     while (!s.over && s.time < 90) {
       s.tick(DT);
       s.drain(() => {});
       if (!p.hp) continue;
       chase.update(p, p.x, p.y, p.z, DT, still, false);
-      if (inside(cam.position)) bad++;
+      const at = cam.position;
+      if (inside(at)) bad++;
+      if (at.y < world.slopeTop(at.x, at.z)) low++;
     }
     assert.ok(bad < 3, `${m.id}: ${bad} frames inside a wall`);
+    assert.equal(low, 0, `${m.id}: ${low} frames in the ground`);
   }
   world.useMap(MAPS[0].id);
 });

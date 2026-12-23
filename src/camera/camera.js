@@ -153,10 +153,12 @@ export class ChaseCamera {
       cy = max(slopeTop(cx, cz) + 0.7, this.y + high);
     // On the line from the skater's head to its place, as far as that is free,
     // and higher the nearer it has to come, up to whatever hangs there.
-    const t = room(x, hy, z, cx, cy, cz);
+    // Up a steep slope hy lags behind and can be in the ground.
+    const head = max(hy, y + 1);
+    const t = room(x, head, z, cx, max(cy, head), cz);
     this.clear = t < this.clear ? t : damp(this.clear, t, 4, dt);
     const px = lerp(x, cx, this.clear),
-      py = lerp(hy, cy, this.clear),
+      py = lerp(head, max(cy, head), this.clear),
       pz = lerp(z, cz, this.clear),
       up = C.rise * (1 - this.clear),
       over = room(px, py, pz, px, py + up, pz);
