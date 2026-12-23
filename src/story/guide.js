@@ -1,0 +1,558 @@
+// The hologram guide: a skater the training course rezzes in to show a move.
+// It plays a tape (see tapes.js) through the same intent object and the same
+// controller as everybody else, so what it shows is what the controls do.
+// A move on the street is first flown in a match of its own, where nobody
+// sees it: a start from which the guide cannot finish is never shown.
+// Pure rules, no DOM.
+import { GUIDE } from "../core/config.js";
+import { sin, cos, abs, max, PI, clamp, wrap, angle } from "../core/math.js";
+import { groundAt, clearance, RADIUS, map } from "../core/world.js";
+import { Sim } from "../core/sim.js";
+import { startMove, cancelAttack } from "../combat/combat.js";
+import { DID, WHEN } from "./tapes.js";
+
+export const CONTROLS = [
+  "move",
+  "boost",
+  "guard",
+  "jump",
+  "light",
+  "heavy",
+  "dodge",
+  "parry",
+  "gear",
+  "special",
+  "spin",
+  "item",
+  "lock",
+  "swap",
+];
+// Things that happen to a skater who has left the line of a move.
+const STRAY = ["bump", "pad", "grind", "wall", "lip", "reverse"];
+const PART = { wall: "wall", rail: "grind", pad: "pad" };
+// And to a hologram enemy that has been knocked out of a fight.
+const AWAY = ["pad", "grind", "wall"];
+const event = { type: "", a: null, b: null, data: null, n: 0 };
+
+// One showing of a tape: which cue is next, what is pressed, what was done.
+class Showing {
+  constructor() {
+    this.down = {}; // each control: 0 up, 1 tapped, 2 held
+    this.edge = {}; // pressed since the last tick
+    this.tapT = {};
+    for (const k of CONTROLS) {
+      this.down[k] = this.tapT[k] = 0;
+      this.edge[k] = false;
+    }
+    this.tape = this.a = this.foe = null;
+    this.over = true;
+  }
+  // `at`: the start, with the mark its cues may wait for.
+  begin(tape, a, foe, at) {
+    this.tape = tape;
+    this.a = a;
+    this.foe = foe;
+    this.yaw = this.aim = at.yaw;
+    this.mx = at.mx;
+    this.mz = at.mz;
+    this.y = at.y;
+    this.flip = at.flip;
+    this.rate = 0; // radians a second by which `aim` keeps turning
+    this.cue = 0;
+    this.met = false;
+    this.t = this.clock = 0;
+    this.pause = GUIDE.rez;
+    this.n = 0; // how much of the move it has done, as a step counts it
+    this.flown = false;
+    this.over = this.won = this.stray = false;
+    this.ask = ""; // what the hologram enemy has been asked for
+    this.stance = tape.foe || "stand";
+    for (const k of CONTROLS) {
+      this.down[k] = this.tapT[k] = 0;
+      this.edge[k] = false;
+    }
+  }
+  press(k, how, sim) {
+    this.down[k] = how;
+    this.edge[k] = true;
+    this.tapT[k] = how === 1 ? GUIDE.tap : 0;
+    sim.emit("press", this.a, null, k, how);
+  }
+  lift(k, sim) {
+    if (!this.down[k]) return;
+    this.down[k] = this.tapT[k] = 0;
+    sim.emit("release", this.a, null, k);
+  }
+  // The controls as an intent, the way a pad would send them.
+  write(I) {
+    const d = this.down,
+      e = this.edge,
+      move = d.move > 0;
+    I.look = 0;
+    I.aim = move ? this.aim : null;
+    I.push = move;
+    I.rest = !move;
+    I.boost = d.boost > 0;
+    I.brake = d.guard > 0;
+    I.steer =
+      I.brake && move ? clamp(wrap(this.aim - this.a.yaw) * 1.6, -1, 1) : 0;
+    I.jump = e.jump;
+    I.jumpHeld = d.jump > 0;
+    I.light = e.light;
+    I.heavy = e.heavy;
+    I.heavyHeld = d.heavy > 0;
+    I.dodge = e.dodge;
+    I.parry = e.parry;
+    I.spin = e.spin;
+    I.signature = e.special;
+    I.gear = e.gear;
+    I.lock = e.lock;
+    I.slot = e.item ? 4 : 0;
+    I.swap = d.swap > 0;
+    I.reverse = I.idle = I.next = I.quick = I.drop = false;
+    for (const k of CONTROLS) e[k] = false;
+  }
+  event(sim, type, a, b, data, n) {
+    if (this.over) return;
+    if (a === this.a ? this.avoid(type) : a === this.foe && AWAY.includes(type))
+      this.stray = true;
+    const on = DID[this.tape.did].on;
+    if (!on) return;
+    event.type = type;
+    event.a = a;
+    event.b = b;
+    event.data = data;
+    event.n = n;
+    this.n += on(this, sim, event, this.a);
+  }
+  avoid(type) {
+    return STRAY.includes(type) && type !== PART[this.tape.from];
+  }
+  // Called once a tick, after everybody has moved.
+  step(sim, dt) {
+    if (this.over) return;
+    if (this.pause > 0) return void (this.pause -= dt);
+    const tape = this.tape,
+      a = this.a;
+    this.clock += dt;
+    this.t += dt;
+    const each = DID[tape.did].each;
+    if (each) this.n += each(this, sim, dt, a);
+    if (
+      tape.from === "lane" &&
+      a.mode === "ground" &&
+      abs(a.y - this.y) > GUIDE.level
+    )
+      this.stray = true;
+    for (const k of CONTROLS)
+      if (this.tapT[k] > 0 && (this.tapT[k] -= dt) <= 1e-6) this.lift(k, sim);
+    this.aim = wrap(this.aim + this.rate * dt);
+    // One cue a tick at most, so the next one sees what this one did.
+    const c = tape.cues[this.cue];
+    if (c.when && !this.met) {
+      if (WHEN[c.when](this, sim)) ((this.met = true), (this.t = 0));
+      else if (this.t > (c.within ?? GUIDE.patience))
+        return this.end(sim, false);
+    }
+    if ((this.met || !c.when) && this.t >= (c.wait || 0) - 1e-6) {
+      if (c.count) this.n = 0;
+      if (c.aim != null) this.aim = wrap(this.yaw + c.aim * this.flip);
+      if (c.turn != null) this.rate = c.turn * this.flip;
+      if (c.drop) for (const k of c.drop) this.lift(k, sim);
+      if (c.hold) for (const k of c.hold) this.press(k, 2, sim);
+      if (c.tap) for (const k of c.tap) this.press(k, 1, sim);
+      if (c.foe === "swing") this.ask = c.foe;
+      else if (c.foe) this.stance = c.foe;
+      this.cue++;
+      this.met = false;
+      this.t = 0;
+    }
+    if (this.cue >= tape.cues.length) this.end(sim, this.n >= tape.need - 1e-6);
+    else if (this.clock > (tape.time || GUIDE.time)) this.end(sim, false);
+  }
+  end(sim, won) {
+    this.over = true;
+    this.won = won;
+    for (const k of CONTROLS) this.lift(k, sim);
+  }
+}
+
+// ---------------------------------------------------------------- the lab
+// A match with nobody in it but stand-ins for the guide and, in a fight, for
+// the hologram enemy. Nothing a solid skater does can reach the guide, so a
+// showing goes on the street exactly as it went here.
+let lab = null;
+const nobody = { id: 0, build: null },
+  stooge = { id: 0, build: null },
+  ghost = { id: 0, build: null },
+  trial = new Showing(),
+  nothing = () => {};
+const alone = {
+  live: false,
+  begin() {},
+  intent(a, I) {
+    if (a === ghost) trial.write(I);
+    else stand(I, trial.stance === "guard");
+    return true;
+  },
+  event: (sim, type, a, b, data, n) => trial.event(sim, type, a, b, data, n),
+  tick(sim, dt) {
+    trial.step(sim, dt);
+    serve(sim, trial);
+  },
+};
+// Flies `tape` from the start `at`, for the body and gear of `a`. In a fight
+// the enemy `foe` stands at `at.pose`.
+function flies(tape, at, a, dt, foe = null) {
+  if (!lab) lab = new Sim(() => 0.5);
+  if (lab.map !== map || lab.script !== alone) {
+    // The same places in line as on the street: player, enemy, guide.
+    lab.start([nobody, stooge, ghost], true, false, alone);
+    lab.drops.length = 0;
+  }
+  nobody.hp = stooge.hp = 0;
+  if (foe) {
+    stooge.id = foe.id;
+    stooge.build = foe.build;
+    lab.place(stooge, at.pose, at.pose.yaw, true, true);
+  }
+  ghost.id = a.id;
+  ghost.build = a.build;
+  lab.place(ghost, at, at.yaw, true, true);
+  if (foe) stooge.lock = ghost;
+  lab.over = false;
+  trial.begin(tape, ghost, foe ? stooge : null, at);
+  for (let t = 0; t < GUIDE.time + 2 && !trial.over; t += dt) {
+    lab.tick(dt);
+    lab.drain(nothing);
+  }
+  return trial.won && !trial.stray;
+}
+// The hologram enemy swings when the tape has asked for it.
+function serve(sim, play) {
+  if (!play.ask || !play.foe || !able(play.foe)) return;
+  swing(sim, play.foe, play.a);
+  play.ask = "";
+}
+
+// ---------------------------------------------------------------- where to start
+// A start: a place, a heading, the mark the tape's cues may wait for, and
+// `flip`: -1 if the tape's turns are to be mirrored.
+const start = (x, y, z, yaw, ahead = 0, flip = 1) => ({
+  x,
+  y,
+  z,
+  yaw,
+  mx: x + sin(yaw) * ahead,
+  mz: z + cos(yaw) * ahead,
+  flip,
+});
+const fan = (i, step) => (i % 2 ? 1 : -1) * Math.ceil(i / 2) * step;
+// Open, level ground beside the player, the way they are heading first.
+function lanes(p, tape, out) {
+  const py = groundAt(p.x, p.z, p.y + 0.1);
+  for (let i = 0; i < 16; i++) {
+    const h = wrap(p.yaw + fan(i, PI / 8));
+    for (const side of [1, -1]) {
+      const x = p.x + cos(h) * side * GUIDE.beside,
+        z = p.z - sin(h) * side * GUIDE.beside,
+        y = groundAt(x, z, py + 0.6);
+      if (
+        abs(y - py) > 0.3 ||
+        clearance(p.x, py + 1, p.z, x, y + 1, z, 0.5) < 1 ||
+        clearance(
+          x,
+          y + 1,
+          z,
+          x + sin(h) * tape.run,
+          y + 1,
+          z + cos(h) * tape.run,
+          0.6,
+        ) < 1
+      )
+        continue;
+      // Turns go the player's way, across what they see.
+      out.push(start(x, y, z, h, 0, -side));
+    }
+  }
+}
+// Along the marked face, either way: a run-up from before it begins, or, where
+// something stands there, from beside the wall itself.
+function wallRuns(q, out) {
+  const b = q.of,
+    half = q.nx ? b.hz : b.hx,
+    off = RADIUS + GUIDE.wallGap;
+  for (const s of [1, -1]) {
+    const tx = -q.nz * s,
+      tz = q.nx * s,
+      yaw = Math.atan2(tx, tz);
+    for (const back of [GUIDE.runUp, GUIDE.runUp / 2, -0.5, -3]) {
+      const x = q.x - tx * (half + back) + q.nx * off,
+        z = q.z - tz * (half + back) + q.nz * off,
+        y = groundAt(x, z, q.y - 1.4);
+      if (abs(y - (q.y - 2)) > 0.3) continue;
+      out.push(start(x, y, z, yaw, max(back + 1, GUIDE.runUp)));
+    }
+  }
+}
+// In line with the rail, from beyond either end, with a hop onto it.
+function railRuns(q, out) {
+  const r = q.of,
+    flat = Math.hypot(r.dx, r.dz);
+  for (const s of [1, -1]) {
+    const dx = (r.dx / flat) * s,
+      dz = (r.dz / flat) * s,
+      ex = s > 0 ? r.ax : r.bx,
+      ez = s > 0 ? r.az : r.bz,
+      ey = s > 0 ? r.ay : r.by;
+    for (const back of [
+      GUIDE.runUp + GUIDE.hop,
+      GUIDE.runUp * 0.7 + GUIDE.hop,
+    ]) {
+      const x = ex - dx * back,
+        z = ez - dz * back,
+        y = groundAt(x, z, ey);
+      if (ey - y > 1.2 || ey - y < 0) continue;
+      out.push(start(x, y, z, Math.atan2(dx, dz), back - GUIDE.hop));
+    }
+  }
+}
+// Onto the pad from any side that is level with it, from behind first.
+function padRuns(q, out) {
+  const p = q.of,
+    to = Math.atan2(p.vx, p.vz);
+  for (let i = 0; i < 8; i++) {
+    const h = wrap(to + fan(i, PI / 4)),
+      x = p.x - sin(h) * GUIDE.padRun,
+      z = p.z - cos(h) * GUIDE.padRun,
+      y = groundAt(x, z, p.y + 0.6);
+    if (
+      abs(y - p.y) > 0.3 ||
+      clearance(x, y + 1, z, p.x, p.y + 1, p.z, 0.5) < 1
+    )
+      continue;
+    out.push(start(x, y, z, h));
+  }
+}
+// Beside the hologram enemy where it stands at `pose`, so that the player sees
+// both and no blow sends the enemy their way.
+const TURNS = [0.5, -0.5, 0.33, -0.33, 0.67, -0.67];
+function sides(pose, p, out) {
+  const to = angle(pose, p);
+  for (const turn of TURNS) {
+    const t = to + turn * PI,
+      x = pose.x + sin(t) * GUIDE.reach,
+      z = pose.z + cos(t) * GUIDE.reach,
+      y = groundAt(x, z, pose.y + 0.6);
+    if (
+      abs(y - pose.y) > 0.3 ||
+      clearance(pose.x, pose.y + 1, pose.z, x, y + 1, z, 0.5) < 1
+    )
+      continue;
+    const at = start(x, y, z, wrap(t + PI));
+    at.pose = pose;
+    out.push(at);
+  }
+}
+// The start for a marked spot is worked out once and kept.
+const plans = new Map(),
+  list = [];
+function planFor(tape, q, a, dt) {
+  const of = q.of,
+    key = [map.id, tape.name, a.id, of.id, q.nx || 0, q.nz || 0].join();
+  if (plans.has(key)) return plans.get(key);
+  list.length = 0;
+  if (tape.from === "wall") wallRuns(q, list);
+  else if (tape.from === "rail") railRuns(q, list);
+  else padRuns(q, list);
+  const at = list.find((c) => flies(tape, c, a, dt)) || null;
+  plans.set(key, at);
+  return at;
+}
+
+// ---------------------------------------------------------------- the guide
+const NONE = [];
+const poseOf = (d) => ({ x: d.x, y: d.y, z: d.z, yaw: d.yaw });
+export class Guide {
+  constructor() {
+    this.a = null; // its skater: `holo` 2, out of the match until it shows
+    this.tape = null; // what it is showing, or is about to
+    this.on = false; // true while it is there
+    this.from = null; // where it was rezzed in: x, y, z, yaw
+    this.play = new Showing();
+    this.down = this.play.down; // the controls: 0 up, 1 tapped, 2 held
+    this.shown = 0; // showings so far of this tape
+    this.good = 0; // and those in which it did the move itself
+    this.dt = 1 / 60;
+    this.wait = 0;
+    this.todo = [];
+  }
+  // The controls the tape works, in order: what the HUD lays out.
+  get keys() {
+    return this.tape ? this.tape.keys : NONE;
+  }
+  // Where `move` points, or null while it is not held.
+  get aim() {
+    return this.on && this.down.move ? this.play.aim : null;
+  }
+  // How the hologram enemy stands during a showing: "stand" or "guard".
+  get stance() {
+    return this.on ? this.play.stance : "stand";
+  }
+  // `a` becomes the guide, carrying `loadout`.
+  take(a, loadout) {
+    this.a = a || null;
+    if (!a) return;
+    a.build = { holo: 2, loadout };
+    a.holo = 2;
+    a.hp = 0;
+  }
+  // The start from which the move can be shown at this marked spot, if any.
+  plan(tape, spot) {
+    return this.a ? planFor(tape, spot, this.a, this.dt) : null;
+  }
+  fits(tape, spot) {
+    return !!this.plan(tape, spot);
+  }
+  // Starts showing `tape`: at `spot` (from find), on `foe`, or beside `by`.
+  // With `loop` it goes on until stop(); otherwise once. `at` fixes the start:
+  // a plan, or just a place and a heading.
+  // `stage` is whoever puts the enemy down: places(sim) lists where it could
+  // stand, best first, and bring(sim, true, pose) rezzes it in there.
+  show(
+    sim,
+    tape,
+    { spot = null, foe = null, by = sim.player, loop, at, stage } = {},
+  ) {
+    this.stop(sim);
+    if (!this.a) return;
+    this.tape = tape;
+    this.spot = spot;
+    this.foe = foe;
+    this.by = by;
+    this.loop = !!loop;
+    this.at = at || null;
+    this.stage = stage || null;
+    this.shown = this.good = 0;
+    this.wait = 0;
+    this.todo.length = 0;
+  }
+  stop(sim) {
+    if (this.on) this.leave(sim);
+    this.tape = null;
+  }
+  intent(a, I) {
+    if (a !== this.a) return false;
+    this.play.write(I);
+    return true;
+  }
+  event(sim, type, a, b, data, n) {
+    if (this.on) this.play.event(sim, type, a, b, data, n);
+  }
+  tick(sim, dt) {
+    this.dt = dt;
+    if (!this.tape) return;
+    const p = this.play;
+    if (this.on) {
+      p.step(sim, dt);
+      serve(sim, p);
+      if (p.over) this.leave(sim);
+      return;
+    }
+    if ((this.wait -= dt) > 0) return;
+    const at = this.seek(sim, dt);
+    if (at) this.rez(sim, at);
+  }
+  // A start for the next showing. A marked spot has its plan; on open ground
+  // and in a fight one start is flown in the lab each tick.
+  seek(sim, dt) {
+    const tape = this.tape,
+      todo = this.todo,
+      d = this.foe;
+    const set = this.at;
+    if (set) return set.flip ? set : start(set.x, set.y, set.z, set.yaw);
+    if (tape.from !== "lane" && tape.from !== "foe") {
+      const at = this.spot && planFor(tape, this.spot, this.a, dt);
+      if (!at) this.tape = null;
+      return at;
+    }
+    if (!todo.length) {
+      if (tape.from === "lane") lanes(this.by, tape, todo);
+      // A fight waits until the enemy is on its feet and has nothing on.
+      else if (!d || !able(d)) return void (this.wait = 0.3);
+      else {
+        const all = this.stage ? this.stage.places(sim) : [poseOf(d)];
+        for (let i = 0; i < all.length && i < GUIDE.poses; i++)
+          sides(all[i], this.by, todo);
+      }
+      todo.reverse();
+      // Nowhere to show it from here: a walk further on there may be.
+      if (!todo.length) this.rest();
+      return null;
+    }
+    const at = todo.pop();
+    if (flies(tape, at, this.a, dt, d)) return ((todo.length = 0), at);
+    if (!todo.length) this.rest();
+    return null;
+  }
+  rest() {
+    if (this.tape.from === "lane") this.wait = GUIDE.gap;
+    else this.tape = null;
+  }
+  rez(sim, at) {
+    const a = this.a,
+      d = this.foe;
+    // In a fight the enemy is rezzed in afresh, as it was in the lab.
+    if (d && at.pose) {
+      if (this.stage) this.stage.bring(sim, true, at.pose);
+      else sim.place(d, at.pose, at.pose.yaw, true, true);
+    }
+    sim.place(a, at, at.yaw, true, true);
+    this.play.begin(this.tape, a, d, at);
+    this.from = at;
+    this.on = true;
+    this.shown++;
+    // The enemy turns to the guide, and can hit nobody else meanwhile.
+    if (d) d.lock = a;
+    sim.emit("rez", a, null, this.tape.name, 2);
+  }
+  leave(sim) {
+    const a = this.a,
+      d = this.foe,
+      p = this.play;
+    if (!p.over) p.end(sim, false);
+    if (p.won) this.good++;
+    if (d && d.lock === a) {
+      if (d.move) cancelAttack(d);
+      d.lock = null;
+    }
+    a.hp = 0;
+    // Nothing it threw outlasts it. (Its boomerang goes with its health.)
+    for (const q of sim.pellets) if (q.owner === a) q.live = false;
+    this.on = false;
+    sim.emit("derez", a, null, this.tape.name, 2);
+    if (this.loop) this.wait = GUIDE.gap;
+    else this.tape = null;
+  }
+}
+
+// ---------------------------------------------------------------- hologram enemies
+// What a hologram enemy does in a drill: it stands, with its guard up or down.
+export function stand(I, guard) {
+  I.idle = true;
+  I.brake = guard;
+  I.aim = null;
+  I.steer = I.look = I.slot = 0;
+  I.push = I.rest = I.boost = I.jump = I.jumpHeld = false;
+  I.light = I.heavy = I.heavyHeld = I.dodge = I.parry = I.spin = false;
+  I.signature = I.gear = I.reverse = I.lock = false;
+  I.next = I.quick = I.drop = I.swap = false;
+}
+export const able = (d) =>
+  d.hp > 0 && !d.stun && !d.down && !d.move && d.mode === "ground";
+// A slow, honest swing at `at`. One aimed at the guide can land on nobody else.
+export function swing(sim, d, at) {
+  d.lock = at.holo === 2 ? at : null;
+  d.yaw = angle(d, at);
+  startMove(d, "heavy", sim, null);
+}

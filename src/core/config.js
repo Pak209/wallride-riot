@@ -207,6 +207,26 @@ export const LESSON = {
   partner: 2, // sparring partner's health, against a rookie's
   volts: 300,
 };
+// The training course's hologram guide. See src/story/guide.js.
+export const GUIDE = {
+  rez: 0.5, // seconds it stands there before it starts
+  gap: 0.9, // and between two showings
+  tap: 0.1, // how long a tapped control stays down
+  time: 9, // a showing is given up after this long
+  patience: 2.5, // and a cue that waits for something, after this long
+  again: 9, // seconds without progress before a fight is shown again
+  marks: 6, // places tried for a spot the guide can show a move at
+  poses: 6, // places tried for the hologram enemy before a fight is shown
+  beside: 2.2, // metres to the side of the player where a showing starts
+  level: 0.6, // on open ground it may not climb or drop more than this
+  wallGap: 0.55, // metres between its shoulder and the wall it runs along
+  runUp: 4, // metres it needs to get up to speed
+  hop: 1.4, // metres before a rail at which it jumps
+  padRun: 3.5, // metres from a pad at which it starts
+  reach: 2.6, // metres from the hologram enemy at which it stands
+  read: 0.1, // seconds before a blow lands at which it answers
+  charge: 0.85, // share of a full charge at which it lets go
+};
 export const TURF = { need: 5, hold: 12, radius: 2.4, power: 30, heal: 10 };
 export const RACE = { radius: 3.4, power: 12 };
 // Rushes: drones, races and the crown. See src/core/rush.js.

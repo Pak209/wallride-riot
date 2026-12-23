@@ -654,6 +654,8 @@ test("a partner left on a roof comes down to the player", () => {
     roof = boxes.find(
       (b) => !b.base && b.top > 6 && b.hx > 3 && b.hz > 3 && b.kind !== "slab",
     );
+  // Without the guide, which would rez the partner in beside the player.
+  l.guide.stop(s);
   Object.assign(d, { x: roof.x, y: roof.top, z: roof.z, mode: "ground" });
   Object.assign(p, {
     x: roof.x + roof.hx + 3,
