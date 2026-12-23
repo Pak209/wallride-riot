@@ -1510,7 +1510,7 @@ function drawMark() {
     spot.z = here.z;
     spot.d = Math.hypot(here.x - p.x, here.y - p.y, here.z - p.z);
   }
-  clearEdges(innerWidth);
+  clearEdges();
   if (el.hidden !== !g) el.hidden = !g;
   if (!g) return;
   v.set(g.x, g.y + 1.3, g.z).applyMatrix4(camera.matrixWorldInverse);
@@ -1537,11 +1537,7 @@ function drawMark() {
   }
   el.style.left = 50 * (1 + x) + "%";
   el.style.top = 50 * (1 - y) + "%";
-  clearEdges(
-    innerWidth,
-    innerWidth * 0.5 * (1 + x),
-    innerHeight * 0.5 * (1 - y),
-  );
+  clearEdges(innerWidth * 0.5 * (1 + x), innerHeight * 0.5 * (1 - y));
   el.style.setProperty(
     "--c",
     here
@@ -1622,14 +1618,13 @@ function drawBars() {
       y = v.y;
     if (off) {
       if (behind) ((x = -x), (y = -0.1));
-      y = T.MathUtils.clamp(y, -0.55, 0.6);
-      const side = x < 0 ? -1 : 1,
-        half = innerHeight / 2,
-        edge = (edgeX(side, innerWidth) / innerWidth) * 2 - 1;
-      if (out || Math.abs(x) > Math.abs(edge) - 140 / innerWidth) {
-        x = edge;
-        y = 1 - edgeY(side, half * (1 - y), half * 1.6) / half;
-      }
+      // Below the bag and the score, like the marker.
+      y = T.MathUtils.clamp(y, -0.55, 0.45);
+      const half = innerHeight / 2,
+        edge = (edgeX(x < 0 ? -1 : 1, innerWidth) / innerWidth) * 2 - 1;
+      if (out || Math.abs(x) > Math.abs(edge) - 140 / innerWidth) x = edge;
+      const px = innerWidth * 0.5 * (1 + x);
+      y = 1 - edgeY(px, half * (1 - y), half * 1.6) / half;
     }
     if (b.off !== off) b.el.classList.toggle("off", (b.off = off));
     b.el.style.left = 50 * (1 + x) + "%";
