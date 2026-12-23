@@ -31,7 +31,7 @@ export const MOVE = {
   slideDrag: 0.22,
   slideMin: 7,
   slideCharge: 0.3, // slide this long to earn a release burst
-  slideGrace: 0.32, // keys: seconds after F in which a turn still starts a slide
+  slideGrace: 0.26, // keys: F and a turn pressed this close together start a slide
   slideBurst: 3.5,
   slideBurstMax: 8,
   reverseTap: 0.28, // double-tap window
