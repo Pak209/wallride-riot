@@ -297,17 +297,20 @@ export class Sim {
       ? null
       : this.others(a).find((b) => dist(a, b) < COMBAT.lock) || null;
   }
+  // How far the ring reaches at a given second. It never closes on a crew.
+  zoneAt(time) {
+    if (this.practice || this.script) return MATCH.zoneStart;
+    return max(
+      MATCH.zoneEnd,
+      MATCH.zoneStart -
+        (max(0, time - MATCH.zoneWait) * (MATCH.zoneStart - MATCH.zoneEnd)) /
+          MATCH.zoneTime,
+    );
+  }
   tick(dt) {
     if (this.over) return;
     this.time += dt;
-    if (!this.practice && !this.script)
-      this.zone = max(
-        MATCH.zoneEnd,
-        MATCH.zoneStart -
-          (max(0, this.time - MATCH.zoneWait) *
-            (MATCH.zoneStart - MATCH.zoneEnd)) /
-            MATCH.zoneTime,
-      );
+    if (!this.practice && !this.script) this.zone = this.zoneAt(this.time);
     let low = 1e9;
     for (const a of this.team) if (a.hp && a.hp < low) low = a.hp;
     for (const a of this.team) {

@@ -233,8 +233,9 @@ export const RUSH = {
   cruise: 9,
   flee: 15, // slower than a boosting skater
   scare: 11, // metres
-  far: 42, // a spot further than this from every chaser is a poor one
-  farCost: 0.5, // by this much a metre
+  far: 42, // no spot further than this from every chaser, if there is another
+  ahead: 1.5, // metres between the four looks a drone takes at what is ahead
+  climb: 7, // how eagerly it rises over that; it sinks at 2.2
   highCost: 1.8, // what a spot loses for each metre it is above the street
   assist: 6.5, // swings home in from this far
   assistArc: 1.5, // and this far to either side

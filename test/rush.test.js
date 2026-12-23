@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Sim, newIntent } from "../src/core/sim.js";
 import { MOVE, RUSH, POWER, MATCH } from "../src/core/config.js";
-import { useMap, MAPS, gates, groundAt } from "../src/core/world.js";
+import { boxes, useMap, MAPS, gates, groundAt } from "../src/core/world.js";
 import { ringAt, ringCount, rushGoal } from "../src/core/rush.js";
 import { Input } from "../src/core/input.js";
 import { pack, unpack } from "../src/net/wire.js";
@@ -166,7 +166,7 @@ test("drones turn up within a chase of somebody, on every arena", () => {
         const near = Math.min(
           ...s.team.map((a) => Math.hypot(a.x - d.x, a.z - d.z)),
         );
-        if (near > RUSH.far + 18) far++;
+        if (near > RUSH.far + 1) far++;
       }
     }
     assert.ok(
@@ -204,6 +204,80 @@ test("drones fly over the street more than over the roofs, on every arena", () =
       `${m.id}: heading for a roof ${high} times of ${all}`,
     );
   }
+  useMap("district");
+});
+test("a drone never sets off for a spot out of reach, nor flies through a wall", () => {
+  const solid = (d) =>
+    boxes.some(
+      (b) =>
+        Math.abs(d.x - b.x) < b.hx &&
+        Math.abs(d.z - b.z) < b.hz &&
+        d.y < b.top &&
+        d.y > (b.base || -1),
+    );
+  for (const m of MAPS) {
+    let far = 0,
+      all = 0,
+      inside = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const { s, p } = game(0, seed * 7);
+      useMap(m.id);
+      // One chaser only, as in a story chapter, out in a corner.
+      s.team.forEach((a) => a !== p && (a.side = 1));
+      put(p, 40, 0, -44);
+      for (let i = 0; i < 40 && s.rush.kind !== 1; i++) {
+        s.rush.kind = 0;
+        s.rush.last = 2;
+        s.rush.next = 0;
+        s.run(1);
+      }
+      assert.equal(s.rush.kind, 1, m.id);
+      const was = s.rush.drones.map(() => null);
+      for (let i = 0; i < 1500 && s.rush.kind === 1; i++) {
+        s.run(1);
+        s.rush.drones.forEach((d, k) => {
+          if (!d.live) return;
+          if (solid(d)) inside++;
+          if (was[k] === d.tx + "," + d.tz) return;
+          was[k] = d.tx + "," + d.tz;
+          all++;
+          if (Math.hypot(p.x - d.tx, p.z - d.tz) > RUSH.far + 0.5) far++;
+        });
+      }
+    }
+    assert.ok(all > 40, `${m.id}: only ${all} flights`);
+    assert.equal(far, 0, `${m.id}: ${far} of ${all} flights out of reach`);
+    assert.equal(inside, 0, `${m.id}: ${inside} ticks inside a solid`);
+  }
+  useMap("district");
+});
+test("a late race and a late crown stay inside the closing ring to the end", () => {
+  for (const m of MAPS)
+    for (const kind of [2, 3])
+      for (let seed = 1; seed <= 12; seed++) {
+        const { s } = game(0, seed * 7);
+        useMap(m.id);
+        s.time = 95;
+        for (let i = 0; i < 60 && s.rush.kind !== kind; i++) {
+          s.rush.kind = 0;
+          s.rush.last = kind === 2 ? 1 : 2;
+          s.rush.next = 0;
+          s.run(1, { rest: true });
+        }
+        if (s.rush.kind !== kind) continue;
+        const r = s.rush,
+          ring = s.zoneAt(s.time + r.wait + r.left),
+          at =
+            kind === 3
+              ? [r]
+              : r.path.filter((i) => i >= 0).map((i) => gates[i]);
+        assert.ok(ring < s.zone - 5);
+        for (const g of at)
+          assert.ok(
+            Math.hypot(g.x, g.z) < ring,
+            `${m.id}: ${Math.hypot(g.x, g.z).toFixed(1)} m out, ring ${ring.toFixed(1)}`,
+          );
+      }
   useMap("district");
 });
 test("a supply drone hands over gear", () => {
