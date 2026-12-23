@@ -49,6 +49,7 @@ import { Story, casting } from "./src/story/story.js";
 import { Lesson, STAGES, NAMES } from "./src/story/lesson.js";
 import { CourseCard } from "./src/ui/course.js";
 import { keyName } from "./src/ui/keys.js";
+import { clearEdges, edgeX, edgeY } from "./src/ui/edge.js";
 import { Host, Guest, cleanName } from "./src/net/room.js";
 import * as rtc from "./src/net/rtc.js";
 import * as Save from "./src/progress/save.js";
@@ -255,8 +256,10 @@ function put(q, s) {
   texts.set(q, s);
   $(q).textContent = s;
 }
-function say(s, t = 0.62) {
+// A `call` is what a boss shouts: small, and clear of the fight.
+function say(s, t = 0.62, call = false) {
   put("#msg", s);
+  $("#msg").classList.toggle("call", call);
   notice = t;
 }
 const PAGES = ["play", "hub", "lobby", "story", "talk"];
@@ -269,6 +272,7 @@ function overlay(m) {
   const ask = m === "talk" && !scene3d;
   $("#menu").hidden = PAGES.includes(m) && !ask;
   $("#menu").classList.toggle("quiet", ask);
+  $("#menu").scrollTop = 0;
   $("#hud").hidden = m !== "play";
   $("#lobby").hidden = m !== "lobby";
   $("#hub").hidden = m !== "hub";
@@ -825,7 +829,7 @@ const HANDLERS = {
     sound.tone(392, 784, 0.2, 0.16, "square");
   },
   phase({ a, data }) {
-    say(nameFor(a) + ": " + data, 2);
+    say(nameFor(a) + ": " + data, 2, true);
     fx.ring(a.x, a.y + 1, a.z, 0xffffff, 8, 0.6);
     fx.burst(a.x, a.y + 1, a.z, a.c, 50, 14, 0, 6, 0);
     sound.tone(70, 210, 0.8, 0.3, "sawtooth");
@@ -1404,8 +1408,8 @@ function render(dt, alpha) {
   loot.update(sim, clock, camera);
   fx.update(freeze > 0 ? dt * 0.25 : dt, sim.team, p, camera);
   itemFx.update(freeze > 0 ? dt * 0.25 : dt, sim.team, loot.held, camera);
-  drawBars();
   drawMark();
+  drawBars();
   renderer.render(scene, camera);
   drawHud();
   sound.ride(p, p.hp > 0 && state === "play");
@@ -1502,6 +1506,7 @@ function drawMark() {
     spot.z = here.z;
     spot.d = Math.hypot(here.x - p.x, here.y - p.y, here.z - p.z);
   }
+  clearEdges(innerWidth);
   if (el.hidden !== !g) el.hidden = !g;
   if (!g) return;
   v.set(g.x, g.y + 1.3, g.z).applyMatrix4(camera.matrixWorldInverse);
@@ -1528,6 +1533,11 @@ function drawMark() {
   }
   el.style.left = 50 * (1 + x) + "%";
   el.style.top = 50 * (1 - y) + "%";
+  clearEdges(
+    innerWidth,
+    innerWidth * 0.5 * (1 + x),
+    innerHeight * 0.5 * (1 - y),
+  );
   el.style.setProperty(
     "--c",
     here
@@ -1608,8 +1618,14 @@ function drawBars() {
       y = v.y;
     if (off) {
       if (behind) ((x = -x), (y = -0.1));
-      if (out || Math.abs(x) > 0.94) x = x < 0 ? -0.93 : 0.93;
       y = T.MathUtils.clamp(y, -0.55, 0.6);
+      const side = x < 0 ? -1 : 1,
+        half = innerHeight / 2,
+        edge = (edgeX(side, innerWidth) / innerWidth) * 2 - 1;
+      if (out || Math.abs(x) > Math.abs(edge) - 140 / innerWidth) {
+        x = edge;
+        y = 1 - edgeY(side, half * (1 - y), half * 1.6) / half;
+      }
     }
     if (b.off !== off) b.el.classList.toggle("off", (b.off = off));
     b.el.style.left = 50 * (1 + x) + "%";
