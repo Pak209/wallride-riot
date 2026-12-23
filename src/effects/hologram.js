@@ -3,9 +3,9 @@
 //
 // The body stays in the solid pass and writes depth, so it sorts against the
 // arena and every effect like any skater. It is seen through by covering only
-// some of each pixel's samples (alpha to coverage). Every layer of the body
-// covers the same samples, so the nearest one hides the rest and no inner
-// faces show, in one draw and with no extra triangles.
+// some of each pixel's samples (alpha to coverage). Rows of the screen decide
+// how many, the same for every layer of the body, so the nearest layer hides
+// the ones behind it: one draw, no extra triangles, nothing to sort.
 import * as T from "three";
 import { glint } from "../characters/models.js";
 
@@ -137,7 +137,8 @@ const FRAGMENT = /* glsl */ `
       cover = max(cover, floor(rim * 4.0 + 0.5));
     #endif
     cover = floor(cover * (1.0 - smoothstep(0.5, 1.0, tear)) + 0.5);
-    if (cover < 0.5 || (hard > 0.5 && cover < 2.5)) discard;
+    // With no multisampling the thin rows are cut out; far away they stay.
+    if (cover < 0.5 || (hard > 0.5 && cover < 2.5 - far)) discard;
     // The paint underneath, in one colour of light.
     vec3 c = mix(deep, glow, lift + 0.4 * smoothstep(0.03, 0.6, ink));
     c = mix(c * 0.6, c + glow * (0.8 - lift), mix(line * line, 0.5, far));

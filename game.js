@@ -1375,11 +1375,14 @@ function light(a, seen, dt) {
   wear(a, a.hp > 0 || !seen ? a.holo | 0 : h.kind);
   if (!h.kind) return;
   const turn = h.update(seen, dt);
-  if (!turn || !near(a)) return;
   if (turn > 0) {
+    // It did not skate here: no streak from where it was.
+    fx.trails[a.id].reset(a.rx, a.ry, a.rz);
     fx.ring(a.rx, a.ry + 0.1, a.rz, a.c, 2.2, REZ.in);
-    sound.tone(180, 1080, REZ.in, 0.07, "triangle");
-  } else {
+  }
+  if (!turn || !near(a)) return;
+  if (turn > 0) sound.tone(180, 1080, REZ.in, 0.07, "triangle");
+  else {
     sound.tone(900, 110, REZ.out, 0.08, "sawtooth");
     sound.hiss(5200, REZ.out, 0.07, "bandpass", 900);
   }
