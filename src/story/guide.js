@@ -41,7 +41,7 @@ export const CONTROLS = [
 ];
 // Things that happen to a skater who has left the line of a move.
 const STRAY = ["bump", "pad", "grind", "wall", "lip", "reverse"];
-const PART = { wall: "wall", tag: "wall", rail: "grind", pad: "pad" };
+const PART = { wall: "wall", tag: "wall", rail: "grind" };
 // And to a hologram enemy that has been knocked out of a fight.
 const AWAY = ["pad", "grind", "wall"];
 // A blow that reached somebody, whether or not they had their guard up.
@@ -86,7 +86,7 @@ class Showing {
     this.t = this.clock = 0;
     this.pause = GUIDE.rez;
     this.n = 0; // how much of the move it has done, as a step counts it
-    this.flown = this.fast = false;
+    this.fast = false;
     this.over = this.won = this.stray = this.cut = false;
     this.up = false; // off the ground
     this.sprang = 9; // seconds since it last pressed jump
@@ -422,7 +422,7 @@ function wallRuns(q, out) {
     const tx = -q.nz * s,
       tz = q.nx * s,
       yaw = Math.atan2(tx, tz);
-    for (const back of [GUIDE.runUp, GUIDE.runUp / 2, -0.5, -3]) {
+    for (const back of GUIDE.wallRuns) {
       const x = q.x - tx * (half + back) + q.nx * off,
         z = q.z - tz * (half + back) + q.nz * off,
         y = groundAt(x, z, q.y - 1.4);
@@ -435,13 +435,13 @@ function wallRuns(q, out) {
 // of it.
 function tagRuns(q, out) {
   const off = RADIUS + GUIDE.wallGap;
-  for (const jump of [GUIDE.tagRun, GUIDE.tagRun * 0.7, GUIDE.tagRun * 1.3])
+  for (const jump of GUIDE.tagRuns)
     for (const s of [1, -1])
       for (const run of [GUIDE.runUp * 1.5, GUIDE.runUp, GUIDE.runUp / 2]) {
         const tx = -q.nz * s,
           tz = q.nx * s,
-          x = q.x - tx * (jump + run) + q.nx * off,
-          z = q.z - tz * (jump + run) + q.nz * off,
+          x = q.x - tx * (jump * GUIDE.tagRun + run) + q.nx * off,
+          z = q.z - tz * (jump * GUIDE.tagRun + run) + q.nz * off,
           y = groundAt(x, z, 1);
         if (abs(y - q.low) > 0.3) continue;
         out.push(start(x, y, z, Math.atan2(tx, tz), run));
@@ -469,26 +469,8 @@ function railRuns(q, out) {
     }
   }
 }
-// Onto the pad from any side that is level with it, from behind first.
-function padRuns(q, out) {
-  const p = q.of,
-    to = Math.atan2(p.vx, p.vz);
-  for (let i = 0; i < 8; i++) {
-    const h = wrap(to + fan(i, PI / 4)),
-      x = p.x - sin(h) * GUIDE.padRun,
-      z = p.z - cos(h) * GUIDE.padRun,
-      y = groundAt(x, z, p.y + 0.6);
-    if (
-      abs(y - p.y) > 0.3 ||
-      clearance(x, y + 1, z, p.x, p.y + 1, p.z, 0.5) < 1
-    )
-      continue;
-    out.push(start(x, y, z, h));
-  }
-}
 // Beside the hologram enemy where it stands at `pose`, so that the player sees
 // both and no blow sends the enemy their way.
-const TURNS = [0.5, -0.5, 0.33, -0.33, 0.67, -0.67];
 function sides(pose, p, out, reach = GUIDE.reach) {
   if (blocker(pose)) return;
   const to = angle(pose, p);
@@ -500,7 +482,7 @@ function sides(pose, p, out, reach = GUIDE.reach) {
     if (!blocker(at) && !blocker(pose.other)) out.push(at);
     return;
   }
-  for (const turn of TURNS) {
+  for (const turn of GUIDE.sides) {
     const t = to + turn * PI,
       x = pose.x + sin(t) * reach,
       z = pose.z + cos(t) * reach,
@@ -526,8 +508,7 @@ function planFor(tape, q, a, dt) {
   list.length = 0;
   if (tape.from === "wall") wallRuns(q, list);
   else if (tape.from === "tag") tagRuns(q, list);
-  else if (tape.from === "rail") railRuns(q, list);
-  else padRuns(q, list);
+  else railRuns(q, list);
   const at = list.find((c) => flies(tape, c, a, dt)) || null;
   plans.set(key, at);
   return at;
@@ -552,6 +533,8 @@ export class Guide {
     this.todo = []; // starts still to be flown in the lab
     this.spare = null; // one that works, though it sends somebody off a roof
     this.stuck = false; // no room where the player stands: sx, sz, sYaw
+    this.tried = 0; // looks for room in a row that found none
+    this.none = false; // the last look found none; whoever reads it clears it
   }
   // The controls the tape works, in order: what the HUD lays out.
   get keys() {
@@ -616,7 +599,13 @@ export class Guide {
     this.wait = 0;
     this.todo.length = 0;
     this.spare = null;
-    this.stuck = false;
+    this.stuck = this.none = false;
+    this.tried = 0;
+  }
+  // Looks for room for the next showing straight away.
+  hurry() {
+    this.wait = this.tried = 0;
+    this.stuck = this.none = false;
   }
   stop(sim) {
     if (this.on) this.leave(sim);
@@ -699,10 +688,12 @@ export class Guide {
     return null;
   }
   // Nowhere to show it from here: on open ground there may be once the
-  // player has moved on or turned.
+  // player has moved on or turned. It costs a trial match for each start, so
+  // the looks get rarer while the player finds no better place.
   rest() {
+    this.none = true;
     if (this.tape.from !== "lane") return void (this.tape = null);
-    this.wait = GUIDE.gap;
+    this.wait = GUIDE.gap * Math.min(++this.tried, GUIDE.tries);
     this.stuck = true;
   }
   rez(sim, at) {
@@ -718,6 +709,8 @@ export class Guide {
     this.play.begin(this.tape, a, d, at, this.other);
     this.from = at;
     this.on = true;
+    this.none = false;
+    this.tried = 0;
     this.shown++;
     // The enemy turns to the guide, and can hit nobody else meanwhile.
     if (d) ((d.lock = a), (d.inShow = true));

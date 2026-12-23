@@ -17,16 +17,15 @@
 // The showing is over when the last cue has come up. `did` names what the
 // guide must have done by then and `need` how much of it, counted exactly as
 // for the player. `from` picks the start: "lane" (open ground beside the
-// player, `run` metres of it), "wall", "tag", "rail" and "pad" (the marked
-// spot) or "foe" (`reach` metres beside the hologram enemy, which takes the
+// player, `run` metres of it), "wall", "tag" and "rail" (the marked spot)
+// or "foe" (`reach` metres beside the hologram enemy, which takes the
 // stance `foe`; between the two of them if there are two, and then `need` is
 // for each). `or` names
 // the tape to show where there is no room for this one. A showing may take
 // `time` seconds, or GUIDE.time. `kit` is what the guide is handed for it:
 // `item`, a power-up for its bag, `weapon`, a second weapon for it, and `hp`,
 // the share of its health it has.
-import { MOVE, GUIDE } from "../core/config.js";
-import { baseAt } from "../core/world.js";
+import { MOVE, GUIDE, COURSE } from "../core/config.js";
 import { touches } from "../core/goals.js";
 
 // What counts as having done a move. `a` is whoever is being watched, `c` what
@@ -42,11 +41,14 @@ export const DID = {
   boost: {
     each: (c, sim, dt, a) => (a.boosting && a.speed > MOVE.push ? dt : 0),
   },
-  // Down from speed by letting go or braking, not by running into a wall.
+  // Down from speed by letting go or braking, not by running into a wall. A
+  // speed brought along from before does not count (`early`, see Lesson).
   stop: {
     each: (c, sim, dt, a) => {
-      if (a.speed > 7) c.fast = true;
-      return c.fast && a.speed < 3 && (a.intent.rest || a.intent.brake)
+      if (a.speed > COURSE.fast && !c.early) c.fast = true;
+      return c.fast &&
+        a.speed < COURSE.slow &&
+        (a.intent.rest || a.intent.brake)
         ? dt
         : 0;
     },
@@ -60,15 +62,7 @@ export const DID = {
       e.a === a && c.n < 2 && e.type === (c.n < 1 ? "wall" : "kick") ? 1 : 0,
   },
   grind: { each: (c, sim, dt, a) => (a.mode === "grind" ? dt : 0) },
-  roof: {
-    each: (c, sim, dt, a) =>
-      c.flown && a.mode === "ground" && a.y > baseAt(a.x, a.z) + 2.5 ? 1 : 0,
-    on: (c, sim, e, a) => {
-      if (e.type === "pad" && e.a === a) c.flown = true;
-      return 0;
-    },
-  },
-  combo: { on: by("hit", (e) => e.a.combo >= 3) },
+  combo: { on: by("hit", (e) => e.a.combo >= COURSE.combo) },
   // A launcher, then a hit in the air.
   launch: {
     on: (c, sim, e, a) => {
@@ -81,7 +75,6 @@ export const DID = {
     on: (c, sim, e, a) =>
       (e.type === "parry" || e.type === "perfect") && e.a === a ? 1 : 0,
   },
-  slip: { on: by("slip") },
   // A slip, then a hit back.
   riposte: {
     on: (c, sim, e, a) =>
@@ -103,7 +96,10 @@ export const DID = {
   spin: { on: by("hit", (e) => e.data.id === "spin") },
   // A charged heavy that went through a guard.
   crush: {
-    on: by("hit", (e) => e.data.heavy && e.b.guard && e.a.charge > 0.6),
+    on: by(
+      "hit",
+      (e) => e.data.heavy && e.b.guard && e.a.charge > COURSE.charge,
+    ),
   },
   // A blow taken on the guard, or parried by whoever only tapped it.
   block: {
@@ -140,8 +136,6 @@ export const WHEN = {
   mark: (p) =>
     (p.a.x - p.mx) * Math.sin(p.yaw) + (p.a.z - p.mz) * Math.cos(p.yaw) >= 0,
   falling: (p) => p.a.mode === "air" && p.a.vy < 0,
-  // Standing well above the street.
-  high: (p) => p.a.mode === "ground" && p.a.y > baseAt(p.a.x, p.a.z) + 2.5,
   still: (p) => p.a.speed < 1,
   landed: (p) => p.a.landed, // its blow has landed
   charged: (p) => p.a.charge >= GUIDE.charge,
@@ -314,20 +308,6 @@ export const TAPES = {
     did: "grind",
     need: 0.7,
   },
-  // Onto the pad, through the air, and a stop on the roof. It ends standing
-  // up there, also where a second pad has thrown it on to a higher one.
-  pad: {
-    from: "pad",
-    cues: [
-      { hold: ["move"] },
-      { when: "air", drop: ["move"], within: 2 },
-      { when: "ground", hold: ["guard"], within: 5 },
-      { wait: 0.7 },
-      { when: "high", wait: 0.3, within: 3 },
-    ],
-    did: "roof",
-    need: 1,
-  },
   // Three light hits in a row.
   combo: {
     from: "foe",
@@ -481,7 +461,6 @@ const ABOUT = {
   rail: 0.25,
   mark: 0.4,
   falling: 0.6,
-  high: 0.1,
   still: 1,
   landed: 0.2,
   charged: 0.65,

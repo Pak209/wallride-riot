@@ -220,7 +220,8 @@ export function hit(a, b, mv, sim, opt) {
       a.mods.speedHit;
   const charge = 1 + a.charge * 0.6;
   const crush = mv.heavy && (a.charge > 0.6 || a.bankSpeed > 19);
-  const guarded = b.guard && facing && !crush;
+  const guarded =
+    (b.guard || (b.cover && !mv.heavy && covered(b))) && facing && !crush;
   const special = mv.id === a.prof.signature,
     m = a.mods;
   let dmg =
@@ -242,7 +243,7 @@ export function hit(a, b, mv, sim, opt) {
     power *
     (a.bot ? (a.wits || sim.level).damage * (b.bot ? COMBAT.botVsBot : 1) : 1);
   dmg = max(
-    1,
+    guarded && !b.mods.guard ? 0 : 1,
     Math.round(dmg * (guarded ? COMBAT.guardChip * m.chip * b.mods.guard : 1)),
   );
   // Plating takes the sting out of blows until it cracks. It only grows back
@@ -250,6 +251,7 @@ export function hit(a, b, mv, sim, opt) {
   if (b.plateMax && !guarded) b.plateT = FOE.rest;
   const plated = b.plate > 0 && !guarded;
   if (plated) {
+    if (!mv.heavy) dmg *= b.soft;
     b.plate -= dmg * (mv.heavy ? FOE.crack : 1);
     dmg = max(1, Math.round(dmg * FOE.soak));
   }
@@ -341,6 +343,12 @@ export function hit(a, b, mv, sim, opt) {
   sim.emit(b.hp ? "hit" : "ko", a, b, mv, dmg);
   return true;
 }
+// On its feet, and not yet recovering from a blow of its own.
+const covered = (b) =>
+  !b.stun &&
+  !b.down &&
+  b.mode === "ground" &&
+  !(b.move && b.mt > b.move.w + b.move.a);
 function breakPlate(b, a, sim) {
   const firm = b.plateFirm;
   b.plate = 0;

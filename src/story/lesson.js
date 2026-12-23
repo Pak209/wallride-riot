@@ -4,7 +4,7 @@
 // counts `did` (see DID in tapes.js, always the player's own doing) up to
 // `need`; `text` gets a function that names a control on whatever the player
 // is holding. `show` names the tape the guide plays for it.
-import { LESSON, POWER, COURSE } from "../core/config.js";
+import { LESSON, POWER, COURSE, FOE } from "../core/config.js";
 import { hypot, min, max, sin, cos, abs, dist, angle } from "../core/math.js";
 import {
   rails,
@@ -34,7 +34,9 @@ export const NAMES = { guide: "Dez", foe: "Hologram" };
 // two; `at`, where that stands (see COURSE); `guards` or `swings`, what it
 // does; `arm`, the weapon the player is handed; `hurt`, that they start hurt
 // and with first aid; `once`, that it is shown once though it needs no enemy;
-// `fight`, the kind of foe that fights back in the exam.
+// `twice`, that the whole move is asked for twice; `fresh`, that speed brought
+// along from the drill before does not count; `fight`, the kind of foe that
+// fights back in the exam.
 export const STAGES = [
   {
     name: "Rolling",
@@ -67,12 +69,14 @@ export const STAGES = [
             : `Skate first. Let go to roll to a stop. Hold ${k("guard")} to brake harder`,
         need: 0.3,
         did: "stop",
+        fresh: true,
         show: (l) => (l.modern ? "stop" : "brake"),
       },
       {
         name: "Air dash",
         text: (k) => `${k("jump")} to jump, then ${k("jump")} again in the air`,
         need: 2,
+        twice: true,
         did: "dash",
         show: "dash",
         power: true,
@@ -175,6 +179,7 @@ export const STAGES = [
         text: (k) =>
           `Swing your weapon with ${k("gear")}. Better ones lie on the roofs`,
         need: 2,
+        twice: true,
         did: "gear",
         show: "gear",
         foe: true,
@@ -211,6 +216,7 @@ export const STAGES = [
         text: (k) =>
           `Better than a block: tap ${k("parry")} as the red ring closes`,
         need: 2,
+        twice: true,
         did: "parry",
         show: "parry",
         foe: true,
@@ -219,8 +225,8 @@ export const STAGES = [
       {
         name: "Dodge",
         text: (k) => `Slip a swing with ${k("dodge")}, then hit back`,
-        need: 1,
-        did: "slip",
+        need: 2,
+        did: "riposte",
         show: "dodge",
         foe: true,
         swings: true,
@@ -393,7 +399,12 @@ export class Lesson {
       [, d, , e] = sim.team;
     if (!s.part && (picked || astray(p))) this.warp(sim);
     this.n = 0;
-    this.done = this.flown = this.fast = false;
+    this.done = this.fast = false;
+    // Still at the speed they came with.
+    this.early = !!s.fresh && p.speed > COURSE.slow;
+    this.own = 0; // and seconds they have pushed since
+    this.once = false; // a move wanted twice has been done once
+    this.sought = false; // the player has asked to see it again
     this.live = !!s.fight;
     this.phase = s.fight ? 1 : 0;
     this.away = this.late = this.wait = this.hang = 0;
@@ -405,7 +416,10 @@ export class Lesson {
     this.guide.stop(sim);
     this.tape = tapeOf(s, this);
     this.spot = s.fight ? this.eye : s.spot ? this.mark(sim, s.spot) : null;
-    if (s.did === "lock") p.lock = null;
+    // A lock kept after its drill would hide the enemy, and its red ring,
+    // behind the player.
+    if (s.did === "lock" || (this.at && STEPS[this.at - 1].did === "lock"))
+      p.lock = null;
     if (s.arm) this.arm(p, true);
     if (s.hurt) {
       p.bag[3] = newSlot(p, "MEDKIT", 1);
@@ -452,10 +466,9 @@ export class Lesson {
   again(sim) {
     const g = this.guide;
     if (this.done || this.live || !this.tape || g.on) return;
-    if (this.loops && g.tape) {
-      g.wait = 0;
-      g.stuck = false;
-    } else this.show(sim, true);
+    this.sought = true;
+    if (this.loops && g.tape) g.hurry();
+    else this.show(sim, true);
   }
   get loops() {
     return !this.step.foe && !this.step.once;
@@ -495,6 +508,14 @@ export class Lesson {
     if (this.live && a === sim.team[1]) {
       botIntent(a, I, sim, dt);
       I.boost = false;
+      // One that hides behind its guard only opens it to swing.
+      if (
+        dist(a, sim.player) < (COURSE.exam[this.step.fight].shut || 0) &&
+        !(I.light || I.heavy || I.heavyHeld || I.parry || I.jump)
+      ) {
+        I.brake = true;
+        I.steer = 0;
+      }
     } else stand(I, g.on ? g.stance === "guard" : !!this.step.guards);
     return true;
   }
@@ -503,7 +524,7 @@ export class Lesson {
   places(sim) {
     const all = this.scan(sim, 1, false);
     if (all.length || this.late < COURSE.loose) return all;
-    for (const far of [1, 0.6, 1.5]) {
+    for (const far of COURSE.loosely) {
       const more = this.scan(sim, far, true);
       if (more.length) return more;
     }
@@ -523,7 +544,7 @@ export class Lesson {
         z = p.z + cos(t) * at.stand * far,
         y = groundAt(x, z, p.y + 0.6),
         open = clearance(p.x, p.y + 1, p.z, x, y + 1, z, 0.6),
-        v = open - abs(y - p.y) * 0.4 - i * 0.02,
+        v = open - abs(y - p.y) * COURSE.climb - i * COURSE.aside,
         mid = { x, y, z, yaw: Math.atan2(p.x - x, p.z - z), v };
       if (!(loose || v > -1) || !free(mid)) continue;
       if (!wide) {
@@ -564,14 +585,17 @@ export class Lesson {
   }
   put(sim, d, at, fresh) {
     const kind = this.step.fight,
+      x = kind && COURSE.exam[kind],
       who = kind
-        ? { kind, name: this.step.name, hp: COURSE.exam[kind].hp }
+        ? { kind, name: this.step.name, hp: x.hp, mods: { guard: x.chip ?? 1 } }
         : DUMMY;
     if (fresh || !d.hp) {
       // Practice swings are slow enough to read; the exam is for real.
       d.build = kind
         ? {
-            ...foeBuild(who, d.id, COURSE.exam[kind].rank, sim.random),
+            ...foeBuild(who, d.id, x.rank, sim.random),
+            soft: x.light,
+            cover: !!x.shut,
             holo: 1,
           }
         : { windup: LESSON.windup, holo: 1 };
@@ -618,6 +642,11 @@ export class Lesson {
     seen.data = data;
     seen.n = n;
     this.count(on(this, sim, seen, sim.player));
+    // Right once: the screen says that it is wanted again.
+    if (this.step.twice && this.n === 1 && !this.once) {
+      this.once = true;
+      sim.emit("more", sim.player, null, this.step);
+    }
   }
   count(n) {
     if (n > 0) this.idle = 0;
@@ -639,12 +668,18 @@ export class Lesson {
         return void (this.hang += dt);
       return this.next(sim);
     }
+    if (this.early) this.settle(p, dt);
     if (each) this.count(each(this, sim, dt, p));
     if (s.arm) this.arm(p, false);
     if (s.hurt && !p.bag[3] && this.n < s.need)
       p.bag[3] = newSlot(p, "MEDKIT", 1);
     if (s.spot === "tag") tagTick(sim);
     g.tick(sim, dt);
+    // Asked for, and no room for it: the screen says so.
+    if (this.sought && (g.on || g.none || !g.tape)) {
+      this.sought = false;
+      if (!g.on) sim.emit("cramped", p);
+    }
     const I = p.intent;
     if (
       I.light ||
@@ -667,6 +702,12 @@ export class Lesson {
     if (this.live) return;
     if (this.loops) this.loop(sim);
     else this.turns(sim, dt);
+  }
+  // The player's speed is their own once they have seen the move, or have
+  // pushed for a while in this drill.
+  settle(p, dt) {
+    if (p.intent.push) this.own += dt;
+    if (this.phase || this.own > COURSE.own) this.early = false;
   }
   // A way of skating: shown until it is done. The first showing is to watch.
   loop(sim) {
@@ -731,6 +772,7 @@ export class Lesson {
       this.eye.x = d.x;
       this.eye.y = d.y;
       this.eye.z = d.z;
+      d.plateT = FOE.rest; // plating once cracked does not mend here
       const x = COURSE.exam;
       if (
         dist(p, d) < x.leash &&
@@ -837,7 +879,7 @@ function tagTick(sim) {
       sim.emit("tag", p, null, t, 1);
     }
 }
-// The nearest good place to try something. A wall, rail or pad comes with
+// The nearest good place to try something. A wall, rail or tag comes with
 // what it is (`of`), a wall with the way its face looks (`nx`, `nz`). Those in
 // `skip` are passed over.
 export function find(what, p, sim, skip = null) {
@@ -903,17 +945,6 @@ export function find(what, p, sim, skip = null) {
         },
       );
     }
-  } else if (what === "pad")
-    // One behind a wall is further away than it looks.
-    for (const q of pads) {
-      const y = groundAt(q.x, q.z, 99);
-      offer(
-        q.x,
-        y,
-        q.z,
-        (1 - clearance(p.x, p.y + 1, p.z, q.x, y + 1, q.z, 0.6)) * 30,
-        { of: q },
-      );
-    }
+  }
   return best;
 }

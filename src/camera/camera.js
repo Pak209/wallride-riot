@@ -64,12 +64,12 @@ export class ChaseCamera {
       off = need * clamp((d - W.beside) / 2, 0, 1);
     this.swing(wrap(off), dt);
     const far = clamp((d - W.near) / (W.far - W.near), 0, 1);
-    this.zoom = damp(this.zoom, lerp(1, W.zoom, far), 3, dt);
+    this.zoom = damp(this.zoom, lerp(1, W.zoom, far), W.close, dt);
   }
   // Turns gently to look the way `yaw` points.
   face(yaw, dt) {
     this.swing(wrap(yaw - this.yaw), dt);
-    this.zoom = damp(this.zoom, 1, 3, dt);
+    this.zoom = damp(this.zoom, 1, WATCH.close, dt);
   }
   swing(off, dt) {
     const W = WATCH;
@@ -121,7 +121,7 @@ export class ChaseCamera {
     if (!watching) {
       this.ease = min(1, this.ease + dt / WATCH.back);
       this.spin = 0;
-      this.zoom = damp(this.zoom, 1, 5, dt);
+      this.zoom = damp(this.zoom, 1, WATCH.open, dt);
       this.yaw = wrap(this.yaw + off * (1 - exp(-rate * this.ease * dt)));
     }
     this.watching = false;

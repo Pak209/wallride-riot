@@ -276,6 +276,8 @@ export class Sim {
       plateT: 0,
       plateFirm: !!build.plate, // enough of it to stagger its wearer on breaking
       windup: build.windup || 1,
+      soft: build.soft ?? 1, // share of a light hit its plating feels
+      cover: !!build.cover, // light hits from the front meet its guard even as it swings
       // Only the training course uses these: 1 a hologram enemy, 2 the guide;
       // and a hologram enemy the guide is showing a move on.
       holo: build.holo || 0,
