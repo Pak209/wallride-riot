@@ -12,6 +12,8 @@
 //          "stand"                           keeps turning
 //   count  start counting from here
 //   about  seconds its `when` takes, if not the usual (ABOUT, below)
+//   anyway the move is done: if what it waits for does not come `within`
+//          that time, or something gets in the way, that is the end of it
 // Beside the player a tape may be mirrored: its turns go to the right if
 // there is room, the other way if not.
 // The showing is over when the last cue has come up. `did` names what the
@@ -21,7 +23,9 @@
 // or "foe" (`reach` metres beside the hologram enemy, which takes the
 // stance `foe`; between the two of them if there are two, and then `need` is
 // for each). `or` names
-// the tape to show where there is no room for this one. A showing may take
+// the tape to show where there is no room for this one. `cross`: to somebody
+// standing still it is shown from the side: so many metres in front of them,
+// starting so many metres before it is level with them. A showing may take
 // `time` seconds, or GUIDE.time. `kit` is what the guide is handed for it:
 // `item`, a power-up for its bag, `weapon`, a second weapon for it, and `hp`,
 // the share of its health it has.
@@ -194,18 +198,19 @@ export const TAPES = {
     need: 1.6,
     or: "sprint",
   },
-  // In a narrow street: straight off.
+  // To somebody standing there, and in a narrow street: straight past or off.
   sprint: {
     from: "lane",
-    run: 26,
+    run: 21,
+    cross: [8, 9],
     cues: [
       { hold: ["move"] },
       { wait: 0.3, hold: ["boost"] },
-      { wait: 0.85, drop: ["boost"] },
-      { wait: 0.15 },
+      { wait: 0.7, drop: ["boost"] },
+      { wait: 0.1 },
     ],
     did: "boost",
-    need: 0.8,
+    need: 0.6,
   },
   // Rolling out with nothing held.
   stop: {
@@ -234,6 +239,7 @@ export const TAPES = {
   dash: {
     from: "lane",
     run: 24,
+    cross: [8, 9],
     cues: [
       { hold: ["move"] },
       { wait: 0.4, tap: ["jump"] },
@@ -248,6 +254,7 @@ export const TAPES = {
   leap: {
     from: "lane",
     run: 12,
+    cross: [8, 9],
     cues: [
       { hold: ["move"] },
       { wait: 0.3, hold: ["boost"] },
@@ -258,8 +265,25 @@ export const TAPES = {
     did: "leap",
     need: 1,
   },
-  // Guard and a turn together at speed; letting go of guard is the burst.
+  // Three strokes, then guard and a turn together at speed; letting go of
+  // guard is the burst.
   slide: {
+    from: "lane",
+    run: 14,
+    cross: [8, 7.5],
+    cues: [
+      { hold: ["move"] },
+      { wait: 0.75, hold: ["guard"], aim: 1.1 },
+      { wait: 0.5, drop: ["guard"] },
+      { wait: 0.35, drop: ["move"] },
+      { wait: 0.1 },
+    ],
+    did: "burst",
+    need: 1,
+    or: "skid",
+  },
+  // In a narrow street: the same with a shorter way to it.
+  skid: {
     from: "lane",
     run: 8,
     cues: [
@@ -278,8 +302,9 @@ export const TAPES = {
     cues: [
       { hold: ["move"] },
       { when: "mark", hold: ["jump"], within: 3 },
-      { when: "wall", wait: 0.4, drop: ["jump"], within: 0.5 },
+      { when: "wall", wait: 0.35, drop: ["jump"], within: 0.5 },
       { wait: 0.45 },
+      { when: "ground", wait: 0.25, within: 1.2, about: 0.5, anyway: true },
     ],
     did: "ride",
     need: 2,
@@ -290,8 +315,9 @@ export const TAPES = {
     cues: [
       { hold: ["move"] },
       { when: "mark", hold: ["jump"], within: 3 },
-      { when: "wall", wait: 0.5, drop: ["jump"], within: 0.5 },
+      { when: "wall", wait: 0.35, drop: ["jump"], within: 0.5 },
       { wait: 0.45 },
+      { when: "ground", wait: 0.25, within: 1.2, about: 0.5, anyway: true },
     ],
     did: "touch",
     need: 1,

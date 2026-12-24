@@ -27,6 +27,7 @@ import {
   clearance,
   slopeTop,
   blocker,
+  map,
   LIMIT,
 } from "../core/world.js";
 import { touches } from "../core/goals.js";
@@ -371,10 +372,11 @@ export class Lesson {
   get dir() {
     return this.guide.on ? this.guide.play.dir(this.tank) : 0;
   }
-  // The strip of keys for the drill: a new list only when it changes.
+  // The strip of keys for the drill: a new list only when it changes. Between
+  // two showings, what was shown last.
   get keys() {
     const g = this.guide,
-      tape = g.tape || this.tape;
+      tape = (g.tape && g.last) || g.tape || this.tape;
     if (!tape) return NONE;
     return strip(
       tape,
@@ -428,6 +430,7 @@ export class Lesson {
     this.guide.stop(sim);
     this.tape = tapeOf(s, this);
     this.spot = s.fight ? this.eye : s.spot ? this.mark(sim, s.spot) : null;
+    if (this.spot && this.spot.stand) this.stand(sim, this.spot.stand);
     // A lock kept after its drill would hide the enemy, and its red ring,
     // behind the player.
     if (s.did === "lock" || (this.at && STEPS[this.at - 1].did === "lock"))
@@ -446,14 +449,16 @@ export class Lesson {
     else leave(sim, d);
     sim.emit("step", p, null, s, this.at);
     this.show(sim);
+    // The name of the stage does not stand over what it is about.
+    if (!s.part) this.guide.wait = max(this.guide.wait, COURSE.title);
   }
   // A stage starts on the spawn, whole, if the player is somewhere odd or has
   // picked it. What they carry and what they have scored stays.
-  warp(sim) {
+  warp(sim, at = spawns[0], yaw = 0) {
     const p = sim.player,
       { bag, hand, score, tally, intent } = p;
     if (p.move) sim.cancelAttack(p);
-    sim.place(p, spawns[0], 0, false, true);
+    sim.place(p, at, yaw, false, true);
     if (bag) Object.assign(p, { bag, hand, score, tally });
     p.intent = intent;
     sync(p);
@@ -461,15 +466,30 @@ export class Lesson {
     p.speed = 0;
     sim.emit("warp", p);
   }
-  // The nearest place for the drill at which the guide can show its move.
+  // To where a drill on a wall or a rail is seen best, unless they stand there.
+  stand(sim, [x, z, yaw]) {
+    const p = sim.player;
+    if (hypot(p.x - x, p.z - z) > COURSE.near || p.speed > COURSE.slow)
+      this.warp(sim, { x, y: groundAt(x, z, 1), z }, yaw);
+  }
+  // The place for the drill: the one laid out for it, or else the nearest at
+  // which the guide can show its move.
   mark(sim, what) {
     const p = sim.player,
       tape = this.guide.a && this.tape,
+      set = tape && laid(what, sim),
       skip = [];
+    if (set && (set.from = this.guide.plan(tape, set))) {
+      const { tag } = set;
+      if (tag) Object.assign(sim.goals.tags[tag.id], tag);
+      return set;
+    }
     for (;;) {
       const q = find(what, p, sim, skip);
       if (!q) return find(what, p, sim);
-      if (!tape || tape.from !== what || this.guide.fits(tape, q)) return q;
+      // (`from`: where the guide is going to stand, for the camera.)
+      if (!tape || tape.from !== what || (q.from = this.guide.plan(tape, q)))
+        return q;
       skip.push(q.of);
     }
   }
@@ -570,7 +590,11 @@ export class Lesson {
         x = p.x + sin(t) * at.stand * far,
         z = p.z + cos(t) * at.stand * far,
         y = groundAt(x, z, p.y + 0.6),
-        open = clearance(p.x, p.y + 1, p.z, x, y + 1, z, 0.6),
+        // (To somebody right up against a wall the wide line does not show it.)
+        open = min(
+          clearance(p.x, p.y + 1, p.z, x, y + 1, z, 0.6),
+          clearance(p.x, p.y + 1, p.z, x, y + 1, z, 0),
+        ),
         v = open - abs(y - p.y) * COURSE.climb - i * COURSE.aside,
         mid = { x, y, z, yaw: Math.atan2(p.x - x, p.z - z), v };
       if (!(loose || v > -1) || !free(mid)) continue;
@@ -695,8 +719,14 @@ export class Lesson {
     if (s.stage === EXAM) this.exam.time += dt;
     if (this.done) {
       if ((this.rest -= dt) > 0) return;
-      // A stage is over once the player is down again.
-      if (s.part === s.parts - 1 && airborne(p) && this.hang < COURSE.land)
+      // A stage is over once the player is down again; and nobody is taken to
+      // the next place out of the air.
+      const to = STEPS[this.at + 1];
+      if (
+        (s.part === s.parts - 1 || (to && to.spot)) &&
+        airborne(p) &&
+        this.hang < COURSE.land
+      )
         return void (this.hang += dt);
       return this.next(sim);
     }
@@ -910,6 +940,35 @@ function tagTick(sim) {
       t.owner = p;
       sim.emit("tag", p, null, t, 1);
     }
+}
+// The place laid out by hand for a drill in this arena (COURSE.sets), as find()
+// gives one, with where the player is to `stand`; null if there is none.
+function laid(what, sim) {
+  const set = COURSE.sets[map.id] && COURSE.sets[map.id][what];
+  if (!set) return null;
+  const [x, y, z] = set.mark;
+  if (what === "rail") {
+    const of = rails.find((r) => {
+      const a = hypot(r.ax - x, r.az - z),
+        b = hypot(r.bx - x, r.bz - z);
+      return a + b < hypot(r.ax - r.bx, r.az - r.bz) + 0.1;
+    });
+    return of ? { of, x, y, z, stand: set.stand } : null;
+  }
+  const [nx, nz] = set.face,
+    of = boxes.find(
+      (b) => !b.base && abs(x - nx - b.x) <= b.hx && abs(z - nz - b.z) <= b.hz,
+    );
+  if (!of) return null;
+  const q = { ...set, of, x, y, z, nx, nz, low: baseAt(of.x, of.z) };
+  if (what === "tag") {
+    const t = sim.goals.tags.find((t) => t.kind === "wall");
+    if (!t) return null;
+    q.kind = t.kind;
+    // Its ring lies on the wall, half a metre out from where the tag is.
+    q.tag = { id: t.id, x: x - nx * COURSE.inset, y, z: z - nz * COURSE.inset };
+  }
+  return q;
 }
 // The nearest good place to try something. A wall, rail or tag comes with
 // what it is (`of`), a wall with the way its face looks (`nx`, `nz`). Those in

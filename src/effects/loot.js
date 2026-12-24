@@ -6,20 +6,35 @@ import { mergeJoints } from "../animation/merge.js";
 import { HOLO, TIERS } from "../core/config.js";
 import { MAPS } from "../core/world.js";
 import { WEAPON, ITEMS } from "../items/bag.js";
-import { sin, hypot, min, max, PI, clamp } from "../core/math.js";
+import {
+  sin,
+  atan2,
+  hypot,
+  min,
+  max,
+  PI,
+  clamp,
+  lerp,
+  smooth,
+} from "../core/math.js";
 import { itemMaterial } from "./item-models.js";
+import { Shells, pop } from "./shell.js";
+import { lights } from "./safe.js";
+import { faint } from "./veil.js";
 import { USE_TIME } from "../animation/poses.js";
-import { HOLD } from "../animation/hands.js";
+import { HOLD, held } from "../animation/hands.js";
 const M = new T.Matrix4(),
   P = new T.Vector3(),
   Q = new T.Quaternion(),
   S = new T.Vector3(),
   E = new T.Euler(),
+  FLAT = new T.Euler(0, 0, 0, "YXZ"),
   C = new T.Color(),
   V = new T.Vector3(),
   A = new T.Vector3(),
   B = new T.Vector3(),
   FWD = new T.Vector3(0, 0, 1),
+  UP = new T.Vector3(0, 1, 0),
   VIEW = new T.Frustum(),
   BALL = new T.Sphere(P, 1);
 const kinds = [...Object.keys(WEAPON), ...Object.keys(ITEMS)];
@@ -32,43 +47,6 @@ const FAR = 40,
   HEAVY = { TURBO: 10 }, // three times the triangles of any other
   LARGEST = 1.12 * 1.1, // a flourish, as a pickup pops into place
   FLY = 0.32; // seconds for a pickup to reach the skater
-// Overshoots, then settles at 1.
-const pop = (t) => {
-  if (t >= 1) return 1;
-  const k = t - 1;
-  return 1 + 2.7 * k * k * k + 1.7 * k * k;
-};
-// Beaten energy shell: bright at the rim, with a hexagon net that flares when
-// it is struck. The instance colour carries the strength of the flare.
-const shellMaterial = () =>
-  new T.ShaderMaterial({
-    transparent: true,
-    depthWrite: false,
-    blending: T.AdditiveBlending,
-    side: T.DoubleSide,
-    uniforms: { time: { value: 0 } },
-    vertexShader: `varying vec3 n; varying vec3 v; varying vec3 p; varying float hit;
-      void main() {
-        vec4 w = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
-        n = normalize(normalMatrix * mat3(instanceMatrix) * normal);
-        v = normalize(-w.xyz); p = position; hit = instanceColor.r;
-        gl_Position = projectionMatrix * w;
-      }`,
-    fragmentShader: `uniform float time; varying vec3 n; varying vec3 v; varying vec3 p; varying float hit;
-      float net(vec2 q) {
-        q.x *= 1.1547; q.y += mod(floor(q.x), 2.0) * 0.5;
-        q = abs(fract(q) - 0.5);
-        return abs(max(q.x * 1.5 + q.y, q.y * 2.0) - 1.0);
-      }
-      void main() {
-        float rim = pow(1.0 - abs(dot(n, v)), 2.4);
-        vec2 q = vec2(atan(p.x, p.z) * 2.86, p.y * 4.2);
-        float line = 1.0 - smoothstep(0.02, 0.16, net(q));
-        float sweep = smoothstep(0.75, 1.0, sin(p.y * 3.0 - time * 3.2));
-        float a = rim * 0.75 + line * (0.07 + sweep * 0.22 + hit * 0.8) + hit * 0.18;
-        gl_FragColor = vec4(mix(vec3(0.2, 0.68, 1.0), vec3(1.0), hit * 0.6 + rim * 0.25), a);
-      }`,
-  });
 export const hex = (n) => "#" + n.toString(16).padStart(6, "0");
 
 export class Loot {
@@ -123,7 +101,7 @@ export class Loot {
     for (let i = 0; i < c.length; i += 3)
       c.fill(beam.attributes.position.getY(i / 3) > 0.5 ? 0 : 1, i, i + 3);
     beam.setAttribute("color", new T.BufferAttribute(c, 3));
-    const lit = glow(0.5);
+    const lit = faint(glow(0.5));
     lit.vertexColors = true;
     this.beams = inst(beam, lit, n);
     this.pellets = inst(
@@ -131,7 +109,7 @@ export class Loot {
       new T.MeshBasicMaterial(),
       24,
     );
-    this.shells = inst(new T.IcosahedronGeometry(1.18, 4), shellMaterial(), 4);
+    this.shells = new Shells(scene, roster);
     this.bands = inst(
       new T.CylinderGeometry(0.018, 0.018, 1, 5).rotateX(PI / 2),
       new T.MeshBasicMaterial({ color: 0xff4920 }),
@@ -140,14 +118,22 @@ export class Loot {
     for (let i = 0; i < n; i++)
       (this.rings.setColorAt(i, C), this.beams.setColorAt(i, C));
     for (let i = 0; i < 24; i++) this.pellets.setColorAt(i, C);
-    for (let i = 0; i < 4; i++) this.shells.setColorAt(i, C.set(0x35c9ff));
-    this.held = roster.map(() => {
+    this.held = roster.map((a) => {
       const m = new T.Mesh(this.geo.BAT, itemMaterial(null));
       m.paint = m.material;
+      m.paint.userData.safe = lights[a.id].light;
       m.light = null;
       m.visible = false;
       m.kind = "";
       m.drawn = 1;
+      m.size = 1; // less than that while he puts it away or takes it out
+      m.out = -1; // seconds since it was thrown, below 0 if it was not
+      m.held = 0; // and how much of that it still was in the hand
+      m.spin = 0;
+      m.tilt = 0;
+      m.from = new T.Quaternion();
+      m.turn = 0; // how far it still is turned as it came flying
+      m.was = new T.Quaternion();
       scene.add(m);
       return m;
     });
@@ -167,8 +153,9 @@ export class Loot {
       this.items[k].material = this.lights[k].material = this.material;
       this.measure(k);
     }
-    for (const m of this.held) {
+    for (const [id, m] of this.held.entries()) {
       m.paint = itemMaterial(map);
+      m.paint.userData.safe = lights[id].light;
       m.material = m.light || m.paint;
       m.kind = "";
     }
@@ -323,33 +310,15 @@ export class Loot {
     this.pellets.count = n;
     this.pellets.instanceMatrix.needsUpdate =
       this.pellets.instanceColor.needsUpdate = true;
-    n = 0;
-    this.shells.material.uniforms.time.value = clock;
-    for (const a of sim.team) {
-      a.shellHit = max(0, (a.shellHit || 0) - dt * 4);
-      if (!(a.hp > 0 && a.shield > 0)) {
-        a.shellT = 0;
-        continue;
-      }
-      a.shellT = min(1, (a.shellT || 0) + dt * 3.5);
-      this.shells.setColorAt(n, C.setRGB(a.shellHit, 0, 0));
-      this.shells.setMatrixAt(
-        n++,
-        M.compose(
-          P.set(a.rx, a.ry + 1, a.rz),
-          Q.setFromEuler(E.set(0, clock * 0.5, 0)),
-          S.setScalar(pop(a.shellT) * (1 + a.shellHit * 0.07)),
-        ),
-      );
-    }
-    this.shells.instanceColor.needsUpdate = true;
-    this.shells.count = n;
-    this.shells.instanceMatrix.needsUpdate = true;
+    this.shells.update(sim.team, clock, dt);
   }
   // Weapons are carried by the hand so every swing pose moves them.
   hold(a, seen, clock, dt = 0) {
     const o = this.held[a.id],
-      kind = a.shot.live ? "BOOMERANG" : a.gear,
+      // Not always what the rules have there: he may be putting it away.
+      kind = a.shot.live ? "BOOMERANG" : held(a),
+      way = a.root.userData.tool,
+      own = !a.shot.live && way && way.on,
       mv = a.move;
     o.visible = !!(seen && kind) && !(a.useT > 0 && !mv);
     if (!o.visible) return void (o.kind = "");
@@ -358,37 +327,73 @@ export class Loot {
       o.drawn = 0;
       o.geometry = this.geo[kind];
     }
-    o.drawn = min(1, o.drawn + dt * 5);
+    o.size = own ? max(0.001, way.size) : 1;
+    // One that is picked up grows into the hand, but no blow waits for that.
+    o.drawn = own || (mv && mv.gear) ? 1 : min(1, o.drawn + dt * 5);
     o.paint.userData.tint.value.copy(
-      colors[a.shot.live ? a.shot.tier : a.tier],
+      colors[a.shot.live ? a.shot.tier : own ? way.tier : a.tier],
     );
     const swing = mv && mv.gear;
     o.paint.userData.heat.value =
-      (a.rageT > 0 ? 0.5 : 0) + (swing ? 0.5 : 0) + (a.charge || 0) * 0.8;
+      (a.rageT > 0 ? 0.5 : 0) +
+      (swing ? 0.5 : 0) +
+      (a.charge || 0) * 0.8 +
+      (own ? way.gone : 0);
     if (o.light) {
       const u = o.light.uniforms;
       u.tint.value.copy(o.paint.userData.tint.value);
       u.heat.value = o.paint.userData.heat.value * HOLO.heat;
     }
-    if (a.shot.live) {
-      // Banks over as it turns for home.
-      o.scale.setScalar(1.25);
-      o.rotation.set(
-        PI / 2 + (a.shot.back ? -0.4 : 0.25),
-        clock * 32,
-        0,
-        "YXZ",
-      );
-      o.position.set(0, -0.28, 0).applyEuler(o.rotation);
-      o.position.x += a.shot.x;
-      o.position.y += a.shot.y + 1.1;
-      o.position.z += a.shot.z;
-      o.updateMatrixWorld();
+    if (!a.shot.live) {
+      this.grasp(a, o, kind, swing);
+      // What came flying flat is turned upright by the hand that took it.
+      if (o.out >= 0) ((o.out = -1), (o.turn = kind === "BOOMERANG" ? 1 : 0));
+      if (o.turn > 0) {
+        o.quaternion.slerp(o.was, smooth((o.turn -= dt * 9)));
+        o.updateMatrixWorld();
+      }
       return;
     }
-    const left = kind === "SLINGSHOT",
+    // The rules let it start from the middle of him and end there. It is drawn
+    // to leave from the fingertips, and to come into the hand that waits for it.
+    const q = a.shot;
+    this.grasp(a, o, kind, true);
+    if (o.out < 0) ((o.out = 0), (o.tilt = 0.25));
+    else o.out += dt;
+    const gone = smooth((o.out - 0.005) / 0.16),
+      // Seconds until it is caught: the rules see it a step after it is there.
+      left =
+        (hypot(q.x - a.x, q.z - a.z) - 1.2) / WEAPON.BOOMERANG.back + 0.016,
+      w = q.back ? min(gone, smooth(left / 0.04)) : gone;
+    // It spins from the moment it is let go, and banks over as it turns for home.
+    if (gone < 0.1) {
+      o.from.copy(o.quaternion);
+      V.set(0, 1, 0).applyQuaternion(o.quaternion);
+      o.spin = atan2(V.x, V.z);
+      o.held = o.out;
+    }
+    o.tilt += ((q.back ? -0.4 : 0.25) - o.tilt) * min(1, dt * 14);
+    o.was
+      .copy(o.from)
+      .slerp(Q.setFromEuler(FLAT.set(PI / 2 + o.tilt, o.spin, 0)), gone);
+    o.quaternion.setFromAxisAngle(UP, (o.out - o.held) * 32).multiply(o.was);
+    o.was.copy(o.quaternion);
+    P.set(0, -0.28, 0).applyQuaternion(o.quaternion);
+    P.x += q.x;
+    P.y += q.y + 1.1;
+    P.z += q.z;
+    o.position.lerp(P, w);
+    o.scale.setScalar(lerp(o.scale.x, 1.25, w));
+    o.updateMatrixWorld();
+  }
+  // Puts it into the hand.
+  grasp(a, o, kind, swing) {
+    const mv = a.move,
+      left = kind === "SLINGSHOT",
       hand = a.limbs[left ? 1 : 0].hand;
-    o.scale.setScalar(pop(o.drawn));
+    // It grows into the hand and comes down into it from above, for a whole turn
+    // would take it through his legs and the ground.
+    o.scale.setScalar(pop(o.drawn) * o.size);
     const grip = (left ? a.gripL : a.grip) || hand,
       real = HOLD[kind];
     grip.getWorldPosition(o.position);
@@ -404,7 +409,7 @@ export class Loot {
         1,
       );
       if (real.size) o.scale.multiplyScalar(real.size);
-      o.rotateX(PI / 2 + real.tilt + (1 - o.drawn) * 5);
+      o.rotateX(PI / 2 + real.tilt + (o.drawn - 1) * 1.2);
       o.updateMatrixWorld();
       return;
     }
@@ -421,8 +426,7 @@ export class Loot {
             : kind === "BAT"
               ? 2.5
               : 1.75;
-    // Spins into the hand when it is drawn.
-    o.rotateX(tilt + (1 - o.drawn) * 5);
+    o.rotateX(tilt + (o.drawn - 1) * 1.2);
     o.updateMatrixWorld();
   }
 }

@@ -29,7 +29,7 @@ All numbers are in `src/core/config.js`; per-skater multipliers are in `src/char
 | Lock on / pause | Tab / Esc | Right stick click / Start (or Select, outside the training course) |
 | Training course: show the move again / skip the drill | H / Enter | Select / Start, then Y |
 
-Classic steering (A and D turn the skater, S brakes, S S reverses) and camera speed are under Controls & credits in the menu and the pause screen. With a wall close behind you the camera rises above you and looks down.
+Classic steering (A and D turn the skater, S brakes, S S reverses) and camera speed are under Controls & credits in the menu and the pause screen. With a wall close behind you the camera goes round you, and only rises above you where there is no room beside you either.
 
 ## Movement
 
@@ -87,7 +87,7 @@ Tricks build a line, shown under the score, multiplied by flow. It is banked aft
 
 A new player is asked once whether they want the course; it is also on the title screen. It runs in the Night district, in six stages: Rolling, Street lines, Attack, Defence, Power and gear, and the Exam; 22 drills and three exam fights in all.
 
-A hologram guide, Dez, shows each move first, with the same controls a player has: beside you for skating, at the marked wall, tag or rail, and on a hologram enemy for fighting. The card on the left lights each key or button as he presses it, named for whatever is held, and says whether to watch or whether it is your turn. While he shows a move the camera turns to him. It is yours at the first touch, and turns back once you have let go: after half a second while you are to watch, at his next showing when it is your turn. A small twitch of the mouse does not count. The wall or rail of a drill is lit in blue. H shows the move again (Select on a controller), and says so if there is no room for it where you stand. Air dash, Weapon and Parry are asked for twice; the card counts them. Dez passes through you and can neither hurt you nor be hurt, and doing the move yourself counts at any moment, also while he is still showing it.
+A hologram guide, Dez, shows each move first, with the same controls a player has: in front of you for skating, at the marked wall, tag or rail, and on a hologram enemy for fighting. The card on the left lights each key or button as he presses it, named for whatever is held, and says whether to watch or whether it is your turn. While he shows a move the camera turns to him. It is yours at the first touch, and turns back once you have let go: after half a second while you are to watch, at his next showing when it is your turn. A small twitch of the mouse does not count. The wall or rail of a drill is lit in blue. H shows the move again (Select on a controller), and says so if there is no room for it where you stand. Air dash, Weapon and Parry are asked for twice; the card counts them. Dez passes through you and can neither hurt you nor be hurt, and doing the move yourself counts at any moment, also while he is still showing it.
 
 The hologram enemies stand still, guard, or swing at half speed; one that ends up out of reach is brought back. Pickups are cleared away. The exam is a Rookie, a Blocker and a Brute that fight back. The Blocker's guard stops light hits from the front, even while it swings: use a charged heavy, get behind it, or hit it as it recovers. Light hits barely crack the Brute's plating; one charged heavy or a parry breaks it. Nobody can be knocked out in the course. Enter skips a drill (Start, then Y on a controller; the pause screen has the same button).
 

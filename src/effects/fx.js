@@ -1,7 +1,13 @@
 // Pooled effects: nothing here allocates during play.
 import * as T from "three";
+import { Wakes } from "./wake.js";
 import { sin, cos, abs, max, min, PI, clamp, lerp } from "../core/math.js";
+import { CONTACT, STAR, STREAK } from "../core/config.js";
+import { faint } from "./veil.js";
+import { groundAt } from "../core/world.js";
 import { Tells } from "./tell.js";
+import { middle, nearer } from "./place.js";
+const AHEAD = 0.03; // seconds that sparks have flown when they are first seen
 const V = new T.Vector3(),
   Q = new T.Quaternion(),
   S = new T.Vector3(),
@@ -40,8 +46,9 @@ class Sparks {
     this.mesh.setColorAt(i, C.set(color));
     this.mesh.instanceColor.needsUpdate = true;
   }
-  update(dt) {
-    const d = this.d;
+  update(dt, camera) {
+    const d = this.d,
+      eye = camera.position;
     for (let i = 0; i < this.n; i++) {
       const o = i * 9;
       if (d[o + 6] <= 0) continue;
@@ -56,7 +63,9 @@ class Sparks {
       d[o + 2] += d[o + 5] * dt;
       V.set(d[o + 3], d[o + 4], d[o + 5]);
       const sp = V.length(),
-        k = d[o + 6] / d[o + 7],
+        // One that passes the lens would be as large as a skater.
+        far = Math.hypot(d[o] - eye.x, d[o + 1] - eye.y, d[o + 2] - eye.z),
+        k = (d[o + 6] / d[o + 7]) * clamp((far - 1.5) / 2.5, 0, 1),
         w = d[o + 8] * k;
       Q.setFromUnitVectors(Z, V.multiplyScalar(1 / (sp || 1)));
       M.compose(
@@ -132,12 +141,20 @@ class Motes {
     this.mesh.instanceMatrix.needsUpdate = true;
   }
 }
-// Wheel light ribbon behind each skater.
+// How far ahead of x, z point `i` of a streak lies along vx, vz, times the speed.
+const ahead = (p, i, x, z, vx, vz) =>
+  ((p[i * 6] + p[i * 6 + 3]) / 2 - x) * vx +
+  ((p[i * 6 + 2] + p[i * 6 + 5]) / 2 - z) * vz;
+// The streak of paint behind a skater. It comes from the wheels that carry him,
+// see `Contact`, and lies where they rolled.
 class Trail {
-  constructor(scene, color, n = 26) {
+  constructor(scene, color, n = STREAK.points) {
     this.n = n;
     this.pos = new Float32Array(n * 6);
     this.col = new Float32Array(n * 8);
+    this.at = new Float64Array(n); // when each point was laid
+    this.lies = new Uint8Array(n); // and whether it lies on the ground
+    this.clock = 0;
     this.geo = new T.BufferGeometry();
     this.geo.setAttribute("position", new T.BufferAttribute(this.pos, 3));
     this.geo.setAttribute("color", new T.BufferAttribute(this.col, 4));
@@ -154,13 +171,13 @@ class Trail {
         depthWrite: false,
       }),
     );
+    this.mesh.material.onBeforeCompile = nearer;
     this.mesh.frustumCulled = false;
     this.own = new T.Color(color);
     this.c = this.own;
     this.c2 = this.own;
     this.prism = false;
     this.heat = 0;
-    this.acc = 0;
     this.loud = 0;
     scene.add(this.mesh);
   }
@@ -177,7 +194,8 @@ class Trail {
         : this.own;
     this.c2 = two ? new T.Color(colors[1]) : this.c;
   }
-  update(a, x, y, z, dt) {
+  // `from`: the skater's `Contact`.
+  update(a, from, dt) {
     const lit =
       a.hp &&
       !a.stun &&
@@ -192,26 +210,40 @@ class Trail {
         a.kickT > 0);
     this.heat += ((lit ? 1 : 0) - this.heat) * min(1, dt * (lit ? 16 : 5));
     this.mesh.visible = this.heat > 0.02;
-    const p = this.pos;
-    this.acc += dt;
-    if (this.acc > 1 / 60) {
-      this.acc = 0;
+    const { pos: p, at, n } = this;
+    this.clock += dt;
+    // The first point stays at the wheels, until it is far enough from the next.
+    if (
+      at[0] - at[1] >= STREAK.every &&
+      Math.hypot(p[0] - p[6], p[1] - p[7], p[2] - p[8]) >= STREAK.apart
+    ) {
       p.copyWithin(6, 0, p.length - 6);
+      at.copyWithin(1, 0, n - 1);
+      this.lies.copyWithin(1, 0, n - 1);
     }
-    const w = (0.06 + 0.02 * a.flow) * (1 + this.loud * 0.75);
-    const wall = a.mode === "wall";
-    const ox = wall ? 0 : cos(a.yaw) * w,
-      oz = wall ? 0 : -sin(a.yaw) * w,
-      oy = wall ? w : 0;
-    if (wall) ((x -= a.wnx * 0.38), (z -= a.wnz * 0.38));
-    p[0] = x - ox;
-    p[1] = y + 0.09 - oy;
-    p[2] = z - oz;
-    p[3] = x + ox;
-    p[4] = y + 0.09 + oy;
-    p[5] = z + oz;
-    for (let i = 0; i < this.n; i++) {
-      const f = i / (this.n - 1);
+    at[0] = this.clock;
+    this.lies[0] = from.down ? 1 : 0;
+    const w = (0.06 + 0.02 * a.flow) * (1 + this.loud * 0.75),
+      { x, y, z } = from.paint;
+    this.clear(x, z, a.vx, a.vz);
+    // It is as wide as it is across the way he goes, on what he rolls on.
+    V.set(a.vx, a.mode === "ground" ? 0 : a.vy, a.vz);
+    if (V.lengthSq() < 1) V.set(sin(a.yaw), 0, cos(a.yaw));
+    V.crossVectors(from.out, V).normalize().multiplyScalar(w);
+    for (let i = 0; i < 2; i++) {
+      const s = i ? 1 : -1,
+        px = x + V.x * s,
+        pz = z + V.z * s;
+      p[i * 3] = px;
+      p[i * 3 + 1] = y + V.y * s;
+      p[i * 3 + 2] = pz;
+      if (!from.down || !this.mesh.visible) continue;
+      const g = groundAt(px, pz, y + 0.3) + CONTACT.above;
+      if (abs(g - y) < w + 0.05) p[i * 3 + 1] = g;
+    }
+    this.even(dt);
+    for (let i = 0; i < n; i++) {
+      const f = min(1, (this.clock - at[i]) / STREAK.life);
       if (this.prism) this.c.setHSL((a.phase * 0.06 + f) % 1, 1, 0.55);
       for (let j = 0; j < 2; j++) {
         const o = (i * 2 + j) * 4;
@@ -223,6 +255,42 @@ class Trail {
     }
     this.geo.attributes.position.needsUpdate =
       this.geo.attributes.color.needsUpdate = true;
+  }
+  // His weight goes from skate to skate, a blow takes him to his prey at once, and
+  // a jump leaves the ground: each is a corner at first, and runs out into a bend.
+  even(dt) {
+    const { pos: p, lies, n } = this,
+      k = (1 - Math.exp(-STREAK.even * dt)) / 2;
+    for (let i = 1; i < n - 1; i++) {
+      const flat = lies[i - 1] && lies[i] && lies[i + 1];
+      for (let o = i * 6; o < i * 6 + 6; o += 3) {
+        // Over a kerb or the edge of a roof it stays where it is.
+        const bump = p[o - 5] + p[o + 7] - 2 * p[o + 1];
+        if (flat && abs(bump) > STREAK.edge) continue;
+        for (let j = o; j < o + 3; j++)
+          p[j] += (p[j - 6] + p[j + 6] - 2 * p[j]) * k;
+      }
+    }
+  }
+  // His weight may go to a skate that is further back. Then what was laid in
+  // front of its wheels goes, or the streak would fold over itself.
+  clear(x, z, vx, vz) {
+    const { pos: p, at, n } = this,
+      v = Math.hypot(vx, vz);
+    if (v < 1 || ahead(p, 0, x, z, vx, vz) <= 0) return;
+    let k = 0;
+    while (k < n - 2) {
+      const far = ahead(p, k + 1, x, z, vx, vz) / v;
+      if (far <= 0 || far >= STREAK.back) break;
+      k++;
+    }
+    if (!k) return;
+    const end = at[n - 1];
+    p.copyWithin(6, 6 + k * 6);
+    at.copyWithin(1, 1 + k);
+    this.lies.copyWithin(1, 1 + k);
+    for (let j = (n - k) * 6; j < n * 6; j++) p[j] = p[j - 6];
+    at.fill(end, n - k);
   }
   reset(x, y, z) {
     for (let i = 0; i < this.pos.length; i += 3)
@@ -236,7 +304,9 @@ export class Effects {
     this.motes = new Motes(scene);
     this.auras = colors.map(() => ({ look: null, loud: 0, due: 0 }));
     this.trails = colors.map((c) => new Trail(scene, c));
+    this.contacts = []; // of the skaters, from game.js
     this.rings = this.pool(scene, 7, new T.RingGeometry(0.82, 1, 40));
+    for (const m of this.rings) faint(m.material);
     this.tells = new Tells(scene);
     // Impact burst: spiky star, white core over an accent edge.
     const star = (r, r2) => {
@@ -251,14 +321,8 @@ export class Effects {
     };
     this.stars = this.pool(scene, 7, star(1, 0.42));
     this.cores = this.pool(scene, 7, star(0.72, 0.27));
-    for (const m of [...this.stars, ...this.cores])
-      m.material.depthTest = false;
-    // Swing arcs
-    this.arcs = this.pool(
-      scene,
-      5,
-      new T.RingGeometry(0.62, 1, 30, 1, -1.1, 2.2),
-    );
+    for (const m of [...this.stars, ...this.cores]) m.at = new T.Vector3();
+    this.wakes = new Wakes(scene, colors);
     // Speed lines live in camera space.
     this.lineN = 46;
     this.lines = new T.InstancedMesh(
@@ -310,41 +374,42 @@ export class Effects {
     m.life = m.max = time;
     m.size = size;
   }
-  impact(x, y, z, color, size, time = 0.16) {
+  // `kind` is a line of STAR.
+  impact(x, y, z, color, kind, k = 1) {
+    const [size, time, near = STAR.near] = STAR[kind];
     for (const [pool, c] of [
       [this.stars, color],
       [this.cores, 0xfffbe8],
     ]) {
       const m = this.take(pool);
-      m.position.set(x, y, z);
+      m.at.set(x, y, z);
       m.material.color.set(c);
       m.life = m.max = time;
-      m.size = size;
+      m.size = size * k;
+      m.near = near;
       m.spin = Math.random() * PI;
       m.renderOrder = c === color ? 5 : 6;
     }
-  }
-  arc(a, color, reach, dir, tilt, time) {
-    const m = this.take(this.arcs);
-    m.owner = a;
-    m.dir = dir;
-    m.tilt = tilt;
-    m.size = reach;
-    m.material.color.set(color);
-    m.life = m.max = time;
+    // The back of whoever strikes may hide a star as small as this one: what
+    // flies off tells him that a guard has caught his blow.
+    if (kind === "block") this.burst(x, y, z, color, 5, 6);
   }
   burst(x, y, z, color, n, speed, dx = 0, dy = 0, dz = 0) {
     for (let i = 0; i < n; i++) {
       const t = Math.random() * 2 * PI,
         u = Math.random() * 2 - 0.6,
-        s = speed * (0.35 + Math.random() * 0.75);
+        s = speed * (0.35 + Math.random() * 0.75),
+        vx = sin(t) * s + dx,
+        vy = u * s * 0.8 + dy,
+        vz = cos(t) * s + dz;
+      // On their way already, so that they do not begin as one lump.
       this.sparks.add(
-        x,
-        y,
-        z,
-        sin(t) * s + dx,
-        u * s * 0.8 + dy,
-        cos(t) * s + dz,
+        x + vx * AHEAD,
+        y + vy * AHEAD,
+        z + vz * AHEAD,
+        vx,
+        vy,
+        vz,
         0.22 + Math.random() * 0.25,
         0.09 + Math.random() * 0.06,
         color,
@@ -386,16 +451,23 @@ export class Effects {
   }
   reset(team) {
     for (const a of team) this.trails[a.id].reset(a.x, a.y, a.z);
-    for (const p of [this.rings, this.stars, this.cores, this.arcs])
+    for (const p of [this.rings, this.stars, this.cores])
       for (const m of p) ((m.life = 0), (m.visible = false));
+    this.wakes.reset();
     this.tells.hide();
   }
-  update(dt, team, player, camera) {
+  // While a hit is held `dt` hardly passes, as for the skaters. What flies off
+  // it goes by `real`, the time on the screen: they stop, the sparks do not.
+  // `anims`: who draws the skaters, for what comes from their limbs.
+  update(dt, team, player, camera, real = dt, anims = null) {
     this.t += dt;
     for (const a of team) {
-      this.trails[a.id].update(a, a.rx, a.ry, a.rz, dt);
+      if (anims) this.wakes.update(a, anims[a.id], camera, real);
+      const at = a.root.position;
+      this.trails[a.id].update(a, this.contacts[a.id], dt);
       if (!a.hp) continue;
-      this.shed(a.id, a.rx, a.ry, a.rz, dt);
+      middle(a, V);
+      this.shed(a.id, V.x, V.y, V.z, dt);
       // Wheel sparks while grinding, sliding and riding walls.
       if (
         (a.mode === "grind" || a.sliding || a.mode === "wall") &&
@@ -403,9 +475,9 @@ export class Effects {
       ) {
         const wall = a.mode === "wall";
         this.sparks.add(
-          a.rx - (wall ? a.wnx * 0.4 : 0),
-          a.ry + 0.1,
-          a.rz - (wall ? a.wnz * 0.4 : 0),
+          at.x + (wall ? a.wnx * 0.04 : 0),
+          at.y + 0.1,
+          at.z + (wall ? a.wnz * 0.04 : 0),
           -sin(a.yaw) * a.speed * 0.35 +
             (Math.random() - 0.5) * 5 +
             (wall ? a.wnx * 3 : 0),
@@ -420,11 +492,11 @@ export class Effects {
       }
     }
     this.tells.update(team, player, camera);
-    this.sparks.update(dt);
+    this.sparks.update(real, camera);
     this.motes.update(dt, camera);
     for (const m of this.rings)
       if (m.visible) {
-        if ((m.life -= dt) <= 0) m.visible = false;
+        if ((m.life -= real) <= 0) m.visible = false;
         const k = 1 - max(0, m.life) / m.max;
         m.scale.setScalar(max(0.01, m.size * (1 - (1 - k) * (1 - k))));
         m.material.opacity = 1 - k;
@@ -432,33 +504,17 @@ export class Effects {
     for (const p of [this.stars, this.cores])
       for (const m of p)
         if (m.visible) {
-          if ((m.life -= dt) <= 0) m.visible = false;
-          const k = 1 - max(0, m.life) / m.max;
+          // Full at once, then it shuts.
+          const k = 1 - m.life / m.max,
+            far = V.subVectors(camera.position, m.at).length(),
+            near = min(m.near, far / 2),
+            size = m.size * min(1, (far - near) / STAR.close);
+          m.position.copy(m.at).addScaledVector(V.normalize(), near);
           m.quaternion.copy(camera.quaternion);
           m.rotateZ(m.spin);
-          m.scale.setScalar(
-            max(
-              0.01,
-              m.size * (0.55 + 0.6 * k) * (k > 0.6 ? 1 - (k - 0.6) * 1.9 : 1),
-            ),
-          );
-          m.material.opacity = 1;
+          m.scale.setScalar(size * max(0.01, 1 - k * k * k));
+          if ((m.life -= real) <= 0) m.visible = false;
         }
-    for (const m of this.arcs)
-      if (m.visible) {
-        if ((m.life -= dt) <= 0) m.visible = false;
-        const k = 1 - max(0, m.life) / m.max,
-          a = m.owner;
-        m.position.set(a.rx, a.ry + 1.05, a.rz);
-        m.rotation.set(
-          -PI / 2 + m.tilt,
-          a.yaw - PI / 2 + m.dir * (0.5 - k * 1.1),
-          0,
-          "YXZ",
-        );
-        m.scale.setScalar(m.size);
-        m.material.opacity = 0.75 * (1 - k * k);
-      }
     const want = player.hp
       ? clamp((player.speed - 17) / 11, 0, 1) + (player.dashT > 0 ? 0.6 : 0)
       : 0;

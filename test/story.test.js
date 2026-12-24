@@ -1094,7 +1094,7 @@ test("what the screen reads is what the guide presses, tick by tick", () => {
       }
       // A tape that turns turns the arrow; the rest go straight on.
       if (held.move !== undefined && order.includes("move"))
-        assert.equal(dirs.size > 1, l.tape.turns, what + [...dirs]);
+        assert.equal(dirs.size > 1, g.last.turns, what + [...dirs]);
     }
   const say = (name, modern) => {
     const { l } = train(name, { modern });
@@ -1398,7 +1398,8 @@ test("a stage picked from the menu starts on the spawn; otherwise only a stray p
   // From the last drill of a stage into the next, from three places.
   const over = (put) => {
     const s = train("Grind"),
-      p = s.player;
+      p = s.player,
+      was = s.count("warp"); // the course has laid out its own places too
     p.hp = p.maxHp * 0.5;
     p.score = 77;
     p.bag[3] = newSlot(p, "ENERGY", 1);
@@ -1407,7 +1408,7 @@ test("a stage picked from the menu starts on the spawn; otherwise only a stray p
     for (let i = 0; i < 120 && s.l.stage < 2; i++) s.go(1);
     assert.equal(s.l.stage, 2);
     assert.ok(p.score >= 77 && p.bag[3].kind === "ENERGY");
-    return s.count("warp") - 1
+    return s.count("warp") - was
       ? near(p, home) < 0.5 && p.hp === p.maxHp && p.y < 0.5
       : null;
   };

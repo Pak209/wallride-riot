@@ -4,6 +4,7 @@ import * as T from "three";
 import { TIERS } from "../core/config.js";
 import { sin, cos, PI } from "../core/math.js";
 import { Motes, Lightning, Blade, heart, boltShape, ember } from "./shapes.js";
+import { middle } from "./place.js";
 const rnd = (n = 1) => (Math.random() - 0.5) * 2 * n,
   P = new T.Vector3(),
   Q = new T.Vector3();
@@ -47,16 +48,17 @@ export class ItemFx {
   }
   // Sparks of lightning crawling over a body.
   crackle(a, color, r = 0.55, width = 0.035) {
-    const y = a.ry + 0.3 + Math.random() * 1.4,
+    const at = middle(a, P),
+      y = at.y + 0.3 + Math.random() * 1.4,
       t = Math.random() * 2 * PI,
       u = t + rnd(1.4);
     this.arcs.add(
-      a.rx + sin(t) * r,
+      at.x + sin(t) * r,
       y,
-      a.rz + cos(t) * r,
-      a.rx + sin(u) * r,
+      at.z + cos(t) * r,
+      at.x + sin(u) * r,
       y + rnd(0.7),
-      a.rz + cos(u) * r,
+      at.z + cos(u) * r,
       color,
       width,
       0.12,
@@ -156,7 +158,7 @@ export class ItemFx {
         );
       }
     } else if (kind === "RAGE") {
-      fx.impact(x, y + 1.2, z, c, 1.7, 0.2);
+      fx.impact(x, y + 1.2, z, c, "rage");
       for (let i = 0; i < 24; i++) {
         const t = Math.random() * 2 * PI;
         this.embers.add(
@@ -318,24 +320,26 @@ export class ItemFx {
           -7,
           4,
         );
-      if (mv.heavy) fx.impact(x, y, z, 0xffd23a, 1.9, 0.2);
     }
     if (a.rageT > 0)
       fx.ring(x, y, z, LOOK.RAGE, 2.2, 0.2, sin(a.yaw), cos(a.yaw));
   }
-  // Ripples on a shell that soaks a blow.
+  // Ripples on a shell that soaks a blow. It lights up there, see `cover` in
+  // loot.js.
   guard(b, x, y, z) {
     b.shellHit = 1;
+    (b.shellAt ||= new T.Vector3()).set(x, y, z);
     this.fx.ring(x, y, z, 0xbdf0ff, 1.5, 0.25, b.rx - x, b.rz - z);
   }
   shellBreak(a) {
+    const at = middle(a, P);
     for (let i = 0; i < 22; i++) {
       const t = Math.random() * 2 * PI,
         u = Math.random() * 1.8;
       this.embers.add(
-        a.x + sin(t),
-        a.y + 0.2 + u,
-        a.z + cos(t),
+        at.x + sin(t),
+        at.y + 0.2 + u,
+        at.z + cos(t),
         sin(t) * 6,
         2 + rnd(3),
         cos(t) * 6,
@@ -366,7 +370,8 @@ export class ItemFx {
       );
   }
   // Runs each frame, after the weapons have been placed in the hands.
-  update(dt, team, held, camera) {
+  // `real` as in fx.js: embers and bolts fly on while a hit is held.
+  update(dt, team, held, camera, real = dt) {
     for (const a of team) {
       const o = held[a.id],
         blade = this.blades[a.id],
@@ -461,7 +466,7 @@ export class ItemFx {
       }
     }
     for (const o of [this.hearts, this.bolts, this.embers, this.arcs])
-      o.update(dt, camera);
+      o.update(real, camera);
   }
   gild = new T.Color();
 }

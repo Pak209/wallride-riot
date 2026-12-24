@@ -1,40 +1,17 @@
 // Drives the shipped character GLBs through real simulation states.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
 import * as T from "three";
-import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { RetargetAnimator, meshFront } from "../src/animation/retarget.js";
 import { Sim } from "../src/core/sim.js";
 import { MOVES } from "../src/combat/moves.js";
+import { HOLD } from "../src/animation/hands.js";
+import { NAMES as names, load, skater } from "./rigs.js";
+import { Stage } from "./stage.js";
 
-const names = ["kiri", "bo", "juno", "vale"];
-globalThis.self ??= globalThis;
-// art.js paints its textures on canvases while loading; swallow the drawing.
-const pen = new Proxy({}, { get: () => () => pen, set: () => true });
-globalThis.document ??= {
-  createElement: () => ({ width: 1, height: 1, getContext: () => pen }),
-};
-const { skater } = await import("../art.js");
-async function load(name) {
-  const b = readFileSync(new URL(`../models/${name}.glb`, import.meta.url));
-  const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-  // Node has no image decoder; the skeleton and mesh are what matter here.
-  loader.pluginCallbacks.unshift(() => ({
-    name: "no-textures",
-    loadTexture: () => Promise.resolve(new T.Texture()),
-  }));
-  const g = await loader.parseAsync(
-    b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength),
-    "",
-  );
-  return g.scene;
-}
 const pos = (o) => o.getWorldPosition(new T.Vector3());
 for (const [id, name] of names.entries()) {
-  const skip = !existsSync(new URL(`../models/${name}.glb`, import.meta.url));
-  test(`${name}: rig follows the pose library`, { skip }, async () => {
+  test(`${name}: rig follows the pose library`, async () => {
     const sim = new Sim(() => 0.5);
     sim.start(
       [0, 1, 2, 3].map((i) => ({ id: i })),
@@ -64,8 +41,9 @@ for (const [id, name] of names.entries()) {
     finite();
     assert.ok(pos(b.head).y > pos(b.hips).y + 0.3, "upright");
     assert.ok(pos(right.hand).y < pos(right.arm).y, "arms leave the T-pose");
-    const low = Math.min(pos(right.foot).y, pos(left.foot).y);
-    assert.ok(Math.abs(low - anim.ankle) < 0.12, "skates on floor " + low);
+    const low = Math.min(pos(right.foot).y, pos(left.foot).y),
+      ankle = -anim.body.sole[0].y;
+    assert.ok(Math.abs(low - ankle) < 0.03, "skates on floor " + low);
     // The visible hand and weapon hand must be the same side as the driver's.
     const side = (o) => Math.sign(a.root.worldToLocal(pos(o)).x);
     assert.equal(side(right.arm), side(a.limbs[0].arm));
@@ -156,3 +134,43 @@ for (const [id, name] of names.entries())
     const round = grip.distanceTo(pos(tip)) / flat;
     assert.ok(round < 0.55, "fingers go round the handle: " + round);
   });
+test("on a wall a bat goes past trunk, neck and head, not through them", async () => {
+  for (const [id, name] of names.entries())
+    for (const wnx of [1, -1]) {
+      const s = new Stage(),
+        a = s.alone(id, 14),
+        an = new RetargetAnimator(a, await load(name), 1.8),
+        { hips, head } = an.bones,
+        text = `${name}, the wall to the ${wnx > 0 ? "right" : "left"}`;
+      s.anims[id] = an;
+      a.gear = "BAT";
+      s.step = () => {
+        Object.assign(a, { px: a.x, pz: a.z, speed: 14, vz: 14 });
+        a.z += 14 / 60;
+        if (s.time > 0.5)
+          Object.assign(a, { mode: "wall", wnx, wnz: 0, y: 3, py: 3 });
+      };
+      s.run(2, (t) => {
+        if (t < 0.8) return;
+        a.root.updateMatrixWorld(true);
+        // The middle of the bat, from the hand to its end.
+        const hand = pos(a.grip),
+          { tilt } = HOLD.BAT,
+          end = new T.Vector3(0, -Math.sin(tilt), Math.cos(tilt))
+            .multiplyScalar(1.1)
+            .applyQuaternion(a.grip.getWorldQuaternion(new T.Quaternion()))
+            .add(hand),
+          top = pos(head),
+          line = [pos(hips), top, top.clone().lerp(pos(hips), -0.3)];
+        let gap = 9;
+        for (let i = 0; i <= 40; i++)
+          for (let j = 0; j <= 20; j++) {
+            const p = line[j > 14 ? 1 : 0]
+              .clone()
+              .lerp(line[j > 14 ? 2 : 1], j > 14 ? (j - 14) / 6 : j / 14);
+            gap = Math.min(gap, p.distanceTo(hand.clone().lerp(end, i / 40)));
+          }
+        assert.ok(gap > 0.1, `${text}: ${(gap * 100).toFixed(1)} cm`);
+      });
+    }
+});

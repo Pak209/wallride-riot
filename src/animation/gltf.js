@@ -3,6 +3,7 @@
 // Clip names match stateOf() in poses.js; missing clips use FALLBACK.
 import * as T from "three";
 import { stateOf } from "./poses.js";
+import { Strands } from "./sway.js";
 export const FALLBACK = {
   slowSkate: "idle",
   fastSkate: "slowSkate",
@@ -69,6 +70,7 @@ export class GltfAnimator {
   constructor(a, model, clips, handName = "RightHand") {
     this.a = a;
     this.model = model;
+    this.strands = new Strands(model);
     this.mixer = new T.AnimationMixer(model);
     this.actions = new Map(
       clips.map((c) => [c.name, this.mixer.clipAction(c)]),
@@ -113,5 +115,8 @@ export class GltfAnimator {
     this.mixer.update(dt);
     this.model.position.set(x, y, z);
     this.model.rotation.set(0, a.yaw, -a.turn * 0.25, "YXZ");
+    // Hair and cloth of a model packed with them follow whatever clip it is.
+    this.model.updateMatrixWorld(true);
+    this.strands.update(dt, this.model.position);
   }
 }

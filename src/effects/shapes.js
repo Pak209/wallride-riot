@@ -14,7 +14,15 @@ const A = new T.Vector3(),
   Z = new T.Vector3(0, 0, 1),
   C = new T.Color(),
   HID = new T.Matrix4().makeScale(0, 0, 0);
-const glow = (o) =>
+// Light that belongs behind the bodies is drawn after the arena and before the
+// skaters: whatever they cover of it is gone, wherever it is, so it never lies
+// over a face. The renderer puts a material there that is not `transparent` but
+// has a blending of its own.
+export const BEHIND = 1,
+  BODY = 2;
+export const forward = (o) =>
+  o.traverse((m) => m.isMesh && (m.renderOrder = BODY));
+export const glow = (o) =>
   new T.MeshBasicMaterial({
     transparent: true,
     depthWrite: false,

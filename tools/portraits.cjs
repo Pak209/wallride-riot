@@ -32,11 +32,15 @@ const out = process.argv[2] || ".";
         r.setPixelRatio(1);
         r.setSize(1024, 1024, false);
         r.setClearColor(0, 0);
-        const shown = scene.children.map((o) => o.visible),
-          { background, fog } = scene;
-        for (const o of scene.children) o.visible = !!o.isLight;
-        a.root.visible = true;
+        const { background, fog } = scene;
         scene.background = scene.fog = null;
+        // Only the skater and the lights, which hang in the arena's own group.
+        const LAYER = 5,
+          drawn = [];
+        a.root.visible = true;
+        a.root.traverse((o) => drawn.push(o));
+        scene.traverse((o) => o.isLight && drawn.push(o));
+        for (const o of drawn) o.layers.enable(LAYER);
         const cam = new riot.camera.constructor(14, 1, 0.1, 50),
           head = bones.head.getWorldPosition(cam.position.clone()),
           turn = a.yaw + 0.5;
@@ -46,8 +50,9 @@ const out = process.argv[2] || ".";
           head.z + Math.cos(turn) * 2.5,
         );
         cam.lookAt(head.x, head.y + 0.05, head.z);
+        cam.layers.set(LAYER);
         r.render(scene, cam);
-        scene.children.forEach((o, i) => (o.visible = shown[i]));
+        for (const o of drawn) o.layers.disable(LAYER);
         Object.assign(scene, { background, fog });
         const small = document.createElement("canvas");
         small.width = small.height = 256;

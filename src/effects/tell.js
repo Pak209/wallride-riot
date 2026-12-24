@@ -5,6 +5,7 @@ import * as T from "three";
 import { COMBAT, TELL } from "../core/config.js";
 import { lerp } from "../core/math.js";
 import { told, lands, open } from "../combat/tell.js";
+import { middle } from "./place.js";
 const MOST = 3; // foes in a match
 const f = (n) => n.toFixed(4);
 const vertexShader = /* glsl */ `
@@ -74,7 +75,7 @@ export class Tells {
           u = m.material.uniforms;
         u.ring.value = lerp(TELL.body, TELL.wide, open(a));
         u.hot.value = lands(a) <= COMBAT.parry * p.mods.parry ? 1 : 0;
-        m.position.set(a.rx, a.ry + TELL.high, a.rz);
+        middle(a, m.position).y += TELL.high;
         m.quaternion.copy(camera.quaternion);
         m.visible = true;
       }

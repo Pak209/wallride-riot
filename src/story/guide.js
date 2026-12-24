@@ -16,7 +16,15 @@ import {
   wrap,
   angle,
 } from "../core/math.js";
-import { groundAt, clearance, blocker, RADIUS, map } from "../core/world.js";
+import {
+  groundAt,
+  clearance,
+  blocker,
+  rails,
+  tags,
+  RADIUS,
+  map,
+} from "../core/world.js";
 import { Sim } from "../core/sim.js";
 import { startMove, cancelAttack } from "../combat/combat.js";
 import { newSlot } from "../items/bag.js";
@@ -152,8 +160,11 @@ class Showing {
   }
   event(sim, type, a, b, data, n) {
     if (this.over) return;
-    if (a === this.a ? this.avoid(type) : this.foes(a) && AWAY.includes(type))
+    if (a === this.a ? this.avoid(type) : this.foes(a) && AWAY.includes(type)) {
+      const c = this.tape.cues[this.cue];
+      if (c.anyway) return this.end(sim, this.n >= this.need - 1e-6);
       this.stray = true;
+    }
     // Somebody else has started on the enemy: the guide steps aside. (One
     // enemy knocked into the other is still the guide's doing.)
     if (this.foes(b) && a !== this.a && !this.foes(a) && TOUCH.includes(type))
@@ -196,6 +207,7 @@ class Showing {
       )
         this.stray = true;
       this.up = up;
+      if (!up && railed(a)) this.stray = true;
     }
     for (const k of CONTROLS)
       if (this.tapT[k] > 0 && (this.tapT[k] -= dt) <= 1e-6) this.lift(k, sim);
@@ -203,9 +215,10 @@ class Showing {
     // One cue a tick at most, so the next one sees what this one did.
     const c = tape.cues[this.cue];
     if (c.when && !this.met) {
-      if (WHEN[c.when](this, sim)) ((this.met = true), (this.t = 0));
-      else if (this.t > (c.within ?? GUIDE.patience))
-        return this.end(sim, false);
+      const late = this.t > (c.within ?? GUIDE.patience);
+      if (WHEN[c.when](this, sim) || (late && c.anyway))
+        ((this.met = true), (this.t = 0));
+      else if (late) return this.end(sim, false);
     }
     if ((this.met || !c.when) && this.t >= (c.wait || 0) - 1e-6) {
       if (c.count) this.n = 0;
@@ -300,6 +313,11 @@ function flies(tape, at, a, dt, foe = null, other = null) {
   lab.place(ghost, at, at.yaw, true, true);
   hand(ghost, tape);
   if (foe) ((stooge.lock = ghost), (stooge.inShow = true));
+  // The course may have hung a tag somewhere else than the arena does.
+  for (const t of lab.goals.tags) {
+    const { x, y, z } = at.tag && at.tag.id === t.id ? at.tag : tags[t.id];
+    Object.assign(t, { x, y, z });
+  }
   lab.over = false;
   trial.begin(tape, ghost, foe ? stooge : null, at, two ? second : null);
   for (let t = 0; t < GUIDE.time + 2 && !trial.over; t += dt) {
@@ -332,6 +350,27 @@ function serve(sim, play) {
 }
 
 // ---------------------------------------------------------------- where to start
+// Is this skater on the ground just going through a rail? Nothing stops them,
+// but it is not a thing to show.
+function railed(a) {
+  for (const r of rails) {
+    const dx = r.bx - r.ax,
+      dz = r.bz - r.az,
+      t = clamp(
+        ((a.x - r.ax) * dx + (a.z - r.az) * dz) / (dx * dx + dz * dz),
+        0,
+        1,
+      ),
+      up = r.ay + (r.by - r.ay) * t - a.y;
+    if (
+      up > 0 &&
+      up < GUIDE.tall &&
+      hypot(r.ax + dx * t - a.x, r.az + dz * t - a.z) < GUIDE.clear
+    )
+      return true;
+  }
+  return false;
+}
 // A start: a place, a heading, the mark the tape's cues may wait for, and
 // `flip`: -1 if the tape's turns are to be mirrored.
 const start = (x, y, z, yaw, ahead = 0, flip = 1) => ({
@@ -357,6 +396,8 @@ const STRAIGHT = [-1, 1, 0],
 function lanes(p, tape, dt, out) {
   const py = groundAt(p.x, p.z, p.y + 0.1),
     street = Math.round(p.yaw / (PI / 2)) * (PI / 2);
+  if (hypot(p.vx, p.vz) < GUIDE.calm)
+    for (let t = tape; t; t = TAPES[t.or]) if (t.cross) across(p, py, t, out);
   // First everything on the right that heads roughly the player's way.
   for (let n = 0; n < 40; n++) {
     const i = n % 20;
@@ -408,10 +449,49 @@ function lanes(p, tape, dt, out) {
       }
   }
 }
+// Past somebody who stands there, in front of them: from their left to their
+// right, or the other way round, and turning towards them.
+function across(p, py, tape, out) {
+  const [front, before] = tape.cross;
+  for (const view of GUIDE.views)
+    for (const s of [1, -1]) {
+      const yaw = p.yaw + view,
+        h = wrap(yaw - (s * PI) / 2),
+        x = p.x + sin(yaw) * front - sin(h) * before,
+        z = p.z + cos(yaw) * front - cos(h) * before,
+        y = groundAt(x, z, py + 0.6),
+        ex = x + sin(h) * tape.run,
+        ez = z + cos(h) * tape.run;
+      // All of it on their level, and in their sight.
+      if (
+        abs(y - py) > 0.3 ||
+        abs(groundAt(ex, ez, py + 0.6) - py) > 0.3 ||
+        clearance(p.x, py + 1, p.z, x, y + 1, z, 0.5) < 1 ||
+        clearance(p.x, py + 1, p.z, ex, y + 1, ez, 0.5) < 1 ||
+        clearance(x, y + 1, z, ex, y + 1, ez, 0.6) < 1
+      )
+        continue;
+      const at = start(x, y, z, h, 0, -s);
+      if (blocker(at)) continue;
+      at.tape = tape;
+      out.push(at);
+    }
+}
 const onFan = (turn) => {
   const k = wrap(turn) / (PI / 8);
   return abs(k - Math.round(k)) < 0.02;
 };
+// The run laid out by hand for a wall (COURSE.sets).
+function setRun(q, out) {
+  const off = RADIUS + GUIDE.wallGap,
+    tx = -q.nz,
+    tz = q.nx,
+    x = q.x - tx * q.back + q.nx * off,
+    z = q.z - tz * q.back + q.nz * off,
+    at = start(x, groundAt(x, z, q.low + 0.6), z, Math.atan2(tx, tz), q.run);
+  at.tag = q.tag;
+  out.push(at);
+}
 // Along the marked face, either way: a run-up from before it begins, or, where
 // something stands there, from beside the wall itself.
 function wallRuns(q, out) {
@@ -503,10 +583,19 @@ const plans = new Map(),
   list = [];
 function planFor(tape, q, a, dt) {
   const of = q.of,
-    key = [map.id, tape.name, a.id, of.id, q.nx || 0, q.nz || 0].join();
+    key = [
+      map.id,
+      tape.name,
+      a.id,
+      of.id,
+      q.nx || 0,
+      q.nz || 0,
+      !!q.run,
+    ].join();
   if (plans.has(key)) return plans.get(key);
   list.length = 0;
-  if (tape.from === "wall") wallRuns(q, list);
+  if (q.run) setRun(q, list);
+  else if (tape.from === "wall") wallRuns(q, list);
   else if (tape.from === "tag") tagRuns(q, list);
   else railRuns(q, list);
   const at = list.find((c) => flies(tape, c, a, dt)) || null;
@@ -522,6 +611,7 @@ export class Guide {
     this.a = null; // its skater: `holo` 2, out of the match until it shows
     this.tape = null; // what it is showing, or is about to
     this.asked = null; // what it was asked for: `tape`, or the one that names it
+    this.last = null; // and which of them it showed last
     this.on = false; // true while it is there
     this.from = null; // where it was rezzed in: x, y, z, yaw
     this.play = new Showing();
@@ -587,6 +677,7 @@ export class Guide {
     this.stop(sim);
     if (!this.a) return;
     this.tape = this.asked = tape;
+    this.last = null;
     this.spot = spot;
     this.foe = foe;
     this.other = other;
@@ -708,6 +799,7 @@ export class Guide {
     hand(a, this.tape);
     this.play.begin(this.tape, a, d, at, this.other);
     this.from = at;
+    this.last = this.tape;
     this.on = true;
     this.none = false;
     this.tried = 0;

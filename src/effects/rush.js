@@ -3,12 +3,15 @@
 // allocated during play.
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-import { RUSH } from "../core/config.js";
+import { RUSH, VEIL } from "../core/config.js";
 import { DRONES, ringAt, ringCount } from "../core/rush.js";
 import { sin, cos, atan2, min, max, hypot } from "../core/math.js";
 import { glow } from "./paint.js";
+import { middle } from "./place.js";
+import { faint, worn } from "./veil.js";
 const M = new T.Matrix4(),
   P = new T.Vector3(),
+  OVER = new T.Vector3(), // where whoever has the crown is drawn
   Q = new T.Quaternion(),
   S = new T.Vector3(),
   E = new T.Euler(0, 0, 0, "YXZ"),
@@ -104,13 +107,13 @@ export class RushFx {
     );
     this.film = many(
       new T.CircleGeometry(RUSH.ringSize * 0.7, 28),
-      glow({ opacity: 0.16 }),
+      faint(glow({ opacity: 0.16 })),
       RUSH.rings,
     );
     // Tall lights that show from anywhere where to go.
     this.beams = many(
       new T.CylinderGeometry(0.35, 0.6, 40, 10, 1, true).translate(0, 20, 0),
-      glow({ opacity: 0.2 }),
+      faint(glow({ opacity: 0.2 })),
       RUSH.rings,
     );
     this.crown = new T.Mesh(
@@ -124,6 +127,9 @@ export class RushFx {
         side: T.DoubleSide,
       }),
     );
+    // It would hide its holder from a lens that is close behind.
+    this.crown.material.alphaToCoverage = true;
+    this.crown.material.onBeforeCompile = (s) => worn(s, VEIL.crown);
     this.crown.visible = false;
     scene.add(this.crown);
     this.all = [this.drones, this.rotors, this.rings, this.film, this.beams];
@@ -189,9 +195,9 @@ export class RushFx {
       }
     } else if (r && r.kind === 3) {
       const h = r.holder,
-        x = h ? h.rx : r.x,
-        y = h ? h.ry + 2.75 : r.y + 1.3 + sin(clock * 3) * 0.15,
-        z = h ? h.rz : r.z;
+        at = h ? middle(h, OVER) : r,
+        { x, z } = at,
+        y = at.y + (h ? 2.75 : 1.3 + sin(clock * 3) * 0.15);
       this.crown.visible = true;
       this.crown.position.set(x, y, z);
       this.crown.rotation.y = clock * 2;

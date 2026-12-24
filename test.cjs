@@ -250,6 +250,41 @@ async function dropdowns(page) {
     await reach(() => riot.state === "result", "result");
     assert.ok((await read(() => riot.save.volts)) > 620, "round reward");
     assert.ok((await page.textContent("#report")).includes("volts"));
+    // Whoever goes on clicking blows does not click the report away.
+    await page.evaluate(() => {
+      riot.start(false);
+      for (const a of riot.sim.team.slice(1)) a.hp = 0;
+    });
+    const button = { x: 0, y: 0, width: 0, height: 0 };
+    for (let k = 0, shown = 0; shown < 4; k++) {
+      assert.ok(k < 60, "clicking brings no report");
+      if (await read(() => riot.state === "result")) shown++;
+      if (!button.width)
+        Object.assign(
+          button,
+          (await page.locator("#play").boundingBox()) || {},
+        );
+      await page.mouse.click(
+        button.x + button.width / 2 || 200,
+        button.y + button.height / 2 || 400,
+      );
+      await page.waitForTimeout(90);
+    }
+    assert.equal(await read(() => riot.state), "result");
+    await page.waitForTimeout(500);
+    await page.click("#play");
+    await reach(() => riot.state === "play", "a click after a pause");
+    // Whoever has lost a match does not hang his head in the locker.
+    const mood = () => riot.anims[riot.player.id].motion.blow?.kind;
+    await page.evaluate(() => {
+      riot.start(false);
+      riot.sim.finish(riot.sim.team[1]);
+    });
+    await reach(() => riot.state === "result", "the second report");
+    assert.equal(await read(mood), "lost");
+    await page.click("#locker");
+    await page.waitForTimeout(300);
+    assert.equal(await read(mood), "", "the match is over in the locker");
     assert.deepEqual(errors, []);
     console.log(
       "Browser: dropdowns, roster, pickups, boost, wallride, launch, grind, combo, gamepad, boosted jump, bag, locker, saving and match passed",

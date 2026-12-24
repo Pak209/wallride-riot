@@ -347,7 +347,22 @@ function slab(o, d, mn, mx) {
 // Can a blow pass between two bodies, or is something solid in the way?
 export const canReach = (a, b) =>
   clearance(a.x, a.y + 1.1, a.z, b.x, b.y + 1.1, b.z, 0) >= 1;
-export function clearance(ax, ay, az, bx, by, bz, pad = 0.35) {
+// Posts narrower than `thin` both ways do not count. Whoever asks for many ways
+// at once gives the first `n` of a `list` of the boxes near by, and looks at
+// slopes in fewer steps.
+export function clearance(
+  ax,
+  ay,
+  az,
+  bx,
+  by,
+  bz,
+  pad = 0.35,
+  thin = 0,
+  list = boxes,
+  n = list.length,
+  steps = 14,
+) {
   let t = 1;
   const lim = LIMIT + 0.25;
   const dx = bx - ax,
@@ -357,7 +372,9 @@ export function clearance(ax, ay, az, bx, by, bz, pad = 0.35) {
     t = min(t, max(0, ((bx > 0 ? lim : -lim) - ax) / dx));
   if (abs(bz) > lim && dz)
     t = min(t, max(0, ((bz > 0 ? lim : -lim) - az) / dz));
-  for (const b of boxes) {
+  for (let i = 0; i < n; i++) {
+    const b = list[i];
+    if (b.hx < thin && b.hz < thin) continue;
     lo = 0;
     hi = t;
     if (
@@ -369,11 +386,11 @@ export function clearance(ax, ay, az, bx, by, bz, pad = 0.35) {
       t = min(t, lo);
   }
   // Slopes are not boxes, so step along the line instead.
-  for (let k = 1; k <= 14; k++) {
-    const f = k / 14;
+  for (let k = 1; k <= steps; k++) {
+    const f = k / steps;
     if (f > t) break;
     if (ay + dy * f < slopeTop(ax + dx * f, az + dz * f) + 0.2)
-      return min(t, (k - 1) / 14);
+      return min(t, (k - 1) / steps);
   }
   return t;
 }

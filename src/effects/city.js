@@ -15,9 +15,11 @@ import {
   BANK,
   LIMIT,
   PERIMETER_TOP,
+  wedgeTop,
 } from "../core/world.js";
-import { RACE } from "../core/config.js";
+import { RACE, VEIL } from "../core/config.js";
 import { THEMES } from "./themes.js";
+import { faint, sheer } from "./veil.js";
 import {
   INK,
   CREAM,
@@ -30,7 +32,7 @@ import {
   Cubes,
   glow,
 } from "./paint.js";
-const { sin, cos, max, min, PI, round, hypot, atan2 } = Math;
+const { sin, cos, abs, max, min, PI, round, hypot, atan2 } = Math;
 
 function sky(scene, K) {
   const g = new T.SphereGeometry(230, 24, 14),
@@ -108,6 +110,50 @@ function sky(scene, K) {
   scene.add(moon, halo);
 }
 
+// Is what stands here a prop? The camera keeps clear of walls and roofs, but it
+// knows nothing of lamps, trees and lanterns, and thin posts and beams come and
+// go too fast for it. Props are drawn apart, and seen through where they stand
+// between the lens and the player.
+const slim = (b) =>
+  [b.hx * 2, b.hz * 2, b.top - b.base].sort((p, q) => p - q)[1] <= VEIL.thin;
+function prop(x, y, z) {
+  const g = VEIL.near;
+  if (max(abs(x), abs(z)) > LIMIT) return false;
+  return ![...boxes, ...wedges].some(
+    (b) =>
+      abs(x - b.x) < b.hx + g &&
+      abs(z - b.z) < b.hz + g &&
+      (b.wedge
+        ? y < wedgeTop(b, x, z) + g
+        : y > b.base - g && y < b.top + g && !slim(b)),
+  );
+}
+
+// A tower that stands in a lower building has a face in the same plane as that
+// one's, and the two would flicker. So its walls are drawn a little further in,
+// and once more where a third one shares the plane: by so many metres that
+// neither walls (.01 off a box) nor painted bands (.05) meet. The bands of
+// neighbours reach round each other's corner: those differ by a few millimetres.
+const INWARD = [0, 0.02, 0.08];
+const recesses = (list) =>
+  list.map((b, i) => {
+    const flush = (o, k, w, along) =>
+      min(b[along] + b[w], o[along] + o[w]) -
+        max(b[along] - b[w], o[along] - o[w]) >
+        0.05 &&
+      [1, -1].some(
+        (s) => abs(b[k] + s * b["h" + k] - o[k] - s * o["h" + k]) < 0.004,
+      );
+    return INWARD[
+      list.filter(
+        (o, j) =>
+          (o.top < b.top || (o.top === b.top && j < i)) &&
+          min(o.top, b.top) - max(o.base, b.base) > 0.05 &&
+          (flush(o, "x", "hz", "z") || flush(o, "z", "hx", "x")),
+      ).length
+    ];
+  });
+
 // Draws one arena in the chosen theme. Returns `update`, called every drawn
 // frame with the live match, `leave`, which takes it out of the
 // picture, and `dispose`, which frees it once the next arena stands.
@@ -162,6 +208,7 @@ export function buildCity(root, map) {
   };
 
   // ------------------------------------------------------------- buildings
+  const recess = recesses(boxes);
   boxes.forEach((b, i) => {
     const tint = NEON[i % 4];
     const mid = (b.top + b.base) / 2,
@@ -248,22 +295,22 @@ export function buildCity(root, map) {
           b,
           (b.top * k) / n,
           (b.top * (k + 1)) / n - 0.05,
-          0.01,
+          0.01 - recess[i],
           12,
           b.top / n,
           theme.crates[(i * 5 + k * 2) % theme.crates.length],
           0.8,
         );
     } else if (b.kind === "hull")
-      hull.sides(b, 0, b.top, 0.01, 6, 6, 0xffffff, 1);
+      hull.sides(b, 0, b.top, 0.01 - recess[i], 6, 6, 0xffffff, 1);
     else {
       // Real buildings: windows above, a painted band at riding height.
-      walls[i % 4].sides(b, 0, b.top, 0.01, 8, 8, 0xffffff, 0.5);
+      walls[i % 4].sides(b, 0, b.top, 0.01 - recess[i], 8, 8, 0xffffff, 0.5);
       ride.sides(
         b,
         foot + 0.9,
         min(foot + 2.5, b.top - 0.6),
-        0.05,
+        0.05 - recess[i] + 0.002 * (i % 7),
         8,
         1.6,
         0xffffff,
@@ -587,8 +634,16 @@ export function buildCity(root, map) {
   draw(banks, () => new T.MeshBasicMaterial({ side: two }));
   draw(board, () => flat(theme.board()));
   draw(ads, () => flat(theme.signs()));
-  solid.mesh(scene, new T.MeshStandardMaterial());
-  neon.mesh(scene, new T.MeshBasicMaterial({ fog: false }));
+  const lit = () => new T.MeshStandardMaterial(),
+    plain = () => new T.MeshBasicMaterial({ fog: false });
+  for (const [cubes, material] of [
+    [solid, lit],
+    [neon, plain],
+  ]) {
+    const loose = cubes.split(prop);
+    cubes.mesh(scene, material());
+    loose.mesh(scene, sheer(material()));
+  }
   const disc = new T.CircleGeometry(1, 28).rotateX(-PI / 2);
   if (pools.m.length)
     pools.mesh(
@@ -690,13 +745,13 @@ export function buildCity(root, map) {
   }
   padDisc.mesh(scene, new T.MeshBasicMaterial({ map: padMap }), disc);
   const tube = new T.CylinderGeometry(1, 0.85, 1, 20, 1, true),
-    padGlow = glow({ opacity: 0.2 });
+    padGlow = faint(glow({ opacity: 0.2 }));
   padBeam.mesh(scene, padGlow, tube);
 
   const tagViews = tags.map((t) => {
     const g = new T.Group(),
       m = new T.MeshBasicMaterial({ color: CREAM, side: two, fog: false }),
-      light = glow({ color: CREAM, opacity: 0.16 });
+      light = faint(glow({ color: CREAM, opacity: 0.16 }));
     g.position.set(t.x, t.y, t.z);
     if (t.kind === "wall")
       for (const s of [-1, 1]) {
@@ -728,7 +783,7 @@ export function buildCity(root, map) {
     ),
     post = new T.Mesh(
       new T.CylinderGeometry(0.7, 0.7, 60, 14, 1, true),
-      glow({ color: LIME, opacity: 0.2 }),
+      faint(glow({ color: LIME, opacity: 0.2 })),
     );
   post.position.y = 30;
   gate.add(hoop, post);
@@ -742,8 +797,10 @@ export function buildCity(root, map) {
       const live = sim.goals && turf;
       v.g.visible = !!live;
       if (!live) continue;
-      const o = sim.goals.tags[v.t.id].owner,
+      const q = sim.goals.tags[v.t.id], // the course hangs one elsewhere
+        o = q.owner,
         c = o ? o.c : CREAM;
+      v.g.position.set(q.x, q.y, q.z);
       v.m.color.setHex(c);
       v.light.color.setHex(c);
       v.light.opacity = o ? 0.26 : 0.13;

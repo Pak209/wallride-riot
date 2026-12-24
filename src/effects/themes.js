@@ -24,6 +24,8 @@ import {
   Cubes,
   glow,
 } from "./paint.js";
+import { sheer } from "./veil.js";
+import { VEIL } from "../core/config.js";
 const { sin, cos, max, min, PI, round, abs } = Math;
 
 // The street plan: asphalt, lanes, crossings, pavements and the plaza mural.
@@ -977,10 +979,13 @@ const shrine = {
       tree(x, slopeTop(x, z), z, 1.35);
     crown.mesh(
       scene,
-      new T.MeshStandardMaterial({
-        emissive: 0x7a2a4a,
-        emissiveIntensity: 0.5,
-      }),
+      sheer(
+        new T.MeshStandardMaterial({
+          emissive: 0x7a2a4a,
+          emissiveIntensity: 0.5,
+        }),
+        VEIL.tree,
+      ),
       new T.IcosahedronGeometry(1, 1),
     );
     // Stone lanterns.

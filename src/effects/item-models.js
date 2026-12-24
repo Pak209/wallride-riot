@@ -1,11 +1,13 @@
 // The item models: ten small meshes on one shared texture sheet, packed by
 // tools/pack-items.mjs. If they fail to load, the shapes in art.js stay.
 import * as T from "three";
+import { guarded } from "./safe.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import bytes from "../../models/items.glb";
 import lighter from "../../models/items-far.json";
 import { steps } from "../characters/models.js";
+import { worn } from "./veil.js";
 
 const V = new T.Vector3();
 // Stored positions are packed integers scaled by the node, so unpack them once.
@@ -68,9 +70,12 @@ export function itemMaterial(map) {
       ? { map, gradientMap: steps }
       : { vertexColors: true, gradientMap: steps },
   );
+  m.userData.safe = { value: new T.Vector4() };
   m.userData.tint = { value: new T.Color(0xffffff) };
   m.userData.heat = { value: 0 };
+  m.alphaToCoverage = true; // for `worn`
   m.onBeforeCompile = (s) => {
+    guarded(s, m.userData.safe);
     s.uniforms.tint = m.userData.tint;
     s.uniforms.heat = m.userData.heat;
     s.vertexShader = s.vertexShader
@@ -103,6 +108,7 @@ export function itemMaterial(map) {
         outgoingLight += vTier * (smoothstep(0.55, 0.85, edge) * (0.75 + heat) + heat * 0.12);
         #include <opaque_fragment>`,
       );
+    worn(s);
   };
   return m;
 }

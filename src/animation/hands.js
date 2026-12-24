@@ -26,10 +26,16 @@ export const HOLD = {
   BOOMERANG: { hand: "flat", r: 0.03, tilt: 0.1 },
   SLINGSHOT: { hand: "thick", r: 0.042, tilt: 0.05, size: 0.82 },
 };
+// What he is seen to hold: while he puts a weapon away or takes one out that is
+// not what the rules have in his hand already (`fetch` in carry.js).
+export const held = (a) => {
+  const t = a.root.userData.tool;
+  return t && t.on ? t.kind : a.gear;
+};
 // The shape for one hand of a skater. `left` is the hand slingshots are in.
 export function handFor(a, left) {
   const mv = a.move,
-    gear = a.shot.live ? "" : a.gear;
+    gear = a.shot.live ? "" : held(a);
   if (gear && !(a.useT > 0 && !mv) && !a.down)
     if (left === (gear === "SLINGSHOT") || gear === "KNUCKLES")
       return HAND[HOLD[gear].hand];

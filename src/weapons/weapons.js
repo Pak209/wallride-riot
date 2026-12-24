@@ -1,5 +1,5 @@
 // Pickups on the map and everything that flies: the boomerang and pellets.
-import { TIERS, LOOT } from "../core/config.js";
+import { TIERS, LOOT, COMBAT } from "../core/config.js";
 import {
   sin,
   cos,
@@ -283,7 +283,7 @@ function ringTick(a, sim, dt) {
   if (q.back && (dist(q, a) < 1.2 || q.age > 2)) {
     q.live = false;
     a.power = min(100, a.power + 5);
-    a.catchT = 0.25;
+    a.catchT = COMBAT.catches;
     sync(a);
     sim.emit("catch", a);
     return;

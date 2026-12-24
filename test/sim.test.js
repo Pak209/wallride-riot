@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Sim, newIntent } from "../src/core/sim.js";
 import { MOVE, RAIL } from "../src/core/config.js";
-import { JOINTS, targetPose, stateOf } from "../src/animation/poses.js";
+import { stateOf } from "../src/animation/poses.js";
 import { FALLBACK } from "../src/animation/gltf.js";
 import { hit } from "../src/combat/combat.js";
 import { rampPop } from "../src/movement/skate.js";
@@ -763,19 +763,15 @@ test("camera never sees through a slab", () => {
   assert.ok(clearance(27, 1.5, 2, 32, 1.5, 2) < 0.6);
   assert.equal(clearance(0, 1.5, 0, 3, 2, 3), 1);
 });
-test("every reachable state has a finite pose and a clip fallback", () => {
-  const out = new Float32Array(JOINTS.length);
+// That every state has a pose is checked in animation.test.js.
+test("every reachable state has a clip fallback", () => {
   const { s, p } = game({ training: false });
   p.bot = true;
   const seen = new Set();
   for (let i = 0; i < 60 * 90 && !s.over; i++) {
     s.tick(DT);
     s.drain(() => {});
-    for (const a of s.team) {
-      targetPose(a, out, s.time);
-      assert.ok(out.every(Number.isFinite), stateOf(a));
-      seen.add(stateOf(a));
-    }
+    for (const a of s.team) seen.add(stateOf(a));
   }
   for (const st of [
     ...seen,

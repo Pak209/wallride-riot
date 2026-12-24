@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Sim, newIntent } from "../src/core/sim.js";
-import { useMap, MAPS } from "../src/core/world.js";
+import { useMap, MAPS, boxes, wedges } from "../src/core/world.js";
 import { NET } from "../src/core/config.js";
 import * as Save from "../src/progress/save.js";
 import { Host, Guest, pair, cleanName } from "../src/net/room.js";
@@ -52,6 +52,49 @@ test("a packed match carries on exactly like the original", () => {
     // Taps are eaten by the first copy, so a few exchanges may differ.
     assert.ok(far / checks < 0.06, m.id + ": " + far + " of " + checks);
   }
+});
+test("a guest finds the ramp again on whose side somebody rides", () => {
+  useMap("shrine");
+  const a = new Sim(rng(5)),
+    b = new Sim(rng(9));
+  for (const s of [a, b])
+    s.start(
+      [0, 1, 2, 3].map((id) => ({ id })),
+      false,
+      true,
+    );
+  const ride = (k, on) => Object.assign(a.team[k], { mode: "wall", ...on });
+  ride(0, { wallId: boxes[3].id, wallBox: boxes[3] });
+  ride(1, { wallId: 1000 + wedges[2].id * 2, wallBox: wedges[2] });
+  ride(2, { wallId: 1000 + wedges[1].id * 2 + 1, wallBox: wedges[1] });
+  ride(3, { wallId: -2, wallBox: null });
+  unpack(b, pack(a));
+  a.team.forEach((q, k) =>
+    assert.ok(q.wallBox === b.team[k].wallBox, `skater ${k} is elsewhere`),
+  );
+});
+test("whoever is out falls by himself on a guest's screen, until he is back", () => {
+  const a = new Sim(rng(5)),
+    b = new Sim(rng(9));
+  for (const s of [a, b])
+    s.start(
+      [0, 1].map((id) => ({ id })),
+      true,
+    );
+  const [p, q] = [a.team[1], b.team[1]],
+    lands = { mode: "ground", yaw: 2, stun: 0.5, stunMax: 0.5 },
+    flies = { mode: "air", yaw: 1, stun: 1, stunMax: 1 };
+  // The packet that says he is out says all of it.
+  Object.assign(p, flies, { hp: 0 });
+  unpack(b, pack(a));
+  assert.equal(q.hp, 0);
+  for (const k in flies) assert.equal(q[k], flies[k], k);
+  Object.assign(p, lands);
+  unpack(b, pack(a));
+  for (const k in flies) assert.equal(q[k], flies[k], k + " of the host");
+  p.hp = 100;
+  unpack(b, pack(a));
+  for (const k in lands) assert.equal(q[k], lands[k], k + " once he is back");
 });
 test("buttons survive the trip and bad numbers do not", () => {
   const I = { ...newIntent(), jump: true, swap: true, steer: -1, slot: 4 },

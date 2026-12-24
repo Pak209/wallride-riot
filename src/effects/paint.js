@@ -265,6 +265,20 @@ export class Cubes {
     );
     this.c.push(new T.Color(color));
   }
+  // Takes out the cubes that `test` picks by where their middle is.
+  split(test) {
+    const out = new Cubes(),
+      { m, c } = this;
+    this.m = [];
+    this.c = [];
+    m.forEach((q, i) => {
+      const [x, y, z] = q.elements.slice(12),
+        to = test(x, y, z) ? out : this;
+      to.m.push(q);
+      to.c.push(c[i]);
+    });
+    return out;
+  }
   mesh(scene, material, geometry = new T.BoxGeometry()) {
     const i = new T.InstancedMesh(geometry, material, this.m.length);
     this.m.forEach((m, k) => {

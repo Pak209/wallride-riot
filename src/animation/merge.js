@@ -1,8 +1,13 @@
 // Bakes each joint's many small meshes into one vertex-coloured mesh, which
 // cuts draw calls without touching the skater definitions in art.js.
 import * as T from "three";
+import { worn } from "../effects/veil.js";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
-const shared = new T.MeshStandardMaterial({ vertexColors: true });
+const shared = new T.MeshStandardMaterial({
+  vertexColors: true,
+  alphaToCoverage: true, // for `worn`
+});
+shared.onBeforeCompile = (s) => worn(s);
 export function mergeJoints(root) {
   const joints = [];
   root.traverse((o) => o.isGroup && joints.push(o));

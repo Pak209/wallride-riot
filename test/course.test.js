@@ -4,7 +4,16 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 import { Sim, newIntent } from "../src/core/sim.js";
-import { useMap, boxes, pads, groundAt, RADIUS } from "../src/core/world.js";
+import {
+  useMap,
+  boxes,
+  pads,
+  rails,
+  tags,
+  groundAt,
+  clearance,
+  RADIUS,
+} from "../src/core/world.js";
 import { MAPS } from "../src/maps/index.js";
 import {
   GUIDE,
@@ -12,8 +21,10 @@ import {
   COURSE,
   MATCH,
   DIFFICULTY,
+  CAMERA,
+  WATCH,
 } from "../src/core/config.js";
-import { against, ghosts, dist } from "../src/core/math.js";
+import { against, ghosts, dist, clamp, lerp } from "../src/core/math.js";
 import { startMove } from "../src/combat/combat.js";
 import { total } from "../src/core/score.js";
 import { Lesson, STEPS, find } from "../src/story/lesson.js";
@@ -34,6 +45,12 @@ const nothing = () => {};
 const stepAt = (name) => STEPS.findIndex((s) => s.name === name);
 const tapeOf = (s, l) =>
   TAPES[typeof s.show === "function" ? s.show(l) : s.show];
+// What the guide has shown in the place of `tape`: that, or the one it names
+// for somebody who stands there or has little room.
+const shownFor = (tape, g) => {
+  assert.ok([tape, TAPES[tape.or]].includes(g.last), tape.name);
+  return g.last;
+};
 // The guide with the body `id`, among the other three.
 const around = (id) => {
   const rest = BODIES.filter((i) => i !== id);
@@ -356,11 +373,15 @@ test("on open ground the guide does each move itself, with every body", () => {
       g.show(s, tape, { loop: true });
       const did = showings(s, tape.did, 3);
       assert.equal(did.length, 3, `${name} with body ${id}`);
+      const { need } = shownFor(tape, g);
       for (const n of did)
-        assert.ok(n >= tape.need - 1e-6, `${name} with body ${id}: ${n}`);
+        assert.ok(n >= need - 1e-6, `${name} with body ${id}: ${n}`);
       assert.equal(g.good, 3, `${name} with body ${id}`);
-      // It starts beside the player, not somewhere across the arena.
-      assert.ok(dist(g.from, s.player) < GUIDE.beside + 0.5);
+      // It starts beside the player, not somewhere across the arena, or where
+      // it can go past in front of them.
+      const { cross } = shownFor(tape, g),
+        from = cross ? Math.hypot(...cross) : GUIDE.beside;
+      assert.ok(dist(g.from, s.player) < from + 0.5, name);
     }
   }
 });
@@ -432,7 +453,8 @@ test("on a roof the guide stays on it: nothing is shown that runs off an edge", 
         mode = "";
       for (let i = 0; i < 700 && g.tape; i++) {
         run(s, 1);
-        if (!g.shown && i > 90) break;
+        // (Two tapes to look for room for.)
+        if (!g.shown && i > 240) break;
         if (!g.on) continue;
         low = Math.min(low, g.a.y - g.from.y);
         mode = g.a.mode;
@@ -447,7 +469,9 @@ test("on a roof the guide stays on it: nothing is shown that runs off an edge", 
     }
   }
   t.diagnostic(`${roofs} places on roofs and decks, ${shown} showings`);
-  assert.ok(roofs > 60 && shown > 30, `${shown} showings from ${roofs}`);
+  // (Not more: a quarter of the ways there are lead through the rail round a
+  // roof, and those it does not take.)
+  assert.ok(roofs > 60 && shown > 26, `${shown} showings from ${roofs}`);
 });
 test("a player on the move is met where they will be", () => {
   const east = Math.PI / 2;
@@ -956,7 +980,7 @@ test("the guide shows each step's move again and again, and watching earns nothi
       if (e.type === "rez") {
         assert.equal(rez++, gone, "rezzed in twice");
         assert.equal(e.n, 2);
-        assert.equal(e.data, tapeOf(step, l).name);
+        assert.equal(e.data, shownFor(tapeOf(step, l), g).name);
         before = g.good;
       } else if (e.type === "derez") {
         assert.equal(++gone, rez);
@@ -991,6 +1015,203 @@ test("the guide shows each step's move again and again, and watching earns nothi
       assert.ok(l.done && !g.on && !g.tape);
     }
   }
+});
+// The first showing of a drill as somebody sees it who stays where the course
+// has put them: `trail`, the guide in each tick, and `when`, the tick at which
+// each thing first happened.
+function watch(name, id, limit = 600) {
+  const s = course(name, { guide: id }),
+    g = s.guide,
+    trail = [],
+    when = {};
+  s.watch = (e) => {
+    if (e.a === g.a) when[e.type] ??= trail.length;
+  };
+  let wait = 0;
+  while (!g.on && wait < limit) (run(s, 1), wait++);
+  while (g.on && trail.length < limit) {
+    const { x, y, z, vx, vz, mode, boosting } = g.a;
+    trail.push({ x, y, z, vx, vz, mode, boosting });
+    run(s, 1);
+  }
+  return { s, p: s.player, q: s.lesson.spot, trail, when, wait };
+}
+// The lens behind the player as it looks at `a`; how far off that is, whether
+// anything stands between, how many of 1080 lines a skater there is tall, and
+// the angle at which they go past (90 degrees: side on).
+function seen(p, a) {
+  const yaw = Math.atan2(a.x - p.x, a.z - p.z) + WATCH.side,
+    x = p.x - Math.sin(yaw) * CAMERA.distance,
+    z = p.z - Math.cos(yaw) * CAMERA.distance,
+    y = p.y + CAMERA.height,
+    far = Math.hypot(a.x - x, a.z - z),
+    d = Math.hypot(a.x - p.x, a.z - p.z),
+    close = clamp((d - WATCH.near) / (WATCH.far - WATCH.near), 0, 1),
+    half = (CAMERA.fov * lerp(1, WATCH.zoom, close) * Math.PI) / 360,
+    v = Math.hypot(a.vx, a.vz) || 1,
+    along = Math.abs((a.vx * (a.x - x) + a.vz * (a.z - z)) / (v * far));
+  return {
+    d,
+    far,
+    free: clearance(x, y, z, a.x, a.y + 1, a.z, 0) === 1,
+    lines: (1.8 * 1080) / (2 * far * Math.tan(half)),
+    side: (Math.acos(Math.min(1, along)) * 180) / Math.PI,
+  };
+}
+test("wall ride, tag and grind go past the player side on, near, and with nothing in the way", (t) => {
+  const all = [];
+  for (const name of ["Wall ride", "Tag", "Grind"])
+    for (const id of BODIES) {
+      const { p, q, trail, when } = watch(name, id),
+        what = `${name} with body ${id}`,
+        rail = name === "Grind",
+        off = rail ? Math.abs(p.x - q.of.ax) : Math.abs(p.x - q.x);
+      assert.ok(off >= 6 && off <= 10, `${what}: stands ${off} m off`);
+      const on = rail ? when.grind : when.wall,
+        end = rail ? trail.length - 1 : when.land;
+      assert.ok(on > 15 && end > on + 40, what + ": not all of it is shown");
+      // From the last stroke to the landing.
+      for (let i = on - 15; i <= end; i++)
+        assert.ok(seen(p, trail[i]).free, `${what}: hidden at ${i - on}`);
+      let mark = on;
+      const to = (a) => Math.hypot(a.x - q.x, a.z - q.z);
+      for (let i = on; i <= end; i++)
+        if (to(trail[i]) < to(trail[mark])) mark = i;
+      // The last stroke, going onto it, the mark, the kick-off, the landing; on
+      // the rail, the ride as far as the drill asks for it.
+      const five = (
+        rail
+          ? [on - 15, on, on + 14, on + 28, on + 42]
+          : [on - 15, on, mark, when.kick, end]
+      ).map((i) => seen(p, trail[i]));
+      for (const k of five)
+        assert.ok(k.d < 16.5, `${what}: ${k.d.toFixed(1)} m from the player`);
+      for (const k of five.slice(1, 4))
+        assert.ok(k.lines > 200, `${what}: ${k.lines.toFixed(0)} lines`);
+      assert.ok(Math.max(...trail.map((a) => seen(p, a).side)) > 80, what);
+      if (!id) all.push(name + " " + five.map((k) => k.d.toFixed(1)).join(" "));
+    }
+  t.diagnostic("metres from the player: " + all.join(", "));
+});
+test("a way of skating goes past in front of a player who stands there, and through no rail", () => {
+  for (const [name, does] of [
+    ["Boost", "boost"],
+    ["Air dash", "dash"],
+    ["Boosted jump", "leap"],
+    ["Powerslide", "slide"],
+  ])
+    for (const id of BODIES) {
+      const { p, trail, when } = watch(name, id),
+        what = `${name} with body ${id}`,
+        near = Math.min(...trail.map((a) => dist(a, p))),
+        at = trail[when[does] ?? trail.findIndex((a) => a.boosting)];
+      assert.ok(near > 6 && near < 9, `${what}: passes at ${near} m`);
+      const k = seen(p, at);
+      assert.ok(k.d < 11 && k.side > 40 && k.free, what + ": not side on");
+      assert.ok(k.lines > 200, `${what}: ${k.lines.toFixed(0)} lines`);
+      for (const a of trail)
+        for (const r of rails) {
+          const flat = r.ay === r.by && r.ay - a.y > 0 && r.ay - a.y < 1.8;
+          if (!flat || a.mode !== "ground") continue;
+          const l = Math.hypot(r.bx - r.ax, r.bz - r.az),
+            u =
+              ((a.x - r.ax) * (r.bx - r.ax) + (a.z - r.az) * (r.bz - r.az)) / l,
+            v =
+              ((a.x - r.ax) * (r.bz - r.az) - (a.z - r.az) * (r.bx - r.ax)) / l;
+          assert.ok(u < 0 || u > l || Math.abs(v) > 0.25, what + ": a rail");
+        }
+    }
+});
+test("the first showing of a stage waits until the name of the stage is gone", () => {
+  for (const step of STEPS) {
+    if (step.part || !step.show) continue;
+    const { wait } = watch(step.name, 2);
+    assert.ok(wait >= COURSE.title * 60 - 1, `${step.name}: after ${wait}`);
+    assert.ok(wait < COURSE.title * 60 + 30, `${step.name}: after ${wait}`);
+  }
+});
+test("where the player is put, skating at the mark and jumping there is all it takes", (t) => {
+  // How far aside of the mark they aim, how far from it they press jump, how
+  // many seconds they have, and how often that has to do. (At the tag they
+  // come from one side: short of it will do, past it not. Two seconds are one
+  // ride on the rail: a second would take longer.)
+  const plain = {
+    "Wall ride": [[-2, 0, 2], [1, 1.6], 3, 1],
+    Tag: [[-2, -1, 0], [1, 1.6], 3, 1],
+    Grind: [[-1, 0, 1], [1.5, 2, 2.5, 3], 2, 0.75],
+  };
+  for (const [name, [asides, near, time, least]] of Object.entries(plain)) {
+    let good = 0,
+      all = 0;
+    for (const id of BODIES)
+      for (const aside of asides)
+        for (const far of near) {
+          const s = course(name, { player: id, guide: (id + 1) % 4 }),
+            { lesson: l, player: p } = s,
+            q = l.spot;
+          let down = false;
+          for (let i = 0; i < 60 * time && !l.done; i++) {
+            const ground = p.mode === "ground",
+              // Held on a wall for a moment, only tapped for a rail.
+              jump = ground
+                ? Math.abs(p.x - q.x) < far
+                : p.mode === "wall" && p.wallAge < 0.35;
+            run(s, 1, {
+              push: true,
+              aim: ground ? Math.atan2(q.x - p.x, q.z + aside - p.z) : p.yaw,
+              jump: jump && !down,
+              jumpHeld: jump,
+            });
+            down = jump;
+          }
+          all++;
+          good += l.done;
+        }
+    t.diagnostic(`${name}: ${good} of ${all}`);
+    assert.ok(good >= all * least, `${name}: only ${good} of ${all}`);
+  }
+});
+test("the enemy is not put behind the wall a player leans on", () => {
+  let walls = 0;
+  for (const b of boxes) {
+    if (b.kind !== "building") continue;
+    for (const [nx, nz] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ]) {
+      // Near a corner, facing the wall: behind it there is open ground.
+      const x = b.x + nx * (b.hx + 0.45) + nz * (b.hx - 1),
+        z = b.z + nz * (b.hz + 0.45) + nx * (b.hz - 1);
+      if (Math.max(Math.abs(x), Math.abs(z)) > 60 || groundAt(x, z, 1) > 0.1)
+        continue;
+      if (clearance(x, 1, z, x + nx * 12, 1, z + nz * 12, 0.6) < 1) continue;
+      const s = course("Boomerang"),
+        [p, d] = s.team;
+      put(p, { x, y: 0, z }, Math.atan2(-nx, -nz) + 0.6);
+      s.lesson.bring(s, true);
+      walls++;
+      assert.equal(
+        clearance(p.x, 1, p.z, d.x, d.y + 1, d.z, 0),
+        1,
+        `at ${where(p)}: the enemy is at ${where(d)}`,
+      );
+    }
+  }
+  assert.ok(walls > 5, walls + " walls");
+});
+test("the course hangs a tag where it can be seen, and only for itself", () => {
+  const { s, q } = watch("Tag", 2),
+    hung = s.goals.tags.filter((t) => t.x !== tags[t.id].x);
+  assert.equal(hung.length, 1);
+  assert.ok(Math.abs(hung[0].x - q.x) < 0.6 && hung[0].z === q.z);
+  s.start(s.team, false, true);
+  for (const t of s.goals.tags)
+    assert.deepEqual(
+      [t.x, t.y, t.z],
+      [tags[t.id].x, tags[t.id].y, tags[t.id].z],
+    );
 });
 // The player placed where the guide starts, pressing what it presses a tick
 // later: the two do the same thing in the same place.
@@ -1040,7 +1261,12 @@ test("pressing what the guide presses passes the step: ways of skating", () => {
       assert.ok(learned, `${what}: ${l.n} of ${step.need} in ${passes}`);
       // No more passes than the step asks for.
       assert.ok(
-        passes <= Math.max(1, Math.ceil(step.need / tapeOf(step, l).need)) + 1,
+        passes <=
+          Math.max(
+            1,
+            Math.ceil(step.need / shownFor(tapeOf(step, l), g).need),
+          ) +
+            1,
         `${what}: ${passes} passes`,
       );
       assert.ok(left, what + ": the guide stayed");

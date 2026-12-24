@@ -393,9 +393,10 @@ async function keys(browser) {
       `() => riot.script.live && riot.script.step.name === "${who}"`,
       who,
     );
-    assert.equal(
-      await read(() => document.querySelector("#bars i").dataset.who),
-      who,
+    // The bar has the name from the next picture on.
+    await until(
+      `() => document.querySelector("#bars i").dataset.who === "${who}"`,
+      "no bar for the " + who,
     );
     assert.ok(
       !(await text("#hint")).includes("Break"),

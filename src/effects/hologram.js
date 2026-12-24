@@ -10,11 +10,14 @@
 // starts its own a step further on, so one hologram shows through another.
 import * as T from "three";
 import { glint } from "../characters/models.js";
+import { bend, FACING } from "../characters/skin.js";
 import { HOLO } from "../core/config.js";
+import { veil, SPREAD, nearLens } from "./veil.js";
+import { NEARER } from "./place.js";
 
 const CELLS = 6; // the longest pattern
 const grain = { value: 2 }, // pixels to a scan line
-  hard = { value: 0 }; // 1: no multisampling, so rows are cut out instead
+  { hard, lens } = veil; // `hard` 1: no multisampling, so rows are cut out instead
 // Scan lines are whole pixels of the picture, whatever its size.
 export function tune(renderer) {
   const gl = renderer.getContext();
@@ -36,7 +39,7 @@ const SHARED = /* glsl */ `
   varying vec2 vAt;
   const float SLICES = 13.0; // to a metre
   float rnd(float n) { return fract(sin(n * 12.9898) * 43758.5453); }`;
-const VERTEX = /* glsl */ `
+const VERTEX = bend(/* glsl */ `
   #include <common>
   #include <skinning_pars_vertex>
   #include <fog_pars_vertex>
@@ -69,9 +72,10 @@ const VERTEX = /* glsl */ `
       vAt = uv;
     #endif
     #include <fog_vertex>
-  }`;
+  }`);
 const FRAGMENT = /* glsl */ `
   #include <common>
+  ${FACING}
   #include <fog_pars_fragment>
   ${SHARED}
   uniform vec3 glow;
@@ -93,6 +97,7 @@ const FRAGMENT = /* glsl */ `
   uniform float pale;
   uniform float grain;
   uniform float hard;
+  ${SPREAD}
   #ifdef HOLO_MAP
     uniform sampler2D map;
   #endif
@@ -107,7 +112,7 @@ const FRAGMENT = /* glsl */ `
       ink = dot(texture2D(map, vAt).rgb, vec3(0.3, 0.59, 0.11));
     #endif
     // Far away the rim is drawn wider.
-    float side = 1.0 - saturate(dot(normalize(vFace), normalize(vEye))),
+    float side = 1.0 - saturate(dot(facing(normalize(vFace), vEye), normalize(vEye))),
       rim = smoothstep(0.45 - 0.2 * away, 0.85 - 0.25 * away, side);
     // Level rows for the guide, a slanted hatch for an enemy. Both are places
     // on the screen, so every layer of the body has its holes in one place.
@@ -129,6 +134,9 @@ const FRAGMENT = /* glsl */ `
       cover = min(4.0, cover + brim * floor(rim + 0.5));
     #endif
     cover = floor(cover * (1.0 - smoothstep(THIN, 1.0, tear)) + 0.5);
+    // Right at the lens it thins out, as solid skaters do.
+    float left = ${nearLens("length(vEye)")};
+    if (left < 1.0) cover = floor(cover * left + bayer());
     // With no multisampling the thinnest rows are cut out.
     if (cover < 0.5 || (hard > 0.5 && cover < 1.5)) discard;
     // The paint underneath, in one colour of light.
@@ -254,6 +262,7 @@ export class Hologram {
       time: glint,
       grain,
       hard,
+      lens,
     });
     this.built = light(u, { colors: true });
     this.tool = light(u, { tool: true });
@@ -261,7 +270,8 @@ export class Hologram {
     this.pool = new T.ShaderMaterial({
       uniforms: u,
       vertexShader: `varying vec2 vAt; void main() { vAt = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+        gl_Position = projectionMatrix * mvPosition; ${NEARER} }`,
       fragmentShader: POOL,
       transparent: true,
       depthWrite: false,
@@ -376,7 +386,6 @@ export class Hologram {
     }
     UP.set(0, 1, 0).applyQuaternion(a.root.quaternion);
     u.plane.value.set(UP.x, UP.y, UP.z, -UP.dot(a.root.position));
-    a.pad.scale.multiplyScalar(1.5);
     return turn;
   }
 }

@@ -5,7 +5,7 @@
   "scripts": {
     "build": "node build.cjs",
     "test": "npm run test:sim && npm run test:browser",
-    "test:sim": "node --test test/sim.test.js test/progress.test.js test/maps.test.js test/net.test.js test/rush.test.js test/story.test.js test/course.test.js test/camera.test.js test/edge.test.js test/keys.test.js test/easy.test.js test/normal.test.js test/hard.test.js test/gltf.test.js test/retarget.test.js",
+    "test:sim": "node --test test/*.test.js",
     "test:browser": "node build.cjs && node build.cjs --debug && node test.cjs && node test/friends.cjs && node test/story.cjs",
     "playtest": "node tools/playtest.mjs",
     "playtest:online": "node tools/playtest-online.mjs",

@@ -2,7 +2,7 @@
 // what happens next is in here; looks and tallies that only the host needs are
 // not. Fields come from a freshly started match, so new ones join by themselves.
 import { Sim, newIntent } from "../core/sim.js";
-import { boxes, rails } from "../core/world.js";
+import { boxes, rails, wedges } from "../core/world.js";
 import { newRush } from "../core/rush.js";
 import { MOVES } from "../combat/moves.js";
 import { WEAPON, ITEMS } from "../items/bag.js";
@@ -108,11 +108,21 @@ function walk(sim, io) {
   num(sim.goals, "hold");
   for (const t of sim.goals.tags) who(t, "owner");
   for (const a of team) {
+    // Whoever is out already falls on every screen by himself (falls.js): he
+    // would lie in the air if he landed where the host's picture has him land.
+    const out = !a.hp,
+      { mode, yaw, stun, stunMax } = a;
     for (const k of nums) num(a, k);
     for (const k of bools) bool(a, k);
     for (const k of ACTORS) who(a, k);
     pick(a, "mode", MODES);
+    if (io.reading && out && !a.hp)
+      Object.assign(a, { mode, yaw, stun, stunMax });
     pick(a, "wallBox", boxes);
+    // The side of a ramp is no box, and only its number tells which ramp it is.
+    // Without it he would be put to the outer wall.
+    if (io.reading && a.wallId >= 1000)
+      a.wallBox ??= wedges[(a.wallId - 1000) >> 1] ?? null;
     pick(a, "rail", rails);
     const m = io.n(a.move ? MOVE_IDS.indexOf(a.move.id) + 1 : 0);
     if (io.reading) a.move = m ? ALL[MOVE_IDS[m - 1]] : null;

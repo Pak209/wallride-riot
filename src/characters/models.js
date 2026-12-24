@@ -1,8 +1,11 @@
 // Rigged skaters embedded in the build. Missing entries keep the procedural
 // body, and so does any model that fails to load.
 import * as T from "three";
+import { guarded, lights } from "../effects/safe.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { bend, FACING, soften } from "./skin.js";
+import { worn } from "../effects/veil.js";
 import kiri from "../../models/kiri.glb";
 import bo from "../../models/bo.glb";
 import juno from "../../models/juno.glb";
@@ -40,18 +43,25 @@ export const FINISHES = [
   "holo",
 ];
 export const glint = { value: 0 }; // seconds, shared by every skater
-function celShade(map, color, finish, loud) {
+function celShade(map, color, finish, loud, light) {
   const m = new T.MeshToonMaterial({ map, gradientMap: steps });
+  m.alphaToCoverage = true; // for `worn`
   const rim = new T.Color(color).lerp(new T.Color(0xffffff), 0.45);
   m.onBeforeCompile = (s) => {
     s.uniforms.rim = { value: rim };
     s.uniforms.finish = finish;
     s.uniforms.loud = loud;
     s.uniforms.glint = glint;
+    guarded(s, light);
+    s.vertexShader = bend(s.vertexShader);
     s.fragmentShader = s.fragmentShader
       .replace(
         "#include <common>",
-        "#include <common>\nuniform vec3 rim;\nuniform float finish;\nuniform float loud;\nuniform float glint;",
+        `#include <common>${FACING}\nuniform vec3 rim;\nuniform float finish;\nuniform float loud;\nuniform float glint;`,
+      )
+      .replace(
+        "#include <normal_fragment_begin>",
+        "#include <normal_fragment_begin>\nnormal = facing(normal, vViewPosition);",
       )
       .replace(
         "#include <map_fragment>",
@@ -95,6 +105,7 @@ function celShade(map, color, finish, loud) {
         outgoingLight += (rim * 0.5 + 0.5) * smoothstep(0.45, 0.5, sweep) * 0.42 * loud;
         #include <opaque_fragment>`,
       );
+    worn(s); // right at the lens it thins out
   };
   return m;
 }
@@ -111,8 +122,15 @@ export async function loadModel(id, color) {
     loud = { value: 0 };
   gltf.scene.traverse((o) => {
     if (!o.isMesh) return;
+    if (o.isSkinnedMesh) soften(o);
     if (o.material.map) o.material.map.anisotropy = 4;
-    o.material = celShade(o.material.map, color, finish, loud);
+    o.material = celShade(
+      o.material.map,
+      color,
+      finish,
+      loud,
+      lights[id].light,
+    );
     o.frustumCulled = false; // bones move it outside the rest-pose bounds
   });
   return { model: gltf.scene, height: def.height, finish, loud };

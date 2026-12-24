@@ -7,9 +7,11 @@ import vale from "./vale.png";
 import { Sim } from "./src/core/sim.js";
 import { groundAt, gates, LIMIT, MAPS, map, useMap } from "./src/core/world.js";
 import {
+  ANIM,
   DIFFICULTY,
   MATCH,
   COMBAT,
+  CALL,
   TURF,
   TIERS,
   RUSH,
@@ -17,6 +19,8 @@ import {
   COURSE,
   WATCH,
   HOLO,
+  VEIL,
+  FINALE,
 } from "./src/core/config.js";
 import { Input } from "./src/core/input.js";
 import { ChaseCamera } from "./src/camera/camera.js";
@@ -30,13 +34,20 @@ import { RushFx, RING, CROWN } from "./src/effects/rush.js";
 import { rushGoal, ringCount, ringAt, DRONES } from "./src/core/rush.js";
 import { buildCity } from "./src/effects/city.js";
 import { held } from "./src/core/goals.js";
+import { lights } from "./src/effects/safe.js";
+import { forward } from "./src/effects/shapes.js";
 import { Loot, hex } from "./src/effects/loot.js";
 import { ItemFx, LOOK } from "./src/effects/item-fx.js";
+import { Contact, middle } from "./src/effects/place.js";
+import { veil } from "./src/effects/veil.js";
 import { Hologram, tune } from "./src/effects/hologram.js";
 import { loadItems } from "./src/effects/item-models.js";
 import { ICONS } from "./src/ui/icons.js";
 import { USE_TIME } from "./src/animation/poses.js";
+import { knocked, flung, rolled } from "./src/animation/falls.js";
+import { clash, tipOf, meeting, ending } from "./src/animation/reactions.js";
 import { Hub } from "./src/ui/hub.js";
+import { Callout } from "./src/ui/callout.js";
 import { nameOf, equip, drop, useItem, isWeapon } from "./src/items/bag.js";
 import { grade, placeOf } from "./src/core/score.js";
 import { dropdown, closeDropdown } from "./src/ui/dropdown.js";
@@ -152,6 +163,7 @@ function dress(i, look = PLAIN) {
     lit ? [lit.glow, lit.edge] : COSMETICS.trail[look.trail].colors,
     lit ? 1 : look.loud.trail,
   );
+  fx.wakes.paint(i, lit ? lit.glow : 0);
   fx.aura(i, lit ? null : COSMETICS.aura[look.aura], look.loud.aura);
 }
 const hitColor = (a) => COSMETICS.spark[looks[a.id].spark].color ?? a.c;
@@ -167,6 +179,7 @@ const modelsReady = Promise.all(
       const m = bare.includes(i) ? null : await loadModel(i, colors[i]);
       if (m) {
         anims[i] = new RetargetAnimator(a, m.model, m.height);
+        forward(a.root);
         finishes[i] = m;
         dress(i, looks[i]);
         warm();
@@ -227,7 +240,12 @@ let p,
   slow = 0,
   slowRate = 1,
   notice = 0,
-  endT = 0,
+  endT = 0, // seconds until the report, once a match is over
+  overAt = 0, // when that was, by `clock`
+  hammered = 0, // when the mouse was last clicked at the end, in milliseconds
+  deafTill = 0, // and until when that may count for nothing
+  upAt = false, // the winner was in the air then
+  downFor = 0, // and how long he has been down again
   clock = 0;
 const zone = hoop(scene, 0xff3922, 1, 0.011);
 // The ring is hidden by slopes, so a faint wall of light shows it too.
@@ -245,7 +263,8 @@ const curtain = new T.Mesh(
 );
 scene.add(curtain);
 const loot = new Loot(scene, sim.drops, roster);
-const holos = roster.map((a) => new Hologram(a));
+const holos = roster.map((a) => new Hologram(a)),
+  contacts = (fx.contacts = roster.map((a) => new Contact(a)));
 const itemFx = new ItemFx(scene, fx, roster);
 const itemsReady = loadItems()
   .then((m) => loot.adopt(m))
@@ -253,6 +272,7 @@ const itemsReady = loadItems()
 const rushFx = new RushFx(scene);
 const lockRing = hoop(scene, 0xffffff, 1.05, 0.09);
 mergeJoints(scene); // fences, rooftops and weapons
+for (const a of roster) (forward(a.root), forward(loot.held[a.id]));
 const texts = new Map();
 // Touch the page only when a value really changes.
 function put(q, s) {
@@ -261,10 +281,51 @@ function put(q, s) {
   $(q).textContent = s;
 }
 // A `call` is what a boss shouts: small, and clear of the fight.
+const word = { el: $("#msg"), on: false, wide: 0, high: 0, top: 0, x: 0 },
+  callout = new Callout();
 function say(s, t = 0.62, call = false) {
   put("#msg", s);
-  $("#msg").classList.toggle("call", call);
+  word.el.classList.toggle("call", call);
   notice = t;
+  word.on = true;
+  word.wide = 0;
+}
+// It keeps clear of the heads and trunks of those who fight.
+function drawCall(dt) {
+  if (!word.on) return callout.rest();
+  if (!word.wide) {
+    word.wide = word.el.offsetWidth;
+    word.high = word.el.offsetHeight;
+    word.top = word.el.offsetTop;
+  }
+  callout.clear();
+  for (const a of sim.team) {
+    if (!a.root.visible) continue;
+    if (a !== p && Math.hypot(a.rx - p.rx, a.rz - p.rz) > CALL.reach) continue;
+    // From the top of the head to the hips, as they are drawn.
+    v.set(0, 0.3, 0).applyMatrix4(a.head.matrixWorld);
+    v.applyMatrix4(camera.matrixWorldInverse);
+    if (v.z > -camera.near) continue;
+    const one =
+        ((camera.projectionMatrix.elements[5] / -v.z) * innerHeight) / 2,
+      side = 0.28 * one;
+    v.applyMatrix4(camera.projectionMatrix);
+    const x = ((1 + v.x) * innerWidth) / 2,
+      y = ((1 - v.y) * innerHeight) / 2;
+    v.setFromMatrixPosition(a.hips.matrixWorld).project(camera);
+    const hx = ((1 + v.x) * innerWidth) / 2,
+      hy = ((1 - v.y) * innerHeight) / 2;
+    callout.body(
+      min(x, hx) - side,
+      max(x, hx) + side,
+      min(y, hy) - max(0, a.vy) * CALL.ahead * one,
+      max(y, hy),
+    );
+  }
+  const at = callout.place(word.wide, word.high, word.top, innerWidth, dt);
+  if (Math.abs(at - word.x) < 0.5) return;
+  word.x = at;
+  word.el.style.setProperty("--x", at.toFixed(1) + "px");
 }
 const PAGES = ["play", "hub", "lobby", "story", "talk"];
 function overlay(m) {
@@ -288,6 +349,8 @@ function overlay(m) {
   document.exitPointerLock?.();
   $("details").open = false;
   $("#menu").classList.toggle("pause", m !== "menu" && !ask);
+  // The report is beside whoever has won, and he lives on.
+  $("#menu").classList.toggle("over", m === "result");
   $("#home").hidden = $("#pick").hidden = false;
   $("#home").hidden = m === "menu";
   $("#pick").hidden = m !== "menu";
@@ -366,6 +429,10 @@ function begin(team, training, story = null) {
   for (const a of roster) {
     a.victory = false;
     a.ko = a.useT = a.shellHit = 0;
+    // How the last match ended stays with nobody, nor does the light of one who
+    // cannot be hurt: the locker shows a skater without a match.
+    ending(anims[a.id], 0, camera.position);
+    lights[a.id].update(false, true, a.c, 0);
     // Everyone starts in their own paint, the locker's skater too. A course
     // that wants holograms sets them after this.
     a.holo = 0;
@@ -392,6 +459,8 @@ function begin(team, training, story = null) {
   fx.reset(sim.team);
   itemFx.reset();
   chase.reset(p.yaw);
+  chase.others = sim.team;
+  $("#hud").classList.remove("over");
 }
 function go(text) {
   overlay("play");
@@ -448,6 +517,7 @@ onkeydown = (e) => {
   if (e.code === "Escape" && state === "hub") return overlay("menu");
   if (state !== "play" || e.metaKey) return;
   e.preventDefault();
+  if (endT > 0) return hasten();
   if (e.code === "Escape" || e.code === "KeyB") return overlay("pause");
   if (e.code === "Enter" && script && practice) return void script.skip(sim);
   if (e.code === "KeyH" && script && practice) return showAgain();
@@ -456,6 +526,7 @@ onkeydown = (e) => {
 onkeyup = (e) => input.up(e.code);
 canvas.onmousedown = (e) => {
   if (state !== "play") return;
+  if (endT > 0) return hasten(performance.now());
   input.down(e.button === 2 ? "KeyX" : "KeyZ");
   canvas.requestPointerLock?.()?.catch(() => {});
 };
@@ -523,7 +594,8 @@ function renderHub(dt) {
   glint.value = clock;
   p.root.visible = p.pad.visible = true;
   anims[p.id].update(dt, p.x, p.y, p.z, clock);
-  p.pad.position.set(p.x, p.y + 0.02, p.z);
+  contacts[p.id].update(anims[p.id], dt);
+  veil.lens.value = 0; // here he is looked at from close by
   p.root.updateMatrixWorld(true);
   fx.shed(p.id, p.x, p.y, p.z, dt);
   fx.motes.update(dt, camera);
@@ -696,29 +768,75 @@ const HYPE = 0xff5ad0,
     race: "Race! First through the rings",
     crown: "Grab the crown and keep it",
   };
+// Blows that landed in this frame, and whoever went down by one. They flash when
+// the skaters have been moved: on the one who is hit, as close to the fist,
+// skate or weapon as he is, and behind a body that falls.
+const blows = [],
+  downs = [],
+  clashes = [],
+  flash = new T.Vector3();
+function spark(a, b, mv) {
+  const big = mv.kb >= COMBAT.tumble || mv.heavy,
+    color = hitColor(a);
+  // What hits everybody around comes from where the attacker is, and what flies
+  // from where it is: on its way back that is the other side.
+  if (a.move?.id !== mv.id || !anims[a.id].lands(flash)) {
+    if (a.shot.live) flash.set(a.shot.x, a.shot.y, a.shot.z);
+    else flash.set(a.rx, a.ry + (mv.pose === "sweep" ? 0.4 : 1.2), a.rz);
+  }
+  anims[b.id].touch(flash);
+  const { x, y, z } = flash;
+  const swung = mv.gear && !mv.close;
+  fx.impact(x, y, z, color, big ? (swung ? "weapon" : "heavy") : "light");
+  itemFx.hit(a, b, mv, x, y, z);
+  fx.burst(
+    x,
+    y,
+    z,
+    color,
+    big ? 16 : 7,
+    big ? 10 : 6,
+    sin(a.yaw) * 5,
+    2,
+    cos(a.yaw) * 5,
+  );
+  if (big) fx.ring(x, y, z, 0xfff3c0, 2.8, 0.26, sin(a.yaw), cos(a.yaw));
+}
+// A guard has caught a blow, or a forearm has beaten it aside: the star is
+// where the two meet, as they are drawn. `a` is the one who struck.
+function met(a, b, what) {
+  const { x, y, z } = tipOf(anims[a.id], anims[b.id], flash);
+  if (what === "block") return fx.impact(x, y, z, 0xbfe8ff, what);
+  fx.impact(x, y, z, 0x9ff3ff, what);
+  fx.ring(
+    x,
+    y,
+    z,
+    0xffffff,
+    what === "perfect" ? 4 : 2.5,
+    0.35,
+    sin(b.yaw),
+    cos(b.yaw),
+  );
+}
+// The star of a knock-out is where the blow went in, and behind the body.
+function down(a, b) {
+  if (!anims[a.id].lands(flash)) flash.set(b.rx, b.ry + 1.1, b.rz);
+  anims[b.id].touch(flash);
+  const { x, y, z } = flash;
+  fx.impact(x, y, z, a.c, "ko");
+  fx.ring(x, y, z, a.c, 6, 0.5);
+  // And out on the far side, the way the blow goes: not between it and the lens.
+  const s = sin(a.yaw),
+    c = cos(a.yaw);
+  fx.burst(x + s * 0.5, y, z + c * 0.5, b.c, 34, 12, s * 7, 3, c * 7);
+  KO_STYLE[looks[a.id].ko]?.(b, 1 + looks[a.id].loud.ko * 0.45);
+}
 const HANDLERS = {
   hit({ a, b, data: mv, n }) {
     const mine = a === p || b === p,
       big = mv.kb >= COMBAT.tumble || mv.heavy;
-    // Contact point on the near side of the victim.
-    const x = b.x - sin(a.yaw) * 0.35,
-      y = b.y + (mv.pose === "sweep" ? 0.5 : 1.3),
-      z = b.z - cos(a.yaw) * 0.35;
-    const color = hitColor(a);
-    fx.impact(x, y, z, color, big ? 1.15 : 0.62, big ? 0.17 : 0.11);
-    itemFx.hit(a, b, mv, x, y, z);
-    fx.burst(
-      x,
-      y,
-      z,
-      color,
-      big ? 16 : 7,
-      big ? 10 : 6,
-      sin(a.yaw) * 5,
-      2,
-      cos(a.yaw) * 5,
-    );
-    if (big) fx.ring(x, y, z, 0xfff3c0, 2.8, 0.26, sin(a.yaw), cos(a.yaw));
+    blows.push([a, b, mv]);
     if (near(b)) sound.hit(big ? 0.75 : 0.25);
     if (b.plate > 0 && near(b)) sound.tone(1500, 1100, 0.06, 0.1, "square");
     if (!mine) return;
@@ -730,20 +848,13 @@ const HANDLERS = {
     } else input.rumble(0.9, 0.7, 150);
   },
   ko({ a, b, data: mv }) {
-    b.ko = 1.1;
-    b.kvx = b.vx * 1.1 || sin(b.koDir) * 18;
-    b.kvz = b.vz * 1.1 || cos(b.koDir) * 18;
-    b.kvy = max(b.vy, 8);
-    b.stun = b.stunMax = 1;
-    b.mode = "air";
-    fx.impact(b.x, b.y + 1.1, b.z, a.c, 3, 0.32);
-    fx.ring(b.x, b.y + 1, b.z, a.c, 6, 0.5);
-    fx.burst(b.x, b.y + 1, b.z, b.c, 34, 14);
-    KO_STYLE[looks[a.id].ko]?.(b, 1 + looks[a.id].loud.ko * 0.45);
+    knocked(b, a);
+    downs.push([a, b]);
     if (near(b)) sound.hit(1);
     if (a === p || b === p) {
       stop(0.15, 0.42);
       chase.hit(1, 1.2);
+      chase.fell(b === p ? a : b);
       say(
         b === p
           ? "Knocked out"
@@ -755,17 +866,12 @@ const HANDLERS = {
       input.rumble(1, 1, 320);
     }
   },
-  block({ b }) {
-    fx.impact(
-      b.x + sin(b.yaw) * 0.6,
-      b.y + 1.2,
-      b.z + cos(b.yaw) * 0.6,
-      0xbfe8ff,
-      0.8,
-      0.1,
-    );
+  block({ a, b, data: dealt }) {
+    clash(anims[b.id], anims[a.id], dealt);
+    clashes.push([a, b, "block"]);
     if (near(b)) sound.tone(420, 260, 0.07, 0.13, "square");
-    if (b === p) (say("Block"), chase.hit(0.22), stop(0.03));
+    if (b === p) (say("Block"), chase.hit(0.22));
+    if (a === p || b === p) stop(0.03);
   },
   parry: (e) => parried(e, false),
   perfect: (e) => parried(e, true),
@@ -776,7 +882,7 @@ const HANDLERS = {
     sound.tone(700, 1500, 0.16, 0.1);
   },
   splat({ a, b }) {
-    fx.impact(b.x, b.y + 1.1, b.z, 0xffffff, 2, 0.2);
+    fx.impact(b.x, b.y + 1.1, b.z, 0xffffff, "splat");
     fx.ring(
       b.x - sin(b.yaw) * 0.35,
       b.y + 1.1,
@@ -843,7 +949,7 @@ const HANDLERS = {
     input.rumble(0.9, 0.9, 380);
   },
   plateBreak({ a, b }) {
-    fx.impact(b.x, b.y + 1.1, b.z, 0xdff3ff, 3, 0.28);
+    fx.impact(b.x, b.y + 1.1, b.z, 0xdff3ff, "plate");
     fx.burst(b.x, b.y + 1.1, b.z, 0xdff3ff, 40, 13, 0, 4, 0);
     if (near(b)) sound.tone(1900, 400, 0.3, 0.18, "square");
     if (a === p)
@@ -853,8 +959,10 @@ const HANDLERS = {
   // is about; in the first stage, how to read the card.
   step({ n, data: s }) {
     if (n) sound.tone(520, 780, 0.12, 0.1, "square");
-    if (s.part) return;
-    say(STAGES[s.stage].name, 1.4);
+    // Nothing is left standing over a showing: the name of a stage is gone
+    // before the first one starts, also for whoever skips on.
+    if (s.part) return void put("#msg", "");
+    say(STAGES[s.stage].name, COURSE.title);
     tip = s.stage
       ? STAGES[s.stage].say
       : NAMES.guide + " shows each move　 /　 The card lights the keys";
@@ -903,21 +1011,7 @@ const HANDLERS = {
       );
   },
   contact({ a, data: mv }) {
-    const wide = mv.arc > 3,
-      dir = mv.pose === "cross" || mv.pose === "heavy" || mv.gear ? 1 : -1;
     itemFx.contact(a, mv);
-    // Weapons draw their own ribbon.
-    if (mv.dmg && !mv.gear && mv.id !== "slam" && mv.id !== "spin") {
-      fx.arc(
-        a,
-        a.c,
-        min(mv.reach, 4.9) * 0.85,
-        dir,
-        mv.pose === "upper" ? 1.1 : dir * 0.22,
-        mv.heavy ? 0.19 : 0.13,
-      );
-      if (wide) fx.arc(a, 0xfffbe8, mv.reach * 0.7, -dir, 0.1, 0.2);
-    }
     if (mv.wave) {
       fx.ring(
         a.x + sin(a.yaw) * 2,
@@ -1098,14 +1192,14 @@ const HANDLERS = {
     sound.tone(1318, 1318, 0.3, 0.14, "square", 0.24);
   },
   zap({ a, data: d }) {
-    fx.impact(d.x, d.y, d.z, 0xffffff, 1.1, 0.13);
+    fx.impact(d.x, d.y, d.z, 0xffffff, "zap");
     fx.burst(d.x, d.y, d.z, CROWN, 12, 8);
     if (near(a)) (sound.hit(0.4), sound.tone(1500, 700, 0.07, 0.1, "square"));
     if (a === p) (stop(0.045), chase.hit(0.3), input.rumble(0.4, 0.5, 70));
   },
   scrap({ a, data: d, n }) {
     const q = DRONES[n];
-    fx.impact(d.x, d.y, d.z, q.color, 2.6, 0.28);
+    fx.impact(d.x, d.y, d.z, q.color, "scrap");
     fx.ring(d.x, d.y, d.z, q.color, 4.5, 0.4);
     fx.burst(d.x, d.y, d.z, q.color, 40, 11, 0, 5, 0);
     if (near(a)) (sound.hit(0.8), sound.tone(1200, 1800, 0.2, 0.12, "square"));
@@ -1220,14 +1314,27 @@ const HANDLERS = {
     a.kvx = a.kvz = 0;
     a.kvy = 7;
     a.stun = a.stunMax = 1;
+    a.mode = "air";
     if (a === p) say("Caught outside", 1.1);
   },
   over() {
-    endT = 1.15;
+    endT = sim.won ? FINALE.report : FINALE.lost;
+    overAt = clock;
+    upAt = false;
+    downFor = 0;
+    chase.finale(sim.won, 0.05 + FINALE.width / innerWidth);
+    $("#hud").classList.add("over");
+    // Nobody hangs on a wall or a rail from now on: they come down.
+    for (const a of sim.team)
+      if (a.hp && (a.mode === "wall" || a.mode === "grind")) {
+        const off = a.mode === "wall" ? FINALE.off : 0;
+        a.mode = "air";
+        a.vx += a.wnx * off;
+        a.vz += a.wnz * off;
+      }
     settleUp();
     if (sim.won)
-      ((p.victory = true),
-        sound.tone(523, 523, 0.14, 0.14),
+      (sound.tone(523, 523, 0.14, 0.14),
         sound.tone(659, 659, 0.14, 0.14, "sine", 0.12),
         sound.tone(784, 784, 0.35, 0.16, "sine", 0.24));
   },
@@ -1285,25 +1392,14 @@ const KO_STYLE = {
     fx.burst(b.x, b.y + 1.1, b.z, 0xb04aff, 34 * k, 18);
   },
   shatter(b, k) {
-    fx.impact(b.x, b.y + 1.1, b.z, 0xffffff, 4.4 * k, 0.36);
+    fx.impact(b.x, b.y + 1.1, b.z, 0xffffff, "shatter", k);
     fx.burst(b.x, b.y + 1, b.z, 0xffffff, 40 * k, 20);
     fx.burst(b.x, b.y + 1, b.z, 0x9fb7ff, 24 * k, 11);
   },
 };
 function parried({ a, b }, perfect) {
-  const x = (a.x + b.x) / 2,
-    z = (a.z + b.z) / 2;
-  fx.impact(x, a.y + 1.3, z, 0x9ff3ff, perfect ? 2.3 : 1.4, 0.24);
-  fx.ring(
-    x,
-    a.y + 1.2,
-    z,
-    0xffffff,
-    perfect ? 4 : 2.5,
-    0.35,
-    sin(a.yaw),
-    cos(a.yaw),
-  );
+  clash(anims[a.id], anims[b.id]);
+  clashes.push([b, a, perfect ? "perfect" : "parry"]);
   if (near(a))
     (sound.tone(1400, 900, 0.2, 0.2, "square"),
       sound.tone(2100, 1900, 0.35, 0.08));
@@ -1330,7 +1426,11 @@ function dust(a, n) {
 }
 const handle = (e) => HANDLERS[e.type] && HANDLERS[e.type](e);
 
-const buttons = (I) => input.read(I, p, chase.yaw, sim.time);
+const buttons = (I) => {
+  input.read(I, p, chase.steer, sim.time);
+  const by = chase.holds(I.aim);
+  if (by) I.aim += by;
+};
 function update(dt) {
   if (room) return room.tick(dt, buttons);
   buttons(p.intent);
@@ -1339,10 +1439,26 @@ function update(dt) {
   sim.drain(handle);
 }
 const v = new T.Vector3();
+// What the end of a match is to somebody: 1 his crew has won it, 2 it has not.
+function endOf(a) {
+  const { winner } = sim;
+  if (!sim.over || a.holo) return 0;
+  return a === winner || (winner && a.side && a.side === winner.side) ? 1 : 2;
+}
+// Those who strike are drawn last: whoever they hit is there by then. So is
+// whoever has just beaten a blow aside: after the one who struck it.
+const queue = [],
+  comesLast = (a) => a.move || meeting(anims[a.id]);
+function inTurn(team) {
+  queue.length = 0;
+  for (const a of team) if (!comesLast(a)) queue.push(a);
+  for (const a of team) if (comesLast(a)) queue.push(a);
+  return queue;
+}
 function render(dt, alpha) {
   clock += dt;
   glint.value = clock;
-  if ((notice -= dt) <= 0) put("#msg", "");
+  if ((notice -= dt) <= 0 && word.on) (put("#msg", ""), (word.on = false));
   tipT = max(0, tipT - dt);
   for (const a of sim.team) {
     const holo = holos[a.id];
@@ -1350,14 +1466,18 @@ function render(dt, alpha) {
     if (!a.hp && holo.live) a.ko = HOLO.out;
     if (!a.hp && a.ko > 0) {
       a.ko -= dt;
-      if (!holo.kind) {
-        // Knocked out skaters fly off before they vanish.
-        a.kvy -= 24 * dt;
-        a.rx = T.MathUtils.clamp(a.rx + a.kvx * dt, -LIMIT, LIMIT);
-        a.rz = T.MathUtils.clamp(a.rz + a.kvz * dt, -LIMIT, LIMIT);
-        a.ry = max(groundUnder(a), a.ry + a.kvy * dt);
-        a.flip = 0.6 - ((1.1 - a.ko) % 0.6);
-      }
+      // The player lies there beside the report for as long as that is up.
+      if (sim.over && a === p) a.ko = max(a.ko, ANIM.fall.gone + 0.01);
+      // Knocked out skaters fly off and lie there before they vanish.
+      if (!holo.kind) flung(a, passed);
+    } else if (sim.over && a.rx != null && !holo.kind) {
+      const up = a.mode !== "ground";
+      rolled(a, passed);
+      // Whoever has won shows it. Won in the air: first he comes down.
+      if (a !== (sim.won ? p : sim.winner) || a.victory) continue;
+      downFor = up ? 0 : downFor + dt;
+      a.victory = downFor > (upAt ? FINALE.land : 0);
+      upAt ||= up;
     } else {
       const k = Math.hypot(a.x - a.px, a.z - a.pz) > 3 ? 1 : alpha;
       a.rx = a.px + (a.x - a.px) * k;
@@ -1367,32 +1487,45 @@ function render(dt, alpha) {
       const f = room && room.fixes && room.fixes[sim.team.indexOf(a)];
       if (f) ((a.rx += f.x), (a.ry += f.y), (a.rz += f.z));
     }
+  }
+  for (const a of inTurn(sim.team)) {
+    const holo = holos[a.id];
     const seen = a.hp > 0 || a.ko > 0;
     a.root.visible = a.pad.visible = seen;
-    const safe = a.hp > 0 && a.inv > 0 && !a.dodgeT && !a.move;
+    const safe = a.hp > 0 && a.inv > 0 && !a.dodgeT && !a.move && !sim.over;
     if (seen) {
-      // Blink through invulnerable get-ups so they are readable. A hologram
-      // turns thin instead, and one just set down takes its pose at once.
-      if (safe && !a.holo) a.root.visible = floor(clock * 22) % 2 === 0;
+      // Who is knocked out blinks before he vanishes; nobody else is ever hidden.
+      if (!a.hp && a.ko < ANIM.fall.gone && !a.holo)
+        a.root.visible = floor(clock * 22) % 2 === 0;
+      // One just set down takes its pose at once.
       const set = a.holo && holo.placed(dt);
+      anims[a.id].others = sim.team;
+      ending(anims[a.id], endOf(a), camera.position);
+      anims[a.id].hero = room ? null : p;
       anims[a.id].update(
-        set ? 1 : freeze > 0 ? 0 : dt,
+        set ? 1 : passed,
         a.rx,
         a.ry,
         a.rz,
         clock,
+        alpha,
+        freeze > 0,
       );
       if (freeze > 0 && a.stun > 0)
-        ((a.root.position.x += (Math.random() - 0.5) * 0.12),
-          (a.root.position.z += (Math.random() - 0.5) * 0.12));
-      const h = groundUnder(a);
-      a.pad.position.set(a.rx, h + 0.02, a.rz);
-      a.pad.scale.setScalar(max(0.35, 1 - (a.ry - h) * 0.13));
+        ((a.root.position.x += (Math.random() - 0.5) * 0.04),
+          (a.root.position.z += (Math.random() - 0.5) * 0.04));
+      contacts[a.id].update(anims[a.id], passed, holo.kind ? 1.5 : 1);
     }
     a.root.updateMatrixWorld(true);
     light(a, seen, safe, dt);
-    loot.hold(a, seen, clock, freeze > 0 ? 0 : dt);
+    // Who cannot be hurt has a light along his edge. A hologram turns thin.
+    lights[a.id].update(safe, !!(a.dodgeT || a.move) || !seen, a.c, dt);
+    loot.hold(a, seen, clock, passed);
+    if (!a.root.visible) loot.held[a.id].visible = false;
   }
+  while (blows.length) spark(...blows.pop());
+  while (clashes.length) met(...clashes.pop());
+  while (downs.length) down(...downs.pop());
   if (city)
     city.update(
       sim,
@@ -1405,24 +1538,38 @@ function render(dt, alpha) {
   zone.visible = curtain.visible = !practice && !script;
   zone.scale.setScalar(sim.zone);
   curtain.scale.set(sim.zone, 1, sim.zone);
-  const mark = p.lock || (p.engaged && p.tgt && p.tgt.hp ? p.tgt : null);
+  const mark = sim.over
+    ? null
+    : p.lock || (p.engaged && p.tgt && p.tgt.hp ? p.tgt : null);
   lockRing.visible = !!mark;
   if (mark)
-    (lockRing.position.set(mark.rx, groundUnder(mark) + 0.05, mark.rz),
+    (groundUnder(mark, lockRing.position),
+      (lockRing.position.y += 0.05),
       lockRing.scale.setScalar(1 + sin(clock * 9) * 0.07));
-  // Out of an online match early: follow whoever is still rolling.
+  // Out of an online match early: follow whoever is still rolling, and whoever
+  // has won it in the end.
   const eye =
-    p.hp || p.ko > 0 || !room ? p : sim.team.find((a) => a.hp > 0) || p;
+    p.hp || p.ko > 0 || !room
+      ? p
+      : (sim.over && sim.winner?.hp > 0 && sim.winner) ||
+        sim.team.find((a) => a.hp > 0) ||
+        p;
   const view = input.look(dt);
-  if (script && practice) watchGuide(view, dt);
+  if (script && practice && !sim.over) watchGuide(view, dt);
   chase.update(eye, eye.rx, eye.ry, eye.rz, dt, view, input.modern);
+  // Nothing may stand between the lens and him.
+  camera.updateMatrixWorld();
+  veil.lens.value = 1;
+  veil.him.value.setFromMatrixPosition(eye.hips.matrixWorld).y += VEIL.up;
+  veil.him.value.applyMatrix4(camera.matrixWorldInverse);
   // After the camera has moved: pickups are culled against this frame's view.
   loot.update(sim, clock, camera);
-  fx.update(freeze > 0 ? dt * 0.25 : dt, sim.team, p, camera);
-  itemFx.update(freeze > 0 ? dt * 0.25 : dt, sim.team, loot.held, camera);
+  fx.update(freeze > 0 ? dt * 0.25 : dt, sim.team, p, camera, dt, anims);
+  itemFx.update(freeze > 0 ? dt * 0.25 : dt, sim.team, loot.held, camera, dt);
   drawMark();
   drawBars();
   drawEdge();
+  drawCall(dt);
   renderer.render(scene, camera);
   drawHud();
   sound.ride(p, p.hp > 0 && state === "play");
@@ -1440,7 +1587,7 @@ const eyes = {
   quiet: 0,
   turned: false,
   off: false,
-  seen: { rx: 0, rz: 0 },
+  seen: { rx: 0, ry: 0, rz: 0 },
 };
 function watchGuide(view, dt) {
   const g = script.guide,
@@ -1470,9 +1617,10 @@ function watchGuide(view, dt) {
   // A showing that starts under their hands is still new once they let go.
   if (!g.on || !eyes.off) eyes.shown = g.shown;
   if (touch || eyes.off) return;
-  // A little ahead of the guide; before it is there, to the marked spot.
+  // A little ahead of the guide; before it is there, to where it will be.
   const at = eyes.seen,
-    to = g.on ? g.a : g.tape && script.spot;
+    spot = script.spot,
+    to = g.on ? g.a : g.tape && spot && (spot.from || spot);
   if (!to) {
     // Back to where the next showing starts.
     if (eyes.turned && script.loops) chase.face(p.yaw, dt);
@@ -1480,6 +1628,7 @@ function watchGuide(view, dt) {
   }
   at.rx = to.x + (to.vx || 0) * WATCH.lead;
   at.rz = to.z + (to.vz || 0) * WATCH.lead;
+  at.ry = g.on ? to.y : 0;
   eyes.turned = true;
   chase.watch(at, script.step.foe ? sim.team[1] : null, p.rx, p.rz, dt);
 }
@@ -1488,8 +1637,10 @@ function showAgain() {
   eyes.turned = eyes.off = false;
   script.again(sim);
 }
-function groundUnder(a) {
-  return groundAt(a.rx, a.rz, a.ry + 0.1);
+// The ground below a skater, between skates and body; `out` is set on it.
+function groundUnder(a, out) {
+  middle(a, out).add(a.root.position).multiplyScalar(0.5);
+  return (out.y = groundAt(out.x, out.z, a.root.position.y + 0.1));
 }
 // The one place that decides how a skater is drawn: in its own paint, or as a
 // hologram (`holo` 1: an enemy to practise on, 2: the guide). A hologram
@@ -1579,7 +1730,8 @@ function drawMark() {
   clearEdges();
   if (el.hidden !== !g) el.hidden = !g;
   if (!g) return;
-  v.set(g.x, g.y + 1.3, g.z).applyMatrix4(camera.matrixWorldInverse);
+  v.set(g.x, g.y + (here && practice ? WATCH.sign : 1.3), g.z);
+  v.applyMatrix4(camera.matrixWorldInverse);
   const behind = v.z > 0;
   v.applyMatrix4(camera.projectionMatrix);
   let x = behind ? -v.x : v.x,
@@ -1676,7 +1828,8 @@ function drawBars() {
       b = bars[i];
     // The guide lies flat on a wall, and keeps its name close there.
     const up = a.holo === 2 && a.mode === "wall" ? WATCH.name : 2.45;
-    v.set(a.rx, a.ry + up, a.rz).applyMatrix4(camera.matrixWorldInverse);
+    middle(a, v).y += up;
+    v.applyMatrix4(camera.matrixWorldInverse);
     const behind = v.z > 0;
     v.applyMatrix4(camera.projectionMatrix);
     // A story foe out of view keeps its bar, at the edge it will come from.
@@ -1864,8 +2017,8 @@ function gateText(text) {
   const g = sim.goals,
     q = gates[g.gate],
     off = Math.atan2(
-      sin(Math.atan2(q.x - p.x, q.z - p.z) - chase.yaw),
-      cos(Math.atan2(q.x - p.x, q.z - p.z) - chase.yaw),
+      sin(Math.atan2(q.x - p.x, q.z - p.z) - chase.at),
+      cos(Math.atan2(q.x - p.x, q.z - p.z) - chase.at),
     ),
     arrow = Math.abs(off) < 0.5 ? "^" : off > 0 ? "<" : ">";
   return (
@@ -1877,12 +2030,17 @@ function gateText(text) {
   );
 }
 let last = 0,
-  acc = 0;
+  acc = 0,
+  // How long this picture is in the match: nothing while a hit holds it still,
+  // little in slow motion. Bodies move by this clock.
+  passed = 0;
 const STEP = 1 / 60;
 function loop(now) {
   const dt = min((now - last) / 1000, 0.1);
   last = now;
+  passed = dt;
   input.poll();
+  if (state === "play" && endT > 0 && pressed()) hasten();
   // Select shows the course's move again. Anywhere else it pauses, like Start.
   if (input.tap.has("pad:again")) {
     input.tap.delete("pad:again");
@@ -1902,7 +2060,8 @@ function loop(now) {
     pump(dt);
     render(dt, min(1, acc / STEP));
     if (endT > 0 && (endT -= dt) <= 0) finished();
-  } else if (state === "hub") renderHub(dt);
+  } else if (state === "result") render(dt, 1);
+  else if (state === "hub") renderHub(dt);
   else if (state === "talk") {
     if (input.tap.has("pad:jump"))
       talk.nav.firstChild ? talk.pick(0) : talk.next();
@@ -1917,14 +2076,22 @@ function loop(now) {
 function pump(dt) {
   if (freeze > 0) {
     freeze -= dt;
-    acc = min(acc, STEP * 0.99);
+    passed = 0;
   } else {
-    const rate = slow > 0 ? slowRate : 1;
+    passed = dt * (slow > 0 ? slowRate : 1);
     slow = max(0, slow - dt);
-    acc += dt * rate;
+    acc += passed;
     while (acc >= STEP && (state === "play" || room) && freeze <= 0) {
       update(STEP);
       acc -= STEP;
+    }
+    if (freeze > 0) {
+      // What is held is the very step in which the blow landed, not a moment on
+      // the way there. It is held so much longer, and nothing gets ahead by it.
+      const left = STEP - acc;
+      passed += left;
+      freeze += max(0, left);
+      acc = STEP;
     }
   }
 }
@@ -2110,6 +2277,41 @@ function courseLine() {
     (won ? "　 /　 " + floor(time) + " sec" : "") +
     (earned && earned.volts ? "　 /　 +" + earned.volts + " volts" : "")
   );
+}
+// Any key or button brings the report. Not at once: whoever has just won by it
+// is still hammering on one.
+function hasten(click = 0) {
+  if (clock - overAt <= FINALE.skip) return;
+  endT = min(endT, 1e-3);
+  hammered = click;
+  deafTill = click + FINALE.deaf[1] * 1000;
+}
+// Whoever goes on clicking blows brings the report up and does not click it away:
+// its buttons wait until the hand has paused.
+$("#menu").addEventListener(
+  "click",
+  (e) => {
+    const now = performance.now();
+    if (state !== "result" || now > deafTill) return;
+    if (now - hammered > FINALE.deaf[0] * 1000) return;
+    hammered = now;
+    e.stopPropagation();
+    e.preventDefault();
+  },
+  true,
+);
+// While the game is paused nothing draws it, and a new size wipes the picture.
+addEventListener(
+  "resize",
+  () => state === "pause" && renderer.render(scene, camera),
+);
+// A button of the pad went down just now. While the end is shown they do
+// nothing else.
+function pressed() {
+  let any = false;
+  for (const q of input.tap)
+    if (q.startsWith("pad:")) ((any = true), input.tap.delete(q));
+  return any;
 }
 // The match is over and the dust has settled.
 function finished() {
@@ -2321,6 +2523,8 @@ document.addEventListener("visibilitychange", () => {
       last = now;
       if (!room || (state !== "play" && state !== "pause")) return;
       pump(dt);
+      // Nobody has seen these: they are not made up for all at once later.
+      blows.length = clashes.length = downs.length = 0;
       if (endT > 0 && (endT -= dt) <= 0) overlay("result");
     };
   } else if (ticker && !document.hidden) {
@@ -2344,6 +2548,7 @@ if (typeof DEBUG !== "undefined" && DEBUG)
     anims,
     holos,
     loot,
+    fx,
     itemFx,
     sim,
     input,
@@ -2352,6 +2557,7 @@ if (typeof DEBUG !== "undefined" && DEBUG)
     renderer,
     scene,
     camera,
+    veil,
     start,
     overlay,
     save,
