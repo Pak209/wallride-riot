@@ -28,6 +28,7 @@
 - Elbows, knees, wrists and ankles keep their girth when they bend or twist: the thinnest slice in the hardest poses keeps 54 % of its cross-section or more, where it kept 16 to 28 %. The forearm turns with the hand, and the neck takes half of the head's turn.
 - Raised arms, deep crouches and bent knees are lit as they stand. Pale patches used to appear on upper arms, knees and seats, where the light meant for the edge of the body fell on skin that faces you.
 - Hair and cloth move by themselves: Kiri's ponytail and the end of her scarf, Juno's bob, the front edges and hems of Bo's vest and Vale's jacket, Vale's belt strap. They trail behind at speed, swing out in a turn, float up in a fall, go on when the body stops or is hit, and come to rest. Hair keeps its colour to the tips, and the marks that it and the strap had left in the paint under them are gone. This is for show only: no timing, reach or hit changed.
+- The four are drawn at the heights in `src/characters/models.js`: Kiri 2.00 m, Bo 2.18 m, Juno 1.96 m, Vale 2.12 m. Before, all four came out at 2.00 m. Reach and hits do not depend on it.
 - Skates point the way the feet do and stand level; the models were drawn with toes out.
 - `tools/portraits.cjs` lights the skaters again; it left out the lights, which now belong to the arena.
 

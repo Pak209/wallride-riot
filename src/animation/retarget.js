@@ -170,9 +170,8 @@ export class RetargetAnimator extends Animator {
       this.reversed = true;
       square();
     }
-    const box = new T.Box3().setFromObject(model, true);
-    // The heights in models.js were set on a root that was itself stretched.
-    const k = height / this.stretch.y / (box.max.y - box.min.y);
+    const box = new T.Box3().setFromObject(model, true),
+      k = height / (box.max.y - box.min.y);
     model.scale.multiplyScalar(k);
     model.position.y -= box.min.y * k;
     a.root.position.set(0, 0, 0);
