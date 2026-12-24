@@ -1,5 +1,13 @@
 # Changelog
 
+## Parts Wars, first version
+
+- Skates have four slots and there are twelve parts for them, each with a strength and a weakness. Four are rare and can only be won. The locker has a Workshop, and the shop sells the other eight.
+- Parts Wars, on the title screen: three rivals dare you, each bets a part off its own skates, you put up spare ones, and the winner of a best-of-three duel takes them all. Giving up or closing the game loses the bet. Street parts cannot be lost.
+- The five skate frames of the shop have become parts. Saves are carried over: what you bought is a part, with a copy for each skater who wore it. These parts now have a weakness as well, which the frames did not.
+- New numbers a part can change: top speed, grip and footing (how hard somebody is to knock away).
+- Timing: nothing changed for skaters on street parts. Online, this version does not play with older ones (`PROTOCOL` 5), because saves are read differently.
+
 ## Movement and combat animation, second pass
 
 - Every motion is new, on a new system (`src/animation/`) that gives the drawn body weight. It takes a moment to get to another speed, leans by the force it feels in a bend, and stands with its weight over the skate that carries it. Skates stay on the ground and point where they roll. Whatever cuts a motion short carries on from there: each joint keeps its place and its speed.

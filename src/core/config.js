@@ -289,6 +289,28 @@ export const STORY = {
   gateCap: 26,
   starHealth: 0.5, // share of health left for the third star
 };
+// Parts Wars: one against one for a skate part. See src/progress/wars.js.
+export const WAR = {
+  need: 2, // rounds to win
+  time: 90, // seconds a round may take; then the healthier one has it
+  rest: 2.6, // seconds between a knockout and the next round
+  // The ring closes in every round, so nobody can win by running.
+  ringStart: 60,
+  ringEnd: 24,
+  ringWait: 15,
+  ringTime: 60,
+  stakes: 2, // parts one can put up at most
+  payout: 400, // volts for a part of which one has too many
+  hp: 1.3, // health of a rival, next to a story foe of the same rank
+  damage: 1.45, // and damage: story foes come in crews and hit softer
+  // How good they are, on the story's scale of 0 to 1.
+  rank: 0.35,
+  perLevel: 0.012,
+  perWin: 0.02,
+  rankMax: 0.75,
+  steps: [-0.25, 0.1, 0.4], // the three dares
+  names: ["Easy", "Even", "Hard"],
+};
 export const LESSON = {
   rest: 1.1, // seconds between two drills
   stand: 4.5, // metres at which the partner is put down
