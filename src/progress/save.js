@@ -1,0 +1,329 @@
+// The player's saved progress: volts, what they own, and each skater's level,
+// skills and outfit. Pure functions over one plain object, so it runs in
+// tests; the browser's storage is touched only by load() and store().
+import { WEAPON } from "../items/bag.js";
+import { COSMETICS, SKATES, WEAPON_PRICE, UPGRADE, LOUD } from "./catalog.js";
+import { allOf, isOpen, status } from "./skills.js";
+import { combine } from "./mods.js";
+import { CHAPTERS } from "../story/chapters.js";
+import { LESSON } from "../core/config.js";
+export const KEY = "wallride-riot-save";
+export const LEVEL_MAX = 100;
+export const REWARD = {
+  score: 100, // points per volt
+  ko: 25,
+  win: 120,
+  place: [0, 60, 30, 0],
+  xpBase: 100,
+  xpScore: 40, // points per XP
+  xpWin: 150,
+  xpKo: 30,
+};
+// XP from this level to the next. It stops growing at level 30.
+export const need = (level) => 260 + Math.min(level, 30) * 60;
+export const REPATH = 300; // volts to leave a specialist path
+const newAvatar = () => ({
+  level: 1,
+  xp: 0,
+  points: 1,
+  skills: [],
+  weapon: "BAT",
+  skates: "street",
+  finish: "none",
+  trail: "own",
+  ko: "pop",
+  aura: "none",
+  spark: "own",
+  title: "rookie",
+});
+export const newSave = () => ({
+  version: 1,
+  volts: 200,
+  weapons: { BAT: 0 }, // owned weapons and their tier
+  skates: ["street"],
+  cosmetics: [
+    "finish:none",
+    "trail:own",
+    "ko:pop",
+    "aura:none",
+    "spark:own",
+    "title:rookie",
+  ],
+  loud: {}, // cosmetics made louder: 1 is deluxe, 2 is ultra
+  avatars: [0, 1, 2, 3].map(newAvatar),
+  matches: 0,
+  wins: 0,
+  best: 0,
+  lesson: 0, // the training course: see stagesDone
+  story: {}, // stars of each finished chapter, as bits: 1 done, 2 quick, 4 healthy
+  tries: {}, // failed tries in a row, by chapter: the crew eases off
+});
+const whole = (v, lo, hi, d) =>
+  Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.floor(v))) : d;
+const list = (v) =>
+  Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+// Rebuilds a save from whatever was stored, dropping anything it doesn't know.
+export function clean(raw) {
+  const s = newSave();
+  if (!raw || typeof raw !== "object") return s;
+  s.volts = whole(raw.volts, 0, 1e9, s.volts);
+  for (const k of ["matches", "wins", "best"]) s[k] = whole(raw[k], 0, 1e9, 0);
+  s.lesson = whole(raw.lesson, 0, 7, 0);
+  if (raw.story && typeof raw.story === "object")
+    for (const c of CHAPTERS) {
+      const n = own(raw.story, c.id) ? whole(raw.story[c.id], 0, 7, 0) : 0;
+      if (!(n & 1)) break; // chapters open one after the other
+      s.story[c.id] = n;
+    }
+  if (raw.tries && typeof raw.tries === "object")
+    for (const c of CHAPTERS) {
+      const n = own(raw.tries, c.id) ? whole(raw.tries[c.id], 0, 99, 0) : 0;
+      if (n) s.tries[c.id] = n;
+    }
+  if (raw.weapons && typeof raw.weapons === "object")
+    for (const k in WEAPON)
+      if (own(raw.weapons, k)) s.weapons[k] = whole(raw.weapons[k], 0, 4, 0);
+  for (const k of list(raw.skates))
+    if (own(SKATES, k) && !s.skates.includes(k)) s.skates.push(k);
+  for (const c of list(raw.cosmetics)) {
+    const [kind, id] = c.split(":");
+    if (
+      own(COSMETICS, kind) &&
+      own(COSMETICS[kind], id) &&
+      !s.cosmetics.includes(c)
+    )
+      s.cosmetics.push(c);
+  }
+  if (raw.loud && typeof raw.loud === "object")
+    for (const c of s.cosmetics)
+      if (own(raw.loud, c) && canLoud(c)) {
+        const n = whole(raw.loud[c], 0, LOUD.price.length, 0);
+        if (n) s.loud[c] = n;
+      }
+  s.avatars.forEach((a, i) => {
+    const r = Array.isArray(raw.avatars) && raw.avatars[i];
+    if (!r || typeof r !== "object") return;
+    a.level = whole(r.level, 1, LEVEL_MAX, 1);
+    a.xp = whole(r.xp, 0, need(a.level) - 1, 0);
+    // Points are worked out again from the level, so they can't drift.
+    let spent = 0;
+    const had = list(r.skills);
+    for (const b of allOf(i)) {
+      if (!isOpen(a, b)) continue;
+      for (const q of b.skills) {
+        const id = b.id + "." + q.id;
+        if (!had.includes(id) || spent + q.cost > a.level) break;
+        spent += q.cost;
+        a.skills.push(id);
+      }
+    }
+    a.points = a.level - spent;
+    if (own(s.weapons, r.weapon)) a.weapon = r.weapon;
+    if (s.skates.includes(r.skates)) a.skates = r.skates;
+    for (const k in COSMETICS)
+      if (s.cosmetics.includes(k + ":" + r[k])) a[k] = r[k];
+  });
+  return s;
+}
+export function load(storage) {
+  try {
+    return clean(JSON.parse(storage().getItem(KEY)));
+  } catch {
+    return newSave(); // private windows and broken data start fresh
+  }
+}
+export function store(storage, s) {
+  try {
+    storage().setItem(KEY, JSON.stringify(s));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function learn(s, id, branch, i) {
+  const a = s.avatars[id];
+  if (status(a, branch, i) !== "ready") return false;
+  const q = branch.skills[i];
+  a.points -= q.cost;
+  a.skills.push(branch.id + "." + q.id);
+  if (q.gives && !s.cosmetics.includes(q.gives)) s.cosmetics.push(q.gives);
+  return true;
+}
+// Unlearns a whole specialist path and gives its points back.
+export function leavePath(s, id, path) {
+  const a = s.avatars[id],
+    gone = path.skills.filter((q) => a.skills.includes(path.id + "." + q.id));
+  if (!path.root || !gone.length || !pay(s, REPATH)) return false;
+  a.skills = a.skills.filter((k) => !k.startsWith(path.id + "."));
+  for (const q of gone) a.points += q.cost;
+  return true;
+}
+const pay = (s, n) => (s.volts < n ? false : ((s.volts -= n), true));
+export const weaponCost = (s, kind) =>
+  !own(s.weapons, kind)
+    ? WEAPON_PRICE[kind]
+    : (UPGRADE[s.weapons[kind]] ?? null);
+// Buys the weapon, or its next tier if it is already owned.
+export function buyWeapon(s, kind) {
+  const cost = weaponCost(s, kind);
+  if (cost === null || !pay(s, cost)) return false;
+  s.weapons[kind] = own(s.weapons, kind) ? s.weapons[kind] + 1 : 0;
+  return true;
+}
+export function buySkates(s, id) {
+  if (s.skates.includes(id) || !pay(s, SKATES[id].price)) return false;
+  s.skates.push(id);
+  return true;
+}
+export function buyCosmetic(s, kind, id) {
+  const c = COSMETICS[kind][id],
+    key = kind + ":" + id;
+  if (c.skill || s.cosmetics.includes(key) || !pay(s, c.price)) return false;
+  s.cosmetics.push(key);
+  return true;
+}
+const canLoud = (key) =>
+  LOUD.kinds.includes(key.split(":")[0]) && !key.endsWith(":none");
+export const loudness = (s, key) => (own(s.loud, key) ? s.loud[key] : 0);
+export const loudCost = (s, key) =>
+  s.cosmetics.includes(key) && canLoud(key)
+    ? (LOUD.price[loudness(s, key)] ?? null)
+    : null;
+// Makes an owned cosmetic brighter and bigger.
+export function buyLoud(s, key) {
+  const cost = loudCost(s, key);
+  if (cost === null || !pay(s, cost)) return false;
+  s.loud[key] = loudness(s, key) + 1;
+  return true;
+}
+// Everything others need to draw this skater the way its owner chose.
+export function lookFor(s, id, trying = {}) {
+  const look = { loud: {} };
+  for (const kind in COSMETICS) {
+    look[kind] = own(COSMETICS[kind], trying[kind])
+      ? trying[kind]
+      : s.avatars[id][kind];
+    look.loud[kind] = loudness(s, kind + ":" + look[kind]);
+  }
+  return look;
+}
+export function wear(s, id, kind, value) {
+  const a = s.avatars[id],
+    ok =
+      kind === "weapon"
+        ? own(s.weapons, value)
+        : kind === "skates"
+          ? s.skates.includes(value)
+          : s.cosmetics.includes(kind + ":" + value);
+  if (ok) a[kind] = value;
+  return ok;
+}
+// What a skater takes into the simulation.
+export function buildFor(s, id) {
+  const a = s.avatars[id],
+    mods = [SKATES[a.skates].mod];
+  for (const b of allOf(id))
+    for (const q of b.skills)
+      if (q.mod && a.skills.includes(b.id + "." + q.id)) mods.push(q.mod);
+  return {
+    mods: combine(mods),
+    loadout: { kind: a.weapon, tier: s.weapons[a.weapon] },
+  };
+}
+// Rivals bring a weapon of about the player's standard, and some extra health
+// and damage as the player's skater levels up.
+export function rivalBuild(s, id, random) {
+  const a = s.avatars[id],
+    kinds = Object.keys(WEAPON),
+    skill = Math.min(1, (a.level - 1) / 25),
+    tier = Math.max(0, s.weapons[a.weapon] - (random() < 0.5 ? 1 : 0));
+  return {
+    mods: combine([{ hp: Math.round(12 * skill), damage: 1 + 0.06 * skill }]),
+    loadout: { kind: kinds[(random() * kinds.length) | 0], tier },
+  };
+}
+// Pays out a finished match. Returns what to show on the results screen.
+// `purse` and `xp` are what a skater picked up during rushes.
+export function reward(
+  s,
+  id,
+  { score, kos, place, won, purse = 0, xp: extra = 0, base = true },
+) {
+  const a = s.avatars[id],
+    volts =
+      Math.round(score / REWARD.score) +
+      kos * REWARD.ko +
+      purse +
+      (won ? REWARD.win : REWARD.place[place - 1] || 0),
+    xp =
+      (base ? REWARD.xpBase : 0) +
+      Math.round(score / REWARD.xpScore) +
+      kos * REWARD.xpKo +
+      extra +
+      (won ? REWARD.xpWin : 0);
+  s.volts += volts;
+  s.matches++;
+  if (won) s.wins++;
+  const record = score > s.best;
+  s.best = Math.max(s.best, score);
+  let levels = 0;
+  if (a.level < LEVEL_MAX) a.xp += xp;
+  while (a.level < LEVEL_MAX && a.xp >= need(a.level)) {
+    a.xp -= need(a.level);
+    a.level++;
+    a.points++;
+    levels++;
+  }
+  if (a.level >= LEVEL_MAX) a.xp = 0;
+  return { volts, xp, levels, record };
+}
+
+// ------------------------------------------------------------------- story
+export const isOpenChapter = (s, i) =>
+  i === 0 || !!(s.story[CHAPTERS[i - 1].id] & 1);
+export const count = (n) => (n & 1) + ((n >> 1) & 1) + ((n >> 2) & 1);
+export const starsOf = (s, c) => count(s.story[c.id] || 0);
+export const allStars = (s) => CHAPTERS.reduce((n, c) => n + starsOf(s, c), 0);
+// The first chapter that is open and not done, or the last one.
+export function nextChapter(s) {
+  const i = CHAPTERS.findIndex((c) => !(s.story[c.id] & 1));
+  return i < 0 ? CHAPTERS.length - 1 : i;
+}
+// How often this chapter was failed since it was last won.
+export const triesOf = (s, c) => s.tries[c.id] || 0;
+export function noteTry(s, c, won) {
+  if (won) delete s.tries[c.id];
+  else s.tries[c.id] = Math.min(99, triesOf(s, c) + 1);
+}
+// Records a finished chapter. The gift comes once; returns it, or null.
+export function clearChapter(s, i, stars) {
+  const c = CHAPTERS[i],
+    first = !(s.story[c.id] & 1);
+  if (!(stars & 1) || !isOpenChapter(s, i)) return null;
+  s.story[c.id] = (s.story[c.id] || 0) | stars;
+  if (!first) return null;
+  const g = c.gift;
+  s.volts += g.volts;
+  if (g.weapon && !own(s.weapons, g.weapon)) s.weapons[g.weapon] = 0;
+  if (g.cosmetic && !s.cosmetics.includes(g.cosmetic))
+    s.cosmetics.push(g.cosmetic);
+  return g;
+}
+// The training course, in one number: 0 never asked, 2 asked, 3 to 7 one to
+// five stages done, 1 finished and paid. As 1 is the highest of them, only
+// these three read or write it.
+export const stagesDone = (s) =>
+  s.lesson === 1 ? 6 : Math.max(0, s.lesson - 2);
+// Stages 0 to 4; the last one, the exam, is passLesson.
+export function passStage(s, i) {
+  if (s.lesson !== 1 && i >= 0 && i < 5) s.lesson = Math.max(s.lesson, i + 3);
+}
+// The course pays once.
+export function passLesson(s) {
+  if (s.lesson === 1) return 0;
+  s.lesson = 1;
+  s.volts += LESSON.volts;
+  return LESSON.volts;
+}

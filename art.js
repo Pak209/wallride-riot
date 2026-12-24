@@ -111,62 +111,6 @@ export function skater(id, c) {
   pad.rotation.x = -pi / 2;
   return { root, hips, chest, head, limbs, pad, id, c };
 }
-export function pose(a) {
-  const { root, hips, chest, head, id } = a;
-  const stride =
-    a.grind || a.wall ? 0 : Math.sin(a.phase) * Math.min(a.speed / 12, 1);
-  const air = Math.min(1, a.y * 1.6) * Number(!a.grind && !a.wall && !!a.vy);
-  const hit = Math.sin((pi * a.swing) / 0.3),
-    wind = Math.max(0, a.heavy * 3),
-    bend = 0.38 + a.guard * 0.25 + air * 0.29 + a.land * 0.9;
-  const spin = (a.spin / 0.48) * 2 * pi;
-  root.position.set(a.x, a.y, a.z);
-  root.rotation.set(
-    0,
-    a.yaw + spin,
-    a.wall ? a.bank : -a.turn * 0.2 - a.dodge * 1.2,
-    "YXZ",
-  );
-  a.pad.position.set(a.x, 0.02, a.z);
-  chest.rotation.set(
-    [0.53, 0.31, 0.38, 0.45][id] * Math.min(1, a.speed / 10) +
-      bend * 0.32 -
-      a.stun,
-    0.24 * stride + wind - hit * 0.8,
-    -a.turn * 0.24,
-  );
-  head.rotation.x = -chest.rotation.x * 0.77;
-  let low = 0;
-  for (const { s, leg, knee, foot, arm, elbow } of a.limbs) {
-    const step = s * stride,
-      kick = id === 3 && s < 0 ? hit : 0;
-    leg.rotation.x =
-      -bend + step * 0.52 - kick * 1.06 - air * (s > 0 ? 0.6 : 0.17);
-    leg.rotation.z = s * ([0.18, 0.35, 0.12, 0.23][id] + 0.14 * step);
-    knee.rotation.x = (2 * bend + Math.max(0, step) * 0.34) * (1 - kick);
-    foot.rotation.x = -leg.rotation.x - knee.rotation.x;
-    foot.rotation.z = -leg.rotation.z;
-    low = Math.max(
-      low,
-      0.146 +
-        (0.43 * Math.cos(leg.rotation.x) +
-          0.4 * Math.cos(leg.rotation.x + knee.rotation.x)) *
-          Math.cos(leg.rotation.z),
-    );
-    const punch = id === 1 || s === (a.combo % 2 ? 1 : -1) ? hit : 0;
-    arm.rotation.set(
-      0.32 + step * 0.79 - punch * 1.83 + wind,
-      0,
-      s * (a.spin || a.wall || a.grind ? 1.42 : 0.29 + air * 0.47),
-    );
-    elbow.rotation.x = a.guard || a.parry ? -2.18 : -0.87 + punch * 0.77;
-    if (a.sweep && s < 0) {
-      arm.rotation.set(-1.47, 1.35 - a.sweep * 9, 0, "YXZ");
-      elbow.rotation.x = -0.12;
-    }
-  }
-  hips.position.y = low;
-}
 export function weapon(kind) {
   const g = new T.Group();
   if (kind === "BAT") {
@@ -194,83 +138,67 @@ export function weapon(kind) {
         1,
         new T.CylinderGeometry(0.115, 0.115, 0.055),
       );
-  } else
+  } else if (kind === "BOOMERANG") {
     for (const s of [-1, 1]) {
       shape(g, 0x00dafa, s * 0.26, 0.24, 0, 0.17, 0.81, 0.1).rotation.z =
         -s * 0.82;
       shape(g, cream, s * 0.46, 0.43, 0, 0.18, 0.12, 0.11).rotation.z =
         -s * 0.82;
     }
+  } else if (kind === "KNUCKLES") {
+    shape(g, ink, 0, 0, 0, 0.16, 0.12, 0.3);
+    shape(g, 0xffd23a, 0, 0.12, 0, 0.2, 0.14, 0.36);
+    for (let i = -1; i < 3; i++)
+      shape(g, 0x35e6ff, 0, 0.22, i * 0.09 - 0.045, 0.1, 0.09, 0.06);
+  } else if (kind === "STICK") {
+    shape(g, ink, 0, -0.12, 0, 0.06, 0.42, 0.06);
+    shape(g, 0xb7ff3c, 0, 0.7, 0, 0.05, 1.3, 0.05);
+    shape(g, cream, 0, 0.5, 0, 0.065, 0.1, 0.065);
+    shape(g, ink, 0, 1.36, 0.17, 0.05, 0.13, 0.46).rotation.x = -0.25;
+    shape(g, 0xff2470, 0, 1.4, 0.3, 0.06, 0.13, 0.12).rotation.x = -0.25;
+  } else if (kind === "SLINGSHOT") {
+    shape(g, 0x8b4a26, 0, 0.02, 0, 0.09, 0.42, 0.09);
+    shape(g, ink, 0, -0.06, 0, 0.1, 0.2, 0.1);
+    for (const s of [-1, 1]) {
+      shape(g, 0x8b4a26, s * 0.11, 0.34, 0, 0.08, 0.34, 0.08).rotation.z =
+        -s * 0.5;
+      shape(g, 0xff4920, s * 0.12, 0.47, -0.13, 0.03, 0.03, 0.32).rotation.y =
+        s * 0.7;
+    }
+    shape(g, ink, 0, 0.47, -0.26, 0.12, 0.08, 0.05);
+  } else if (kind === "MEDKIT") {
+    shape(g, cream, 0, 0.3, 0, 0.62, 0.46, 0.26);
+    shape(g, ink, 0, 0.58, 0, 0.24, 0.1, 0.08);
+    for (const z of [-0.135, 0.135]) {
+      shape(g, 0x2fd07a, 0, 0.3, z, 0.3, 0.1, 0.02);
+      shape(g, 0x2fd07a, 0, 0.3, z, 0.1, 0.3, 0.02);
+    }
+  } else if (kind === "ENERGY") {
+    const can = (c, y, r, h) =>
+      shape(g, c, 0, y, 0, r, h, r, new T.CylinderGeometry(1, 1, 1, 14));
+    can(0x3a5bff, 0.32, 0.2, 0.52);
+    can(gold, 0.32, 0.205, 0.16);
+    can(cream, 0.6, 0.17, 0.05);
+    can(cream, 0.04, 0.17, 0.05);
+  } else if (kind === "TURBO") {
+    const wheel = new T.CylinderGeometry(1, 1, 1, 16);
+    for (const x of [-0.17, 0.17]) {
+      shape(g, 0xff5a1f, x, 0.32, 0, 0.27, 0.14, 0.27, wheel).rotation.z =
+        pi / 2;
+      shape(g, cream, x, 0.32, 0, 0.13, 0.17, 0.13, wheel).rotation.z = pi / 2;
+    }
+  } else if (kind === "SHIELD") {
+    shape(g, 0x35c9ff, 0, 0.42, 0, 0.56, 0.36, 0.14);
+    const tip = shape(g, 0x35c9ff, 0, 0.2, 0, 0.4, 0.4, 0.14);
+    tip.rotation.z = pi / 4;
+    shape(g, cream, 0, 0.36, 0.05, 0.12, 0.44, 0.1);
+    shape(g, cream, 0, 0.36, -0.05, 0.12, 0.44, 0.1);
+  } else if (kind === "RAGE") {
+    const roll = new T.TorusGeometry(0.22, 0.11, 8, 18);
+    shape(g, 0xff2470, 0, 0.34, 0, 1, 1, 1.5, roll);
+    shape(g, cream, 0.26, 0.12, 0, 0.3, 0.05, 0.3).rotation.z = -0.5;
+  }
   return g;
 }
-scene.background = new T.Color(0x78cfff);
-scene.fog = new T.Fog(0xffdec4, 34, 100);
-scene.add(new T.HemisphereLight(0xfffaff, 0xffcfbf, 1.85));
-add(scene, new T.DirectionalLight(0xfff1d2, 2), 8, 12, 6);
-shape(scene, 0xe3af83, 0, -0.11, 0, 73, 0.22, 73);
-for (const r of [8, 8.5, 24, 24.2]) hoop(scene, cream, r, 0.095);
-shape(scene, 0xcc3728, 0, 0.01, 0, 7, 0.018, 7).rotation.y = 0.785;
-for (let s of [-1, 1]) {
-  shape(scene, ink, s * 10, 0.74, 0, 0.18, 0.18, 20);
-  shape(scene, gold, s * 10, 0.84, 0, 0.19, 0.04, 20);
-  for (let z = -9; z <= 9; z += 3)
-    shape(scene, ink, s * 10, 0.38, z, 0.1, 0.75, 0.1);
-  for (let d of [-1, 1])
-    shape(
-      scene,
-      d > 0 ? 0xe84222 : ink,
-      s * 20,
-      0.9,
-      d * 2.5,
-      6,
-      0.2,
-      5.38,
-    ).rotation.x = d * Math.atan(0.4);
-}
-const canvas = document.createElement("canvas");
-canvas.width = 1024;
-canvas.height = 256;
-const ctx = canvas.getContext("2d");
-ctx.fillStyle = "#c5331b";
-ctx.fillRect(0, 0, 1024, 256);
-ctx.fillStyle = "#ffedbb";
-ctx.font = "italic 900 105px sans-serif";
-ctx.fillText("WALLRIDE  ///", 55, 168);
-const wall = new T.MeshBasicMaterial({ map: new T.CanvasTexture(canvas) });
-for (let i = 0; i < 4; i++) {
-  const side = group(scene);
-  side.rotation.y = (pi * i) / 2;
-  for (let j = -27; j <= 27; j += 18)
-    add(side, new T.Mesh(new T.PlaneGeometry(18, 4), wall), j, 2, -36);
-  for (let j = -36; j <= 36; j += 6) shape(side, ink, j, 3, -36, 0.11, 6, 0.12);
-  for (let j = 4; j <= 6; j++) shape(side, ink, 0, j, -36, 72, 0.09, 0.09);
-  for (let j = -6; j <= 6; j++) {
-    const h = 9 + (((j + 8) * 17 + i * 5) % 14);
-    const facade = document.createElement("canvas");
-    facade.width = 256;
-    facade.height = 512;
-    const c = facade.getContext("2d");
-    c.fillStyle = ["#bb5435", "#ffc777", "#7a595d", "#e58151"][(j + 6 + i) % 4];
-    c.fillRect(0, 0, 256, 512);
-    for (let y = 20; y < 490; y += 64)
-      for (let x = 12; x < 247; x += 49) {
-        c.fillStyle = "#292742";
-        c.fillRect(x, y, 31, 45);
-        c.fillStyle = "#ffa655";
-        c.fillRect(x, y, 31, 7);
-        c.fillStyle = "#f2c194";
-        c.fillRect(x - 3, y + 44, 37, 4);
-      }
-    const map = new T.CanvasTexture(facade);
-    map.colorSpace = T.SRGBColorSpace;
-    const b = add(
-      side,
-      new T.Mesh(cube, new T.MeshBasicMaterial({ map })),
-      j * 10,
-      h / 2,
-      -52,
-    );
-    b.scale.set(9.8, h, 9);
-    shape(side, ink, j * 10, h, -52, 10, 0.4, 9.5);
-  }
-}
+// Dusk light: cool from the sky, warm from the horizon. The city itself is in
+// src/effects/city.js.

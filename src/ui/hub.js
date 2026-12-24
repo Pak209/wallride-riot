@@ -1,0 +1,464 @@
+// The locker: loadout, skill trees and shop. It edits the save and tells the
+// game to repaint the skater; it knows nothing about the match itself.
+import * as S from "../progress/save.js";
+import { treeOf, pathsOf, taken, status, FORK } from "../progress/skills.js";
+import {
+  SKATES,
+  COSMETICS,
+  KINDS,
+  LOUD,
+  weaponKinds,
+} from "../progress/catalog.js";
+import { WEAPON } from "../items/bag.js";
+import { TIERS } from "../core/config.js";
+import { hex } from "../effects/loot.js";
+const el = (tag, cls, text) => {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text != null) e.textContent = text;
+  return e;
+};
+const SWATCH = {
+  "finish:none": "linear-gradient(135deg,#ffbb19 50%,#7a4a30 50%)",
+  "finish:shadow": "linear-gradient(135deg,#0b0b18,#40327a)",
+  "finish:frost": "linear-gradient(135deg,#2c5fae,#eafcff)",
+  "finish:neon": "linear-gradient(135deg,#c0009a,#16e9ff)",
+  "finish:gold": "linear-gradient(135deg,#7a3f08,#ffd257)",
+  "finish:ink": "repeating-linear-gradient(45deg,#111 0 5px,#f4f0e4 5px 10px)",
+  "ko:pop": "radial-gradient(#ffd9a0,#ff5630 60%,#101726 62%)",
+  "ko:coins": "radial-gradient(#fff3c0,#ffb21e 60%,#101726 62%)",
+  "ko:storm": "radial-gradient(#ffffff,#19e3f2 50%,#3d2bff 62%)",
+  "finish:sakura": "linear-gradient(135deg,#7a1238,#ffe0ea)",
+  "finish:toxic": "linear-gradient(135deg,#061a08,#a8ff1e)",
+  "finish:lava": "linear-gradient(135deg,#1a0504 20%,#ff4a0a 60%,#ffd23a)",
+  "finish:chrome":
+    "linear-gradient(180deg,#f4f9ff,#5a6472 48%,#dfe8f2 54%,#8a94a2)",
+  "finish:holo":
+    "linear-gradient(135deg,#ff5ad0,#5ad0ff,#7dffb0,#ffe45a,#ff5ad0)",
+  "ko:petals": "radial-gradient(#fff,#ff8fb8 60%,#101726 62%)",
+  "ko:inferno": "radial-gradient(#fff3a0,#ff4a0a 55%,#3a0a04 62%)",
+  "ko:confetti":
+    "conic-gradient(#ff5ad0,#5ad0ff,#7dffb0,#ffe45a,#ff7a3a,#ff5ad0)",
+  "ko:vortex": "repeating-radial-gradient(#0b0b18 0 6px,#7a3cff 7px 12px)",
+  "ko:shatter": "conic-gradient(#fff,#9fb7ff,#fff,#7a5cff,#fff)",
+};
+const ONE = {
+  finish: "Changes your whole look",
+  trail: "Light behind your wheels",
+  ko: "Shown when you knock someone out",
+  aura: "Drifts around you all match",
+  spark: "Colour of the burst when you land a hit",
+  title: "Shown under your name in lobbies",
+};
+const HUE = { street: 0, jets: 330, springs: 90, coolers: 175, climbers: 260 };
+const strip = (c) =>
+  c === "prism"
+    ? "linear-gradient(90deg,#ff3b3b,#ffd23a,#2cffb0,#2ad4ff,#c04bff)"
+    : c
+      ? `linear-gradient(90deg,${c.map(hex).join()})`
+      : "linear-gradient(90deg,var(--c),#101726)";
+
+const points = (n) => n + (n === 1 ? " point" : " points");
+const pattern = (kind, id, q) =>
+  kind === "trail"
+    ? strip(q.colors)
+    : kind === "spark"
+      ? `radial-gradient(#fffbe8 14%,${q.color ? hex(q.color) : "var(--c)"} 16% 52%,#101726 54%)`
+      : kind === "aura"
+        ? q.colors
+          ? `radial-gradient(circle at 30% 30%,${hex(q.colors[0])} 8%,#0000 9%),radial-gradient(circle at 70% 45%,${hex(q.colors[1])} 11%,#0000 12%),radial-gradient(circle at 42% 78%,${hex(q.colors[0])} 9%,#0000 10%),#2a344f`
+          : "#1a2338"
+        : kind === "title"
+          ? "linear-gradient(135deg,#25304a,#101726)"
+          : SWATCH[kind + ":" + id];
+
+export class Hub {
+  // `host` gives: save, commit(), names, colors, faces, icons(), pick(id),
+  // preview(look) and close().
+  constructor(root, host) {
+    this.root = root;
+    this.host = host;
+    this.tab = "loadout";
+    this.id = 0;
+    this.chosen = null;
+    this.note = "";
+  }
+  open(id, tab) {
+    this.id = id;
+    if (tab) this.tab = tab;
+    this.chosen = null;
+    this.note = "";
+    this.draw();
+  }
+  get avatar() {
+    return this.host.save.avatars[this.id];
+  }
+  // What was on offer has changed, so nothing stays selected after a purchase.
+  commit(note) {
+    this.chosen = null;
+    this.note = this.host.commit()
+      ? note
+      : note + " · This browser is blocking saves";
+    this.draw();
+  }
+  draw() {
+    const { host, avatar: a } = this,
+      s = host.save,
+      top = this.root.querySelector(".body")?.scrollTop || 0;
+    this.root.style.setProperty("--c", hex(host.colors[this.id]));
+    const head = el("header");
+    const who = el("div", "who");
+    host.names.forEach((n, i) => {
+      const b = el("button", i === this.id ? "face on" : "face"),
+        img = el("img");
+      img.src = host.faces[i];
+      img.alt = n;
+      b.style.setProperty("--c", hex(host.colors[i]));
+      b.append(img, el("span", "", s.avatars[i].level));
+      b.title = n + ", level " + s.avatars[i].level;
+      b.onclick = () => {
+        host.pick(i);
+        this.open(i);
+      };
+      who.append(b);
+    });
+    const max = a.level >= S.LEVEL_MAX,
+      level = el("div", "level");
+    level.append(
+      el("b", "", host.names[this.id]),
+      el(
+        "span",
+        "",
+        "Level " +
+          a.level +
+          (max ? "" : "　" + a.xp + " of " + S.need(a.level) + " XP"),
+      ),
+    );
+    const bar = el("div", "bar");
+    bar.style.setProperty("--v", max ? 1 : a.xp / S.need(a.level));
+    level.append(bar);
+    head.append(
+      who,
+      level,
+      el("div", "volts", s.volts.toLocaleString("en-US") + " volts"),
+    );
+
+    const tabs = el("nav");
+    for (const [t, label] of [
+      ["loadout", "Loadout"],
+      ["skills", "Skills" + (a.points ? " (" + a.points + ")" : "")],
+      ["shop", "Shop"],
+    ]) {
+      const b = el("button", this.tab === t ? "on" : "", label);
+      b.dataset.tab = t;
+      b.onclick = () => this.open(this.id, t);
+      tabs.append(b);
+    }
+    const back = el("button", "back", "Back");
+    back.onclick = () => host.close();
+    tabs.append(back);
+
+    const body = el("div", "body " + this.tab);
+    this.tab === "skills"
+      ? this.skills(body)
+      : this.goods(body, this.tab === "shop");
+    const foot = el("footer");
+    this.detail(foot);
+    this.root.replaceChildren(head, tabs, body, foot);
+    body.scrollTop = top;
+  }
+  select(c) {
+    this.chosen = c;
+    this.note = "";
+    this.host.preview(c.look || {});
+    this.draw();
+  }
+  skills(body) {
+    treeOf(this.id).forEach((b, bi) => {
+      const col = el("section", "branch b" + bi);
+      col.append(el("h3", "", b.name));
+      this.nodes(col, b);
+      // The branch forks here into two paths, of which one can be followed.
+      for (const p of pathsOf(this.id, b)) {
+        const box = el("div", "path"),
+          mine = taken(this.avatar, p);
+        if (taken(this.avatar, p.other)) box.classList.add("closed");
+        if (mine) box.classList.add("mine");
+        const top = el("button", "name");
+        top.append(el("b", "", p.name), el("span", "", p.text));
+        top.onclick = () =>
+          this.select({
+            key: p.id,
+            name: p.name + " path",
+            text: mine
+              ? "Leaving gives its points back and opens " + p.other.name
+              : "Opens after " +
+                b.skills[FORK - 1].name +
+                ". You can follow one of the two paths.",
+            action: mine && {
+              label: "Leave for " + S.REPATH + " volts",
+              off:
+                this.host.save.volts < S.REPATH
+                  ? "You need " +
+                    (S.REPATH - this.host.save.volts) +
+                    " more volts"
+                  : "",
+              run: () => {
+                if (S.leavePath(this.host.save, this.id, p))
+                  this.commit("Left " + p.name);
+              },
+            },
+          });
+        box.append(top);
+        this.nodes(box, p);
+        col.append(box);
+      }
+      body.append(col);
+    });
+  }
+  nodes(col, b) {
+    b.skills.forEach((q, i) => {
+      const st = status(this.avatar, b, i),
+        key = b.id + "." + q.id,
+        n = el(
+          "button",
+          "node " + st + (this.chosen?.key === key ? " sel" : ""),
+        );
+      n.append(
+        el("b", "", q.name),
+        el("span", "", st === "owned" ? "Learned" : points(q.cost)),
+      );
+      n.dataset.key = key;
+      const why = {
+        locked:
+          b.root && !i
+            ? "Learn " + b.root.skills[FORK - 1].name + " first"
+            : "Learn the skill above it first",
+        closed: b.root && "You follow " + b.other.name,
+        short: "You have " + points(this.avatar.points),
+        ready: "",
+      };
+      n.onclick = () =>
+        this.select({
+          key,
+          name: q.name,
+          text: q.text,
+          look: q.gives
+            ? { [q.gives.split(":")[0]]: q.gives.split(":")[1] }
+            : null,
+          action:
+            st === "owned"
+              ? null
+              : {
+                  label: "Learn for " + points(q.cost),
+                  off: why[st],
+                  run: () => {
+                    if (S.learn(this.host.save, this.id, b, i))
+                      this.commit(q.name + " learned");
+                  },
+                },
+        });
+      col.append(n);
+    });
+  }
+  card({ key, name, sub, art, icon, hue, tier, look, action, more, worn }) {
+    const c = el(
+      "button",
+      "card" + (worn ? " worn" : "") + (this.chosen?.key === key ? " sel" : ""),
+    );
+    c.dataset.key = key;
+    if (tier != null) c.style.setProperty("--t", hex(TIERS[tier].color));
+    const pic = el("i", "pic");
+    if (icon) pic.style.backgroundImage = `url(${icon})`;
+    else pic.style.background = art;
+    c.append(
+      pic,
+      el("b", "", name),
+      el("span", "", worn ? "Equipped" : action.short),
+    );
+    c.onclick = () => this.select({ key, name, text: sub, look, action, more });
+    return c;
+  }
+  // Buying and wearing share one row of cards; the loadout shows owned things.
+  goods(body, shop) {
+    const s = this.host.save,
+      a = this.avatar,
+      icons = this.host.icons(),
+      row = (title) => {
+        const d = el("section");
+        d.append(el("h3", "", title));
+        const g = el("div", "cards");
+        d.append(g);
+        body.append(d);
+        return g;
+      };
+    const wear = (kind, id, name) => ({
+      short: "Owned",
+      label: a[kind] === id ? "Equipped" : "Equip",
+      off: a[kind] === id ? " " : "",
+      run: () => {
+        S.wear(s, this.id, kind, id);
+        this.commit(name + " equipped");
+      },
+    });
+    const buy = (price, word, run) => ({
+      short: word === "Upgrade" ? word + " " + price : price + " volts",
+      label: word + " for " + price + " volts",
+      off:
+        s.volts < price ? "You need " + (price - s.volts) + " more volts" : "",
+      run,
+    });
+    let g = row(shop ? "Weapons and upgrades" : "Starting weapon");
+    for (const k of weaponKinds) {
+      const has = k in s.weapons;
+      if (!shop && !has) continue;
+      const tier = has ? s.weapons[k] : 0,
+        cost = S.weaponCost(s, k),
+        w = WEAPON[k];
+      const action = !shop
+        ? wear("weapon", k, w.name)
+        : cost === null
+          ? { short: "Fully upgraded", label: "Fully upgraded", off: " " }
+          : buy(cost, has ? "Upgrade" : "Buy", () => {
+              if (!S.buyWeapon(s, k)) return;
+              if (!has) S.wear(s, this.id, "weapon", k);
+              this.commit(
+                has
+                  ? w.name + " is now " + TIERS[s.weapons[k]].name
+                  : w.name + " bought and equipped",
+              );
+            });
+      const hit = (t) => Math.round(w.power * TIERS[t].damage);
+      g.append(
+        this.card({
+          key: "weapon:" + k,
+          name: w.name,
+          sub:
+            TIERS[tier].name +
+            " · " +
+            w.range +
+            " · " +
+            hit(tier) +
+            " damage · " +
+            w.uses +
+            " uses" +
+            (shop && has && tier < 4
+              ? "　Next: " +
+                TIERS[tier + 1].name +
+                ", " +
+                hit(tier + 1) +
+                " damage"
+              : ""),
+          icon: icons[k],
+          tier,
+          action,
+          worn: a.weapon === k && !shop,
+        }),
+      );
+    }
+    g = row("Skates");
+    for (const k in SKATES) {
+      const has = s.skates.includes(k);
+      if (!shop && !has) continue;
+      const q = SKATES[k];
+      g.append(
+        this.card({
+          key: "skates:" + k,
+          name: q.name,
+          sub: q.text,
+          icon: icons.TURBO,
+          hue: HUE[k],
+          action: has
+            ? wear("skates", k, q.name)
+            : buy(q.price, "Buy", () => {
+                if (S.buySkates(s, k))
+                  (S.wear(s, this.id, "skates", k),
+                    this.commit(q.name + " bought and equipped"));
+              }),
+          worn: a.skates === k,
+        }),
+      );
+    }
+    for (const kind in KINDS) {
+      g = row(KINDS[kind]);
+      for (const k in COSMETICS[kind]) {
+        const q = COSMETICS[kind][k],
+          key = kind + ":" + k,
+          has = s.cosmetics.includes(key);
+        if (!shop && !has) continue;
+        g.append(
+          this.card({
+            key,
+            name: q.name,
+            sub:
+              q.skill && !has
+                ? "Unlocked in the skill tree"
+                : ONE[kind] +
+                  (S.loudness(s, key)
+                    ? " · " + LOUD.names[S.loudness(s, key)]
+                    : ""),
+            art: pattern(kind, k, q),
+            more: has && this.louder(key, q.name),
+            look: { [kind]: k },
+            action: has
+              ? wear(kind, k, q.name)
+              : q.skill
+                ? { short: "Skill tree", label: "Skill tree only", off: " " }
+                : buy(q.price, "Buy", () => {
+                    if (S.buyCosmetic(s, kind, k))
+                      (S.wear(s, this.id, kind, k),
+                        this.commit(q.name + " bought and equipped"));
+                  }),
+            worn: a[kind] === k,
+          }),
+        );
+      }
+    }
+  }
+  // Second button on an owned look: make it bigger and brighter.
+  louder(key, name) {
+    const s = this.host.save,
+      cost = S.loudCost(s, key);
+    if (cost === null) return null;
+    const next = LOUD.names[S.loudness(s, key) + 1];
+    return {
+      label: next + " for " + cost + " volts",
+      off: s.volts < cost ? "You need " + (cost - s.volts) + " more volts" : "",
+      run: () => {
+        if (S.buyLoud(s, key)) this.commit(name + " is now " + next);
+      },
+    };
+  }
+  detail(foot) {
+    const c = this.chosen,
+      text = el("div");
+    foot.append(text);
+    if (!c) {
+      text.append(
+        el(
+          "b",
+          "",
+          this.note ||
+            (this.tab === "skills"
+              ? "Each level gives one skill point"
+              : this.tab === "shop"
+                ? "Earn volts by playing matches"
+                : "Choose what you bring to a match"),
+        ),
+      );
+      return;
+    }
+    text.append(el("b", "", this.note || c.name), el("span", "", c.text));
+    for (const [q, cls] of [
+      [c.more, "go more"],
+      [c.action, "go"],
+    ]) {
+      if (!q) continue;
+      const b = el("button", cls, q.label);
+      b.disabled = !!q.off;
+      b.onclick = q.run;
+      if (q.off && q.off.trim()) text.append(el("em", "", q.off));
+      foot.append(b);
+    }
+  }
+}

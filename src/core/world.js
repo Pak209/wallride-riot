@@ -1,0 +1,398 @@
+// Collision for the current arena. The layouts live in src/maps; effects/city.js
+// draws the same data, so art can be replaced without touching physics. +z is north, +x is west on screen
+// when looking north; heights are metres above the plaza.
+import { abs, max, min, hypot, clamp, sqrt } from "./math.js";
+import { AIR } from "./config.js";
+import { MAPS } from "../maps/index.js";
+export const RADIUS = 0.45;
+export const HEAD = 1.7; // clearance needed to pass under something
+export const LIMIT = 68;
+export let PERIMETER_TOP = 9;
+let terrain = null; // a map may shape its own floor
+// Curved banks run along the whole perimeter and feed skaters into the wall.
+export const BANK = { from: LIMIT - 5.5, height: 2.4 };
+
+// ---------------------------------------------------------------- solids
+export const boxes = [];
+function block(x0, x1, z0, z1, top, kind, base = 0) {
+  boxes.push({
+    id: boxes.length,
+    x: (x0 + x1) / 2,
+    z: (z0 + z1) / 2,
+    hx: (x1 - x0) / 2,
+    hz: (z1 - z0) / 2,
+    base,
+    top,
+    kind,
+  });
+}
+// Ramps rise along one axis towards `s`. Their sides are walls.
+export const wedges = [];
+function wedge(axis, x0, x1, z0, z1, top, s, kind) {
+  wedges.push({
+    id: wedges.length,
+    axis,
+    x: (x0 + x1) / 2,
+    z: (z0 + z1) / 2,
+    hx: (x1 - x0) / 2,
+    hz: (z1 - z0) / 2,
+    top,
+    s,
+    kind,
+    wedge: true,
+  });
+}
+export const wedgeTop = (w, x, z) => {
+  const d = w.axis === "x" ? x - w.x : z - w.z,
+    h = w.axis === "x" ? w.hx : w.hz;
+  return w.top * clamp((d * w.s + h) / (2 * h), 0, 1);
+};
+// How fast a skater moving at (vx, vz) climbs a ramp.
+export const wedgeRate = (w, vx, vz) =>
+  w.axis === "x"
+    ? (w.top / (2 * w.hx)) * w.s * vx
+    : (w.top / (2 * w.hz)) * w.s * vz;
+// Height of a solid's upper edge beside the point (x, z).
+export const topOf = (b, x, z) => (b.wedge ? wedgeTop(b, x, z) : b.top);
+
+// ---------------------------------------------------------------- rails
+export const rails = [];
+function rail(ax, ay, az, bx, by, bz, kind) {
+  const len = hypot(bx - ax, by - ay, bz - az);
+  rails.push({
+    id: rails.length,
+    ax,
+    ay,
+    az,
+    bx,
+    by,
+    bz,
+    len,
+    kind,
+    dx: (bx - ax) / len,
+    dy: (by - ay) / len,
+    dz: (bz - az) / len,
+  });
+}
+// ---------------------------------------------------------------- launch pads
+const GU = AIR.gravityUp,
+  GD = AIR.gravityDown;
+export const pads = [];
+function pad(x, z, tx, tz, from = 0) {
+  const y = groundAt(x, z, from + 0.2),
+    ty = groundAt(tx, tz, 99),
+    rise = max(0, ty - y) + 2.4, // apex clears the edge it is aimed at
+    vy = sqrt(2 * GU * rise),
+    time = vy / GU + sqrt((2 * (y + rise - ty)) / GD);
+  pads.push({
+    id: pads.length,
+    x,
+    y,
+    z,
+    tx,
+    ty,
+    tz,
+    vx: (tx - x) / time,
+    vy,
+    vz: (tz - z) / time,
+    time,
+    r: 1.3,
+  });
+}
+// ---------------------------------------------------------------- objectives
+export const tags = [];
+export const loot = [];
+export const gates = [];
+export const spawns = [];
+
+// ---------------------------------------------------------------- maps
+export { MAPS };
+export let map = null;
+const listeners = [];
+// Runs `fn` now and whenever the map changes: route maps, bot lines.
+export function onMap(fn) {
+  listeners.push(fn);
+  if (map) fn(map);
+}
+const refill = (list, items) => {
+  list.length = 0;
+  for (const v of items) list.push(v);
+};
+// Swaps the arena. The lists above keep their identity and change contents.
+export function useMap(id) {
+  const next = MAPS.find((m) => m.id === id) || MAPS[0];
+  if (next === map) return map;
+  map = next;
+  PERIMETER_TOP = map.wallTop;
+  terrain = map.terrain || null;
+  boxes.length = wedges.length = rails.length = pads.length = 0;
+  map.build({ block, wedge, rail, pad });
+  refill(
+    tags,
+    map.tags.map(([x, y, z, kind], id) => ({ id, x, y, z, kind })),
+  );
+  refill(
+    loot,
+    map.loot.map(([x, z, kind, grade]) => ({ x, z, kind, grade })),
+  );
+  refill(
+    gates,
+    map.gates.map(([x, y, z]) => ({ x, y, z })),
+  );
+  refill(
+    spawns,
+    map.spawns.map(([x, z]) => ({ x, y: groundAt(x, z, 0), z })),
+  );
+  for (const fn of listeners) fn(map);
+  return map;
+}
+
+// ---------------------------------------------------------------- ground
+export function baseAt(x, z) {
+  const t = clamp(
+    (max(abs(x), abs(z)) - BANK.from) / (LIMIT - BANK.from),
+    0,
+    1,
+  );
+  const bank = BANK.height * t * t;
+  return terrain ? terrain(x, z) + bank : bank;
+}
+// Highest sloped surface at a point, whatever the height of the asker.
+// The solid a skater at height y stands on at (x, z): a block, a ramp, or
+// null for the arena's own floor. heightOn gives the height of that one
+// surface anywhere, so a slope can be told from a step between two surfaces;
+// at the point itself it equals groundAt.
+export function floorAt(x, z, y) {
+  let h = baseAt(x, z),
+    on = null;
+  for (const w of wedges) {
+    if (
+      abs(x - w.x) > w.hx + (w.axis === "z" ? 0.1 : 0) ||
+      abs(z - w.z) > w.hz + (w.axis === "x" ? 0.1 : 0)
+    )
+      continue;
+    const top = wedgeTop(w, x, z);
+    if (top > h && y >= top - 0.6) ((h = top), (on = w));
+  }
+  for (const b of boxes)
+    if (
+      b.top > h &&
+      y >= b.top - 0.45 &&
+      abs(x - b.x) <= b.hx + 0.2 &&
+      abs(z - b.z) <= b.hz + 0.2
+    )
+      ((h = b.top), (on = b));
+  return on;
+}
+export const heightOn = (on, x, z) => (on ? topOf(on, x, z) : baseAt(x, z));
+export function slopeTop(x, z) {
+  let h = baseAt(x, z);
+  for (const w of wedges)
+    if (abs(x - w.x) <= w.hx && abs(z - w.z) <= w.hz)
+      h = max(h, wedgeTop(w, x, z));
+  return h;
+}
+// Banks and ramps under a skater whose feet are at height y.
+export function slopeAt(x, z, y) {
+  let h = baseAt(x, z);
+  for (const w of wedges) {
+    if (
+      abs(x - w.x) > w.hx + (w.axis === "z" ? 0.1 : 0) ||
+      abs(z - w.z) > w.hz + (w.axis === "x" ? 0.1 : 0)
+    )
+      continue;
+    const top = wedgeTop(w, x, z);
+    if (top > h && y >= top - 0.6) h = top;
+  }
+  return h;
+}
+// The same, with roofs and decks.
+export function groundAt(x, z, y) {
+  let h = slopeAt(x, z, y);
+  for (const b of boxes)
+    if (
+      b.top > h &&
+      y >= b.top - 0.45 &&
+      abs(x - b.x) <= b.hx + 0.2 &&
+      abs(z - b.z) <= b.hz + 0.2
+    )
+      h = b.top;
+  return h;
+}
+// Underside of whatever hangs over a skater at height y.
+export function ceilingAt(x, z, y) {
+  let c = 1e9;
+  for (const b of boxes)
+    if (
+      b.base &&
+      b.base < c &&
+      y + HEAD <= b.base + 0.1 &&
+      abs(x - b.x) < b.hx + 0.2 &&
+      abs(z - b.z) < b.hz + 0.2
+    )
+      c = b.base;
+  return c;
+}
+// A head may graze an underside: ceilingAt() brings it down, and pushing the
+// skater out sideways from there would throw them a long way.
+const GRAZE = 0.06;
+const beside = (b, y) =>
+  y < b.top - 0.4 && y + HEAD > b.base + (b.base && GRAZE);
+// The solid other than `skip` that a skater at p has run into, if any.
+export function blocker(p, skip) {
+  for (const b of boxes)
+    if (
+      b !== skip &&
+      beside(b, p.y) &&
+      abs(p.x - b.x) < b.hx + RADIUS - 0.02 &&
+      abs(p.z - b.z) < b.hz + RADIUS - 0.02
+    )
+      return b;
+  return null;
+}
+// Pushes p out of solids and reports the nearest wall within `margin`.
+const contact = {
+  hit: false,
+  touch: false,
+  nx: 0,
+  nz: 0,
+  top: 0,
+  id: 0,
+  box: null,
+};
+let best = 0;
+function note(gap, nx, nz, top, id, b) {
+  if (gap < 0) contact.touch = true;
+  if (gap > best) return;
+  best = gap;
+  contact.hit = true;
+  contact.nx = nx;
+  contact.nz = nz;
+  contact.top = top;
+  contact.id = id;
+  contact.box = b;
+}
+export function collide(p, margin = 0) {
+  contact.hit = contact.touch = false;
+  best = margin;
+  for (const b of boxes) {
+    if (!beside(b, p.y)) continue;
+    const dx = p.x - b.x,
+      dz = p.z - b.z;
+    const gx = abs(dx) - b.hx - RADIUS,
+      gz = abs(dz) - b.hz - RADIUS;
+    if (gx > margin || gz > margin) continue;
+    if (gx > gz) {
+      if (gz > -RADIUS * 0.5 && gx >= 0) continue;
+      const s = dx < 0 ? -1 : 1;
+      note(gx, s, 0, b.top, b.id * 4 + (s > 0 ? 10 : 11), b);
+      if (gx < 0) p.x = b.x + s * (b.hx + RADIUS);
+    } else {
+      if (gx > -RADIUS * 0.5 && gz >= 0) continue;
+      const s = dz < 0 ? -1 : 1;
+      note(gz, 0, s, b.top, b.id * 4 + (s > 0 ? 12 : 13), b);
+      if (gz < 0) p.z = b.z + s * (b.hz + RADIUS);
+    }
+  }
+  for (const w of wedges) {
+    const alongX = w.axis === "x";
+    if (alongX ? abs(p.x - w.x) > w.hx : abs(p.z - w.z) > w.hz) continue;
+    const top = wedgeTop(w, p.x, p.z);
+    if (p.y > top - 0.6) continue;
+    const d = alongX ? p.z - w.z : p.x - w.x,
+      half = alongX ? w.hz : w.hx,
+      gap = abs(d) - half - RADIUS;
+    if (gap > margin) continue;
+    if (gap < -1.2) {
+      p.y = top; // far inside: stand on it rather than jump sideways
+      continue;
+    }
+    const s = d < 0 ? -1 : 1,
+      id = 1000 + w.id * 2 + (s > 0 ? 1 : 0);
+    if (alongX) note(gap, 0, s, top, id, w);
+    else note(gap, s, 0, top, id, w);
+    if (gap < 0) {
+      if (alongX) p.z = w.z + s * (half + RADIUS);
+      else p.x = w.x + s * (half + RADIUS);
+    }
+  }
+  if (abs(p.x) > LIMIT - margin) {
+    const s = p.x < 0 ? -1 : 1;
+    note(LIMIT - abs(p.x), -s, 0, PERIMETER_TOP, s > 0 ? 0 : 1, null);
+    p.x = clamp(p.x, -LIMIT, LIMIT);
+  }
+  if (abs(p.z) > LIMIT - margin) {
+    const s = p.z < 0 ? -1 : 1;
+    note(LIMIT - abs(p.z), 0, -s, PERIMETER_TOP, s > 0 ? 2 : 3, null);
+    p.z = clamp(p.z, -LIMIT, LIMIT);
+  }
+  return contact;
+}
+// 0..1 share of the segment that is clear of solids. Used by the camera.
+let lo = 0,
+  hi = 1;
+function slab(o, d, mn, mx) {
+  if (abs(d) < 1e-6) return o >= mn && o <= mx;
+  let t0 = (mn - o) / d,
+    t1 = (mx - o) / d;
+  if (t0 > t1) {
+    const k = t0;
+    t0 = t1;
+    t1 = k;
+  }
+  lo = max(lo, t0);
+  hi = min(hi, t1);
+  return lo <= hi;
+}
+// Can a blow pass between two bodies, or is something solid in the way?
+export const canReach = (a, b) =>
+  clearance(a.x, a.y + 1.1, a.z, b.x, b.y + 1.1, b.z, 0) >= 1;
+// Posts narrower than `thin` both ways do not count. Whoever asks for many ways
+// at once gives the first `n` of a `list` of the boxes near by, and looks at
+// slopes in fewer steps.
+export function clearance(
+  ax,
+  ay,
+  az,
+  bx,
+  by,
+  bz,
+  pad = 0.35,
+  thin = 0,
+  list = boxes,
+  n = list.length,
+  steps = 14,
+) {
+  let t = 1;
+  const lim = LIMIT + 0.25;
+  const dx = bx - ax,
+    dy = by - ay,
+    dz = bz - az;
+  if (abs(bx) > lim && dx)
+    t = min(t, max(0, ((bx > 0 ? lim : -lim) - ax) / dx));
+  if (abs(bz) > lim && dz)
+    t = min(t, max(0, ((bz > 0 ? lim : -lim) - az) / dz));
+  for (let i = 0; i < n; i++) {
+    const b = list[i];
+    if (b.hx < thin && b.hz < thin) continue;
+    lo = 0;
+    hi = t;
+    if (
+      slab(ax, dx, b.x - b.hx - pad, b.x + b.hx + pad) &&
+      slab(ay, dy, b.base ? b.base - pad : -1, b.top + pad) &&
+      slab(az, dz, b.z - b.hz - pad, b.z + b.hz + pad) &&
+      lo > 0
+    )
+      t = min(t, lo);
+  }
+  // Slopes are not boxes, so step along the line instead.
+  for (let k = 1; k <= steps; k++) {
+    const f = k / steps;
+    if (f > t) break;
+    if (ay + dy * f < slopeTop(ax + dx * f, az + dz * f) + 0.2)
+      return min(t, (k - 1) / steps);
+  }
+  return t;
+}
+
+useMap(MAPS[0].id);

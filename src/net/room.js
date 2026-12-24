@@ -1,0 +1,494 @@
+// A lobby and the match played from it. One player hosts: their game decides
+// everything that happens. The others send their buttons, and play ahead on
+// their own copy so their skater answers at once.
+//
+// A link is { send(text | bytes), fast(bytes), close(), onmessage, onfast,
+// onclose }. `send` always arrives and in order; `fast` may get lost.
+import { NET, DIFFICULTY } from "../core/config.js";
+import { newIntent } from "../core/sim.js";
+import { MAPS } from "../core/world.js";
+import * as Save from "../progress/save.js";
+import {
+  pack,
+  unpack,
+  setAck,
+  ackOf,
+  timeOf,
+  packEvent,
+  readEvent,
+  writeIntent,
+  readIntent,
+  clearTaps,
+  INTENT_SIZE,
+} from "./wire.js";
+
+export const PROTOCOL = 4; // raise when packets or rules change
+const OTHER = " has a different version of the game";
+const parse = (m) => {
+  try {
+    const o = JSON.parse(m);
+    return o && typeof o === "object" ? o : {};
+  } catch {
+    return {};
+  }
+};
+export const cleanName = (s) =>
+  String(s ?? "")
+    .replace(/[^\p{L}\p{N} _.!-]/gu, "")
+    .trim()
+    .slice(0, 14) || "Skater";
+// The parts of a save that others may see. Not the money.
+const card = (s) => ({ ...s, volts: 0, matches: 0, wins: 0, best: 0 });
+const NOTHING = () => {};
+
+export class Host {
+  // `on` takes: lobby(), start(plan), event(e)
+  constructor(sim, save, name, on) {
+    Object.assign(this, { sim, save, on });
+    this.name = cleanName(name);
+    this.hosting = true;
+    this.peers = [];
+    this.playing = false;
+    this.settings = {
+      map: MAPS[0].id,
+      level: "normal",
+      even: true,
+      bots: true,
+    };
+    this.seat = 0; // skater the host plays
+    this.count = 0;
+    this.batch = [];
+  }
+  // Which player has this skater?
+  owner(id) {
+    return id === this.seat ? this : this.peers.find((q) => q.seat === id);
+  }
+  get people() {
+    return 1 + this.peers.filter((q) => q.seat >= 0).length;
+  }
+  get lobby() {
+    return {
+      ...this.settings,
+      playing: this.playing,
+      seats: [0, 1, 2, 3].map((id) => {
+        const o = this.owner(id);
+        if (!o) return null;
+        const a = o.save.avatars[id];
+        return { name: o.name, level: a.level, title: a.title };
+      }),
+    };
+  }
+  share() {
+    const lobby = this.lobby;
+    for (const q of this.peers)
+      if (q.seat >= 0) this.tell(q, { t: "lobby", lobby, you: q.seat });
+    this.on.lobby();
+  }
+  tell(q, m) {
+    q.link.send(JSON.stringify(m));
+  }
+  set(o) {
+    if (this.playing) return;
+    Object.assign(this.settings, o);
+    this.share();
+  }
+  pick(id) {
+    if (this.playing || this.owner(id)) return false;
+    this.seat = id;
+    this.share();
+    return true;
+  }
+  add(link) {
+    const q = {
+      link,
+      seat: -1,
+      name: "",
+      save: null,
+      queue: [],
+      seen: 0, // newest input that arrived
+      ack: 0, // newest input that was played
+      quiet: 0,
+      hold: newIntent(),
+      actor: null,
+      refused: null, // told why, when the friend cannot come in
+    };
+    this.peers.push(q);
+    link.onmessage = (m) => typeof m === "string" && this.hear(q, parse(m));
+    link.onfast = (m) => this.inputs(q, m);
+    link.onclose = () => this.drop(q);
+    return q;
+  }
+  hear(q, m) {
+    q.quiet = 0;
+    if (m.t === "hello" && q.seat < 0) {
+      const free = [m.seat, 0, 1, 2, 3].find(
+        (i) => Number.isInteger(i) && i >= 0 && i < 4 && !this.owner(i),
+      );
+      const old = m.v !== PROTOCOL,
+        why = old
+          ? "The host has a different version of the game"
+          : free === undefined
+            ? "The room is full"
+            : "";
+      if (why) {
+        q.refused?.(
+          cleanName(m.name) +
+            (old ? OTHER : " came, but there is no place left"),
+        );
+        this.tell(q, { t: "no", why });
+        return this.drop(q);
+      }
+      q.name = cleanName(m.name);
+      q.save = Save.clean(m.save);
+      q.seat = free;
+      this.share();
+    } else if (q.seat < 0) return;
+    else if (m.t === "pick" && !this.playing) {
+      if (Number.isInteger(m.seat) && m.seat >= 0 && m.seat < 4)
+        if (!this.owner(m.seat)) q.seat = m.seat;
+      this.share();
+    } else if (m.t === "bye") this.drop(q, m.old ? OTHER : "");
+  }
+  // `why`: what is wrong with the friend's game, if that is the reason.
+  drop(q, why = "") {
+    const i = this.peers.indexOf(q);
+    if (i < 0) return;
+    this.peers.splice(i, 1);
+    q.link.onclose = NOTHING;
+    q.link.close();
+    // Whoever leaves mid-match is played by a bot from then on.
+    if (q.actor) q.actor.bot = true;
+    if (this.playing && q.actor) this.on.left?.(q.name, why);
+    this.share();
+  }
+  start() {
+    if (this.playing) return null;
+    const { map, level, even, bots } = this.settings,
+      seats = [this.seat, 0, 1, 2, 3].filter(
+        (id, i, all) =>
+          all.indexOf(id) === i && (bots || this.people < 2 || this.owner(id)),
+      ),
+      fresh = Save.newSave();
+    const team = seats.map((id) => {
+      const o = this.owner(id);
+      return {
+        id,
+        name: o ? o.name : "",
+        bot: !o,
+        build: even
+          ? Save.buildFor(fresh, id)
+          : o
+            ? Save.buildFor(o.save, id)
+            : Save.rivalBuild(this.save, this.seat, this.sim.random),
+        look: Save.lookFor(o ? o.save : fresh, id),
+      };
+    });
+    const plan = { map, level, team };
+    this.playing = true;
+    this.count = 0;
+    this.batch.length = 0;
+    for (const q of this.peers) {
+      if (q.seat < 0) continue;
+      q.queue.length = 0;
+      q.seen = q.ack = q.quiet = 0;
+      q.hold = newIntent();
+      this.tell(q, { t: "start", plan, you: seats.indexOf(q.seat) });
+    }
+    this.on.start(plan, 0); // starts this.sim
+    this.sim.level = DIFFICULTY[level] || DIFFICULTY.normal;
+    for (const q of this.peers) q.actor = this.sim.team[seats.indexOf(q.seat)];
+    this.share();
+    return plan;
+  }
+  // Every packet repeats the inputs that may not have arrived yet.
+  inputs(q, bytes) {
+    if (!q.actor || !this.playing || bytes.byteLength % 4) return;
+    const f = new Float32Array(bytes.slice().buffer),
+      n = Math.min(NET.repeat, ((f.length - 1) / INTENT_SIZE) | 0);
+    q.quiet = 0;
+    for (let i = 0; i < n; i++) {
+      const seq = f[0] + i;
+      if (!(seq > q.seen) || seq > q.seen + 600) continue;
+      const I = newIntent();
+      readIntent(I, f, 1 + i * INTENT_SIZE);
+      q.queue.push({ seq, I });
+      q.seen = seq;
+    }
+  }
+  feed(q, dt) {
+    q.quiet += dt;
+    if (q.quiet > NET.timeout) return this.drop(q);
+    const I = q.actor.intent;
+    clearTaps(q.hold);
+    // Late packets arrive in a bunch. Catch up without losing a press.
+    let left = q.queue.length > NET.buffer ? 2 : 1;
+    while (left-- && q.queue.length) {
+      const next = q.queue.shift(),
+        was = q.hold;
+      if (q.ack && left === 0)
+        for (const k in next.I)
+          if (next.I[k] === false && TAP.has(k)) next.I[k] = was[k];
+      next.I.slot ||= was.slot;
+      next.I.look += was.look;
+      q.hold = next.I;
+      q.ack = next.seq;
+    }
+    Object.assign(I, q.hold);
+  }
+  // One step of the match. `read` fills the host's own buttons.
+  tick(dt, read) {
+    const { sim } = this;
+    read(sim.player.intent);
+    for (const q of [...this.peers])
+      if (q.actor && !q.actor.bot) this.feed(q, dt);
+    sim.tick(dt);
+    sim.drain((e) => {
+      if (e.type !== "over") this.batch.push([e.a, packEvent(sim, e)]);
+      this.on.event(e);
+    });
+    if (++this.count % NET.every && !sim.over) return;
+    this.flush();
+    if (sim.over && this.playing) {
+      this.playing = false;
+      for (const q of this.peers) q.actor = null;
+      this.share();
+    }
+  }
+  flush() {
+    const { sim } = this;
+    let packet = null;
+    for (const q of this.peers) {
+      if (!q.actor) continue;
+      const list = this.batch
+        .filter(([a, e]) => e[0] !== "points" || a === q.actor)
+        .map((x) => x[1]);
+      if (list.length) this.tell(q, { t: "ev", list });
+      packet ||= pack(sim);
+      const mine = packet.slice();
+      setAck(mine, q.ack);
+      if (sim.over) q.link.send(mine);
+      else q.link.fast(mine);
+    }
+    this.batch.length = 0;
+  }
+  close() {
+    for (const q of [...this.peers]) {
+      this.tell(q, { t: "no", why: "The host closed the room" });
+      q.link.onclose = NOTHING;
+      q.link.close();
+    }
+    this.peers.length = 0;
+  }
+}
+const TAP = new Set(Object.keys(newIntent()));
+for (const k of ["push", "boost", "brake", "jumpHeld", "heavyHeld", "idle"])
+  TAP.delete(k);
+TAP.delete("swap");
+
+// Own moves are shown at once; the host's word on them comes later.
+const AHEAD = new Set(
+  (
+    "jump leap dash boost burst reverse slide dodge wall kick grind lip land " +
+    "bump guard swing contact pad trick equip drop use throw shoot catch"
+  ).split(" "),
+);
+export class Guest {
+  // `on` takes: lobby(), start(plan, you), event(e), closed(why)
+  constructor(sim, save, name, on, link, seat) {
+    Object.assign(this, { sim, save, on, link });
+    this.name = cleanName(name);
+    this.hosting = false;
+    this.playing = false;
+    this.lobby = null;
+    this.seat = -1;
+    this.ready = [];
+    this.pending = [];
+    this.free = [];
+    this.fixes = []; // how far each skater was moved by the last packet
+    this.late = 0;
+    link.onmessage = (m) => this.hear(m);
+    link.onfast = (m) => this.packet(m);
+    link.onclose = () => this.end("The connection was lost");
+    link.send(
+      JSON.stringify({
+        t: "hello",
+        v: PROTOCOL,
+        name: this.name,
+        save: card(save),
+        seat,
+      }),
+    );
+  }
+  hear(m) {
+    if (typeof m !== "string") return this.packet(m, true);
+    m = parse(m);
+    if (m.t === "no") return this.end(String(m.why || "The host said no"));
+    if (m.t === "lobby" && m.lobby) {
+      this.lobby = m.lobby;
+      this.seat = m.you;
+      this.on.lobby();
+    } else if (m.t === "start") {
+      this.playing = true;
+      this.seq = 0;
+      this.pending.length = 0;
+      this.next = null;
+      this.newest = -1;
+      this.last = false;
+      this.on.start(m.plan, m.you); // starts this.sim
+      this.sim.remote = true;
+      this.me = this.sim.team[m.you];
+      this.good = pack(this.sim); // the last state that could be read
+      this.fixes = this.sim.team.map(() => ({ x: 0, y: 0, z: 0 }));
+    } else if (m.t === "ev" && this.playing && Array.isArray(m.list))
+      for (const r of m.list) {
+        const e = readEvent(this.sim, r);
+        if (!(e.a && e.a === this.me && AHEAD.has(e.type))) this.on.event(e);
+      }
+  }
+  packet(bytes, last = false) {
+    if (!this.playing || bytes.length < 7) return;
+    const t = timeOf(bytes);
+    if (t < this.newest || (this.last && !last)) return; // out of order
+    this.newest = t;
+    this.next = bytes;
+    this.last = last;
+    this.late = 0;
+  }
+  pick(seat) {
+    this.link.send(JSON.stringify({ t: "pick", seat }));
+  }
+  step(dt) {
+    const { sim, me } = this;
+    sim.tick(dt);
+    for (const a of sim.team) if (a !== me) clearTaps(a.intent);
+  }
+  // Goes back to what the host says and plays our newer inputs on top.
+  correct(dt) {
+    const { sim, me, pending } = this,
+      bytes = this.next;
+    this.next = null;
+    const was = sim.team.map((a) => [a.x, a.y, a.z, a.hp]);
+    try {
+      unpack(sim, bytes);
+      this.good = bytes;
+    } catch {
+      // Same number, other packets: a build from in between. The match is
+      // still drawn until the page has changed, so not half of a packet.
+      unpack(sim, this.good);
+      this.link.send(JSON.stringify({ t: "bye", old: true }));
+      return this.end("The host has a different version of the game");
+    }
+    const ack = ackOf(bytes);
+    while (pending.length && pending[0].seq <= ack)
+      this.free.push(pending.shift());
+    if (!sim.over)
+      for (const q of pending) {
+        readIntent(me.intent, q.f);
+        this.step(dt);
+        sim.drain(NOTHING);
+      }
+    sim.team.forEach((a, i) => {
+      const [x, y, z, hp] = was[i],
+        f = this.fixes[i];
+      f.x += x - a.x;
+      f.y += y - a.y;
+      f.z += z - a.z;
+      if (Math.hypot(f.x, f.y, f.z) > NET.snap || !hp !== !a.hp)
+        f.x = f.y = f.z = 0;
+    });
+  }
+  tick(dt, read) {
+    const { sim, me, pending } = this;
+    if (!this.playing) return;
+    this.late += dt;
+    if (this.late > NET.timeout) return this.end("The connection was lost");
+    if (this.next) this.correct(dt);
+    if (this.dead) return;
+    if (sim.over) {
+      this.playing = false;
+      this.last = false;
+      sim.won = sim.winner === me;
+      sim.remote = false;
+      return this.on.event({ type: "over", a: me, b: null, data: null, n: 0 });
+    }
+    const k = Math.exp(-NET.settle * dt);
+    for (const f of this.fixes) ((f.x *= k), (f.y *= k), (f.z *= k));
+    // With no word from the host for a while, wait for it instead of guessing.
+    if (pending.length >= NET.ahead) return this.push();
+    read(me.intent);
+    const q = this.free.pop() || { seq: 0, f: new Float32Array(INTENT_SIZE) };
+    q.seq = ++this.seq;
+    writeIntent(me.intent, q.f);
+    readIntent(me.intent, q.f); // rounded the same way as on the host
+    pending.push(q);
+    this.push();
+    this.step(dt);
+    sim.drain((e) => {
+      if (e.a === me && AHEAD.has(e.type)) this.on.event(e);
+    });
+  }
+  push() {
+    const list = this.pending.slice(-NET.repeat),
+      f = new Float32Array(1 + list.length * INTENT_SIZE);
+    if (!list.length) return;
+    f[0] = list[0].seq;
+    list.forEach((q, i) => f.set(q.f, 1 + i * INTENT_SIZE));
+    this.link.fast(new Uint8Array(f.buffer));
+  }
+  end(why) {
+    if (this.dead) return;
+    this.dead = true;
+    this.playing = false;
+    this.sim.remote = false;
+    this.link.onclose = NOTHING;
+    this.link.close();
+    if (why) this.on.closed(why);
+  }
+  close() {
+    if (!this.dead) this.link.send(JSON.stringify({ t: "bye" }));
+    setTimeout(() => this.end(""), 60); // lets the goodbye leave first
+  }
+}
+
+// Two ends joined in memory, with a slow and leaky line between them if asked.
+// Used by the tests; `run` moves the clock.
+export function pair({
+  delay = 0,
+  jitter = 0,
+  loss = 0,
+  random = Math.random,
+} = {}) {
+  const mail = [];
+  let now = 0,
+    order = 0;
+  const end = () => ({ onmessage: NOTHING, onfast: NOTHING, onclose: NOTHING }),
+    a = end(),
+    b = end(),
+    wire = (from, to) => {
+      let last = 0;
+      const post = (kind, m, at) =>
+        mail.push({ at, kind, m, to, order: order++ });
+      from.send = (m) =>
+        post(
+          "onmessage",
+          m,
+          (last = Math.max(last, now + delay + random() * jitter)),
+        );
+      from.fast = (m) => {
+        if (random() >= loss)
+          post("onfast", m, now + delay + random() * jitter);
+      };
+      from.close = () => post("onclose", null, now + delay);
+    };
+  wire(a, b);
+  wire(b, a);
+  const run = (dt) => {
+    now += dt;
+    mail.sort((p, q) => p.at - q.at || p.order - q.order);
+    while (mail.length && mail[0].at <= now) {
+      const { to, kind, m } = mail.shift();
+      to[kind](m);
+    }
+  };
+  return { a, b, run };
+}
