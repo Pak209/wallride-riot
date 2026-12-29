@@ -1,15 +1,23 @@
 const fs = require("fs");
+const debug = process.argv.includes("--debug");
+// `--out FILE` writes somewhere else, so two builds can run at once.
+const out = process.argv.indexOf("--out");
 const code = require("esbuild").buildSync({
   entryPoints: ["game.js"],
   bundle: true,
   write: false,
   minify: true,
-  loader: { ".png": "dataurl" },
+  define: { DEBUG: String(debug) },
+  loader: { ".png": "dataurl", ".webp": "dataurl", ".glb": "binary" },
 }).outputFiles[0].text;
 const data = (path, type) =>
   "data:" + type + ";base64," + fs.readFileSync(path).toString("base64");
 fs.writeFileSync(
-  "Wallride-Riot-Demo.html",
+  out > 0
+    ? process.argv[out + 1]
+    : debug
+      ? "Wallride-Riot-Debug.html"
+      : "Wallride-Riot-Demo.html",
   fs
     .readFileSync("index.html", "utf8")
     .replace(

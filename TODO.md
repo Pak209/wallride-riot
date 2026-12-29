@@ -1,0 +1,45 @@
+# To do
+
+## Dan
+
+- [ ] **Dial in movement.** Keep playtesting and note what feels off: speed, turning, jump height, wallrides, rails, camera. Every number is in `src/core/config.js`, so changes are quick.
+- [ ] Say if turning is now too sharp or still too slow, and if the camera speed feels right.
+- [ ] Try all three rushes. Too many, too few, or the right prizes?
+- [ ] Try a real gamepad. Only simulated pads have been tested.
+- [ ] Check prices and level speed after a few matches. Too fast, too slow, or right?
+
+- [ ] Play a match with a friend in another house. Only two browsers on one computer have been tested.
+- [ ] Try all four arenas and say which feels best to skate.
+- [ ] Play the training course, on keys and on a controller. Is any drill unclear or too fiddly? Does the camera's turn to Dez help or annoy?
+- [ ] Play the story and say where it gets too hard or too easy. Nobody has played it by hand.
+- [ ] Are the bigger arenas the right size now, or do fights take too long to find?
+- [ ] Skate each arena's rim. Which lines feel good, and where do you stop dead?
+- [ ] Kickers and sloped roofs throw higher than in any earlier build. Say if that is too much; it is one number, `AIR.rampPop`.
+
+## Done
+
+- [x] Training course for newcomers and a twelve-chapter story with harder crews and four bosses
+- [x] Arenas of twice the area
+- [x] Skaters' skin weights repaired; hands that close round weapons
+- [x] Menus' own dropdowns
+- [x] Snappier movement: skate where you point, free camera
+- [x] Something to chase each half minute: drones, races and the crown
+- [x] Three more arenas
+- [x] Two specialist paths in every skill branch
+- [x] More looks, auras, hit colours, titles, Deluxe and Ultra versions
+- [x] Rooms to play with up to three friends
+- [x] Boosted jump: hold Shift and Space, then boost cools down
+- [x] Weapons with tiers, power-ups, rooftop loot, five-slot bag
+- [x] Score for tricks, combos and performance
+- [x] Levels and a skill tree for each skater
+- [x] Currency, round rewards, shop and starting loadout
+
+## Later
+
+- [ ] More tricks: grabs and spins on their own buttons
+- [ ] Difficulty choice in the menu
+- [ ] Best-of-three rounds
+- [ ] Music
+- [ ] Key remapping and a reduced camera shake option
+- [ ] Move a save between computers
+- [ ] Short room codes and a public lobby list (needs a small server)

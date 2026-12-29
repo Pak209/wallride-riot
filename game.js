@@ -1,691 +1,2588 @@
 import * as T from "three";
-import {
-  scene,
-  pi,
-  add,
-  group,
-  shape,
-  hoop,
-  pose,
-  skater,
-  weapon,
-  gold,
-} from "./art.js";
+import { scene, hoop, skater, gold } from "./art.js";
 import kiri from "./kiri.png";
 import bo from "./bo.png";
 import juno from "./juno.png";
 import vale from "./vale.png";
+import { Sim } from "./src/core/sim.js";
+import { groundAt, gates, LIMIT, MAPS, map, useMap } from "./src/core/world.js";
+import {
+  ANIM,
+  DIFFICULTY,
+  MATCH,
+  COMBAT,
+  CALL,
+  TURF,
+  TIERS,
+  RUSH,
+  STORY,
+  COURSE,
+  WATCH,
+  HOLO,
+  VEIL,
+  FINALE,
+} from "./src/core/config.js";
+import { Input } from "./src/core/input.js";
+import { ChaseCamera } from "./src/camera/camera.js";
+import { Animator } from "./src/animation/animator.js";
+import { RetargetAnimator } from "./src/animation/retarget.js";
+import { loadModel, FINISHES, glint } from "./src/characters/models.js";
+import { Effects } from "./src/effects/fx.js";
+import { Sound } from "./src/effects/audio.js";
+import { mergeJoints } from "./src/animation/merge.js";
+import { RushFx, RING, CROWN } from "./src/effects/rush.js";
+import { rushGoal, ringCount, ringAt, DRONES } from "./src/core/rush.js";
+import { buildCity } from "./src/effects/city.js";
+import { held } from "./src/core/goals.js";
+import { lights } from "./src/effects/safe.js";
+import { forward } from "./src/effects/shapes.js";
+import { Loot, hex } from "./src/effects/loot.js";
+import { ItemFx, LOOK } from "./src/effects/item-fx.js";
+import { Contact, middle } from "./src/effects/place.js";
+import { veil } from "./src/effects/veil.js";
+import { Hologram, tune } from "./src/effects/hologram.js";
+import { loadItems } from "./src/effects/item-models.js";
+import { ICONS } from "./src/ui/icons.js";
+import { USE_TIME } from "./src/animation/poses.js";
+import { knocked, flung, rolled } from "./src/animation/falls.js";
+import { clash, tipOf, meeting, ending } from "./src/animation/reactions.js";
+import { Hub } from "./src/ui/hub.js";
+import { Callout } from "./src/ui/callout.js";
+import { nameOf, equip, drop, useItem, isWeapon } from "./src/items/bag.js";
+import { grade, placeOf } from "./src/core/score.js";
+import { dropdown, closeDropdown } from "./src/ui/dropdown.js";
+import { Lobby } from "./src/ui/lobby.js";
+import { Talk } from "./src/ui/talk.js";
+import { StoryPage, stars, giftText } from "./src/ui/story.js";
+import { CHAPTERS, rankOf } from "./src/story/chapters.js";
+import { KINDS } from "./src/story/foes.js";
+import { Story, casting } from "./src/story/story.js";
+import { Lesson, STAGES, NAMES } from "./src/story/lesson.js";
+import { CourseCard } from "./src/ui/course.js";
+import { keyName } from "./src/ui/keys.js";
+import { clearEdges, edgeX, edgeY } from "./src/ui/edge.js";
+import { Host, Guest, cleanName } from "./src/net/room.js";
+import * as rtc from "./src/net/rtc.js";
+import * as Save from "./src/progress/save.js";
+import { COSMETICS } from "./src/progress/catalog.js";
 const $ = (q) => document.querySelector(q),
   canvas = $("canvas"),
   renderer = new T.WebGLRenderer({ canvas, antialias: true }),
-  camera = new T.PerspectiveCamera(62, 1, 0.04, 160);
+  camera = new T.PerspectiveCamera(62, 1, 0.05, 300);
 onresize = () => {
   renderer.setSize(innerWidth, innerHeight);
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  tune(renderer);
 };
 onresize();
 const names = ["Kiri Vance", "Bo Mardell", "Juno Reyes", "Vale Sato"],
   colors = [gold, 0xff2470, 0x12cddf, 0x9751eb];
 const roster = colors.map((c, i) => skater(i, c)),
-  pick = $("select");
+  pick = $("#pick select");
 names.forEach((n, i) => pick.add(new Option(n, i)));
+const faces = [kiri, bo, juno, vale],
+  styles = ["Quick weave", "Double shove", "Glide sweep", "Twist kick"];
 pick.onchange = () => {
   const i = +pick.value;
-  $("small").textContent = [
-    "Quick weave",
-    "Double shove",
-    "Glide sweep",
-    "Twist kick",
-  ][i];
+  $("#pick small").textContent = styles[i];
   $("#pick").style.setProperty(
     "--c",
     "#" + colors[i].toString(16).padStart(6, "0"),
   );
-  $("img").src = [kiri, bo, juno, vale][i];
+  $("#pick img").src = faces[i];
 };
 pick.onchange();
-const keys = new Set(),
-  tap = new Set(),
-  held = (k) => keys.has(k),
-  pressed = (k) => tap.has(k);
-const { sin, cos, abs, min, max, hypot } = Math,
-  { clamp, damp } = T.MathUtils;
-const dist = (a, b) => hypot(a.x - b.x, a.z - b.z),
-  angle = (a, b) => Math.atan2(b.x - a.x, b.z - a.z),
-  diff = (x) => Math.atan2(sin(x), cos(x));
-let team,
-  p,
+// Steering and camera speed, remembered on this computer.
+const [steering, camSpeed] = document.querySelectorAll("#feel select");
+try {
+  steering.value = localStorage.getItem("wallride-riot-steering") || "modern";
+  camSpeed.value = localStorage.getItem("wallride-riot-camera") || "1";
+} catch {}
+if (steering.selectedIndex < 0) steering.selectedIndex = 0;
+if (camSpeed.selectedIndex < 0) camSpeed.selectedIndex = 1;
+const setFeel = () => {
+  input.modern = steering.value === "modern";
+  input.speed = +camSpeed.value;
+};
+steering.onchange = camSpeed.onchange = () => {
+  setFeel();
+  try {
+    localStorage.setItem("wallride-riot-steering", steering.value);
+    localStorage.setItem("wallride-riot-camera", camSpeed.value);
+  } catch {}
+};
+const arena = $("#arena select");
+for (const m of MAPS) arena.add(new Option(m.name, m.id));
+arena.onchange = () => {
+  setMap(arena.value);
+  put("#arena span", map.text);
+  try {
+    localStorage.setItem("wallride-riot-arena", map.id);
+  } catch {} // private windows: just not remembered
+};
+const drops = [
+  dropdown(pick, {
+    anchor: $("#pick"),
+    about: (o) => ({
+      note: styles[o.value],
+      image: faces[o.value],
+      color: hex(colors[o.value]),
+    }),
+  }),
+  dropdown(arena, {
+    about: (o) => ({ note: MAPS.find((m) => m.id === o.value).text }),
+  }),
+  dropdown(steering, { about: (o) => ({ note: o.dataset.note }) }),
+  dropdown(camSpeed),
+];
+const { sin, cos, max, min, floor, ceil } = Math;
+const disk = () => localStorage,
+  save = Save.load(disk);
+let earned = null;
+const sim = new Sim(),
+  input = new Input(),
+  sound = new Sound(),
+  chase = new ChaseCamera(camera),
+  fx = new Effects(scene, camera, colors),
+  anims = roster.map((a) => new Animator(a));
+// Puts a look on a skater. Rivals without one wear their own colours.
+const finishes = [],
+  looks = [];
+const PLAIN = Save.lookFor(Save.newSave(), 0);
+function dress(i, look = PLAIN) {
+  looks[i] = look;
+  if (finishes[i]) {
+    finishes[i].finish.value = max(0, FINISHES.indexOf(look.finish));
+    finishes[i].loud.value = look.loud.finish || 0;
+  }
+  // A hologram leaves a trail of its own light and wears no aura.
+  const lit = HOLO.kinds[holos[i].kind];
+  fx.trails[i].paint(
+    lit ? [lit.glow, lit.edge] : COSMETICS.trail[look.trail].colors,
+    lit ? 1 : look.loud.trail,
+  );
+  fx.wakes.paint(i, lit ? lit.glow : 0);
+  fx.aura(i, lit ? null : COSMETICS.aura[look.aura], look.loud.aura);
+}
+const hitColor = (a) => COSMETICS.spark[looks[a.id].spark].color ?? a.c;
+// Test builds: ?bare=13 leaves skaters 1 and 3 without their models.
+const bare =
+  typeof DEBUG !== "undefined" && DEBUG
+    ? new URLSearchParams(location.search).get("bare") || ""
+    : "";
+// Rigged models replace the procedural bodies as each one finishes decoding.
+const modelsReady = Promise.all(
+  roster.map(async (a, i) => {
+    try {
+      const m = bare.includes(i) ? null : await loadModel(i, colors[i]);
+      if (m) {
+        anims[i] = new RetargetAnimator(a, m.model, m.height);
+        forward(a.root);
+        finishes[i] = m;
+        dress(i, looks[i]);
+        warm();
+      }
+    } catch (e) {
+      console.warn("Model " + names[i] + " unavailable: " + e.message);
+    }
+  }),
+);
+// Signs are painted with the game's font, so wait for it.
+let city = null,
+  drawn = null,
+  fontReady = false;
+// Builds the scenery of the current arena, replacing the last one.
+function drawMap() {
+  if (drawn === map) return;
+  const old = city;
+  if (old) old.leave();
+  drawn = map;
+  city = buildCity(scene, map);
+  warm();
+  // Freed last, so that shaders both arenas use are kept: throwing them away
+  // before they were ever drawn with makes the browser complain.
+  if (old) old.dispose();
+}
+// Compiles every shader the scene can need, the holograms' included: the
+// first one to appear would otherwise stall the frame it appears in.
+function warm() {
+  for (const h of holos) (h.put(true), loot.shine(h.a.id, h.tool));
+  renderer.compile(scene, camera);
+  for (const h of holos)
+    (h.put(h.kind > 0), loot.shine(h.a.id, h.kind ? h.tool : null));
+}
+const cityReady = document.fonts
+  .load("italic 40px race")
+  .catch(() => {})
+  .then(() => {
+    fontReady = true;
+    drawMap();
+  });
+// Moves the game to another arena. Takes effect at the next start().
+function setMap(id) {
+  if (map.id !== id) useMap(id);
+  if (fontReady) drawMap();
+}
+// ?difficulty=easy|normal|hard until the menu offers a choice.
+sim.level =
+  DIFFICULTY[new URLSearchParams(location.search).get("difficulty")] ||
+  DIFFICULTY.normal;
+let p,
   state,
   practice,
-  time,
-  cam,
-  lock,
-  shot,
-  freeze,
-  notice,
-  audio,
-  shake;
-const enemies = (a) =>
-  team
-    .filter((b) => b !== a && b.hp > 0)
-    .sort((b, c) => dist(a, b) - dist(a, c));
-const zone = hoop(scene, 0xff3922, 1, 0.011),
-  bat = "BAT",
-  ring = "BOOMERANG";
-const weapons = { [bat]: weapon(bat), [ring]: weapon(ring) };
-scene.add(...Object.values(weapons));
-const drops = [
-  [0, -10, bat],
-  [0, 4, ring],
-  [-7, -9, ring],
-  [7, -9, ring],
-  [-14, 10, bat],
-  [14, 10, bat],
-  [0, 24, bat],
-  [0, -24, ring],
-].map(([x, z, type]) => {
-  const g = group(scene, x, 0.04, z),
-    item = add(g, weapon(type));
-  hoop(g, type === bat ? 0xff4821 : 0x00faff, 1, 0.12);
-  return { x, z, type, g, item };
-});
-const fx = group(scene);
-for (let i = 0; i < 13; i++) {
-  let a = (i * 2 * pi) / 13;
-  shape(
-    fx,
-    gold,
-    sin(a) * 0.65,
-    cos(a) * 0.65,
-    0,
-    0.084,
-    0.78,
-    0.08,
-  ).rotation.z = -a;
-}
-const slash = add(
-  scene,
-  new T.Mesh(
-    new T.RingGeometry(2, 2.16, 36, 1, -1.2, 2.4),
-    new T.MeshBasicMaterial({ color: gold, side: T.DoubleSide }),
-  ),
+  script = null, // the chapter or lesson being played
+  tip = "", // a hint that replaces the usual one for `tipT` seconds
+  tipT = 0,
+  scene3d = false, // the arena is behind the conversation
+  freeze = 0,
+  slow = 0,
+  slowRate = 1,
+  notice = 0,
+  endT = 0, // seconds until the report, once a match is over
+  overAt = 0, // when that was, by `clock`
+  hammered = 0, // when the mouse was last clicked at the end, in milliseconds
+  deafTill = 0, // and until when that may count for nothing
+  upAt = false, // the winner was in the air then
+  downFor = 0, // and how long he has been down again
+  clock = 0;
+const zone = hoop(scene, 0xff3922, 1, 0.011);
+// The ring is hidden by slopes, so a faint wall of light shows it too.
+const curtain = new T.Mesh(
+  new T.CylinderGeometry(1, 1, 30, 72, 1, true).translate(0, 15, 0),
+  new T.MeshBasicMaterial({
+    color: 0xff3922,
+    transparent: true,
+    opacity: 0.1,
+    side: T.DoubleSide,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    fog: false,
+  }),
 );
-function sound(f) {
-  if (!audio) return;
-  const o = audio.createOscillator(),
-    g = audio.createGain(),
-    t = audio.currentTime;
-  o.frequency.value = f;
-  o.frequency.exponentialRampToValueAtTime(f * 0.35, t + 0.13);
-  g.gain.value = 0.09;
-  g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
-  o.connect(g).connect(audio.destination);
-  o.start();
-  o.stop(t + 0.16);
+scene.add(curtain);
+const loot = new Loot(scene, sim.drops, roster);
+const holos = roster.map((a) => new Hologram(a)),
+  contacts = (fx.contacts = roster.map((a) => new Contact(a)));
+const itemFx = new ItemFx(scene, fx, roster);
+const itemsReady = loadItems()
+  .then((m) => loot.adopt(m))
+  .catch((e) => console.warn("Item models unavailable: " + e.message));
+const rushFx = new RushFx(scene);
+const lockRing = hoop(scene, 0xffffff, 1.05, 0.09);
+mergeJoints(scene); // fences, rooftops and weapons
+for (const a of roster) (forward(a.root), forward(loot.held[a.id]));
+const texts = new Map();
+// Touch the page only when a value really changes.
+function put(q, s) {
+  if (texts.get(q) === s) return;
+  texts.set(q, s);
+  $(q).textContent = s;
 }
-function say(s) {
-  $("#msg").textContent = s;
-  notice = 0.62;
+// A `call` is what a boss shouts: small, and clear of the fight.
+const word = { el: $("#msg"), on: false, wide: 0, high: 0, top: 0, x: 0 },
+  callout = new Callout();
+function say(s, t = 0.62, call = false) {
+  put("#msg", s);
+  word.el.classList.toggle("call", call);
+  notice = t;
+  word.on = true;
+  word.wide = 0;
 }
+// It keeps clear of the heads and trunks of those who fight.
+function drawCall(dt) {
+  if (!word.on) return callout.rest();
+  if (!word.wide) {
+    word.wide = word.el.offsetWidth;
+    word.high = word.el.offsetHeight;
+    word.top = word.el.offsetTop;
+  }
+  callout.clear();
+  for (const a of sim.team) {
+    if (!a.root.visible) continue;
+    if (a !== p && Math.hypot(a.rx - p.rx, a.rz - p.rz) > CALL.reach) continue;
+    // From the top of the head to the hips, as they are drawn.
+    v.set(0, 0.3, 0).applyMatrix4(a.head.matrixWorld);
+    v.applyMatrix4(camera.matrixWorldInverse);
+    if (v.z > -camera.near) continue;
+    const one =
+        ((camera.projectionMatrix.elements[5] / -v.z) * innerHeight) / 2,
+      side = 0.28 * one;
+    v.applyMatrix4(camera.projectionMatrix);
+    const x = ((1 + v.x) * innerWidth) / 2,
+      y = ((1 - v.y) * innerHeight) / 2;
+    v.setFromMatrixPosition(a.hips.matrixWorld).project(camera);
+    const hx = ((1 + v.x) * innerWidth) / 2,
+      hy = ((1 - v.y) * innerHeight) / 2;
+    callout.body(
+      min(x, hx) - side,
+      max(x, hx) + side,
+      min(y, hy) - max(0, a.vy) * CALL.ahead * one,
+      max(y, hy),
+    );
+  }
+  const at = callout.place(word.wide, word.high, word.top, innerWidth, dt);
+  if (Math.abs(at - word.x) < 0.5) return;
+  word.x = at;
+  word.el.style.setProperty("--x", at.toFixed(1) + "px");
+}
+const PAGES = ["play", "hub", "lobby", "story", "talk"];
 function overlay(m) {
   state = m;
-  keys.clear();
-  tap.clear();
-  $("#menu").hidden = m === "play";
+  closeDropdown();
+  for (const d of drops) d.sync();
+  input.clear();
+  // A question asked from the title screen keeps the title picture behind it.
+  const ask = m === "talk" && !scene3d;
+  $("#menu").hidden = PAGES.includes(m) && !ask;
+  $("#menu").classList.toggle("quiet", ask);
+  $("#menu").scrollTop = 0;
   $("#hud").hidden = m !== "play";
+  $("#lobby").hidden = m !== "lobby";
+  $("#hub").hidden = m !== "hub";
+  $("#chapters").hidden = m !== "story";
+  $("#talk").hidden = m !== "talk";
+  sound.ride(p || {}, false);
   if (m === "play") return;
+  if (m === "menu" && script) endScript();
   document.exitPointerLock?.();
   $("details").open = false;
-  $("#menu").classList.toggle("pause", m !== "menu");
+  $("#menu").classList.toggle("pause", m !== "menu" && !ask);
+  // The report is beside whoever has won, and he lives on.
+  $("#menu").classList.toggle("over", m === "result");
   $("#home").hidden = $("#pick").hidden = false;
   $("#home").hidden = m === "menu";
   $("#pick").hidden = m !== "menu";
-  $("#practice").hidden = m === "pause";
+  const scripted = !!script;
+  $("#practice").hidden =
+    m === "pause" || scripted || (m === "result" && !!room);
+  $("#lesson").hidden = m !== "menu";
+  $("#story").hidden = m !== "menu";
+  $("#map").hidden = !scripted || m === "menu";
+  $("#skip").hidden = !(scripted && practice && m === "pause");
+  $("#friends").hidden = m !== "menu";
+  $("#arena").hidden = m === "pause" || scripted || !!room;
+  $("#locker").hidden = m === "pause" || scripted || !!room;
+  if (PAGES.includes(m)) return;
+  $("#bag").hidden = m !== "pause";
+  $("#report").hidden = m !== "result" || practice;
+  $("#home").textContent = room ? "Leave the room" : "Title screen";
+  if (m === "pause") drawBag();
+  if (m === "result" && !practice) drawReport();
   $("h1").innerHTML =
     m === "menu"
       ? "Wallride<br><em>Riot</em>"
       : m === "pause"
-        ? "Paused"
-        : p.hp
+        ? room
+          ? "Still live"
+          : "Paused"
+        : sim.won
           ? "Victory"
-          : "Knockout";
-  $("p").textContent =
+          : !p.hp
+            ? "Knockout"
+            : sim.byTurf
+              ? "Turf lost"
+              : "Time up";
+  $("#menu > p").textContent =
     m === "result"
-      ? p.kos + " KOs / " + p.hits + " hits / " + Math.floor(time) + " sec"
-      : "Street print　 /　 Last skater standing";
+      ? (sim.byTurf && sim.won ? "Turf win / " : "") +
+        p.kos +
+        " KOs / " +
+        p.bestCombo +
+        " hit combo / " +
+        Math.floor(sim.time) +
+        " sec"
+      : script && practice
+        ? card.clock + "　 /　 " + script.step.name
+        : "Last skater standing　 /　 or hold five tags";
   $("#play").textContent =
-    m === "menu" ? "Enter arena　　 »" : m === "pause" ? "Resume" : "Rematch";
+    m === "menu"
+      ? "Enter arena　　 »"
+      : m === "pause"
+        ? "Resume"
+        : room
+          ? "Back to the room"
+          : "Rematch";
+  if (scripted && m === "result") drawEnding();
 }
-function start(training) {
-  practice = training;
-  time = cam = freeze = shake = 0;
-  shot = lock = null;
-  fx.visible = false;
+function start(training, quiet = false) {
+  script = null;
+  setMap(arena.value);
   p = roster[+pick.value];
-  team = [p, ...roster.filter((a) => a !== p)];
-  $("#bars").innerHTML = "<i></i>".repeat(3);
-  drops.forEach((d) => (d.ready = 0));
-  team.forEach((a, i) =>
-    Object.assign(a, {
-      x: training ? 0 : [0, -7, 7, 0][i],
-      z: training && i ? -5 : [-13, 2, 4, 12][i],
-      yaw: i ? pi : 0,
-      y: 0,
-      vy: 0,
-      hp: training && i > 1 ? 0 : 100,
-      power: 55,
-      speed: 8,
-      phase: i,
-      turn: 0,
-      cool: 0,
-      stun: 0,
-      fade: 0,
-      guard: false,
-      parry: 0,
-      wall: 0,
-      grind: false,
-      kx: 0,
-      kz: 0,
-      spin: 0,
-      swing: 0,
-      heavy: 0,
-      kos: 0,
-      hits: 0,
-      dashed: false,
-      latch: false,
-      combo: 0,
-      gear: null,
-      sweep: 0,
-      contact: 0,
-      buffer: 0,
-      dodge: 0,
-      land: 0,
-    }),
-  );
-  overlay("play");
-  say(training ? "Practice yard" : "Go!");
-  audio ??= new AudioContext();
-  audio.resume();
-  sound(530);
+  for (const a of roster) {
+    a.who = "";
+    a.build =
+      a === p
+        ? Save.buildFor(save, a.id)
+        : Save.rivalBuild(save, p.id, Math.random);
+    dress(a.id, a === p ? Save.lookFor(save, a.id) : PLAIN);
+  }
+  begin([p, ...roster.filter((a) => a !== p)], training);
+  if (!quiet) go(training ? "Follow the green light" : "Go!");
 }
+// Resets everything for a new match between these skaters.
+function begin(team, training, story = null) {
+  practice = training;
+  freeze = slow = endT = acc = 0;
+  earned = null;
+  for (const a of roster) {
+    a.victory = false;
+    a.ko = a.useT = a.shellHit = 0;
+    // How the last match ended stays with nobody, nor does the light of one who
+    // cannot be hurt: the locker shows a skater without a match.
+    ending(anims[a.id], 0, camera.position);
+    lights[a.id].update(false, true, a.c, 0);
+    // Everyone starts in their own paint, the locker's skater too. A course
+    // that wants holograms sets them after this.
+    a.holo = 0;
+    wear(a, 0);
+    if (!team.includes(a))
+      a.root.visible = a.pad.visible = loot.held[a.id].visible = false;
+  }
+  feed.length = 0;
+  drawFeed();
+  sim.start(team, training, false, story);
+  rivals = team.filter((a) => a !== p);
+  $("#bars").innerHTML = "<i></i>".repeat(rivals.length);
+  tipT = 0;
+  bars = [...$("#bars").children].map((el, i) => {
+    if (rivals[i].who) el.dataset.who = rivals[i].who;
+    // The guide has a name over its head and no health to show.
+    if (rivals[i].holo === 2) {
+      el.className = "guide";
+      el.dataset.who = NAMES.guide;
+    }
+    return { el, tag: "", hp: -1 };
+  });
+  for (const a of sim.team) ((a.rx = a.x), (a.ry = a.y), (a.rz = a.z));
+  fx.reset(sim.team);
+  itemFx.reset();
+  chase.reset(p.yaw);
+  chase.others = sim.team;
+  $("#hud").classList.remove("over");
+}
+function go(text) {
+  overlay("play");
+  bagText = "";
+  say(text, 1.2);
+  sound.start();
+  sound.tone(530, 185, 0.13);
+}
+let bars = [],
+  rivals = [];
 $("#play").onclick = () =>
-  state === "pause" ? overlay("play") : start(state === "result" && practice);
+  state === "pause"
+    ? overlay("play")
+    : room
+      ? openLobby()
+      : script
+        ? afterwards()
+        : state === "result"
+          ? start(practice)
+          : invite(() => start(false));
+$("#story").onclick = () => invite(openStory);
+$("#lesson").onclick = () => openCourse();
+$("#map").onclick = () => openStory();
 $("#practice").onclick = () => start(true);
-$("#home").onclick = () => overlay("menu");
+$("#skip").onclick = () => skipStep();
+$("#home").onclick = () => (room ? leave() : overlay("menu"));
+$("#friends").onclick = () => openLobby();
+$("#locker").onclick = () => openHub();
 $("#pause").onclick = () => overlay("pause");
 onblur = () => {
   if (state === "play") overlay("pause");
 };
 onkeydown = (e) => {
-  if (e.repeat) return;
-  if (e.code === "Escape" && state === "pause") return overlay("play");
-  if (state !== "play") return;
+  if (state === "lobby") return; // typing a name or a code
+  if (state === "talk") {
+    // A held key must not answer a question that has only just appeared.
+    if (e.repeat) return void e.preventDefault();
+    if (["Space", "Enter"].includes(e.code)) {
+      // An answer that has the focus takes these itself.
+      if (e.target.closest?.("nav, .skip")) return;
+      e.preventDefault();
+      talk.next();
+    } else if (e.code === "Escape")
+      // A question has no Skip: Escape leaves it unanswered.
+      talk.choices ? ((talk.live = false), overlay("menu")) : talk.finish();
+    return;
+  }
+  if (e.code === "Escape" && state === "story") return overlay("menu");
+  if (e.repeat)
+    return state === "play" && !e.metaKey ? e.preventDefault() : undefined;
+  if ((e.code === "Escape" || e.code === "KeyB") && state === "pause")
+    return overlay("play");
+  if (state === "lobby") return;
+  if (e.code === "Escape" && state === "hub") return overlay("menu");
+  if (state !== "play" || e.metaKey) return;
   e.preventDefault();
-  if (e.code === "Escape") return overlay("pause");
-  keys.add(e.code);
-  tap.add(e.code);
+  if (endT > 0) return hasten();
+  if (e.code === "Escape" || e.code === "KeyB") return overlay("pause");
+  if (e.code === "Enter" && script && practice) return void script.skip(sim);
+  if (e.code === "KeyH" && script && practice) return showAgain();
+  input.down(e.code);
 };
-onkeyup = (e) => keys.delete(e.code);
+onkeyup = (e) => input.up(e.code);
 canvas.onmousedown = (e) => {
-  tap.add(e.button === 2 ? "KeyX" : "KeyZ");
+  if (state !== "play") return;
+  if (endT > 0) return hasten(performance.now());
+  input.down(e.button === 2 ? "KeyX" : "KeyZ");
   canvas.requestPointerLock?.()?.catch(() => {});
 };
+onmouseup = (e) => input.up(e.button === 2 ? "KeyX" : "KeyZ");
+addEventListener("wheel", (e) => {
+  if (state === "play" && Math.abs(e.deltaY) > 3 && clock - wheelAt > 0.18) {
+    wheelAt = clock;
+    input.tap.add("wheel");
+  }
+});
 oncontextmenu = (e) => e.preventDefault();
 onmousemove = (e) => {
-  if (document.pointerLockElement && state === "play" && !p.wall)
-    p.yaw -= e.movementX * 0.004;
+  if (document.pointerLockElement && state === "play") {
+    input.lookX += e.movementX;
+    input.lookY += e.movementY;
+  }
 };
-function connect(a, b, damage) {
-  if (b.fade > 1.03) return;
-  if (b.parry) {
-    a.stun = 0.6;
-    b.power += 15;
-    say("Parry");
-    sound(860);
-    return;
-  }
-  const dealt = damage * (b.guard ? 0.2 : 1);
-  b.hp = max(0, b.hp - dealt);
-  b.stun = b.guard ? 0 : 0.23;
-  const force = damage > 9 ? 21 : 4;
-  b.kx = sin(angle(a, b)) * force;
-  b.kz = cos(angle(a, b)) * force;
-  a.hits++;
-  a.power += 5;
-  if (!b.hp) a.kos++;
-  fx.position.set(b.x, b.y + 1, b.z);
-  fx.visible = true;
-  fx.life = 0.2;
-  if (a === p || b === p) {
-    freeze = damage >= 12 ? 0.06 : 0.032;
-    shake = 0.1;
-    sound(160);
-    say(
-      !b.hp
-        ? "K.O."
-        : b.guard
-          ? "Block"
-          : a === p
-            ? "Hit +" + damage
-            : "−" + damage,
-    );
-  }
+
+// ---------------------------------------------------------------- locker
+const hub = new Hub($("#hub"), {
+  save,
+  names,
+  colors,
+  faces: [kiri, bo, juno, vale],
+  icons: () => ICONS,
+  commit() {
+    const ok = Save.store(disk, save);
+    stage();
+    return ok;
+  },
+  pick(i) {
+    pick.value = i;
+    pick.onchange();
+    stage();
+  },
+  preview: (look) => dress(+pick.value, Save.lookFor(save, +pick.value, look)),
+  close: () => overlay("menu"),
+});
+// Stands the chosen skater on a rooftop so the locker shows the real thing.
+function stage() {
+  start(true, true);
+  Object.assign(p, {
+    x: map.stage[0],
+    y: groundAt(map.stage[0], map.stage[1], 99),
+    z: map.stage[1],
+    yaw: map.stage[2],
+    speed: 0,
+    vx: 0,
+    vz: 0,
+  });
+  p.rx = p.x;
+  p.ry = p.y;
+  p.rz = p.z;
+  for (const a of roster)
+    if (a !== p)
+      a.root.visible = a.pad.visible = loot.held[a.id].visible = false;
 }
-function strike(a, damage, reach, mode = "single") {
-  if (mode === "spin") a.spin = 0.48;
-  else if (mode !== "bat") a.swing = 0.3;
-  for (const b of enemies(a)) {
-    if (
-      dist(a, b) > reach ||
-      abs(a.y - b.y) > 2.2 ||
-      (mode !== "spin" && abs(diff(angle(a, b) - a.yaw)) > 1.55)
-    )
-      continue;
-    connect(a, b, damage);
-    if (mode === "single" || a.stun) break;
-  }
+function openHub(tab) {
+  stage();
+  overlay("hub");
+  hub.open(p.id, tab);
 }
-function useGear() {
-  if (p.gear === bat) {
-    p.sweep = 0.29;
-    p.contact = 0.085;
-    p.cool = 0.34;
-    sound(240);
-  } else if (p.gear && !shot) {
-    const b = enemies(p).find(
-      (b) => dist(p, b) < 16 && abs(diff(angle(p, b) - p.yaw)) < 0.54,
-    );
-    shot = {
-      x: p.x,
-      y: p.y,
-      z: p.z,
-      yaw: b ? angle(p, b) : p.yaw,
-      age: 0,
-      seen: new Set(),
+function renderHub(dt) {
+  clock += dt;
+  glint.value = clock;
+  p.root.visible = p.pad.visible = true;
+  anims[p.id].update(dt, p.x, p.y, p.z, clock);
+  contacts[p.id].update(anims[p.id], dt);
+  veil.lens.value = 0; // here he is looked at from close by
+  p.root.updateMatrixWorld(true);
+  fx.shed(p.id, p.x, p.y, p.z, dt);
+  fx.motes.update(dt, camera);
+  loot.hold(p, true, clock, dt);
+  loot.held[p.id].rotation.set(0.2, 0.6, p.gear === "BOOMERANG" ? 0 : 0.35);
+  loot.update(sim, clock, camera, false);
+  if (city) city.update(sim, clock, true, camera.position);
+  zone.visible = curtain.visible = lockRing.visible = false;
+  // The panel covers the left, so the skater stands right of centre.
+  const wide = camera.aspect > 1.3;
+  camera.position.set(p.x + 1.5, p.y + 1.45, p.z - 4.6);
+  camera.up.set(0, 1, 0);
+  camera.lookAt(p.x + (wide ? 1.75 : 0), p.y + 1.05, p.z);
+  camera.fov = 42;
+  camera.updateProjectionMatrix();
+  renderer.render(scene, camera);
+}
+let wheelAt = 0,
+  bagText = "";
+const line = (tag, text, cls = "") => {
+  const e = document.createElement(tag);
+  e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+};
+// The bag, managed while the match is paused.
+function drawBag() {
+  const box = $("#bag"),
+    pics = ICONS;
+  box.replaceChildren(
+    ...p.bag.map((s, i) => {
+      const d = document.createElement("div");
+      if (!s) {
+        d.append(
+          line("i", ""),
+          line("div", "Empty"),
+          line(
+            "span",
+            i < 3 ? "Weapon slot " + (i + 1) : "Power-up slot " + (i + 1),
+          ),
+        );
+        return d;
+      }
+      d.style.setProperty("--t", hex(TIERS[s.tier].color));
+      if (p.hand === i) d.className = "on";
+      const pic = line("i", "");
+      pic.style.backgroundImage = `url(${pics[s.kind]})`;
+      d.append(
+        pic,
+        line("div", nameOf(s.kind)),
+        line(
+          "span",
+          TIERS[s.tier].name +
+            (isWeapon(s.kind)
+              ? s.cool > 0
+                ? " / Ready in " + ceil(s.cool) + " sec"
+                : " / " + s.uses + " left"
+              : ""),
+        ),
+      );
+      const act = (label, fn, key) => {
+        // The host decides online, so there it is a key press like any other.
+        if (room && !key) return;
+        const b = line("button", label);
+        b.onclick = () => {
+          if (room) {
+            input.tap.add(key);
+            setTimeout(() => state === "pause" && drawBag(), 250);
+            return;
+          }
+          fn();
+          sim.drain(handle);
+          drawBag();
+        };
+        d.append(b);
+      };
+      if (i < 3)
+        act(
+          p.hand === i ? "Put away" : "Hold",
+          () => equip(p, i, sim),
+          "Digit" + (i + 1),
+        );
+      else act("Use", () => useItem(p, i, sim), "Digit" + (i + 1));
+      if (!s.own)
+        act("Drop", () => drop(p, i, sim), p.hand === i ? "KeyG" : "");
+      return d;
+    }),
+  );
+}
+function settleUp() {
+  if (practice && script && !earned) {
+    earned = { volts: Save.passLesson(save) };
+    return void Save.store(disk, save);
+  }
+  if (practice || earned) return;
+  // A lost chapter pays for what was done in it, not for turning up.
+  earned = Save.reward(save, p.id, {
+    score: p.score,
+    kos: p.kos,
+    place: script ? 0 : placeOf(sim, p),
+    won: sim.won,
+    purse: p.tally.purse,
+    xp: p.tally.xp,
+    base: !script || sim.won,
+  });
+  if (script) {
+    earned.gift = Save.clearChapter(save, script.index, script.stars);
+    Save.noteTry(save, script.chapter, sim.won);
+  }
+  earned.saved = Save.store(disk, save);
+}
+function drawReport() {
+  settleUp();
+  const t = p.tally,
+    r = earned,
+    a = save.avatars[p.id],
+    table = document.createElement("table"),
+    pay = line("div", "", "pay"),
+    row = (k, v) => {
+      const tr = document.createElement("tr");
+      tr.append(line("td", k), line("td", v));
+      table.append(tr);
     };
-    p.swing = 0.3;
-    p.cool = 0.21;
-    sound(670);
-  }
-}
-function gearTick(dt) {
-  for (const d of drops) {
-    d.g.visible = time >= d.ready;
-    d.item.rotation.set(0, time * 2, -0.65);
-    d.item.position.y = 0.71 + sin(time * 5) * 0.15;
-    if (
-      !shot &&
-      !p.sweep &&
-      d.g.visible &&
-      p.gear !== d.type &&
-      dist(d, p) < 1.35 &&
-      p.y < 1.4
-    ) {
-      p.gear = d.type;
-      d.ready = time + 7;
-      d.g.visible = false;
-      sound(950);
-      say("E / " + d.type);
-    }
-  }
-  if (!shot) return;
-  const q = shot;
-  q.age += dt;
-  if (!q.back && (q.age > 0.43 || max(abs(q.x), abs(q.z)) > 35)) {
-    q.back = true;
-    q.seen.clear();
-  }
-  if (q.back && (dist(q, p) < 1.2 || q.age > 2)) {
-    shot = null;
-    sound(820);
-    return;
-  }
-  const yaw = q.back ? angle(q, p) : q.yaw,
-    v = dt * (q.back ? 48 : 35);
-  q.x += sin(yaw) * v;
-  q.z += cos(yaw) * v;
-  if (q.back) q.y = damp(q.y, p.y, 14, dt);
-  for (const b of enemies(p))
-    if (!q.seen.has(b) && dist(q, b) < 1.5 && abs(q.y - b.y) < 2) {
-      q.seen.add(b);
-      connect(p, b, 10);
-      if (b.parry) {
-        shot = null;
-        return;
-      }
-    }
-}
-function move(a, dt) {
-  const human = a === p,
-    target = enemies(a)[0];
-  for (const k of [
-    "land",
-    "sweep",
-    "buffer",
-    "stun",
-    "cool",
-    "swing",
-    "spin",
-    "fade",
-    "parry",
-  ])
-    a[k] = max(0, a[k] - dt);
-  a.dodge = Math.sign(a.dodge) * max(0, abs(a.dodge) - dt);
-  if (a.contact > 0 && (a.contact -= dt) <= 0 && !a.stun)
-    strike(a, 19, 4.9, "bat");
-  if (a.heavy > 0 && (a.heavy -= dt) <= 0 && !a.stun) strike(a, 16, 4.8);
-  if (!human && practice) {
-    a.speed = 0;
-    return;
-  }
-  let turn =
-    Number(held("KeyA") || held("ArrowLeft")) -
-    Number(held("KeyD") || held("ArrowRight"));
-  if (!human && target) {
-    const aim = hypot(a.x, a.z) > zone.scale.x - 2 ? { x: 0, z: 0 } : target;
-    turn = clamp(diff(angle(a, aim) - a.yaw) * 3, -1, 1);
-    if (
-      dist(a, target) < 3.5 &&
-      !a.cool &&
-      !a.stun &&
-      (target !== p || enemies(p)[0] === a)
-    ) {
-      a.cool = 1.15;
-      if (Math.random() < 0.3) a.heavy = 0.4;
-      else strike(a, 7, 3.6);
-    }
-  } else if (human) {
-    if (pressed("Tab")) lock = lock ? null : target;
-    if (lock && (!lock.hp || dist(a, lock) > 25)) lock = null;
-    if (pressed("KeyC") && !a.fade && a.power >= 15) {
-      const side = turn || 1;
-      a.power -= 15;
-      a.fade = 1.25;
-      a.dodge = side * 0.24;
-      a.stun = 0;
-      a.kx += side * cos(a.yaw) * 25;
-      a.kz -= side * sin(a.yaw) * 25;
-      say("Fade step");
-    }
-    if (lock && !turn) turn = clamp(diff(angle(a, lock) - a.yaw) * 4, -1, 1);
-    for (const key of ["KeyZ", "KeyX", "KeyE"])
-      if (pressed(key)) {
-        a.buffer = 0.14;
-        a.queued = key;
-      }
-    if (!a.stun && !a.cool) {
-      if (pressed("KeyF")) {
-        a.parry = 0.15;
-        a.cool = 0.32;
-      } else if (pressed("KeyQ") && a.power >= 35) {
-        a.power -= 35;
-        a.cool = 0.8;
-        say("Shockwave");
-        strike(a, 12, 6, "spin");
-      } else if (a.buffer) {
-        a.buffer = 0;
-        if (a.queued === "KeyE") useGear();
-        if (a.queued === "KeyZ") {
-          a.combo = (a.combo + 1) % 3;
-          strike(a, a.combo ? 6 : 9, 3.9);
-          a.cool = 0.18;
-        }
-        if (a.queued === "KeyX") {
-          a.heavy = 0.2;
-          a.cool = 0.49;
-        }
-      }
-    }
-  }
-  a.guard = human
-    ? held("KeyS")
-    : !!target && dist(a, target) < 3 && a.cool > 0.45;
-  const boost = human && held("ShiftLeft") && a.power > 1 && !a.guard;
-  a.speed = damp(
-    a.speed,
-    a.guard ? 0 : a.stun ? 3 : boost ? 22 : human && !held("KeyW") ? 11 : 14,
-    human ? 13 : 3,
-    dt,
+  row("Tricks", t.trick.toLocaleString("en-US"));
+  row("Combat", t.combat.toLocaleString("en-US"));
+  row("Tags and rushes", t.goal.toLocaleString("en-US"));
+  row("Performance", t.bonus.toLocaleString("en-US"));
+  row(
+    "Total",
+    p.score.toLocaleString("en-US") + (r.record ? " / New best" : ""),
   );
-  a.phase += dt * (3 + a.speed * 0.39) * [1.14, 0.82, 0.91, 1.04][a.id];
-  a.turn = damp(a.turn, turn, human ? 26 : 10, dt);
-  if (!a.wall && !a.grind)
-    a.yaw +=
-      a.turn * (human ? 5.4 - a.speed * 0.047 : 3.6 - a.speed * 0.055) * dt;
-  if (human && pressed("Space")) {
-    if (!a.vy && !a.wall) {
-      a.vy = 8;
-      a.grind = false;
-    } else if (!a.dashed && !a.wall) {
-      a.dashed = true;
-      a.kx += sin(a.yaw) * 13;
-      a.kz += cos(a.yaw) * 13;
-    }
-  }
-  const axis = abs(a.x) > abs(a.z) ? "x" : "z";
-  if (!held("Space")) a.latch = false;
-  if (
-    human &&
-    held("Space") &&
-    !a.latch &&
-    abs(a[axis]) > 34.6 &&
-    a.speed > 7
-  ) {
-    a.wall = 1.5;
-    a.latch = true;
-    a.axis = axis;
-    a.yaw =
-      axis === "x"
-        ? cos(a.yaw) > 0
-          ? 0
-          : pi
-        : ((sin(a.yaw) >= 0 ? 1 : -1) * pi) / 2;
-    a.bank =
-      0.62 * Math.sign(axis === "x" ? a.x * cos(a.yaw) : -a.z * sin(a.yaw));
-  }
-  if (a.wall) {
-    a.y = damp(a.y, 1.6, 9, dt);
-    a.vy = 0;
-    if (
-      !held("Space") ||
-      (a.wall -= dt) <= 0 ||
-      abs(a[a.axis === "x" ? "z" : "x"]) > 34
-    ) {
-      a.wall = 0;
-      a.vy = 4;
-      a["k" + a.axis] = -Math.sign(a[a.axis]) * 14;
-      say("Wall launch");
-    }
-  } else {
-    a.vy -= 22 * dt;
-    a.y += a.vy * dt;
-    const h = abs(abs(a.x) - 20) < 3 ? max(0, 2 - abs(a.z) * 0.4) : 0;
-    if (a.y <= h) {
-      if (a.vy < -3) a.land = 0.24;
-      a.y = h;
-      a.vy = 0;
-      a.dashed = false;
-    }
-    a.grind =
-      abs(abs(a.x) - 10) < 0.6 &&
-      abs(a.z) < 10 &&
-      a.y < 1.15 &&
-      a.vy <= 0 &&
-      abs(cos(a.yaw)) > 0.78;
-    if (a.grind) {
-      a.y = 0.85;
-      a.vy = 0;
-      a.x = Math.sign(a.x) * 10;
-      a.yaw = cos(a.yaw) > 0 ? 0 : pi;
-    }
-  }
-  if (
-    abs(a[axis]) > 35.15 &&
-    !a.wall &&
-    (axis === "x" ? sin(a.yaw) : cos(a.yaw)) * Math.sign(a[axis]) > 0.1
-  ) {
-    const tangent =
-      axis === "x"
-        ? cos(a.yaw) > 0
-          ? 0
-          : pi
-        : sin(a.yaw) > 0
-          ? pi / 2
-          : -pi / 2;
-    a.yaw += diff(tangent - a.yaw) * 0.24;
-  }
-  a.x = clamp(a.x + (sin(a.yaw) * a.speed + a.kx) * dt, -35.5, 35.5);
-  a.z = clamp(a.z + (cos(a.yaw) * a.speed + a.kz) * dt, -35.5, 35.5);
-  a.kx *= Math.exp(-4 * dt);
-  a.kz *= Math.exp(-4 * dt);
-  a.power = clamp(
-    a.power + dt * ((a.wall || a.grind ? 12 : 2) - (boost ? 12 : 0)),
-    0,
-    100,
+  row("Best line", t.bestLine.toLocaleString("en-US"));
+  if (t.purse) row("Volts picked up", t.purse.toLocaleString("en-US"));
+  row("Top speed", Math.round(t.top * 3.6) + " km/h");
+  const add = (text, strong) => {
+    const d = line("div", "");
+    d.append(line("b", strong), text);
+    pay.append(d);
+  };
+  add(" volts", "+" + r.volts);
+  add(" XP", "+" + r.xp);
+  if (r.levels)
+    add(
+      " / " +
+        r.levels +
+        (r.levels > 1 ? " skill points" : " skill point") +
+        " to spend",
+      "Level " + a.level,
+    );
+  if (r.gift) add(" gift", giftText(r.gift));
+  if (!r.saved) add("This browser is blocking saves", "");
+  $("#report").replaceChildren(
+    script ? stars(script.stars) : line("div", grade(p.score), "grade"),
+    table,
+    pay,
   );
-  if (!practice && hypot(a.x, a.z) > zone.scale.x) a.hp = max(0, a.hp - 5 * dt);
 }
-function update(dt) {
-  if (freeze > 0) {
-    freeze -= dt;
-    return;
-  }
-  time += dt;
-  shake = max(0, shake - dt);
-  if ((notice -= dt) <= 0) $("#msg").textContent = "";
-  zone.visible = !practice;
-  zone.scale.setScalar(max(10, 40 - time / 6));
-  if (fx.visible) {
-    fx.life -= dt;
-    fx.visible = fx.life > 0;
-    fx.scale.setScalar(sin((pi * fx.life) / 0.2));
-  }
-  for (const a of team) if (a.hp) move(a, dt);
-  gearTick(dt);
-  tap.clear();
-  if (practice && !team[1].hp) team[1].hp = 100;
-  if (!practice && (!p.hp || !enemies(p).length || time >= 180)) {
-    if (time >= 180 && enemies(p).some((b) => b.hp > p.hp)) p.hp = 0;
-    overlay("result");
-  }
+
+// ---------------------------------------------------------------- feedback
+const nameFor = (a) => a.who || names[a.id].split(" ")[0];
+const near = (a) => a === p || Math.hypot(a.x - p.x, a.z - p.z) < 14;
+function stop(t, rate = 0) {
+  if (room) return; // everyone shares one clock
+  freeze = max(freeze, t);
+  if (rate) ((slow = rate), (slowRate = 0.28));
 }
-function render() {
-  for (const a of team) {
-    a.root.visible = a.pad.visible = !!a.hp;
-    if (a.hp) pose(a);
+const HYPE = 0xff5ad0,
+  RUSH_CALL = {
+    drones: "Drones! Smash them",
+    race: "Race! First through the rings",
+    crown: "Grab the crown and keep it",
+  };
+// Blows that landed in this frame, and whoever went down by one. They flash when
+// the skaters have been moved: on the one who is hit, as close to the fist,
+// skate or weapon as he is, and behind a body that falls.
+const blows = [],
+  downs = [],
+  clashes = [],
+  flash = new T.Vector3();
+function spark(a, b, mv) {
+  const big = mv.kb >= COMBAT.tumble || mv.heavy,
+    color = hitColor(a);
+  // What hits everybody around comes from where the attacker is, and what flies
+  // from where it is: on its way back that is the other side.
+  if (a.move?.id !== mv.id || !anims[a.id].lands(flash)) {
+    if (a.shot.live) flash.set(a.shot.x, a.shot.y, a.shot.z);
+    else flash.set(a.rx, a.ry + (mv.pose === "sweep" ? 0.4 : 1.2), a.rz);
   }
-  for (const [type, obj] of Object.entries(weapons)) {
-    obj.visible = p.gear === type;
-    if (!obj.visible) continue;
-    if (shot) {
-      obj.position.set(shot.x, shot.y + 1, shot.z);
-      obj.rotation.set(pi / 2, time * 30, 0, "YXZ");
-    } else {
-      p.limbs[0].hand.getWorldPosition(obj.position);
-      obj.rotation.set(
-        p.sweep ? 1.42 : 0.45,
-        p.yaw + (p.sweep ? 1.42 - p.sweep * 10 : 0),
-        p.sweep ? 0 : 0.78,
-        "YXZ",
+  anims[b.id].touch(flash);
+  const { x, y, z } = flash;
+  const swung = mv.gear && !mv.close;
+  fx.impact(x, y, z, color, big ? (swung ? "weapon" : "heavy") : "light");
+  itemFx.hit(a, b, mv, x, y, z);
+  fx.burst(
+    x,
+    y,
+    z,
+    color,
+    big ? 16 : 7,
+    big ? 10 : 6,
+    sin(a.yaw) * 5,
+    2,
+    cos(a.yaw) * 5,
+  );
+  if (big) fx.ring(x, y, z, 0xfff3c0, 2.8, 0.26, sin(a.yaw), cos(a.yaw));
+}
+// A guard has caught a blow, or a forearm has beaten it aside: the star is
+// where the two meet, as they are drawn. `a` is the one who struck.
+function met(a, b, what) {
+  const { x, y, z } = tipOf(anims[a.id], anims[b.id], flash);
+  if (what === "block") return fx.impact(x, y, z, 0xbfe8ff, what);
+  fx.impact(x, y, z, 0x9ff3ff, what);
+  fx.ring(
+    x,
+    y,
+    z,
+    0xffffff,
+    what === "perfect" ? 4 : 2.5,
+    0.35,
+    sin(b.yaw),
+    cos(b.yaw),
+  );
+}
+// The star of a knock-out is where the blow went in, and behind the body.
+function down(a, b) {
+  if (!anims[a.id].lands(flash)) flash.set(b.rx, b.ry + 1.1, b.rz);
+  anims[b.id].touch(flash);
+  const { x, y, z } = flash;
+  fx.impact(x, y, z, a.c, "ko");
+  fx.ring(x, y, z, a.c, 6, 0.5);
+  // And out on the far side, the way the blow goes: not between it and the lens.
+  const s = sin(a.yaw),
+    c = cos(a.yaw);
+  fx.burst(x + s * 0.5, y, z + c * 0.5, b.c, 34, 12, s * 7, 3, c * 7);
+  KO_STYLE[looks[a.id].ko]?.(b, 1 + looks[a.id].loud.ko * 0.45);
+}
+const HANDLERS = {
+  hit({ a, b, data: mv, n }) {
+    const mine = a === p || b === p,
+      big = mv.kb >= COMBAT.tumble || mv.heavy;
+    blows.push([a, b, mv]);
+    if (near(b)) sound.hit(big ? 0.75 : 0.25);
+    if (b.plate > 0 && near(b)) sound.tone(1500, 1100, 0.06, 0.1, "square");
+    if (!mine) return;
+    stop(mv.stop);
+    chase.hit(big ? 0.62 : 0.3, big ? 0.7 : 0.15);
+    if (a === p) {
+      say(a.combo > 1 ? a.combo + " hits" : "+" + n);
+      input.rumble(big ? 0.7 : 0.25, 0.5, big ? 130 : 60);
+    } else input.rumble(0.9, 0.7, 150);
+  },
+  ko({ a, b, data: mv }) {
+    knocked(b, a);
+    downs.push([a, b]);
+    if (near(b)) sound.hit(1);
+    if (a === p || b === p) {
+      stop(0.15, 0.42);
+      chase.hit(1, 1.2);
+      chase.fell(b === p ? a : b);
+      say(
+        b === p
+          ? "Knocked out"
+          : mv && mv.id === "finisher"
+            ? "Finished!"
+            : "K.O.",
+        1.1,
+      );
+      input.rumble(1, 1, 320);
+    }
+  },
+  block({ a, b, data: dealt }) {
+    clash(anims[b.id], anims[a.id], dealt);
+    clashes.push([a, b, "block"]);
+    if (near(b)) sound.tone(420, 260, 0.07, 0.13, "square");
+    if (b === p) (say("Block"), chase.hit(0.22));
+    if (a === p || b === p) stop(0.03);
+  },
+  parry: (e) => parried(e, false),
+  perfect: (e) => parried(e, true),
+  slip({ a }) {
+    if (a !== p) return;
+    say("Slip! Counter", 0.8);
+    stop(0, 0.3);
+    sound.tone(700, 1500, 0.16, 0.1);
+  },
+  splat({ a, b }) {
+    fx.impact(b.x, b.y + 1.1, b.z, 0xffffff, "splat");
+    fx.ring(
+      b.x - sin(b.yaw) * 0.35,
+      b.y + 1.1,
+      b.z - cos(b.yaw) * 0.35,
+      0xfff3c0,
+      3.4,
+      0.35,
+      sin(b.yaw),
+      cos(b.yaw),
+    );
+    fx.burst(b.x, b.y + 1, b.z, 0xd9a27c, 18, 7);
+    if (near(b)) sound.hit(0.9);
+    if (a === p || b === p)
+      (stop(0.08), chase.hit(0.75, 0.5), say("Wall splat"));
+  },
+  burstFree({ a }) {
+    fx.ring(a.x, a.y + 1, a.z, a.c, 4, 0.35);
+    if (a === p) say("Broke free");
+  },
+  // The course set a hologram down: it builds up there, even where it stood.
+  rez: ({ a }) => (holos[a.id].again = true),
+  arrive({ a, data: foe }) {
+    const look = {
+      ...PLAIN,
+      ...KINDS[foe.kind].look,
+      ...foe.look,
+      loud: { ...PLAIN.loud, finish: foe.boss ? 2 : 1 },
+    };
+    dress(a.id, look);
+    a.who = foe.name;
+    a.victory = false;
+    a.ko = a.useT = a.shellHit = 0;
+    a.rx = a.x;
+    a.ry = a.y;
+    a.rz = a.z;
+    const bar = bars[rivals.indexOf(a)];
+    if (bar) bar.el.dataset.who = foe.name;
+    fx.trails[a.id].reset(a.x, a.y, a.z);
+    // A hologram builds up instead, and the course's card says what it does.
+    if (a.holo) return;
+    fx.ring(a.x, a.y + 0.2, a.z, a.c, 4, 0.5);
+    fx.burst(a.x, a.y + 1, a.z, a.c, 26, 9, 0, 5, 0);
+    sound.tone(240, 620, 0.22, 0.12, "sawtooth");
+    if (foe.boss)
+      (say(foe.name, 1.6), sound.tone(90, 60, 0.7, 0.3, "sawtooth"));
+    const hint = KINDS[foe.kind].hint;
+    if (hint && !told.has(foe.kind)) {
+      told.add(foe.kind);
+      tip = hint;
+      tipT = 7;
+    }
+  },
+  wave({ n }) {
+    say("Wave " + n, 1.4);
+    sound.tone(392, 784, 0.2, 0.16, "square");
+  },
+  phase({ a, data }) {
+    say(nameFor(a) + ": " + data, 2, true);
+    fx.ring(a.x, a.y + 1, a.z, 0xffffff, 8, 0.6);
+    fx.burst(a.x, a.y + 1, a.z, a.c, 50, 14, 0, 6, 0);
+    sound.tone(70, 210, 0.8, 0.3, "sawtooth");
+    stop(0.12, 0.5);
+    chase.hit(0.8, 0.8);
+    input.rumble(0.9, 0.9, 380);
+  },
+  plateBreak({ a, b }) {
+    fx.impact(b.x, b.y + 1.1, b.z, 0xdff3ff, "plate");
+    fx.burst(b.x, b.y + 1.1, b.z, 0xdff3ff, 40, 13, 0, 4, 0);
+    if (near(b)) sound.tone(1900, 400, 0.3, 0.18, "square");
+    if (a === p)
+      (say("Plating broken!", 1), stop(0.1, 0.3), chase.hit(0.6, 0.5));
+  },
+  // A drill begins. The first one of a stage names it, and Dez says what it
+  // is about; in the first stage, how to read the card.
+  step({ n, data: s }) {
+    if (n) sound.tone(520, 780, 0.12, 0.1, "square");
+    // Nothing is left standing over a showing: the name of a stage is gone
+    // before the first one starts, also for whoever skips on.
+    if (s.part) return void put("#msg", "");
+    say(STAGES[s.stage].name, COURSE.title);
+    tip = s.stage
+      ? STAGES[s.stage].say
+      : NAMES.guide + " shows each move　 /　 The card lights the keys";
+    tipT = COURSE.say;
+  },
+  // A showing is over: the move is the player's.
+  turn: () => sound.tone(520, 780, 0.12, 0.1, "square"),
+  // Done once, and wanted twice.
+  more: () => say("Good! Once more", 1.2),
+  // Asked to see the move where there is no room for it. A way of skating is
+  // shown by itself once there is.
+  cramped() {
+    say("No room here", 1.2);
+    tip =
+      "Skate to open ground" +
+      (script.loops ? "" : "　 /　 " + key("again") + " shows the move there");
+    tipT = COURSE.say;
+  },
+  // The player was put back on the spawn.
+  warp() {
+    p.rx = p.x;
+    p.ry = p.y;
+    p.rz = p.z;
+    fx.trails[p.id].reset(p.x, p.y, p.z);
+    chase.reset(p.yaw);
+  },
+  stage: ({ n }) => keepStage(n),
+  learned({ data: s }) {
+    fx.ring(p.x, p.y + 1, p.z, 0x7dffb0, 5, 0.5);
+    if (s.part < s.parts - 1 || s.fight) say("Got it!", 0.9);
+    else {
+      say("Stage " + (s.stage + 1) + " clear", 1.1);
+      keepStage(s.stage);
+    }
+    sound.tone(659, 659, 0.1, 0.12, "square");
+    sound.tone(988, 988, 0.22, 0.12, "square", 0.1);
+  },
+  swing({ a, data: mv }) {
+    if (near(a) && mv.id !== "toss")
+      sound.hiss(
+        mv.heavy || mv.gear ? 700 : 1500,
+        mv.w + 0.12,
+        mv.heavy ? 0.16 : 0.09,
+        "bandpass",
+        mv.heavy ? 2200 : 3200,
+      );
+  },
+  contact({ a, data: mv }) {
+    itemFx.contact(a, mv);
+    if (mv.wave) {
+      fx.ring(
+        a.x + sin(a.yaw) * 2,
+        a.y + 0.7,
+        a.z + cos(a.yaw) * 2,
+        a.c,
+        4.2,
+        0.28,
+        sin(a.yaw),
+        cos(a.yaw),
+      );
+      fx.burst(
+        a.x + sin(a.yaw) * 2,
+        a.y + 0.4,
+        a.z + cos(a.yaw) * 2,
+        a.c,
+        14,
+        5,
+        sin(a.yaw) * 16,
+        1,
+        cos(a.yaw) * 16,
       );
     }
+    if (mv.id === "slam" || mv.id === "spin" || mv.id === "shove") {
+      fx.ring(a.x, a.y + 0.12, a.z, a.c, mv.reach, 0.36);
+      fx.ring(a.x, a.y + 0.14, a.z, 0xfff3c0, mv.reach * 0.7, 0.28);
+      fx.burst(a.x, a.y + 0.2, a.z, 0xffe0a8, 16, 8);
+      if (near(a)) sound.tone(120, 34, 0.26, 0.35, "triangle");
+      if (a === p) chase.hit(0.45);
+    }
+  },
+  guard: ({ a }) => near(a) && sound.hiss(3000, 0.05, 0.06),
+  jump: ({ a }) =>
+    a === p && (sound.hiss(900, 0.09, 0.12, "bandpass", 2400), dust(a, 5)),
+  dash({ a }) {
+    fx.ring(
+      a.x - sin(a.yaw),
+      a.y + 0.9,
+      a.z - cos(a.yaw),
+      a.c,
+      2.3,
+      0.3,
+      sin(a.yaw),
+      cos(a.yaw),
+    );
+    if (a === p)
+      (sound.hiss(600, 0.24, 0.24, "bandpass", 3400), chase.hit(0.15));
+  },
+  boost({ a }) {
+    fx.burst(
+      a.x,
+      a.y + 0.15,
+      a.z,
+      a.c,
+      10,
+      4,
+      -sin(a.yaw) * 8,
+      2,
+      -cos(a.yaw) * 8,
+    );
+    if (a === p)
+      (sound.hiss(350, 0.35, 0.22, "bandpass", 1900),
+        sound.tone(90, 210, 0.2, 0.1, "sawtooth"));
+  },
+  burst({ a }) {
+    fx.ring(a.x, a.y + 0.5, a.z, a.c, 2.6, 0.3, sin(a.yaw), cos(a.yaw));
+    fx.burst(
+      a.x,
+      a.y + 0.15,
+      a.z,
+      a.c,
+      18,
+      5,
+      -sin(a.yaw) * 11,
+      2,
+      -cos(a.yaw) * 11,
+    );
+    if (a === p) (sound.hiss(500, 0.3, 0.26, "bandpass", 3600), chase.hit(0.2));
+  },
+  reverse({ a }) {
+    dust(a, 14);
+    if (a === p) sound.hiss(2400, 0.22, 0.2, "highpass");
+  },
+  slide: ({ a }) => dust(a, 8),
+  dodge({ a }) {
+    fx.ring(a.x, a.y + 0.9, a.z, a.c, 1.7, 0.22);
+    if (a === p) sound.hiss(1800, 0.14, 0.16, "bandpass", 700);
+  },
+  wall({ a }) {
+    fx.ring(
+      a.x - a.wnx * 0.4,
+      a.y + 0.7,
+      a.z - a.wnz * 0.4,
+      a.c,
+      1.9,
+      0.26,
+      a.wnx,
+      a.wnz,
+    );
+    if (a === p) (sound.tone(150, 70, 0.09, 0.22, "triangle"), chase.hit(0.16));
+  },
+  kick({ a }) {
+    fx.ring(a.x, a.y + 0.6, a.z, 0xfff3c0, 2.7, 0.3, sin(a.yaw), cos(a.yaw));
+    fx.burst(a.x, a.y + 0.4, a.z, a.c, 14, 6);
+    if (a === p)
+      (sound.hiss(500, 0.2, 0.25, "bandpass", 2800),
+        sound.tone(140, 320, 0.13, 0.16, "triangle"),
+        chase.hit(0.24));
+  },
+  grind: ({ a }) =>
+    a === p && (sound.tone(1250, 820, 0.12, 0.09, "square"), chase.hit(0.14)),
+  lip({ a }) {
+    dust(a, 6);
+    if (a === p) sound.hiss(400, 0.3, 0.18, "bandpass", 1500);
+  },
+  bump: ({ a, n }) =>
+    a === p &&
+    (chase.hit(min(0.4, n / 40)), sound.tone(110, 50, 0.1, 0.22, "triangle")),
+  land({ a, n }) {
+    if (n > 6) dust(a, min(16, n));
+    if (a === p && n > 4)
+      (sound.tone(130, 48, 0.09, min(0.32, n / 60), "triangle"),
+        n > 14 && chase.hit(min(0.4, n / 60)));
+  },
+  trick({ a, data }) {
+    if (a !== p) return;
+    if (a.flow > 1)
+      sound.tone(
+        330 * Math.pow(1.122, a.flow * 2),
+        660 * Math.pow(1.122, a.flow * 2),
+        0.09,
+        0.05,
+      );
+    if (notice <= 0.25 || !a.hitT) say(data, 0.55);
+  },
+  pad({ a }) {
+    fx.ring(a.x, a.y + 0.3, a.z, 0x19e3f2, 3, 0.4);
+    fx.burst(a.x, a.y + 0.2, a.z, 0x9ff6ff, 16, 7, 0, 8, 0);
+    if (near(a)) sound.tone(220, 880, 0.28, 0.16, "triangle");
+    if (a === p) chase.hit(0.2);
+  },
+  tag({ a, b, data: t, n }) {
+    fx.ring(t.x, t.y + 0.6, t.z, a.c, 5, 0.5);
+    fx.burst(t.x, t.y + 0.8, t.z, a.c, 26, 9);
+    if (a === p) {
+      say("Tagged " + n + " of " + TURF.need, 1);
+      sound.tone(520, 1040, 0.16, 0.16, "square");
+      input.rumble(0.4, 0.4, 90);
+    } else if (b === p) {
+      say((a.who || names[a.id].split(" ")[0]) + " stole your tag", 1);
+      sound.tone(500, 210, 0.2, 0.12);
+    }
+  },
+  turf({ a }) {
+    say(
+      a === p ? "Hold your turf!" : "Stop " + (a.who || names[a.id]) + "!",
+      1.6,
+    );
+    sound.tone(300, 900, 0.5, 0.2, "sawtooth");
+  },
+  turfLost: ({ a }) => say(a === p ? "Turf broken" : "Turf saved", 1),
+  rush({ data }) {
+    say(RUSH_CALL[data], 1.8);
+    sound.tone(392, 784, 0.16, 0.16, "square");
+    sound.tone(587, 1174, 0.3, 0.16, "square", 0.16);
+  },
+  rushEnd: ({ data }) =>
+    say(data === "drones" ? "The drones got away" : "Nobody won", 1),
+  rushWon({ a, data, n }) {
+    fx.ring(a.x, a.y + 1, a.z, HYPE, 6, 0.5);
+    fx.burst(a.x, a.y + 1.2, a.z, HYPE, 40, 12, 0, 6, 0);
+    if (a !== p) return say((a.who || names[a.id]) + " won it", 1);
+    say(data + " won! +" + n + " volts, points x2", 1.8);
+    chase.hit(0.3);
+    input.rumble(0.6, 0.8, 260);
+    sound.tone(659, 659, 0.12, 0.14, "square");
+    sound.tone(880, 880, 0.12, 0.14, "square", 0.12);
+    sound.tone(1318, 1318, 0.3, 0.14, "square", 0.24);
+  },
+  zap({ a, data: d }) {
+    fx.impact(d.x, d.y, d.z, 0xffffff, "zap");
+    fx.burst(d.x, d.y, d.z, CROWN, 12, 8);
+    if (near(a)) (sound.hit(0.4), sound.tone(1500, 700, 0.07, 0.1, "square"));
+    if (a === p) (stop(0.045), chase.hit(0.3), input.rumble(0.4, 0.5, 70));
+  },
+  scrap({ a, data: d, n }) {
+    const q = DRONES[n];
+    fx.impact(d.x, d.y, d.z, q.color, "scrap");
+    fx.ring(d.x, d.y, d.z, q.color, 4.5, 0.4);
+    fx.burst(d.x, d.y, d.z, q.color, 40, 11, 0, 5, 0);
+    if (near(a)) (sound.hit(0.8), sound.tone(1200, 1800, 0.2, 0.12, "square"));
+    if (a !== p) return;
+    stop(0.08);
+    chase.hit(0.5, 0.4);
+    input.rumble(0.7, 0.6, 140);
+    say(q.name + " +" + RUSH.prize[n].volts + " volts", 1.1);
+  },
+  ring({ a, data, n }) {
+    fx.ring(a.x, a.y + 1, a.z, RING, 4.5, 0.35, sin(a.yaw), cos(a.yaw));
+    if (a !== p) return;
+    fx.burst(a.x, a.y + 1, a.z, RING, 18, 8);
+    chase.hit(0.2);
+    input.rumble(0.3, 0.5, 80);
+    sound.tone(520 + data * 90, 1040 + data * 180, 0.14, 0.15);
+    if (data < n) say("Ring " + data + " of " + n, 0.7);
+  },
+  crown({ a, b }) {
+    fx.ring(a.x, a.y + 2, a.z, CROWN, 4, 0.4);
+    fx.burst(a.x, a.y + 2, a.z, CROWN, 24, 8);
+    if (a === p) {
+      say(b ? "Crown stolen!" : "You have the crown", 1);
+      sound.tone(700, 1400, 0.2, 0.15, "square");
+    } else if (b === p) {
+      say("Crown lost! Hit back", 1);
+      sound.tone(500, 210, 0.2, 0.14);
+    }
+  },
+  gate({ a, n }) {
+    fx.ring(a.x, a.y + 1, a.z, 0xb6ff3c, 4, 0.35, sin(a.yaw), cos(a.yaw));
+    say(n ? n.toFixed(1) + " sec" : "Run started", 0.8);
+    sound.tone(700, 1400, 0.12, 0.12);
+  },
+  lap({ a, n, data: record }) {
+    fx.ring(a.x, a.y + 1, a.z, 0xffbb19, 7, 0.6);
+    say((record ? "Best lap " : "Lap ") + n.toFixed(1), 2);
+    sound.tone(523, 1046, 0.3, 0.16);
+  },
+  tech: ({ a }) => a === p && (say("Tech"), sound.tone(500, 900, 0.1, 0.1)),
+  pickup({ a, data, n, b: d }) {
+    if (d) (loot.collect(a, data, n, d), itemFx.pickup(a, n, d));
+    fx.ring(a.x, a.y + 0.8, a.z, TIERS[n].color, 2.2, 0.3);
+    if (a !== p) return;
+    sound.tone(660 + n * 90, 1320 + n * 180, 0.13, 0.14);
+    say(TIERS[n].name + " " + nameOf(data), 0.9);
+  },
+  equip: ({ a }) => a === p && sound.tone(420, 620, 0.06, 0.08, "triangle"),
+  drop: ({ a }) => a === p && sound.tone(420, 240, 0.08, 0.08, "triangle"),
+  recharged({ a, data }) {
+    if (a === p)
+      (say(nameOf(data) + " ready"), sound.tone(520, 780, 0.12, 0.1));
+  },
+  use({ a, data, n }) {
+    a.useT = USE_TIME;
+    a.useKind = data;
+    a.useTier = n;
+    itemFx.use(a, data, n);
+    if (a === p) (sound.tone(440, 1100, 0.22, 0.15), say(nameOf(data), 0.8));
+  },
+  ultimate: ({ a }) => fx.ring(a.x, a.y + 1, a.z, 0xffffff, 3.4, 0.4),
+  shellBreak({ a }) {
+    itemFx.shellBreak(a);
+    fx.ring(a.x, a.y + 1, a.z, LOOK.SHIELD, 3, 0.3);
+    if (near(a)) sound.hiss(3200, 0.2, 0.18, "highpass");
+    if (a === p) say("Shell broken");
+  },
+  shoot({ a }) {
+    itemFx.shoot(a);
+    fx.ring(
+      a.x + sin(a.yaw) * 0.8,
+      a.y + 1.2,
+      a.z + cos(a.yaw) * 0.8,
+      0xfff3c0,
+      0.9,
+      0.12,
+      sin(a.yaw),
+      cos(a.yaw),
+    );
+    if (near(a)) sound.tone(900, 300, 0.08, 0.14, "triangle");
+  },
+  pelletEnd: ({ data: q }) => fx.burst(q.x, q.y, q.z, 0xffe0a8, 5, 4),
+  leap({ a }) {
+    fx.ring(a.x, a.y + 0.2, a.z, a.c, 4.2, 0.45);
+    fx.ring(a.x, a.y + 0.5, a.z, 0xffffff, 2.6, 0.3);
+    fx.burst(a.x, a.y + 0.2, a.z, a.c, 26, 8, 0, -2, 0);
+    if (near(a)) sound.tone(120, 620, 0.32, 0.2, "sawtooth");
+    if (a === p) (chase.hit(0.35), input.rumble(0.6, 0.6, 160));
+  },
+  points({ a, data, n }) {
+    if (a !== p) return;
+    // Repeated labels add up instead of flooding the list.
+    const top = feed[0];
+    if (top && top.label === data && clock - top.at < 1.6)
+      ((top.n += n), (top.at = clock));
+    else feed.unshift({ label: data, n, at: clock });
+    if (feed.length > 5) feed.length = 5;
+    drawFeed();
+  },
+  bail({ a, n }) {
+    if (a === p) say("Lost line " + Math.round(n), 0.9);
+  },
+  throw: ({ a }) => near(a) && sound.tone(480, 760, 0.18, 0.12, "triangle"),
+  catch({ a }) {
+    fx.ring(a.x, a.y + 1.2, a.z, 0x00faff, 1.3, 0.2);
+    if (a === p) sound.tone(900, 1300, 0.08, 0.13);
+  },
+  break: ({ a }) =>
+    a === p && (say("Weapon spent"), sound.hiss(2500, 0.2, 0.2)),
+  zoneOut({ a }) {
+    a.ko = 0.6;
+    a.kvx = a.kvz = 0;
+    a.kvy = 7;
+    a.stun = a.stunMax = 1;
+    a.mode = "air";
+    if (a === p) say("Caught outside", 1.1);
+  },
+  over() {
+    endT = sim.won ? FINALE.report : FINALE.lost;
+    overAt = clock;
+    upAt = false;
+    downFor = 0;
+    chase.finale(sim.won, 0.05 + FINALE.width / innerWidth);
+    $("#hud").classList.add("over");
+    // Nobody hangs on a wall or a rail from now on: they come down.
+    for (const a of sim.team)
+      if (a.hp && (a.mode === "wall" || a.mode === "grind")) {
+        const off = a.mode === "wall" ? FINALE.off : 0;
+        a.mode = "air";
+        a.vx += a.wnx * off;
+        a.vz += a.wnz * off;
+      }
+    settleUp();
+    if (sim.won)
+      (sound.tone(523, 523, 0.14, 0.14),
+        sound.tone(659, 659, 0.14, 0.14, "sine", 0.12),
+        sound.tone(784, 784, 0.35, 0.16, "sine", 0.24));
+  },
+};
+const feed = [];
+function drawFeed() {
+  put("#feed", feed.map((f) => "+" + f.n + " " + f.label).join("\n"));
+}
+// Extra burst on knockouts, chosen in the shop. `k` grows with its upgrades.
+const party = [0xff5ad0, 0x5ad0ff, 0x7dffb0, 0xffe45a, 0xff7a3a];
+const KO_STYLE = {
+  coins(b, k) {
+    fx.burst(b.x, b.y + 1, b.z, 0xffc62b, 46 * k, 9, 0, 12 * k, 0);
+    sound.tone(1200, 1800, 0.25, 0.12, "square", 0.08);
+  },
+  storm(b, k) {
+    for (let i = 0; i < 4; i++)
+      fx.ring(
+        b.x,
+        b.y + 0.4 + i * 1.1,
+        b.z,
+        i % 2 ? 0x7a5cff : 0x19e3f2,
+        (5 - i) * k,
+        0.35 + i * 0.1,
+      );
+    fx.burst(b.x, b.y + 1, b.z, 0x8ff4ff, 30 * k, 16);
+  },
+  petals(b, k) {
+    fx.burst(b.x, b.y + 1, b.z, 0xffb3cf, 40 * k, 8, 0, 7, 0);
+    fx.burst(b.x, b.y + 1, b.z, 0xff6fa4, 20 * k, 12, 0, 4, 0);
+    fx.ring(b.x, b.y + 0.3, b.z, 0xffd3e2, 5 * k, 0.6);
+  },
+  inferno(b, k) {
+    fx.burst(b.x, b.y + 0.4, b.z, 0xff4a0a, 40 * k, 7, 0, 15 * k, 0);
+    fx.burst(b.x, b.y + 0.4, b.z, 0xffd23a, 24 * k, 4, 0, 18 * k, 0);
+    fx.ring(b.x, b.y + 0.2, b.z, 0xff7a1e, 6 * k, 0.45);
+  },
+  confetti(b, k) {
+    for (const c of party)
+      fx.burst(b.x, b.y + 1.4, b.z, c, 13 * k, 12, 0, 8, 0);
+    sound.tone(784, 1568, 0.18, 0.1, "square", 0.05);
+  },
+  vortex(b, k) {
+    for (let i = 0; i < 5; i++)
+      fx.ring(
+        b.x,
+        b.y + 1.1,
+        b.z,
+        i % 2 ? 0x2a0f4a : 0xb04aff,
+        (1.6 + i * 1.1) * k,
+        0.25 + i * 0.12,
+        sin(i),
+        cos(i),
+      );
+    fx.burst(b.x, b.y + 1.1, b.z, 0xb04aff, 34 * k, 18);
+  },
+  shatter(b, k) {
+    fx.impact(b.x, b.y + 1.1, b.z, 0xffffff, "shatter", k);
+    fx.burst(b.x, b.y + 1, b.z, 0xffffff, 40 * k, 20);
+    fx.burst(b.x, b.y + 1, b.z, 0x9fb7ff, 24 * k, 11);
+  },
+};
+function parried({ a, b }, perfect) {
+  clash(anims[a.id], anims[b.id]);
+  clashes.push([b, a, perfect ? "perfect" : "parry"]);
+  if (near(a))
+    (sound.tone(1400, 900, 0.2, 0.2, "square"),
+      sound.tone(2100, 1900, 0.35, 0.08));
+  if (a !== p && b !== p) return;
+  stop(perfect ? 0.11 : 0.06, perfect ? 0.45 : 0);
+  chase.hit(0.4, perfect ? 0.8 : 0.3);
+  say(
+    a === p ? (perfect ? "Perfect! Counter" : "Parry! Counter") : "Parried",
+    0.85,
+  );
+}
+function dust(a, n) {
+  fx.burst(
+    a.x,
+    a.y + 0.08,
+    a.z,
+    0xffe7c4,
+    n,
+    3.5,
+    a.vx * 0.15,
+    0.5,
+    a.vz * 0.15,
+  );
+}
+const handle = (e) => HANDLERS[e.type] && HANDLERS[e.type](e);
+
+const buttons = (I) => {
+  input.read(I, p, chase.steer, sim.time);
+  const by = chase.holds(I.aim);
+  if (by) I.aim += by;
+};
+function update(dt) {
+  if (room) return room.tick(dt, buttons);
+  buttons(p.intent);
+  if (script && practice) steer();
+  sim.tick(dt);
+  sim.drain(handle);
+}
+const v = new T.Vector3();
+// What the end of a match is to somebody: 1 his crew has won it, 2 it has not.
+function endOf(a) {
+  const { winner } = sim;
+  if (!sim.over || a.holo) return 0;
+  return a === winner || (winner && a.side && a.side === winner.side) ? 1 : 2;
+}
+// Those who strike are drawn last: whoever they hit is there by then. So is
+// whoever has just beaten a blow aside: after the one who struck it.
+const queue = [],
+  comesLast = (a) => a.move || meeting(anims[a.id]);
+function inTurn(team) {
+  queue.length = 0;
+  for (const a of team) if (!comesLast(a)) queue.push(a);
+  for (const a of team) if (comesLast(a)) queue.push(a);
+  return queue;
+}
+function render(dt, alpha) {
+  clock += dt;
+  glint.value = clock;
+  if ((notice -= dt) <= 0 && word.on) (put("#msg", ""), (word.on = false));
+  tipT = max(0, tipT - dt);
+  for (const a of sim.team) {
+    const holo = holos[a.id];
+    // A hologram that is knocked out or sent away breaks up where it stands.
+    if (!a.hp && holo.live) a.ko = HOLO.out;
+    if (!a.hp && a.ko > 0) {
+      a.ko -= dt;
+      // The player lies there beside the report for as long as that is up.
+      if (sim.over && a === p) a.ko = max(a.ko, ANIM.fall.gone + 0.01);
+      // Knocked out skaters fly off and lie there before they vanish.
+      if (!holo.kind) flung(a, passed);
+    } else if (sim.over && a.rx != null && !holo.kind) {
+      const up = a.mode !== "ground";
+      rolled(a, passed);
+      // Whoever has won shows it. Won in the air: first he comes down.
+      if (a !== (sim.won ? p : sim.winner) || a.victory) continue;
+      downFor = up ? 0 : downFor + dt;
+      a.victory = downFor > (upAt ? FINALE.land : 0);
+      upAt ||= up;
+    } else {
+      const k = Math.hypot(a.x - a.px, a.z - a.pz) > 3 ? 1 : alpha;
+      a.rx = a.px + (a.x - a.px) * k;
+      a.ry = a.py + (a.y - a.py) * k;
+      a.rz = a.pz + (a.z - a.pz) * k;
+      // Online corrections slide in instead of jumping.
+      const f = room && room.fixes && room.fixes[sim.team.indexOf(a)];
+      if (f) ((a.rx += f.x), (a.ry += f.y), (a.rz += f.z));
+    }
   }
-  slash.visible = !!(p.sweep || p.spin);
-  slash.position.set(p.x, p.y + 1, p.z);
-  slash.rotation.set(
-    -pi / 2,
-    p.yaw - pi / 2 + (p.spin ? p.spin * 13 : 1.42 - p.sweep * 10),
-    0.12,
-    "YXZ",
-  );
-  const s = sin(cam),
-    c = cos(cam);
-  camera.position.set(
-    clamp(p.x - s * 4, -35.95, 35.95),
-    2.12 + p.y * 0.85 + shake * Math.random(),
-    clamp(p.z - c * 4, -35.95, 35.95),
-  );
-  camera.lookAt(p.x + s * 4, 1 + p.y * 0.8, p.z + c * 4);
-  camera.rotateZ(-p.turn * 0.036);
-  camera.fov = 55 + p.speed * 0.78;
-  camera.updateProjectionMatrix();
+  for (const a of inTurn(sim.team)) {
+    const holo = holos[a.id];
+    const seen = a.hp > 0 || a.ko > 0;
+    a.root.visible = a.pad.visible = seen;
+    const safe = a.hp > 0 && a.inv > 0 && !a.dodgeT && !a.move && !sim.over;
+    if (seen) {
+      // Who is knocked out blinks before he vanishes; nobody else is ever hidden.
+      if (!a.hp && a.ko < ANIM.fall.gone && !a.holo)
+        a.root.visible = floor(clock * 22) % 2 === 0;
+      // One just set down takes its pose at once.
+      const set = a.holo && holo.placed(dt);
+      anims[a.id].others = sim.team;
+      ending(anims[a.id], endOf(a), camera.position);
+      anims[a.id].hero = room ? null : p;
+      anims[a.id].update(
+        set ? 1 : passed,
+        a.rx,
+        a.ry,
+        a.rz,
+        clock,
+        alpha,
+        freeze > 0,
+      );
+      if (freeze > 0 && a.stun > 0)
+        ((a.root.position.x += (Math.random() - 0.5) * 0.04),
+          (a.root.position.z += (Math.random() - 0.5) * 0.04));
+      contacts[a.id].update(anims[a.id], passed, holo.kind ? 1.5 : 1);
+    }
+    a.root.updateMatrixWorld(true);
+    light(a, seen, safe, dt);
+    // Who cannot be hurt has a light along his edge. A hologram turns thin.
+    lights[a.id].update(safe, !!(a.dodgeT || a.move) || !seen, a.c, dt);
+    loot.hold(a, seen, clock, passed);
+    if (!a.root.visible) loot.held[a.id].visible = false;
+  }
+  while (blows.length) spark(...blows.pop());
+  while (clashes.length) met(...clashes.pop());
+  while (downs.length) down(...downs.pop());
+  if (city)
+    city.update(
+      sim,
+      clock,
+      script ? script.goal?.kind === "race" : practice,
+      camera.position,
+      script ? !!script.turf : !practice,
+    );
+  rushFx.update(sim, clock, p);
+  zone.visible = curtain.visible = !practice && !script;
+  zone.scale.setScalar(sim.zone);
+  curtain.scale.set(sim.zone, 1, sim.zone);
+  const mark = sim.over
+    ? null
+    : p.lock || (p.engaged && p.tgt && p.tgt.hp ? p.tgt : null);
+  lockRing.visible = !!mark;
+  if (mark)
+    (groundUnder(mark, lockRing.position),
+      (lockRing.position.y += 0.05),
+      lockRing.scale.setScalar(1 + sin(clock * 9) * 0.07));
+  // Out of an online match early: follow whoever is still rolling, and whoever
+  // has won it in the end.
+  const eye =
+    p.hp || p.ko > 0 || !room
+      ? p
+      : (sim.over && sim.winner?.hp > 0 && sim.winner) ||
+        sim.team.find((a) => a.hp > 0) ||
+        p;
+  const view = input.look(dt);
+  if (script && practice && !sim.over) watchGuide(view, dt);
+  chase.update(eye, eye.rx, eye.ry, eye.rz, dt, view, input.modern);
+  // Nothing may stand between the lens and him.
   camera.updateMatrixWorld();
-  fx.quaternion.copy(camera.quaternion);
-  team.slice(1).forEach((a, i) => {
-    const tag = $("#bars").children[i],
-      v = new T.Vector3(a.x, a.y + 2.34, a.z).project(camera);
-    tag.hidden = !a.hp || abs(v.z) > 1;
-    tag.style.cssText =
-      "left:" +
-      50 * (1 + v.x) +
-      "%;top:" +
-      50 * (1 - v.y) +
-      "%;background:linear-gradient(90deg,#" +
-      a.c.toString(16).padStart(6, "0") +
-      " " +
-      a.hp +
-      "%,#20172a 0);outline:" +
-      (lock === a ? "2px solid white" : "none");
-    tag.textContent = a.heavy > 0 ? "Heavy!" : "";
-  });
+  veil.lens.value = 1;
+  veil.him.value.setFromMatrixPosition(eye.hips.matrixWorld).y += VEIL.up;
+  veil.him.value.applyMatrix4(camera.matrixWorldInverse);
+  // After the camera has moved: pickups are culled against this frame's view.
+  loot.update(sim, clock, camera);
+  fx.update(freeze > 0 ? dt * 0.25 : dt, sim.team, p, camera, dt, anims);
+  itemFx.update(freeze > 0 ? dt * 0.25 : dt, sim.team, loot.held, camera, dt);
+  drawMark();
+  drawBars();
+  drawEdge();
+  drawCall(dt);
   renderer.render(scene, camera);
-  $("#life").innerHTML =
-    names[p.id] +
+  drawHud();
+  sound.ride(p, p.hp > 0 && state === "play");
+}
+// While the guide shows a move, the camera turns until the player can see it.
+// It is theirs at the first touch. While they are to watch, it turns back when
+// they have let go for a moment; on their own turn only when a new showing
+// starts, or they ask for one. A hand resting on the mouse is no touch.
+// Before Dez is there a touch only holds the turn up.
+const eyes = {
+  at: -1,
+  shown: 0,
+  sway: 0, // how far they turned the view just now
+  calm: 0, // seconds since the last touch
+  quiet: 0,
+  turned: false,
+  off: false,
+  seen: { rx: 0, ry: 0, rz: 0 },
+};
+function watchGuide(view, dt) {
+  const g = script.guide,
+    I = p.intent,
+    rest = (WATCH.sway / WATCH.within) * dt,
+    sway = (eyes.sway = max(
+      0,
+      min(eyes.sway, WATCH.sway) + Math.abs(view.x) + Math.abs(view.y) - rest,
+    )),
+    touch =
+      sway > WATCH.sway ||
+      input.keys.size > 0 ||
+      I.push ||
+      I.brake ||
+      script.quiet < eyes.quiet;
+  eyes.quiet = script.quiet;
+  eyes.calm = touch ? 0 : eyes.calm + dt;
+  if (eyes.at !== script.at) {
+    eyes.at = script.at;
+    eyes.turned = eyes.off = false;
+  } else if (touch && eyes.turned && g.on) eyes.off = true;
+  else if (
+    eyes.calm > WATCH.still &&
+    (!script.phase || (g.on && eyes.shown !== g.shown))
+  )
+    eyes.off = false;
+  // A showing that starts under their hands is still new once they let go.
+  if (!g.on || !eyes.off) eyes.shown = g.shown;
+  if (touch || eyes.off) return;
+  // A little ahead of the guide; before it is there, to where it will be.
+  const at = eyes.seen,
+    spot = script.spot,
+    to = g.on ? g.a : g.tape && spot && (spot.from || spot);
+  if (!to) {
+    // Back to where the next showing starts.
+    if (eyes.turned && script.loops) chase.face(p.yaw, dt);
+    return;
+  }
+  at.rx = to.x + (to.vx || 0) * WATCH.lead;
+  at.rz = to.z + (to.vz || 0) * WATCH.lead;
+  at.ry = g.on ? to.y : 0;
+  eyes.turned = true;
+  chase.watch(at, script.step.foe ? sim.team[1] : null, p.rx, p.rz, dt);
+}
+function showAgain() {
+  if (!script || !practice) return;
+  eyes.turned = eyes.off = false;
+  script.again(sim);
+}
+// The ground below a skater, between skates and body; `out` is set on it.
+function groundUnder(a, out) {
+  middle(a, out).add(a.root.position).multiplyScalar(0.5);
+  return (out.y = groundAt(out.x, out.z, a.root.position.y + 0.1));
+}
+// The one place that decides how a skater is drawn: in its own paint, or as a
+// hologram (`holo` 1: an enemy to practise on, 2: the guide). A hologram
+// builds up where it is placed and leaves as it was.
+function light(a, seen, safe, dt) {
+  const h = holos[a.id];
+  // One that is breaking up stays what it was until it is gone.
+  wear(a, a.hp > 0 || !seen ? a.holo | 0 : h.kind);
+  if (!h.kind) return;
+  const turn = h.update(seen, safe, camera.position, dt);
+  if (turn > 0) {
+    // It did not skate here: no streak from where it was.
+    fx.trails[a.id].reset(a.rx, a.ry, a.rz);
+    fx.ring(a.rx, a.ry + 0.1, a.rz, a.c, 2.2, HOLO.in);
+    if (turn > 1) fx.scatter(h.ox, h.oy, h.oz, a.c);
+  }
+  if (!turn || !near(a)) return;
+  if (turn > 0) sound.tone(180, 1080, HOLO.in, 0.07, "triangle");
+  else {
+    sound.tone(900, 110, HOLO.out, 0.08, "sawtooth");
+    sound.hiss(5200, HOLO.out, 0.07, "bandpass", 900);
+  }
+}
+// Puts a skater, the weapon in its hand, its trail and its sparks in a
+// hologram's light, or back in its own paint (0).
+function wear(a, kind) {
+  const h = holos[a.id];
+  if (kind === h.kind) return;
+  h.wear(kind);
+  loot.shine(a.id, kind ? h.tool : null);
+  a.c = kind ? h.color : colors[a.id];
+  dress(a.id, looks[a.id]);
+}
+// The wall or rail a drill is about, lit from end to end in the guide's blue.
+const edge = new T.Mesh(
+  new T.BoxGeometry(1, 1, 1),
+  new T.MeshBasicMaterial({ color: 0x19e3f2, fog: false }),
+);
+edge.visible = false;
+scene.add(edge);
+let edged = null;
+function drawEdge() {
+  const q = script && practice && !script.done ? script.spot : null;
+  if (q === edged) return;
+  edged = q;
+  const what = q && script.step.spot,
+    b = q && q.of;
+  edge.visible = what === "wall" || what === "rail";
+  if (what === "rail") {
+    edge.position.set(q.x, q.y, q.z);
+    edge.lookAt(b.bx, b.by, b.bz);
+    edge.scale.set(
+      WATCH.edgeWide,
+      WATCH.edgeWide,
+      Math.hypot(b.bx - b.ax, b.by - b.ay, b.bz - b.az),
+    );
+  } else if (what === "wall") {
+    edge.rotation.set(0, 0, 0);
+    edge.position.set(
+      q.x + q.nx * WATCH.edgeOut,
+      q.y - WATCH.edgeLow,
+      q.z + q.nz * WATCH.edgeOut,
+    );
+    edge.scale.set(
+      q.nx ? WATCH.edgeWide : 2 * b.hx,
+      WATCH.edgeWide,
+      q.nx ? 2 * b.hz : WATCH.edgeWide,
+    );
+  }
+}
+const SPOTS = { wall: "Wall ", rail: "Rail ", tag: "Tag " };
+// A label on the nearest thing to chase. Off the screen, it waits at the edge
+// nearest to it.
+const spot = { x: 0, y: 0, z: 0, d: 0 };
+function drawMark() {
+  const el = $("#mark"),
+    r = sim.rush,
+    // Not over a drill that is done, or an exam enemy that is out.
+    here = script && !(practice && script.done) && script.spot,
+    g = here ? spot : p.hp && r && r.kind ? rushGoal(sim, p) : null;
+  if (here) {
+    spot.x = here.x;
+    spot.y = here.y;
+    spot.z = here.z;
+    spot.d = Math.hypot(here.x - p.x, here.y - p.y, here.z - p.z);
+  }
+  clearEdges();
+  if (el.hidden !== !g) el.hidden = !g;
+  if (!g) return;
+  v.set(g.x, g.y + (here && practice ? WATCH.sign : 1.3), g.z);
+  v.applyMatrix4(camera.matrixWorldInverse);
+  const behind = v.z > 0;
+  v.applyMatrix4(camera.projectionMatrix);
+  let x = behind ? -v.x : v.x,
+    y = behind ? -v.y : v.y,
+    side = "";
+  if (behind || Math.abs(x) > 0.9) {
+    side = x < 0 ? "< " : "";
+    x = x < 0 ? -0.9 : 0.9;
+    y = T.MathUtils.clamp(behind ? -0.1 : y, -0.5, 0.45);
+  } else y = T.MathUtils.clamp(y, -0.6, 0.62);
+  // In the exam it leads to an enemy with a bar of its own: only while that
+  // is out of view.
+  if (here && script.live && !side) return void (el.hidden = true);
+  // Never underneath the course's card.
+  const c = here && practice && card.box;
+  if (c) {
+    const px = innerWidth * 0.5 * (1 + x),
+      py = innerHeight * 0.5 * (1 - y);
+    if (px < c.right + 70 && py > c.top - 22 && py < c.bottom + 22)
+      x = ((c.right + 82) / innerWidth) * 2 - 1;
+  }
+  // Whole on the screen, also at its edge.
+  el.style.left = "clamp(66px," + 50 * (1 + x) + "%,100% - 66px)";
+  el.style.top = 50 * (1 - y) + "%";
+  clearEdges(
+    Math.max(66, Math.min(innerWidth - 66, innerWidth * 0.5 * (1 + x))),
+    innerHeight * 0.5 * (1 - y),
+  );
+  el.style.setProperty(
+    "--c",
+    here
+      ? "#ffc029"
+      : r.kind === 1
+        ? hex(DRONES[g.thing.type].color)
+        : hex(r.kind === 2 ? RING : CROWN),
+  );
+  put(
+    "#mark",
+    side +
+      ((here && practice && SPOTS[script.step.spot]) || "") +
+      Math.round(g.d) +
+      " m" +
+      (here && g.y - p.y > 3 ? " up" : here && p.y - g.y > 3 ? " down" : "") +
+      (!side && x === 0.9 ? " >" : ""),
+  );
+}
+function rushText() {
+  const r = sim.rush;
+  if (!r || !r.kind) return "";
+  const t =
+    r.kind === 1
+      ? "Drones left " + r.drones.filter((d) => d.live).length
+      : r.kind === 2
+        ? "Ring " + min(p.ring + 1, ringCount(r)) + " of " + ringCount(r)
+        : r.holder === p
+          ? "Keep the crown"
+          : r.holder
+            ? "Hit " + (r.holder.who || names[r.holder.id].split(" ")[0])
+            : "Get the crown";
+  return (
+    t + "　 /　" + (r.wait > 0 ? "Starts in " + ceil(r.wait) : ceil(r.left))
+  );
+}
+// The name of a control on whatever the player is holding.
+const key = (k) => keyName(k, input.usingPad, !input.modern);
+function drawBagBar() {
+  let t = "" + p.hand;
+  for (const s of p.bag)
+    t += s ? "|" + s.kind + s.tier + "," + s.uses + "," + ceil(s.cool) : "|";
+  if (t === bagText) return;
+  bagText = t;
+  const pics = ICONS,
+    bar = $("#bagbar");
+  while (bar.children.length < 5) {
+    const b = document.createElement("b");
+    b.append(line("u", bar.children.length + 1), line("s", ""));
+    bar.append(b);
+  }
+  p.bag.forEach((s, i) => {
+    const b = bar.children[i];
+    b.className =
+      (i > 2 ? "item " : "") +
+      (p.hand === i ? "on " : "") +
+      (s && !s.uses ? "out" : "");
+    b.style.backgroundImage = s ? `url(${pics[s.kind]})` : "";
+    b.style.setProperty("--t", s ? hex(TIERS[s.tier].color) : "#39415a");
+    b.lastChild.textContent =
+      !s || i > 2 ? "" : s.cool > 0 ? ceil(s.cool) + "s" : s.uses;
+  });
+}
+function drawBars() {
+  for (let i = 0; i < bars.length; i++) {
+    const a = rivals[i],
+      b = bars[i];
+    // The guide lies flat on a wall, and keeps its name close there.
+    const up = a.holo === 2 && a.mode === "wall" ? WATCH.name : 2.45;
+    middle(a, v).y += up;
+    v.applyMatrix4(camera.matrixWorldInverse);
+    const behind = v.z > 0;
+    v.applyMatrix4(camera.projectionMatrix);
+    // A story foe out of view keeps its bar, at the edge it will come from.
+    const out = behind || Math.abs(v.z) > 1,
+      hunted = !!script && !practice,
+      off = hunted && (out || Math.abs(v.x) > 0.94 || Math.abs(v.y) > 0.94);
+    b.el.hidden = !a.hp || (out && !hunted);
+    if (b.el.hidden) continue;
+    let x = v.x,
+      y = v.y;
+    if (off) {
+      if (behind) ((x = -x), (y = -0.1));
+      // Below the bag and the score, like the marker.
+      y = T.MathUtils.clamp(y, -0.55, 0.45);
+      const half = innerHeight / 2,
+        edge = (edgeX(x < 0 ? -1 : 1, innerWidth) / innerWidth) * 2 - 1;
+      if (out || Math.abs(x) > Math.abs(edge) - 140 / innerWidth) x = edge;
+      const px = innerWidth * 0.5 * (1 + x);
+      y = 1 - edgeY(px, half * (1 - y), half * 1.6) / half;
+    }
+    if (b.off !== off) b.el.classList.toggle("off", (b.off = off));
+    b.el.style.left = 50 * (1 + x) + "%";
+    b.el.style.top = 50 * (1 - y) + "%";
+    if (a.holo === 2) continue;
+    const hp = (a.hp / a.maxHp) * 100;
+    const plate = a.plateMax ? (a.plate / a.plateMax) * 100 : 0;
+    if (b.hp !== hp || b.plate !== plate) {
+      b.hp = hp;
+      b.plate = plate;
+      b.el.style.background =
+        (plate
+          ? "linear-gradient(90deg,#dff3ff " +
+            plate +
+            "%,transparent 0) top/100% 50% no-repeat,"
+          : "") +
+        "linear-gradient(90deg,#" +
+        a.c.toString(16).padStart(6, "0") +
+        " " +
+        hp +
+        "%,#20172a 0)";
+    }
+    b.el.style.outline = p.lock === a ? "2px solid white" : "none";
+    const tag = a.move && a.move.heavy && a.mt < a.move.w ? "Heavy!" : "";
+    if (tag !== b.tag) b.el.textContent = b.tag = tag;
+  }
+}
+function drawHud() {
+  if (!$("#life meter")) {
+    $("#life").innerHTML =
+      "<span></span><meter></meter><div class=shell></div>";
+    texts.delete("#life span");
+  }
+  put("#life span", names[p.id] + "　" + ceil(p.hp) + " HP");
+  const m = $("#life meter");
+  if (m.max !== p.maxHp) m.max = p.maxHp;
+  if (m.value !== p.hp) m.value = p.hp;
+  const shell = $("#life .shell"),
+    sw =
+      p.shield > 0
+        ? "scaleX(" + min(1, p.shield / 60).toFixed(2) + ")"
+        : "scaleX(0)";
+  if (shell.style.transform !== sw) shell.style.transform = sw;
+  drawBagBar();
+  drawScript();
+  put("#score", practice && !p.score ? "" : p.score.toLocaleString("en-US"));
+  put(
+    "#line",
+    p.tally.line * p.tally.mult >= 40
+      ? Math.round(p.tally.line) + " x" + p.tally.mult
+      : "",
+  );
+  put("#rush", rushText());
+  put("#hype", p.hypeT > 0 ? "Points x2　 " + ceil(p.hypeT) : "");
+  $("#hud").classList.toggle("hyped", p.hypeT > 0);
+  while (feed.length && clock - feed[feed.length - 1].at > 2.6)
+    (feed.pop(), drawFeed());
+  const left = max(0, MATCH.time - floor(sim.time));
+  let alive = 0;
+  for (const a of sim.team) if (a.hp) alive++;
+  put(
+    "#clock",
+    script
+      ? scriptText()
+      : practice
+        ? gateText()
+        : floor(left / 60) +
+          ":" +
+          String(left % 60).padStart(2, "0") +
+          "　 /　" +
+          alive +
+          " rolling　 /　Tags " +
+          held(sim.goals, p) +
+          " of " +
+          TURF.need,
+  );
+  put(
+    "#weapon",
+    p.shot.live
+      ? p.shot.back
+        ? "Returning"
+        : key("gear") + " / Recall"
+      : p.gear
+        ? key("gear") + " / " + nameOf(p.gear) + " ×" + p.uses
+        : p.bag[p.hand] && p.bag[p.hand].cool > 0
+          ? nameOf(p.bag[p.hand].kind) + " in " + ceil(p.bag[p.hand].cool)
+          : "Bare hands",
+  );
+  put(
+    "#speed",
+    Math.round(p.speed * 3.6) +
+      " km/h" +
+      (p.flow > 1 ? "　Flow ×" + p.flow : "") +
+      (p.boostCool > 0 ? "　Boost in " + p.boostCool.toFixed(1) : "") +
+      (p.turboT > 0 ? "　Turbo " + ceil(p.turboT) : "") +
+      (p.rageT > 0 ? "　Power tape " + ceil(p.rageT) : ""),
+  );
+  put(
+    "#skills",
+    key("dodge") +
+      " " +
+      (p.fade ? p.fade.toFixed(1) : "Dodge") +
+      "　 " +
+      key("parry") +
+      " Parry　 " +
+      key("spin") +
+      " Spin　 " +
+      key("special") +
+      " Special　 /　" +
+      floor(p.power) +
+      " MP",
+  );
+  put(
+    "#hint",
+    tipT > 0
+      ? tip
+      : p.near && p.mode === "ground"
+        ? "Bag full　 /　 " +
+          key("swap") +
+          " to swap for " +
+          TIERS[p.near.tier].name +
+          " " +
+          nameOf(p.near.type)
+        : p.mode === "wall"
+          ? p.wallHold
+            ? "Release " + key("jump") + " to launch"
+            : key("jump") + " to kick off　 /　 Steer to climb"
+          : p.mode === "grind"
+            ? key("jump") + " to jump off, toward your direction"
+            : sim.goals.leader
+              ? (sim.goals.leader === p
+                  ? "Hold your turf "
+                  : nameFor(sim.goals.leader) + " wins in ") +
+                ceil(sim.goals.hold)
+              : !practice && !script && Math.hypot(p.x, p.z) > sim.zone
+                ? "Outside zone"
+                : p.counter > 0
+                  ? "Attack now to counter"
+                  : p.sliding
+                    ? "Release " +
+                      key("guard") +
+                      " to burst　 /　 " +
+                      key("light") +
+                      " for slide wave"
+                    : p.mode === "air"
+                      ? key("jump") +
+                        " air dash　 /　 " +
+                        key("heavy") +
+                        " dive kick　 /　 Touch a wall to ride"
+                      : p.lock
+                        ? "Locked on · " + key("lock") + " to release"
+                        : script && practice && !script.live
+                          ? card.hint
+                          : key("boost") +
+                            " boost　 /　 " +
+                            key("boost") +
+                            " + " +
+                            key("jump") +
+                            " boosted jump　 /　 Hold " +
+                            key("guard") +
+                            " and turn to powerslide",
+  );
+}
+// Which way to the next gate, relative to the camera.
+function gateText(text) {
+  const g = sim.goals,
+    q = gates[g.gate],
+    off = Math.atan2(
+      sin(Math.atan2(q.x - p.x, q.z - p.z) - chase.at),
+      cos(Math.atan2(q.x - p.x, q.z - p.z) - chase.at),
+    ),
+    arrow = Math.abs(off) < 0.5 ? "^" : off > 0 ? "<" : ">";
+  return (
+    arrow +
     "　" +
-    Math.ceil(p.hp) +
-    ' HP<meter max="100" value="' +
-    p.hp +
-    '"></meter>';
-  const left = max(0, 180 - Math.floor(time));
-  $("#clock").textContent = practice
-    ? "Practice yard"
-    : Math.floor(left / 60) +
-      ":" +
-      String(left % 60).padStart(2, "0") +
-      "　 /　" +
-      (enemies(p).length + 1) +
-      " rolling";
-  $("#weapon").textContent = shot
-    ? shot.back
-      ? "Returning"
-      : "In flight"
-    : p.gear
-      ? "E / " + p.gear
-      : "Skate over pickups";
-  $("#speed").textContent = Math.round(p.speed * 3.6) + " km/h";
-  $("#skills").textContent =
-    "F Parry　 C " +
-    (p.fade ? p.fade.toFixed(1) : "Fade") +
-    "　 Q Spin　 /　" +
-    Math.floor(p.power) +
-    " MP";
-  $("#hint").textContent = p.wall
-    ? "Release to launch"
-    : p.grind
-      ? "Grind · Space to jump"
-      : !practice && hypot(p.x, p.z) > zone.scale.x
-        ? "Outside zone"
-        : lock
-          ? "Locked on · Tab to release"
-          : "Shift boost　 /　 Space jump & wallride　 /　 Tab lock";
+    (text || "Gate " + (g.gate + 1) + " of " + gates.length) +
+    (g.racing && !text ? "　 /　" + g.lap.toFixed(1) : "") +
+    (g.best && !text ? "　 /　Best " + g.best.toFixed(1) : "")
+  );
 }
 let last = 0,
-  acc = 0;
+  acc = 0,
+  // How long this picture is in the match: nothing while a hit holds it still,
+  // little in slow motion. Bodies move by this clock.
+  passed = 0;
+const STEP = 1 / 60;
 function loop(now) {
   const dt = min((now - last) / 1000, 0.1);
   last = now;
-  if (state === "play") {
-    acc += dt;
-    while (acc >= 1 / 60 && state === "play") {
-      update(1 / 60);
-      acc -= 1 / 60;
-    }
-    cam += diff(p.yaw - cam) * (1 - Math.exp(-17 * dt));
-    render();
+  passed = dt;
+  input.poll();
+  if (state === "play" && endT > 0 && pressed()) hasten();
+  // Select shows the course's move again. Anywhere else it pauses, like Start.
+  if (input.tap.has("pad:again")) {
+    input.tap.delete("pad:again");
+    if (state === "play" && script && practice) showAgain();
+    else input.tap.add("pad:pause");
+  }
+  if (input.tap.has("pad:pause")) {
+    input.tap.delete("pad:pause");
+    if (state === "play") overlay("pause");
+    else if (state === "pause") overlay("play");
+  }
+  // A pad has no spare button in play, so its skip is on the pause screen.
+  if (state === "pause" && script && practice && input.tap.has("pad:heavy"))
+    skipStep();
+  // An online match goes on behind the pause screen.
+  if (state === "play" || (state === "pause" && room)) {
+    pump(dt);
+    render(dt, min(1, acc / STEP));
+    if (endT > 0 && (endT -= dt) <= 0) finished();
+  } else if (state === "result") render(dt, 1);
+  else if (state === "hub") renderHub(dt);
+  else if (state === "talk") {
+    if (input.tap.has("pad:jump"))
+      talk.nav.firstChild ? talk.pick(0) : talk.next();
+    if (input.tap.has("pad:dodge"))
+      talk.nav.firstChild ? talk.pick(1) : talk.finish();
+    input.tap.clear();
+    talk.tick(dt);
+    if (scene3d) render(dt, 1);
   }
   requestAnimationFrame(loop);
 }
+function pump(dt) {
+  if (freeze > 0) {
+    freeze -= dt;
+    passed = 0;
+  } else {
+    passed = dt * (slow > 0 ? slowRate : 1);
+    slow = max(0, slow - dt);
+    acc += passed;
+    while (acc >= STEP && (state === "play" || room) && freeze <= 0) {
+      update(STEP);
+      acc -= STEP;
+    }
+    if (freeze > 0) {
+      // What is held is the very step in which the blow landed, not a moment on
+      // the way there. It is held so much longer, and nothing gets ahead by it.
+      const left = STEP - acc;
+      passed += left;
+      freeze += max(0, left);
+      acc = STEP;
+    }
+  }
+}
+// ------------------------------------------------------- story and lesson
+const told = new Set(), // kinds of foe already explained
+  talk = new Talk($("#talk"));
+function skipStep() {
+  if (!script || !practice) return;
+  script.skip(sim);
+  if (state === "pause") overlay("play");
+}
+const css = (i) => hex(colors[i]);
+const TINT = {
+  shadow: "grayscale(.7) brightness(.7)",
+  frost: "hue-rotate(160deg) saturate(.7)",
+  toxic: "hue-rotate(70deg) saturate(1.3)",
+  neon: "hue-rotate(250deg) saturate(1.6)",
+  lava: "hue-rotate(-25deg) saturate(1.8) contrast(1.1)",
+  chrome: "grayscale(1) contrast(1.3)",
+  sakura: "hue-rotate(300deg) saturate(1.1)",
+  gold: "sepia(1) saturate(2.4) brightness(1.05)",
+};
+const voices = (list, chapter) => {
+  const foes = chapter
+    ? chapter.waves
+        .flat()
+        .flatMap((f) => [f, ...(f.phases || []).flatMap((q) => q.call || [])])
+    : [];
+  const me = +pick.value,
+    cast = chapter ? casting(chapter, me) : {};
+  return list.map(([who, text]) => {
+    if (who === "dez") return { name: "Dez", text, color: "#19e3f2" };
+    if (who === "you")
+      return { name: names[me], text, image: faces[me], color: css(me) };
+    // The face of the body they will turn up in.
+    const foe = foes.find((f) => f.name === who),
+      body =
+        cast[who] ??
+        (foe.bodies || KINDS[foe.kind].bodies).find((i) => i !== me),
+      look = { ...KINDS[foe.kind].look, ...foe.look };
+    return {
+      name: who,
+      text,
+      image: faces[body],
+      tint: TINT[look.finish],
+      color: foe.boss ? "#ff5a6e" : "#ff9a5c",
+    };
+  });
+};
+function converse(lines, done, choices, behind = true) {
+  scene3d = behind;
+  overlay("talk");
+  talk.open(lines, done, choices);
+}
+// Asks a newcomer once whether they want the course first. Either answer
+// settles it; leaving with Escape does not.
+function invite(then) {
+  if (save.lesson || save.matches) return then();
+  const settle = (n, go) => () => {
+    if (n) ((save.lesson = n), Save.store(disk, save));
+    go();
+  };
+  converse(
+    voices([
+      [
+        "dez",
+        "New wheels? I am Dez. Give me seven minutes and my holograms will show you every move.",
+      ],
+    ]),
+    null,
+    [
+      ["Show me", settle(2, () => startLesson(0))],
+      ["I know how to skate", settle(2, then)],
+    ],
+    false,
+  );
+}
+const chapters = new StoryPage($("#chapters"), {
+  save,
+  names,
+  faces,
+  colors: colors.map(hex),
+  who: () => +pick.value,
+  pick(i) {
+    pick.value = i;
+    pick.onchange();
+  },
+  start: startChapter,
+  close: () => overlay("menu"),
+});
+function openStory(at) {
+  endScript();
+  overlay("story");
+  chapters.open(Number.isInteger(at) ? at : undefined);
+}
+function endScript() {
+  script = null;
+  sim.script = null;
+  setMap(arena.value);
+}
+function crew(story, training) {
+  p = roster[+pick.value];
+  for (const a of roster) {
+    a.who = "";
+    a.build = a === p ? Save.buildFor(save, a.id) : null;
+    dress(a.id, a === p ? Save.lookFor(save, a.id) : PLAIN);
+  }
+  script = story;
+  begin([p, ...roster.filter((a) => a !== p)], training, story);
+}
+function startChapter(i) {
+  if (!Save.isOpenChapter(save, i)) return;
+  const c = CHAPTERS[i];
+  setMap(c.arena);
+  crew(new Story(c, rankOf(i), Save.triesOf(save, c)), false);
+  script.index = i;
+  converse(voices(c.before, c), () => go(c.task));
+}
+// The training course, from stage `from` through the exam.
+function startLesson(from = 0) {
+  setMap("district");
+  const course = new Lesson({ modern: input.modern, from });
+  steer(course);
+  eyes.at = -1;
+  crew(course, true);
+  go("");
+  sim.drain(handle);
+}
+// How skaters stop, and whether A and D turn: the showings follow it.
+function steer(course = script) {
+  course.modern = input.modern;
+  course.tank = !input.modern && !input.usingPad;
+}
+function keepStage(i) {
+  Save.passStage(save, i);
+  Save.store(disk, save);
+}
+// The title screen's button. A newcomer goes straight in; anybody with a
+// stage behind them is asked where to go on. Two answers at a time, because
+// a controller has a button for each of two.
+function openCourse() {
+  const next = min(Save.stagesDone(save), STAGES.length - 1),
+    passed = save.lesson === 1,
+    called = (i) => (i === STAGES.length - 1 ? "the Exam" : STAGES[i].name),
+    ask = (i, text) =>
+      converse(
+        voices([["dez", text]]),
+        null,
+        [
+          ["Start " + called(i) + "　 »", () => startLesson(i)],
+          i
+            ? [
+                "An earlier stage",
+                () =>
+                  ask(i - 1, "Stage " + i + ", " + STAGES[i - 1].name + "."),
+              ]
+            : ["Back to " + called(next), first],
+        ],
+        false,
+      ),
+    first = () =>
+      ask(
+        next,
+        passed
+          ? "You passed. Want a stage again? The holograms do not mind."
+          : "You stopped at stage " +
+              (next + 1) +
+              ", " +
+              STAGES[next].name +
+              ". Carry on?",
+      );
+  if (next) first();
+  else startLesson(0);
+}
+// The line under "Ready to roll" when the course is over.
+function courseLine() {
+  const { won, rounds, time } = script.exam;
+  return (
+    "Course complete　 /　 Exam " +
+    won +
+    " of " +
+    rounds +
+    (won ? "　 /　 " + floor(time) + " sec" : "") +
+    (earned && earned.volts ? "　 /　 +" + earned.volts + " volts" : "")
+  );
+}
+// Any key or button brings the report. Not at once: whoever has just won by it
+// is still hammering on one.
+function hasten(click = 0) {
+  if (clock - overAt <= FINALE.skip) return;
+  endT = min(endT, 1e-3);
+  hammered = click;
+  deafTill = click + FINALE.deaf[1] * 1000;
+}
+// Whoever goes on clicking blows brings the report up and does not click it away:
+// its buttons wait until the hand has paused.
+$("#menu").addEventListener(
+  "click",
+  (e) => {
+    const now = performance.now();
+    if (state !== "result" || now > deafTill) return;
+    if (now - hammered > FINALE.deaf[0] * 1000) return;
+    hammered = now;
+    e.stopPropagation();
+    e.preventDefault();
+  },
+  true,
+);
+// While the game is paused nothing draws it, and a new size wipes the picture.
+addEventListener(
+  "resize",
+  () => state === "pause" && renderer.render(scene, camera),
+);
+// A button of the pad went down just now. While the end is shown they do
+// nothing else.
+function pressed() {
+  let any = false;
+  for (const q of input.tap)
+    if (q.startsWith("pad:")) ((any = true), input.tap.delete(q));
+  return any;
+}
+// The match is over and the dust has settled.
+function finished() {
+  if (script && !practice && sim.won && !script.closed) {
+    script.closed = true;
+    const c = script.chapter;
+    return converse(voices(c.after, c), () => overlay("result"));
+  }
+  overlay("result");
+}
+// What the big button does when a chapter or the lesson is over.
+function afterwards() {
+  if (practice) return openStory();
+  if (!sim.won) return startChapter(script.index);
+  if (script.index + 1 < CHAPTERS.length) return startChapter(script.index + 1);
+  openStory();
+}
+function drawEnding() {
+  const won = sim.won;
+  $("h1").innerHTML = practice
+    ? "Ready to<br><em>roll</em>"
+    : won
+      ? script.index + 1 === CHAPTERS.length
+        ? "The city<br><em>is yours</em>"
+        : "Chapter<br><em>clear</em>"
+      : !p.hp
+        ? "Knockout"
+        : sim.byTurf
+          ? "Turf lost"
+          : "Too late";
+  $("#menu > p").textContent = practice
+    ? courseLine()
+    : script.chapter.name +
+      "　 /　 " +
+      floor(sim.time) +
+      " sec　 /　 " +
+      script.kos +
+      " KOs" +
+      (!won && script.ease < STORY.ease
+        ? "　 /　 They will go easier on you next time"
+        : "");
+  $("#play").textContent = practice
+    ? "Start the story　　 »"
+    : !won
+      ? "Try again"
+      : script.index + 1 < CHAPTERS.length
+        ? "Next chapter　　 »"
+        : "Story map";
+  $("#map").hidden = practice || (won && script.index + 1 === CHAPTERS.length);
+}
+const card = new CourseCard($("#coach"), {
+  again: showAgain,
+  skip: () => skipStep(),
+});
+addEventListener("resize", () => card.stale());
+function scriptText() {
+  if (practice) return card.clock;
+  const t = ceil(script.clock),
+    left = floor(t / 60) + ":" + String(t % 60).padStart(2, "0"),
+    text = script.progress(sim);
+  if (script.goal.kind === "race") return gateText(text) + "　 /　 " + left;
+  return script.clock
+    ? left + "　 /　 " + text
+    : (text || script.chapter.name) +
+        "　 /　 " +
+        floor(sim.time / 60) +
+        ":" +
+        String(floor(sim.time) % 60).padStart(2, "0");
+}
+// The boss's bar and the training course's card.
+function drawScript() {
+  const box = card.root,
+    lesson = script && practice,
+    big = $("#boss");
+  if (box.hidden !== !lesson) box.hidden = !lesson;
+  const boss =
+    script && !practice
+      ? sim.team.find((a) => a.side && a.hp && a.build.foe?.boss)
+      : null;
+  if (big.hidden !== !boss) big.hidden = !boss;
+  if (boss) {
+    put("#boss b", boss.who);
+    big.querySelector("u").style.transform =
+      "scaleX(" + (boss.hp / boss.maxHp).toFixed(3) + ")";
+    big.querySelector("s").style.transform =
+      "scaleX(" +
+      (boss.plateMax ? boss.plate / boss.plateMax : 0).toFixed(3) +
+      ")";
+  }
+  if (lesson) card.draw(script, input.usingPad, input.modern);
+}
+
+// ---------------------------------------------------------------- friends
+let room = null,
+  nick = "Skater",
+  ticker = null;
+try {
+  nick = cleanName(localStorage.getItem("wallride-riot-name"));
+} catch {}
+const lobby = new Lobby($("#lobby"), {
+  names,
+  colors,
+  faces: [kiri, bo, juno, vale],
+  supported: rtc.supported(),
+  room: () => room,
+  get name() {
+    return nick;
+  },
+  set name(n) {
+    nick = cleanName(n);
+    try {
+      localStorage.setItem("wallride-riot-name", nick);
+    } catch {}
+  },
+  open() {
+    room = new Host(sim, save, nick, {
+      lobby: redraw,
+      start: startOnline,
+      event: handle,
+      left: (who, why) =>
+        say(who + (why || " left") + ". A bot takes over", why ? 3 : 1.6),
+    });
+    room.seat = +pick.value;
+    room.settings.map = map.id;
+  },
+  // Calls `came` with the friend's name once they are in the room.
+  invite: (came, fail) =>
+    rtc.invite((link) => {
+      const q = room.add(link),
+        hear = link.onmessage;
+      q.refused = fail;
+      link.onmessage = (m) => {
+        hear(m);
+        if (q.seat < 0) return;
+        link.onmessage = hear;
+        came(q.name);
+      };
+    }, fail),
+  join: (code, fail) => rtc.join(code, enter, fail),
+  start: () => room.start(),
+  leave,
+});
+function enter(link) {
+  room = new Guest(
+    sim,
+    save,
+    nick,
+    {
+      lobby: redraw,
+      start: startOnline,
+      event: handle,
+      closed(why) {
+        room = null;
+        if (state === "menu" || state === "hub") return;
+        overlay("lobby");
+        lobby.open();
+        lobby.say(why);
+      },
+    },
+    link,
+    +pick.value,
+  );
+  lobby.entered();
+}
+function redraw() {
+  if (state === "lobby") lobby.draw();
+}
+function openLobby() {
+  overlay("lobby");
+  lobby.open();
+}
+function leave() {
+  if (room) room.close();
+  room = null;
+  sim.remote = false;
+  arena.onchange(); // back to the arena chosen for solo play
+  overlay("menu");
+}
+// Both the host and the guests build the match from the host's plan.
+function startOnline(plan, you) {
+  setMap(plan.map);
+  const team = plan.team.map((t) => {
+    const a = roster[t.id];
+    a.build = t.build;
+    a.who = t.bot ? "" : cleanName(t.name);
+    dress(t.id, t.look);
+    return a;
+  });
+  p = team[you];
+  begin(team, false);
+  sim.player = p;
+  team.forEach((a, i) => (a.bot = plan.team[i].bot));
+  go("Go!");
+}
+// Browsers stop drawing hidden tabs. A worker keeps an online match running,
+// so a host who looks away does not freeze everyone.
+document.addEventListener("visibilitychange", () => {
+  if (!ticker && document.hidden && room) {
+    ticker = new Worker(
+      URL.createObjectURL(
+        new Blob(["setInterval(()=>postMessage(0),16)"], {
+          type: "text/javascript",
+        }),
+      ),
+    );
+    ticker.onmessage = () => {
+      const now = performance.now(),
+        dt = min((now - last) / 1000, 0.25);
+      last = now;
+      if (!room || (state !== "play" && state !== "pause")) return;
+      pump(dt);
+      // Nobody has seen these: they are not made up for all at once later.
+      blows.length = clashes.length = downs.length = 0;
+      if (endT > 0 && (endT -= dt) <= 0) overlay("result");
+    };
+  } else if (ticker && !document.hidden) {
+    ticker.terminate();
+    ticker = null;
+  }
+});
+try {
+  arena.value = localStorage.getItem("wallride-riot-arena") || map.id;
+} catch {}
+if (arena.selectedIndex < 0) arena.selectedIndex = 0;
+arena.onchange();
+setFeel();
 overlay("menu");
+renderer.compile(scene, camera); // avoids a hitch on the first hit
 requestAnimationFrame(loop);
+// Test builds (build.cjs --debug) expose the live match.
+if (typeof DEBUG !== "undefined" && DEBUG)
+  window.riot = {
+    modelsReady: Promise.all([modelsReady, cityReady, itemsReady]),
+    anims,
+    holos,
+    loot,
+    fx,
+    itemFx,
+    sim,
+    input,
+    chase,
+    roster,
+    renderer,
+    scene,
+    camera,
+    veil,
+    start,
+    overlay,
+    save,
+    openHub,
+    openLobby,
+    limit: LIMIT,
+    openStory,
+    startChapter,
+    startLesson,
+    openCourse,
+    card,
+    talk,
+    get script() {
+      return script;
+    },
+    get room() {
+      return room;
+    },
+    // A match starts on the arena the menu shows, so that is what this sets.
+    setMap: (id) => ((arena.value = id), setMap(id)),
+    nextRing: () => ringAt(sim.rush, p.ring),
+    get player() {
+      return p;
+    },
+    get state() {
+      return state;
+    },
+  };

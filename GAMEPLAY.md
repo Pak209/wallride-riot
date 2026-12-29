@@ -1,0 +1,184 @@
+# Gameplay
+
+All numbers are in `src/core/config.js`; per-skater multipliers are in `src/characters/profiles.js`; attack timing is in `src/combat/moves.js`.
+
+## Controls
+
+| Action | Keyboard / mouse | Gamepad (standard layout) |
+| --- | --- | --- |
+| Skate | W A S D, relative to the camera | Left stick |
+| Look | Mouse | Right stick |
+| Stop | Let go | Let go |
+| Boost | Shift | RT |
+| Brake and guard | Hold F | LT |
+| Powerslide | F + a direction key pressed together (within a quarter of a second), release F for a burst; F alone guards | LT + stick |
+| Quick turn | Press the opposite way | Flick stick backwards |
+| Jump / air dash | Space / Space again | A |
+| Wallride | Touch a wall in the air, hold Space near one, or boost into one | Same |
+| Climb | Skate into the wall | Same |
+| Wall kick | Release Space, or press it if hands-free | A |
+| Rail transfer | Space + a direction | A + stick |
+| Light / heavy | Click or Z / right click or X (hold to charge) | X / Y |
+| Dodge / parry | C / tap F | B / LB |
+| Shockwave / signature | Q / R | D-pad up / left stick click |
+| Boosted jump | Hold Shift + Space | RT + A, held |
+| Use weapon, recall ring | E | RB |
+| Pick weapon (again to put away) / next | 1 2 3 / wheel | - / D-pad left |
+| Use power-up | 4 5 | D-pad right |
+| Swap with the ground / drop / bag | V / G / B | D-pad down / - / Start |
+| Lock on / pause | Tab / Esc | Right stick click / Start (or Select, outside the training course) |
+| Training course: show the move again / skip the drill | H / Enter | Select / Start, then Y |
+
+Classic steering (A and D turn the skater, S brakes, S S reverses) and camera speed are under Controls & credits in the menu and the pause screen. With a wall close behind you the camera goes round you, and only rises above you where there is no room beside you either.
+
+## Movement
+
+Velocity is stored separately from heading. Grip pulls one toward the other, so turns redirect speed. Speed above the current target fades slowly, so tricks stay fast.
+
+- **District:** 136 m square. A plaza for fighting, an overpass above it, ten rooftops from 3 to 15 m, two wall-kick alleys, hanging billboards, and banks round the whole edge that roll straight into a wallride. Outside the ring road: a skyline roof run, an elevated expressway, a night market, and a train yard with a parking deck.
+- **Launch pads:** blue discs throw you along a fixed arc to a roof. Steering is ignored until you land; an air dash breaks out.
+- **Long line:** tower crown, cable, ride wall, cable, south roofs, in one grind.
+- **Walls:** momentum continues on the wall in two dimensions. Head-on speed becomes climb, and riding down becomes ground speed. A different wall before landing is a chain, which adds speed and refreshes the timer.
+- **Over the top:** the perimeter pops you off its lip, slabs start a grind, decks vault you on top.
+- **Ramps:** at cruising speed a ramp throws you up at 1.5 times its slope times your speed, easing to 1.18 times at boost speed. Going faster never throws you lower. Ride over the top and it is the same every time; clipping the foot or side can give less. Rolling across a ramp's low edge or up a kerb is a step, not a launch.
+- **Rails:** a grind carries on to another rail whose end is within 3.4 m of the one you leave and roughly ahead.
+- **Flow (x1 to x5):** each different trick raises top speed and power gain. Repeating the same trick does not. It fades on flat ground.
+- **Forgiveness:** 0.13 s coyote time, 0.16 s jump buffer, variable jump height.
+
+- **Boosted jump:** about 8 m, enough for most roofs. Costs 12 power, then boost rests for 2.5 s.
+
+## Items
+
+| Weapon | Range | Damage | Uses |
+| --- | --- | --- | --- |
+| Shock knuckles | 2.9 m | 25, heavy 34 | 10 |
+| Bat | 4.9 m | 19, heavy 24 | 8 |
+| Street stick | 6 m | 14, heavy 18 and launches | 11 |
+| Boomerang | about 15 m | 10 each way | 8 |
+| Slingshot | 34 m | 7 | 14 |
+
+| Tier | Damage | Power-up strength |
+| --- | --- | --- |
+| Common | x1 | x1 |
+| Uncommon | x1.12 | x1.15 |
+| Rare | x1.25 | x1.35 |
+| Epic | x1.4 | x1.6 |
+| Legendary | x1.6 | x2 |
+
+- **Power-ups:** First aid (30 HP), Energy can (60 power and a refill), Turbo wheels (faster, free boost), Shell (soaks 30), Power tape (30% more damage).
+- **Bag:** slot 1 is your own weapon, 2 and 3 hold found weapons, 4 and 5 hold power-ups. A better copy replaces a worse one by itself. When full, hold V to swap.
+- **Where:** beams mark loot. Street spots are mostly Common; the tower crown is Rare or better.
+
+## Score
+
+Tricks build a line, shown under the score, multiplied by flow. It is banked after a few calm seconds on the ground and lost if you are knocked down. Hits, combos, parries, knockouts and tags pay at once. Health, time and winning pay at the end. Grades: C 3,000, B 7,000, A 13,000, S 22,000, S+ 35,000.
+
+## Progress
+
+- A match pays 1 volt per 100 points, 25 per knockout and 120 for a win, plus XP for the skater you used. Practice pays nothing.
+- Each level gives that skater one skill point. Skills open in order within a branch.
+- The shop sells weapons, weapon tiers, skates, finishes, trails and knockout bursts. Some cosmetics come only from skills.
+- Rivals carry weapons near your own weapon's tier and gain a little health and damage as you level.
+
+- After the third skill, each branch splits into two specialist paths. A skater follows one of the two; leaving it costs 300 volts and returns its points. Ride: Skywalker or Rail runner. Fight: Breaker or Counter. Gear: Arsenal or Chemist. Each skater's own branch has two as well. The top level is 100.
+- Looks: finishes, trails, knockout bursts, auras, hit colours and titles. Owned finishes, trails, bursts and auras can be made Deluxe, then Ultra. Looks never change play.
+
+## Training course
+
+A new player is asked once whether they want the course; it is also on the title screen. It runs in the Night district, in six stages: Rolling, Street lines, Attack, Defence, Power and gear, and the Exam; 22 drills and three exam fights in all.
+
+A hologram guide, Dez, shows each move first, with the same controls a player has: in front of you for skating, at the marked wall, tag or rail, and on a hologram enemy for fighting. The card on the left lights each key or button as he presses it, named for whatever is held, and says whether to watch or whether it is your turn. While he shows a move the camera turns to him. It is yours at the first touch, and turns back once you have let go: after half a second while you are to watch, at his next showing when it is your turn. A small twitch of the mouse does not count. The wall or rail of a drill is lit in blue. H shows the move again (Select on a controller), and says so if there is no room for it where you stand. Air dash, Weapon and Parry are asked for twice; the card counts them. Dez passes through you and can neither hurt you nor be hurt, and doing the move yourself counts at any moment, also while he is still showing it.
+
+The hologram enemies stand still, guard, or swing at half speed; one that ends up out of reach is brought back. Pickups are cleared away. The exam is a Rookie, a Blocker and a Brute that fight back. The Blocker's guard stops light hits from the front, even while it swings: use a charged heavy, get behind it, or hit it as it recovers. Light hits barely crack the Brute's plating; one charged heavy or a parry breaks it. Nobody can be knocked out in the course. Enter skips a drill (Start, then Y on a controller; the pause screen has the same button).
+
+Progress is kept at the end of each stage, skipped drills included. The title screen then offers to carry on at the next stage or at an earlier one. Finishing pays 300 volts once.
+
+## Story
+
+Twelve chapters, three in each arena, opened one after the other. The third of each arena is a boss.
+
+| Arena | Crew | Chapters |
+| --- | --- | --- |
+| Night district | Night Shift | waves of rookies; a 13-gate parcel run against the clock, ending on the skyline; Neon Rook |
+| Storm drain | Low Tide | smash five drones; break a line of blockers; Old Sump |
+| Cloud shrine | White Bell | hold five tags; keep the crown for 32 s; Sister Kaze |
+| Iron harbor | Iron Crown | three mixed waves; last 90 s; Magnus |
+
+- **Foes:** rookies; blockers, who guard until hit hard or from behind; slingers, who shoot and back off; flyers, who dive; brutes in plating; aces, who use everything. A crew never hurts its own, takes no pickups, leaves its own drones alone, and paints tags as one: a mate never takes a mate's tag, and their tags count together.
+- **Plating:** takes 40% off a blow and stops light hits from staggering. Heavies crack it twice as fast, a parry shatters it and stuns for 1.5 s. It grows back after 8 s without a hit. Until half of it is back it flakes off again without a stagger. Light hits it shrugs off do not add up to a burst-free.
+- **Harder each chapter:** reaction time 0.42 to 0.17 s, parries 2% to 20%, damage 45% to 66% of a player's, health 70% to 86%, windups 70% to full speed. From chapter 8 two foes press at once. Brutes always wind up slowly, so their blows can be read.
+- **Bosses** have about twice the health and change at set points: Rook speeds up and calls rookies, Sump calls help then rages, Kaze takes a shell and a stick, Magnus changes weapon three times.
+- **Where they come from:** foes roll in within plain sight, 18 to 23 m away where there is room and 10 to 28 m otherwise, ahead of you if they can. Only a player who is boxed in may get one from further off or out of sight. Stay put where nobody can roll to from the street, and if no foe has got to you for 6 seconds one appears on your level. A foe out of view keeps its health bar at the edge of the screen. Nobody is replaced by a namesake of someone still standing.
+- **Tags** count only in Paint the mountain; in the other chapters they are out of play. The crew goes by the name of whoever holds the most, and its clock runs on when that changes.
+- **Help:** each knockout gives back 18 HP, each new wave 50. After a failed try the crew does 10% less damage and has 6% less health, up to three times; the count is kept until you win the chapter. A lost chapter pays for what you did, with no place prize and no closing bonus for health or time.
+- **Stars:** one for finishing, one for the par time (or four knockouts in Last boat), one for ending on half health or more. The first finish of a chapter pays a gift: volts, and a weapon or a look.
+
+## Arenas
+
+All four are 136 m square, twice the area they had. The old layout is the middle; a ring road runs round it, with new blocks, rails, pads and loot outside it.
+
+- **Night district:** rooftops, an overpass and long cables. Rim: a skyline roof run you can leap end to end, an elevated expressway, a night market with a temple, a train yard and a two-level parking deck.
+- **Storm drain:** a half-pipe canal between two streets, with bridges. Rim: a dam, pump works, a viaduct and a row of warehouses.
+- **Cloud shrine:** a hillside temple with sloped roofs and a pagoda. Rim: a lower garden, a row of roofs, a bell terrace, a long gallery and a torii stairway.
+- **Iron harbor:** container stacks under cranes. Rim: a second quay with a freighter, a rail yard, warehouses and tall stacks.
+
+Every side has pads or ramps up from the ring road, each corner has a landmark, and a line of rails runs most of the way round. Two of each arena's seven tags are out on the rim.
+
+## Playing with friends
+
+Choose Play with friends. The host invites each friend with a code and pastes the reply they send back. Up to four players; bots can fill open places. The host picks arena, bot level and Even match, which ignores skills and upgrades. The match goes on while someone pauses. Matches pay volts and XP as usual.
+
+## Rushes
+
+About every 11 s something new appears to chase and fight over, 10 s into the match at the earliest. A 3 s warning comes first, and a marker on the screen shows the way and the distance.
+
+- **Drones (28 s):** three couriers, mostly over the street. They never set off for a spot more than 42 m from everybody who can chase them while there is a nearer one, and they climb over buildings, not through them. Any blow, boomerang or pellet hurts them. A volt drone pays 45 volts, a supply drone a rare or better item, and one in four rushes has a gold drone with 120 volts and double points.
+- **Race (32 s):** up to five rings in order. Each gives a push, some turbo, 14 power, 5 XP and points. The first through all of them wins 70 volts and 60 XP. Rings, like the crown, lie where the closing zone will still be at the end of the rush.
+- **Crown (24 s):** the holder earns points, 2 volts and 2 XP a second. Any clean hit takes it. Whoever has it at the end wins 60 volts and 50 XP.
+
+Winning a race or the crown fills the power bar and doubles points for 12 s. More points mean more XP and volts. Rivals go for whoever is winning.
+
+## Ways to win
+
+- **Last standing:** the zone waits 60 s, then closes from the whole arena to a 42 m radius over 150 s; the match ends at 240 s and the best score still rolling wins.
+- **Turf:** touch a tag to claim it (+30 power, +10 HP). Hold five of seven for 12 s to win. Two tags are on ride walls and need a wallride. Tags free up when their owner is knocked out.
+- **Practice run:** follow the green light through the arena's 21 or 22 gates, a tour of all four sides. The best lap is kept until you change arena or close the page.
+
+## Combat
+
+Attacks have windup, contact and recovery. An attack near a target lunges to it, matches its speed, and gives your entry speed back afterwards.
+
+| Situation | Attack |
+| --- | --- |
+| Light x3 | String with a different third hit per skater |
+| Light while steering | Wide hook |
+| Light while boosting | Shoulder check |
+| Light during or just after a powerslide | Slide wave (ranged) |
+| Light after a wall kick | Elbow |
+| Light x2 then heavy, or S + heavy | Launcher; jump on hit to follow |
+| Light in the air | Juggle, fourth hit spikes |
+| Heavy in the air | Dive kick, or ground slam if it misses |
+| Heavy on a stunned rival under 22 HP | Finisher |
+| Attack after a parry or slip | Counter |
+
+- Parry window 0.15 s; the first 0.075 s is perfect. A foe's heavy blow is announced by a red ring that closes round them: tap as it shuts for a perfect parry. It is white for as long as a tap parries at all.
+- Any landed hit can be cancelled by jump; dodge cancels anything for 15 power.
+- Six hits in one string lets the victim burst free, which prevents stun locks.
+- Heavy knockback into a wall splats. Jump or dodge just after hitting the floor techs.
+- Speed above 14 m/s adds up to 40% damage.
+- With a melee weapon in hand, a grounded heavy becomes its charged swing. E recalls the boomerang early; catching it restores power.
+
+## Bots
+
+Bots fill in the same intent object as a player. Kiri rushes, Bo trades, Juno flanks, Vale jumps. One bot attacks the player at a time, two on hard. They follow a route map over roofs, ramps and pads, and gang up on a skater about to win on turf. Add `?difficulty=easy` or `?difficulty=hard` to the file address until the menu has a choice.
+
+## Differences from the original PRD
+
+| PRD | Now | Why |
+| --- | --- | --- |
+| Speed adds knockback only | Also up to 40% damage | Handoff asks for momentum-based damage |
+| E is the signature ability | R is signature, E is weapons | Weapons came later and already used E |
+| Wallride on marked strips | Any wall, automatic in the air | Fluid travel |
+| Cruise 14, boost 22, jump 7 | 12 / 15.5 / 23, jump 8.9 with stronger gravity | Snappier, less floaty |
+
+Air Gear and Shinobi Striker informed ideas only (automatic wall attach, wall chaining, braking as an attack, stacked city levels round a landmark, launch devices, territory and course contests). The PRD requires original IP, so do not use their names or terms.
