@@ -25,6 +25,7 @@ export const TAPS = [
   "gear",
   "reverse",
   "lock",
+  "auto",
   "next",
   "quick",
   "drop",

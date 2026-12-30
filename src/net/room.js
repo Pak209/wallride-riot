@@ -22,7 +22,7 @@ import {
   INTENT_SIZE,
 } from "./wire.js";
 
-export const PROTOCOL = 5; // raise when packets or rules change
+export const PROTOCOL = 6; // raise when packets or rules change
 const OTHER = " has a different version of the game";
 const parse = (m) => {
   try {
@@ -289,7 +289,7 @@ TAP.delete("swap");
 const AHEAD = new Set(
   (
     "jump leap dash boost burst reverse slide dodge wall kick grind lip land " +
-    "bump guard swing contact pad trick equip drop use throw shoot catch"
+    "bump guard swing contact pad trick equip drop use throw shoot catch auto"
   ).split(" "),
 );
 export class Guest {

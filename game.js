@@ -1344,6 +1344,20 @@ const HANDLERS = {
     if (near(a)) sound.tone(900, 300, 0.08, 0.14, "triangle");
   },
   pelletEnd: ({ data: q }) => fx.burst(q.x, q.y, q.z, 0xffe0a8, 5, 4),
+  // Auto-skate says that it is on, and why it gave up where it did.
+  auto({ a, data }) {
+    if (a !== p) return;
+    if (data === "on") sound.tone(520, 780, 0.1, 0.07, "triangle");
+    const text =
+      data === "on"
+        ? "Auto-skate"
+        : data === "stuck"
+          ? "No way through"
+          : data === "power"
+            ? "No power for the climb"
+            : "";
+    if (text) say(text, 0.7);
+  },
   leap({ a }) {
     fx.ring(a.x, a.y + 0.2, a.z, a.c, 4.2, 0.45);
     fx.ring(a.x, a.y + 0.5, a.z, 0xffffff, 2.6, 0.3);
@@ -2063,7 +2077,7 @@ function drawHud() {
                         key("heavy") +
                         " dive kick　 /　 Touch a wall to ride"
                       : p.lock
-                        ? "Locked on · " + key("lock") + " to release"
+                        ? lockHint()
                         : script && practice && !script.live
                           ? card.hint
                           : key("boost") +
@@ -2076,6 +2090,15 @@ function drawHud() {
                             " and turn to powerslide",
   );
 }
+// What the hint line says of a lock, and of the ride to it.
+const lockHint = () =>
+  p.auto
+    ? "Auto-skate　 /　 Steer or " + key("guard") + " to take over"
+    : "Locked on　 /　 " +
+      key("lock") +
+      " to release　 /　 " +
+      key("auto") +
+      " auto-skate";
 // Which way to the next gate, relative to the camera.
 function gateText(text) {
   const g = sim.goals,

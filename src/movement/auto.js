@@ -7,16 +7,7 @@
 // below), which all travel in the match packet, so the host and a guest who
 // plays ahead steer alike. No DOM and no Three.js.
 import { AUTO, AIR } from "../core/config.js";
-import {
-  abs,
-  min,
-  max,
-  hypot,
-  atan2,
-  sin,
-  cos,
-  wrap,
-} from "../core/math.js";
+import { abs, min, max, hypot, atan2, sin, cos, wrap } from "../core/math.js";
 import { groundAt, pads } from "../core/world.js";
 import { route, way } from "../core/nav.js";
 
@@ -43,7 +34,10 @@ function carry(v, up, drop, hold, dt) {
     held = up > 0;
   while (t < 4) {
     if (held && t >= hold && vy > 0) ((vy *= AIR.cut), (held = false));
-    vy = max(vy - (vy > 0 ? AIR.gravityUp : AIR.gravityDown) * dt, -AIR.terminal);
+    vy = max(
+      vy - (vy > 0 ? AIR.gravityUp : AIR.gravityDown) * dt,
+      -AIR.terminal,
+    );
     y += vy * dt;
     t += dt;
     if (y <= drop && vy <= 0) break;
@@ -82,6 +76,9 @@ function heading(a, wx, wy, wz, onto) {
   }
   return atan2(dx, dz);
 }
+// In reach of the goal: a blow closes the rest.
+const there = (a, g) =>
+  hypot(g.x - a.x, g.z - a.z) < AUTO.reach && abs(g.y - a.y) < AUTO.level;
 function begin(a, sim) {
   a.auto = true;
   a.autoLeft = 1e4;
@@ -103,9 +100,10 @@ export function autoSkate(a, I, sim, dt) {
   if (I.auto) {
     if (a.auto) end(a, sim, "off");
     else {
-      // With nobody locked on, it takes the nearest foe first.
+      // With nobody locked on, it takes the nearest foe first. One who is in
+      // reach already needs no ride.
       if (!a.lock) sim.toggleLock(a);
-      if (a.lock) begin(a, sim);
+      if (a.lock && !there(a, a.lock)) begin(a, sim);
     }
   }
   if (!a.auto) return I;
@@ -115,7 +113,7 @@ export function autoSkate(a, I, sim, dt) {
   if (I.brake || I.aim != null || I.steer) return (end(a, sim, "hands"), I);
   const far = hypot(g.x - a.x, g.z - a.z),
     up = g.y - a.y;
-  if (far < AUTO.reach && abs(up) < AUTO.level) return (end(a, sim, "there"), I);
+  if (there(a, g)) return (end(a, sim, "there"), I);
   let wx = g.x,
     wy = g.y,
     wz = g.z,
@@ -217,7 +215,8 @@ export function autoSkate(a, I, sim, dt) {
   if (left < a.autoLeft - AUTO.gain) {
     a.autoLeft = left;
     a.autoLag = 0;
-  } else if (a.move || a.engage) a.autoLag = 0; // a blow moves the skater itself
+  } else if (a.move || a.engage)
+    a.autoLag = 0; // a blow moves the skater itself
   else if ((a.autoLag += dt) > AUTO.patience) return (end(a, sim, "stuck"), I);
   return drive;
 }

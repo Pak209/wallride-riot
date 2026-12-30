@@ -7,6 +7,7 @@ export const KEYS = {
   heavy: ["X", "Y"],
   light: ["Click", "X"],
   lock: ["Tab", "Click R stick"],
+  auto: ["T", "Hold R stick"],
   swap: ["V", "D-pad down"],
   gear: ["E", "RB"],
   dodge: ["C", "B"],
@@ -34,6 +35,7 @@ export const ACTS = {
   spin: "Shockwave",
   item: "Power-up",
   lock: "Lock on",
+  auto: "Auto-skate",
   swap: "Swap",
   weapon: "Take",
 };

@@ -2334,7 +2334,7 @@ function past(m) {
   // Someone who is braked while he rolls backwards is pushed ahead as well, and
   // does nothing for it. `fake`: how much harder than he does he seems to work.
   const I = a.intent;
-  if (!I || I.boost || !(I.rest || I.idle || I.brake)) s.wish = 1;
+  if (!I || I.boost || a.auto || !(I.rest || I.idle || I.brake)) s.wish = 1;
   else s.wish = m.snap ? 0 : max(0, s.wish - dt / 0.15);
   const fake = clamp(m.thrust / 5, 0, 5) * (1 - s.wish);
   if (m.snap) ((s.fake[0] = fake), (s.fake[1] = 0));

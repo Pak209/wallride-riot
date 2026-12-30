@@ -774,7 +774,8 @@ export class Motion {
       z *= k;
     }
     const I = a.intent,
-      work = I && (I.rest || I.idle || I.brake) && !I.boost ? 0 : 1;
+      // (auto-skate pushes for a player whose own keys are at rest)
+      work = I && !a.auto && (I.rest || I.idle || I.brake) && !I.boost ? 0 : 1;
     if (snap) {
       s[2] = s[6] = s[14] = x;
       s[4] = s[8] = s[16] = z;
