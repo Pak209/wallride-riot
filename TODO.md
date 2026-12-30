@@ -11,6 +11,7 @@
 
 - [ ] Play a match with a friend in another house. Only two browsers on one computer have been tested.
 - [ ] Try all four arenas and say which feels best to skate.
+- [ ] **Try auto-skate.** Lock on (Tab), then T; on a controller hold the right stick down. Does it stop at the right distance (4.5 m), and should it stay on and follow again when the foe skates off? Only bots and scripts have ridden it.
 - [ ] Play the training course, on keys and on a controller. Is any drill unclear or too fiddly? Does the camera's turn to Dez help or annoy?
 - [ ] Play the story and say where it gets too hard or too easy. Nobody has played it by hand.
 - [ ] Are the bigger arenas the right size now, or do fights take too long to find?
@@ -20,6 +21,7 @@
 ## Done
 
 - [x] Parts Wars, first version: twelve skate parts, a workshop, bets and duels against bots
+- [x] Auto-skate: a locked-on skater rides to the foe by itself
 - [x] Training course for newcomers and a twelve-chapter story with harder crews and four bosses
 - [x] Arenas of twice the area
 - [x] Skaters' skin weights repaired; hands that close round weapons

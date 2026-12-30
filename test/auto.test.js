@@ -13,6 +13,7 @@ import {
   rails,
   groundAt,
   ceilingAt,
+  LIMIT,
 } from "../src/core/world.js";
 import { AUTO, COMBAT, MOVE, NET, POWER } from "../src/core/config.js";
 import { route, way } from "../src/core/nav.js";
@@ -68,7 +69,8 @@ function scene(map, from, to) {
 function ride({ s, p }, secs = 40, { hands, foe } = {}) {
   const seen = [],
     out = { why: "never", t: secs, seen, top: 0, wild: "" };
-  let asked = -9;
+  let asked = -9,
+    climbing = false;
   for (let i = 0; i < secs * 60 && out.why === "never"; i++) {
     Object.assign(p.intent, newIntent(), { rest: true });
     if (!i) p.intent.auto = true;
@@ -77,6 +79,8 @@ function ride({ s, p }, secs = 40, { hands, foe } = {}) {
     // A boosted jump is its own only where the route map asks for one.
     if (p.lock && route(p, p.lock.x, p.lock.y, p.lock.z) && way.boost)
       asked = i;
+    // A wall is its own only on such a climb, and where a pad throws it.
+    const up = i - asked < 45 || p.padT > 0;
     s.tick(DT);
     out.top = max(out.top, hypot(p.vx, p.vz));
     s.drain((ev) => {
@@ -88,6 +92,11 @@ function ride({ s, p }, secs = 40, { hands, foe } = {}) {
       if (out.why !== "never") return;
       if (ev.type === "leap" && i - asked > 30) out.wild = "boosted jump";
       if (ev.type === "grind") out.wild = "grind";
+      if (ev.type === "land") climbing = false;
+      if (ev.type === "trick" && /^(Wall|Vault)/.test(ev.data)) {
+        if (up || climbing) climbing = true;
+        else out.wild = ev.data;
+      }
     });
   }
   return out;
@@ -334,13 +343,50 @@ test("it pushes and never boosts, so skating by hand stays faster", () => {
     // skating by hand with it.
     const sc = scene(id, from, to),
       held = ride(sc, 10, { hands: (i, I) => (I.boost = true) });
-    assert.ok(abs(auto.t - push.t) < 0.1, `${id}: ${auto.t} and ${push.t}`);
+    // It gets there when a player who only pushes does, but for the moment
+    // it takes to slow down at the end.
+    assert.ok(auto.t >= push.t && auto.t < push.t + 0.15, `${id}: ${auto.t}`);
     assert.ok(auto.top <= push.top + 0.01, "top speed " + auto.top);
     assert.ok(auto.top <= MOVE.push * 1.1);
     assert.ok(boost.t < auto.t - 0.25, `${id}: by hand ${boost.t}, ${auto.t}`);
     assert.ok(!auto.seen.includes("boost") && !auto.seen.includes("jump"));
     assert.ok(held.top > auto.top + 3, "the player's own boost still works");
   }
+});
+
+test("it comes in slowly, and rolls out short of the foe if nothing is pressed", () => {
+  for (const { id } of MAPS) {
+    const [from, to] = straight(id),
+      sc = scene(id, from, to),
+      r = ride(sc, 10);
+    assert.equal(r.why, "there");
+    const v = hypot(sc.p.vx, sc.p.vz);
+    assert.ok(v < AUTO.arrive + 2, `${id}: comes in at ${v} m/s`);
+    let bumps = 0;
+    for (let i = 0; i < 180; i++) {
+      Object.assign(sc.p.intent, newIntent(), { rest: true });
+      sc.s.tick(DT);
+      sc.s.drain((e) => e.type === "bump" && bumps++);
+    }
+    const d = gap(sc.p, sc.e);
+    assert.ok(hypot(sc.p.vx, sc.p.vz) < 0.1 && !bumps, id + " stands");
+    assert.ok(d > 0.9 && d < AUTO.reach, `${id}: ${d} m from the foe`);
+    assert.ok(sc.p.lock === sc.e, "still locked on, for the blow");
+  }
+  // A foe who skates off at his own speed is not waited for.
+  const [from, to] = straight("district"),
+    sc = scene("district", from, to),
+    e = sc.e;
+  e.bot = false;
+  const yaw = atan2(to.x - from.x, to.z - from.z);
+  let slowest = 99;
+  ride(sc, 1.2, {
+    foe(i) {
+      Object.assign(e.intent, newIntent(), { aim: yaw });
+      if (i > 30) slowest = Math.min(slowest, hypot(sc.p.vx, sc.p.vz));
+    },
+  });
+  assert.ok(slowest > MOVE.push - 1, "keeps pushing: " + slowest);
 });
 
 test("it takes no rail on its way, not even one the player hops on to", () => {
@@ -383,6 +429,74 @@ test("it takes no rail on its way, not even one the player hops on to", () => {
       assert.ok(r.seen.includes("jump"), "the hop is the player's own");
     }
     assert.ok(n >= 2 && byHand >= 1, `${id}: ${byHand} of ${n} rails by hand`);
+  }
+});
+
+test("a wall that a jump carries it into is glanced off, unless the jump is held", () => {
+  // Against the arena's east wall, as the wallride tests of sim.test.js do.
+  const fly = (held, plain) => {
+    const sc = scene(
+        "district",
+        { x: LIMIT - 4, y: 0, z: -20 },
+        { x: 0, y: 0, z: 20 },
+      ),
+      { s, p } = sc;
+    p.lock = null;
+    p.yaw = PI / 2;
+    p.vx = 18;
+    let wall = false;
+    for (let i = 0; i < 40; i++) {
+      Object.assign(p.intent, newIntent(), { push: true }, held);
+      if (!i) p.intent.jump = true;
+      if (plain) Object.assign(p.intent, plain);
+      s.tick(DT);
+      wall ||= p.mode === "wall";
+    }
+    return wall;
+  };
+  assert.ok(fly({}), "by hand it rides the wall");
+  assert.ok(!fly({}, { plain: true }), "the pilot's skater does not");
+  assert.ok(fly({}, { plain: true, climb: true }), "but on a climb it does");
+});
+
+test("switched on in the middle of a grind, it steps off the rail and rides", () => {
+  for (const { id } of MAPS) {
+    useMap(id);
+    let n = 0;
+    for (const q of rails) {
+      if (max(q.ay, q.by) > 1.5 || q.len < 8) continue;
+      const k = hypot(q.dx, q.dz),
+        ux = q.dx / k,
+        uz = q.dz / k,
+        at = (x, z) => ({ x, z, y: groundAt(x, z, 9) }),
+        from = at(q.ax - ux * 3.4, q.az - uz * 3.4),
+        // The foe stands off to one side of the rail's middle.
+        to = at((q.ax + q.bx) / 2 + uz * 12, (q.az + q.bz) / 2 - ux * 12);
+      if (from.y > 0.5 || to.y > 0.5 || max(abs(to.x), abs(to.z)) > 58)
+        continue;
+      n++;
+      const sc = scene(id, from, to),
+        { s, p } = sc;
+      p.yaw = atan2(ux, uz);
+      for (let i = 0; i < 150 && !(p.mode === "grind" && p.rs > 1.5); i++) {
+        const I = Object.assign(p.intent, newIntent(), { push: true }),
+          d = hypot(q.ax - p.x, q.az - p.z);
+        I.aim = atan2(ux, uz);
+        if (d < 2.6 && d > 2.2 && p.mode === "ground") I.jump = true;
+        I.jumpHeld = d < 2.6;
+        s.tick(DT);
+      }
+      assert.equal(p.mode, "grind", id + ": on the rail by hand");
+      s.drain(() => {});
+      let off = 0;
+      const r = ride(sc, 8, {
+        hands: (i) => p.mode === "grind" && (off = i + 1),
+      });
+      assert.equal(r.why, "there", id);
+      assert.ok(off <= 2, `${id}: off the rail after ${off} ticks`);
+      assert.ok(!r.seen.includes("Wallride") && !r.wild, id + ": " + r.seen);
+    }
+    assert.ok(n >= 1, id + ": a rail to try it on");
   }
 });
 

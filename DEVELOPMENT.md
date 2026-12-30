@@ -8,6 +8,7 @@
 | `npm run test:browser` | Builds, then plays in Chrome or Chromium with keys and a fake gamepad |
 | `npm run playtest` | 240 bot matches over all arenas and skill paths, every tick checked. `-- --map drain` for one arena |
 | `npm run playtest:online` | Online matches in memory over a slow, lossy line |
+| `npm run playtest -- --style rider` | Matches played with auto-skate, which a full pass leaves out (`test/auto.test.js` plays 24 of them) |
 | `node test/friends.cjs DIR` | Two real browsers join by code and play; needs the debug build |
 | `npm run shots -- DIR` | Stages key moments and saves screenshots |
 | `node tools/skin-lab.cjs DIR 0,1,2,3 rom` | Bends the four skaters through their whole range of motion: pictures, and how much the skin stretches, folds and thins |
@@ -41,6 +42,7 @@
 | `src/progress/parts.js`, `src/progress/wars.js` | Skate parts; rivals, bets and who gets what. `src/story/war.js` is the duel, `src/ui/war.js` the table, `src/ui/part-art.js` draws the parts |
 | `src/core/input.js` | Keyboard, mouse, gamepad to intent |
 | `src/movement/skate.js` | Ground, air, wall, rail, dodge |
+| `src/movement/auto.js` | Auto-skate: steers a locked-on skater to the foe by the route map. It runs inside the tick and reads only what a packet carries, so a guest steers as the host does. Its goal is a point (`autoGoal`) |
 | `src/combat/` | Attack data and rules; `tell.js` when a heavy blow lands, for the ring that warns of it (`src/effects/tell.js`, numbers in `TELL`) |
 | `src/weapons/`, `src/ai/`, `src/characters/` | Weapons, bots, skater stats |
 | `src/animation/` | How skaters move. The motions: `skating.js` on the ground, `air.js` for all that is off it, `strikes.js` with `armed.js` and `one-handed.js` for blows, `carry.js` for what is held, `reactions.js` with `hits.js` and `falls.js` for whoever is hit. What plays them: `clip.js`, `motion.js`, `body.js`, `arms.js`, `ground.js`, `room.js`, `animator.js`, `sway.js` for hair and cloth. And retargeting, clip adapter, merging. See below |

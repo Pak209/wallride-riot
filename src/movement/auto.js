@@ -6,7 +6,7 @@
 // It works from the skater's own fields alone (`auto`, `lock`, the timers
 // below), which all travel in the match packet, so the host and a guest who
 // plays ahead steer alike. No DOM and no Three.js.
-import { AUTO, AIR } from "../core/config.js";
+import { AUTO, AIR, MOVE } from "../core/config.js";
 import { abs, min, max, hypot, atan2, sin, cos, wrap } from "../core/math.js";
 import { groundAt, pads } from "../core/world.js";
 import { route, way } from "../core/nav.js";
@@ -14,14 +14,17 @@ import { route, way } from "../core/nav.js";
 // What moves the skater while it rides: the player's own buttons, with the
 // steering filled in. `plain` keeps it off rails and banked walls on the way.
 const drive = { plain: true };
-const goal = { x: 0, y: 0, z: 0 };
-// Where it is going. A point, so that a place can be a goal as well one day.
+const goal = { x: 0, y: 0, z: 0, mx: 0, mz: 0 };
+// Where it is going, and how that moves, in metres a second. A point, so that
+// a place can be a goal as well one day: one that stays where it is.
 export function autoGoal(a) {
   const b = a.lock;
   if (!b) return null;
   goal.x = b.x;
   goal.y = b.y;
   goal.z = b.z;
+  goal.mx = b.mx;
+  goal.mz = b.mz;
   return goal;
 }
 // How far a skater at `v` metres a second flies before it is `drop` metres
@@ -83,11 +86,12 @@ function begin(a, sim) {
   a.auto = true;
   a.autoLeft = 1e4;
   a.autoLag = 0;
+  a.autoWall = false;
   sim.emit("auto", a, a.lock, "on", 1);
 }
 // `why`: off, lost, hit, hands, there, stuck or power.
 function end(a, sim, why) {
-  a.auto = false;
+  a.auto = a.autoWall = false;
   a.autoT = a.autoUp = a.autoLag = a.autoLeft = 0;
   sim.emit("auto", a, null, why, 0);
 }
@@ -148,6 +152,10 @@ export function autoSkate(a, I, sim, dt) {
   drive.aim = want;
   if (a.mode === "ground") {
     const off = abs(wrap(want - a.yaw));
+    // A wall is ridden only on the way up a climb that the route asks for,
+    // and where a launch pad throws it: one that a fall or a hop carries it
+    // into is glanced off.
+    a.autoWall = boost && wy > a.y + 1;
     // The way goes up the face of a building: a boosted jump at its foot.
     // (At the very edge of a roof the route map already counts from the
     // street below, and what it calls a climb there is the way down.)
@@ -200,8 +208,24 @@ export function autoSkate(a, I, sim, dt) {
           drive.rest = true;
         }
       }
+    } else if (abs(up) < AUTO.level && left < far + AUTO.near) {
+      // The last stretch. It comes in at a speed from which it rolls out
+      // short of the foe if the player does nothing; a foe who skates off
+      // is followed at his own speed on top of that.
+      const v = hypot(a.vx, a.vz),
+        off = (g.mx * (g.x - a.x) + g.mz * (g.z - a.z)) / (far || 1),
+        slow = AUTO.arrive + max(0, off);
+      if (v > slow && far - AUTO.reach < (v - slow) / MOVE.brake) {
+        drive.brake = true;
+        drive.push = false;
+      }
     }
   }
+  // Switched on in the middle of a grind, it steps off the rail.
+  if (a.mode === "grind") drive.jump = true;
+  if (a.padT > 0) a.autoWall = true;
+  // (A jump the player holds down into a wall is the player's own wallride.)
+  drive.climb = a.autoWall || I.jumpHeld;
   // Its own jumps are held for their height, in the air only: a jump that is
   // still down on a wall would kick off it when let go.
   if (a.autoT > 0 && a.mode === "air") drive.jumpHeld = true;
@@ -211,7 +235,7 @@ export function autoSkate(a, I, sim, dt) {
   // It has to get nearer, by the route map's count of what is left of the
   // way. A foe who moves off takes that count with him: chasing is not being
   // stuck. Going round in a circle is, and so is leaning on a wall.
-  a.autoLeft += hypot(a.lock.mx, a.lock.mz) * dt;
+  a.autoLeft += hypot(g.mx, g.mz) * dt;
   if (left < a.autoLeft - AUTO.gain) {
     a.autoLeft = left;
     a.autoLag = 0;

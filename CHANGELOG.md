@@ -1,5 +1,17 @@
 # Changelog
 
+## Auto-skate
+
+- Locked on, the skater can ride to the foe by itself: T, or the right stick held down for 0.3 s. With nobody locked it takes the nearest foe first. It is the first step towards playing on a phone. See Auto-skate in GAMEPLAY.md.
+- It follows the route map of the bots at push speed. It jumps or makes a boosted jump only where the way needs one, takes no rail, no banked wall and no trick, rides a wall only on a climb the way needs, steps off a rail it is switched on upon, and goes round launch pads that are not on its way, so skating by hand stays faster.
+- Blows, parry, dodge, jump, boost, weapon and bag stay with the player while it rides.
+- It ends within 4.5 m of the foe, where it comes in at 6 m/s and rolls out short of them if nothing is pressed, when the lock is lost, with T again, and at once when the player steers, brakes or guards, or is staggered or knocked down. After 6 s without getting nearer, or with no power for a climb, it gives up and says so.
+- The hint line names the key while a foe is locked, and what takes the skating back while it rides.
+- Online the match itself steers it, from what a packet carries anyway, so the host and a guest who plays ahead agree. Bots do not use it.
+- A controller's right stick still locks on at once when clicked. With a foe locked, the click now lets go when the stick comes up, not when it goes down, so that holding it can keep the foe and ride.
+- `npm run playtest -- --style rider` plays whole matches with auto-skate, and every other guest of `npm run playtest:online` rides with it.
+- Timing: skating by hand is unchanged. To within reach of a foe 20 m away, from a standing start, auto-skate takes 1.13 s (pushing by hand 1.08 s, because it slows down at the end); a hard bot takes 0.75 s, a player who boosts 0.73 s. While it rides, the lock holds to 45 m instead of 25 m. On a controller a lock is let go about a tenth of a second later, when the stick comes up. Online, this version does not play with older ones (`PROTOCOL` 6), because the buttons in a packet have moved.
+
 ## Parts Wars, first version
 
 - Skates have four slots and there are twelve parts for them, each with a strength and a weakness. Four are rare and can only be won. The locker has a Workshop, and the shop sells the other eight.

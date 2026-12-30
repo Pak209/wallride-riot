@@ -888,7 +888,7 @@ export function moveActor(a, I, dt, sim) {
         total > WALL.min;
       const grab =
         a.mode === "air"
-          ? (into > 0 || I.jumpHeld) && a.vy > -24
+          ? (into > 0 || I.jumpHeld) && a.vy > -24 && (!I.plain || I.climb)
           : I.jumpHeld ||
             (I.boost && into > total * 0.35) ||
             // Rolling up a bank carries straight on into the wall.

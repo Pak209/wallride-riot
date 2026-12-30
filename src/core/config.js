@@ -212,6 +212,7 @@ export const AUTO = {
   reach: 4.5, // metres from the foe where it hands back: a blow closes the rest
   level: 1.6, // and no more than this above or below them
   near: 5, // this close and level it steers straight at them, not by the route map
+  arrive: 6, // metres a second it comes in at: it rolls out 2 m further on
   face: 0.6, // radians off its way at most when it jumps
   ahead: 4, // metres ahead that it looks for the edge of a roof
   edge: 1.6, // and this close to one it jumps

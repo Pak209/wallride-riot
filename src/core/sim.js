@@ -264,6 +264,7 @@ export class Sim {
       // ago it last got less.
       auto: false,
       autoLeft: 0,
+      autoWall: false,
       autoLag: 0,
       koDir: 0,
       kos: 0,
