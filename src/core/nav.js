@@ -211,8 +211,21 @@ export function rollsTo(p) {
   const n = nodeAt(p.x, p.y, p.z);
   return !!n && n.street && abs(n.y - p.y) < STEP;
 }
-// Next place to steer for. Returns false when no route is known.
-export const way = { x: 0, y: 0, z: 0, leap: false, boost: false, left: 0 };
+// Next place to steer for. Returns false when no route is known. With `leap`
+// or `boost`, (fx, fz) is the middle of the cell the jump starts from: the
+// jump goes straight from there to (x, z), square to the edge or the wall.
+// `pad` is the launch pad the way leads onto, if it does.
+export const way = {
+  x: 0,
+  y: 0,
+  z: 0,
+  leap: false,
+  boost: false,
+  left: 0,
+  fx: 0,
+  fz: 0,
+  pad: null,
+};
 export function route(a, gx, gy, gz) {
   let n = nodeAt(a.x, a.y, a.z);
   const goal = nodeAt(gx, gy, gz);
@@ -221,6 +234,7 @@ export function route(a, gx, gy, gz) {
   if (f[n.id] === Infinity) return false;
   way.left = f[n.id] * CELL;
   way.leap = way.boost = false;
+  way.pad = null;
   if (n === goal) {
     way.x = gx;
     way.y = gy;
@@ -241,10 +255,15 @@ export function route(a, gx, gy, gz) {
     if (edge.kind === "leap") {
       if (k > 1) break; // line up with the edge first
       way.leap = true;
+      way.fx = n.x;
+      way.fz = n.z;
     } else if (edge.kind === "boost") {
       if (k > 1) break;
       way.boost = true;
+      way.fx = n.x;
+      way.fz = n.z;
     } else if (edge.kind !== "roll") {
+      way.pad = edge.kind;
       way.x = edge.kind.x;
       way.y = edge.kind.y;
       way.z = edge.kind.z;

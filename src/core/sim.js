@@ -1,9 +1,10 @@
 // Fixed-step match simulation. No DOM and no Three.js, so it runs in Node.
-import { MATCH, DIFFICULTY, COMBAT, POWER, FOE } from "./config.js";
+import { MATCH, DIFFICULTY, COMBAT, POWER, FOE, AUTO } from "./config.js";
 import { max, hypot, PI, dist, against, ghosts } from "./math.js";
 import { collide, slopeAt, spawns, map } from "./world.js";
 import { PROFILES } from "../characters/profiles.js";
 import { moveActor } from "../movement/skate.js";
+import { autoSkate } from "../movement/auto.js";
 import {
   combatTick,
   engageMove,
@@ -44,6 +45,7 @@ export const newIntent = () => ({
   gear: false,
   reverse: false,
   lock: false,
+  auto: false, // switches auto-skate on or off
   idle: false,
   rest: false, // no direction held: roll out to a stop
   slot: 0, // 1 to 5: pick a weapon or use an item
@@ -91,6 +93,8 @@ const TIMERS = [
   "rageT",
   "energyT",
   "plateT",
+  "autoT", // auto-skate holds the jump down
+  "autoUp", // and the boost
 ];
 export class Sim {
   constructor(random = Math.random) {
@@ -256,6 +260,11 @@ export class Sim {
       bestCombo: 0,
       lastHit: null,
       lock: null,
+      // Auto-skate: on, the least of the way that was ever left, and how long
+      // ago it last got less.
+      auto: false,
+      autoLeft: 0,
+      autoLag: 0,
       koDir: 0,
       kos: 0,
       hits: 0,
@@ -403,7 +412,11 @@ export class Sim {
       a.plate = Math.min(a.plateMax, a.plate + FOE.mend * dt);
       if (a.plate >= a.plateMax * FOE.firm) a.plateFirm = true;
     }
-    if (a.lock && (!a.lock.hp || dist(a, a.lock) > COMBAT.lock)) a.lock = null;
+    if (
+      a.lock &&
+      (!a.lock.hp || dist(a, a.lock) > (a.auto ? AUTO.leash : COMBAT.lock))
+    )
+      a.lock = null;
     const I = a.intent;
     // A script may be a bot's hands: the course's guide plays its tape here.
     if (a.bot && !this.script?.intent?.(a, I, this, dt)) {
@@ -428,11 +441,14 @@ export class Sim {
       this.emit("tech", a);
     }
     if (I.lock) this.toggleLock(a);
+    // Blows and items take the player's own buttons. The skating takes them
+    // too, or with the way to the foe steered in.
+    const go = autoSkate(a, I, this, dt);
     const was = a.move;
     bagTick(a, I, dt, this);
     combatTick(a, I, dt, this);
     if (a.move !== was) a.moveCount++;
-    moveActor(a, I, dt, this);
+    moveActor(a, go, dt, this);
     if (a.stun && a.engaged) release(a);
   }
   // Skaters are solid enough not to overlap.

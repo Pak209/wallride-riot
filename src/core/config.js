@@ -205,6 +205,28 @@ export const CALL = {
   ahead: 0.25, // seconds a jump is seen ahead, for a word that starts with it
   slide: 25, // how fast it gets out of the way of who comes up under it
 };
+// Auto-skate: a skater who is locked on rides to the foe by itself
+// (movement/auto.js). It pushes and never boosts along the way, so skating by
+// hand stays the faster way to get there.
+export const AUTO = {
+  reach: 4.5, // metres from the foe where it hands back: a blow closes the rest
+  level: 1.6, // and no more than this above or below them
+  near: 5, // this close and level it steers straight at them, not by the route map
+  face: 0.6, // radians off its way at most when it jumps
+  ahead: 4, // metres ahead that it looks for the edge of a roof
+  edge: 1.6, // and this close to one it jumps
+  miss: 1, // metres past the far side that are too far: it slows down first
+  berth: 0.6, // metres it keeps from a launch pad that is not on its way
+  step: 1.6, // metres of climb from which it squares up to the wall first
+  power: 18, // power it wants before a boosted jump
+  hop: 0.5, // seconds it keeps the jump down, for the whole height
+  rise: 0.2, // seconds it keeps the boost down for a boosted jump
+  patience: 6, // seconds without getting nearer before it gives up
+  gain: 1, // metres less of the way left that count as getting nearer
+  leash: 45, // metres the lock holds while it rides: the way may lead round
+  press: 0.3, // seconds the right stick is held down to switch it on
+  yank: 0.6, // radians a stick that was held all along must move to take over
+};
 export const COMBAT = {
   buffer: 0.17,
   targetRange: 6.5,
