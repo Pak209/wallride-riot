@@ -1,5 +1,14 @@
 # Changelog
 
+## Kagari Ward, a town to explore
+
+- Story on the title screen now opens a town: two avenues, lantern alleys, a shrine on a hill, a pagoda, a bathhouse, an electric quarter and an old railway, at night. Nobody can be hurt there. Skating, wall rides, kicks, rails and air dashes are the same as in a match, and power comes back faster.
+- Four gates lead to the arenas: to the chapter that is next there, or to an open match. Doors lead to the story map, Parts Wars, the training course, rooms with friends, and the shop, workshop, looks and skills. One comes back out of the same door, also after a match. The marker shows the gate at which the story goes on.
+- 30 capsules are hidden, nearly all on roofs. Each pays once: 40, 80 or 160 volts, and three hold a skate part as well. All of them together pay 1500 volts and the Prism trail.
+- The three skaters you did not choose are about and talk. People walk the pavements and step aside, shopkeepers stand at their doors, machines sell a can that gives turbo wheels, and the noodle shop sells a hint to a capsule.
+- The chapter list is now at Dez's garage and on the town's pause screen. After the training course one comes to the town.
+- Timing: nothing changed in matches. No online rule or packet changed.
+
 ## Parts Wars, first version
 
 - Skates have four slots and there are twelve parts for them, each with a strength and a weakness. Four are rare and can only be won. The locker has a Workshop, and the shop sells the other eight.

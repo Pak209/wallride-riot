@@ -3,7 +3,7 @@
 // when looking north; heights are metres above the plaza.
 import { abs, max, min, hypot, clamp, sqrt } from "./math.js";
 import { AIR } from "./config.js";
-import { MAPS } from "../maps/index.js";
+import { MAPS, TOWN } from "../maps/index.js";
 export const RADIUS = 0.45;
 export const HEAD = 1.7; // clearance needed to pass under something
 export const LIMIT = 68;
@@ -120,7 +120,7 @@ const refill = (list, items) => {
 };
 // Swaps the arena. The lists above keep their identity and change contents.
 export function useMap(id) {
-  const next = MAPS.find((m) => m.id === id) || MAPS[0];
+  const next = id === TOWN.id ? TOWN : MAPS.find((m) => m.id === id) || MAPS[0];
   if (next === map) return map;
   map = next;
   PERIMETER_TOP = map.wallTop;
@@ -141,7 +141,7 @@ export function useMap(id) {
   );
   refill(
     spawns,
-    map.spawns.map(([x, z]) => ({ x, y: groundAt(x, z, 0), z })),
+    map.spawns.map(([x, z, y = 0]) => ({ x, y: groundAt(x, z, y), z })),
   );
   for (const fn of listeners) fn(map);
   return map;

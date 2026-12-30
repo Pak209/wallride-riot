@@ -1,0 +1,361 @@
+// Kagari Ward: the town the story starts from. Not an arena, so it is not in
+// MAPS: nobody fights here. Two avenues cross on the scramble in the middle and
+// a ring street runs round four quarters: Lantern Alley (+x, +z), Shrine Hill
+// (-x, +z), the Electric Block (-x, -z) and Bathhouse Row (+x, -z). The old
+// railway deck crosses the south. Each avenue ends at the gate of an arena.
+//
+// Roofs step up from one to the next, and every alley is narrow enough to kick
+// from wall to wall: what is hidden up there is reached by riding.
+
+// [x0, x1, z0, z1, top, style, front, shop]. `front` lists the faces with a shop
+// front: n +z, s -z, w +x, e -x. `shop` picks what is painted there.
+export const BUILDINGS = [
+  // Lantern Alley
+  [11, 21, 11, 22, 9, "tile", "se", "arcade"],
+  [11, 21, 26, 36, 6.4, "wood", "en", "noodle"],
+  [11, 21, 40, 49, 8.4, "tile", "en", "books"],
+  [25, 34, 11, 19, 6.2, "wood", "sn", "izakaya"],
+  [25, 34, 23, 31, 5.2, "wood", "snw", "sake"],
+  [25, 34, 35, 49, 7.2, "plaster", "sn", "izakaya"],
+  [38, 49, 11, 24, 10.5, "glass", "sw", "cafe"],
+  [38, 49, 28, 37, 5.6, "metal", "w", "wars"],
+  [38, 49, 41, 49, 12, "tile", "nw", "books"],
+  // Shrine Hill
+  [-20, -11, 11, 21, 6.8, "plaster", "sw", "flower"],
+  [-20, -11, 25, 30, 4.8, "wood", "w", "tea"],
+  [-49, -41, 11, 18, 4.6, "wood", "s", "dojo"],
+  // Electric Block
+  [-24, -11, -22, -11, 14, "glass", "nw", "electric"],
+  [-38, -28, -22, -11, 10, "tile", "n", "boutique"],
+  [-49, -42, -22, -11, 7, "plaster", "ne", "records"],
+  [-24, -11, -49, -35, 11.5, "tile", "ws", "garage"],
+  [-36, -28, -49, -35, 16, "glass", "s", "electric"],
+  [-49, -40, -49, -35, 8.5, "metal", "se", "records"],
+  // Bathhouse Row
+  [11, 23, -22, -12, 4.2, "plaster", "ne", "konbini"],
+  [27, 36, -22, -11, 6.2, "tile", "n", "wheels"],
+  [40, 49, -22, -11, 8, "plaster", "nw", "flower"],
+  [11, 20, -49, -36, 6.6, "wood", "es", "bath"],
+  [24, 32, -45, -36, 4.8, "wood", "s", "tea"],
+  [36, 49, -49, -36, 9.2, "plaster", "ws", "laundry"],
+];
+
+// Doors one can walk up to. `act` is what the game opens; `at` is where to
+// stand, `face` the way the door looks.
+export const PLACES = [
+  {
+    id: "shrine",
+    act: "arena",
+    name: "Cloud shrine gate",
+    at: [0, 57],
+    face: "s",
+  },
+  {
+    id: "district",
+    act: "arena",
+    name: "Night district gate",
+    at: [0, -57],
+    face: "n",
+  },
+  {
+    id: "harbor",
+    act: "arena",
+    name: "Iron harbor gate",
+    at: [57, 0],
+    face: "e",
+  },
+  {
+    id: "drain",
+    act: "arena",
+    name: "Storm drain gate",
+    at: [-57, 0],
+    face: "w",
+  },
+  {
+    id: "garage",
+    act: "story",
+    name: "Dez's garage",
+    at: [-9.4, -42],
+    face: "w",
+  },
+  {
+    id: "wars",
+    act: "wars",
+    name: "Parts Wars den",
+    at: [50.6, 32.5],
+    face: "w",
+  },
+  {
+    id: "dojo",
+    act: "course",
+    name: "Training hall",
+    at: [-45, 9.4],
+    face: "s",
+  },
+  {
+    id: "arcade",
+    act: "friends",
+    name: "Friends' arcade",
+    at: [16, 9.4],
+    face: "s",
+  },
+  {
+    id: "wheels",
+    act: "workshop",
+    name: "Wheel workshop",
+    at: [31.5, -9.4],
+    face: "n",
+  },
+  {
+    id: "konbini",
+    act: "shop",
+    name: "All-night store",
+    at: [17, -10.4],
+    face: "n",
+  },
+  {
+    id: "boutique",
+    act: "loadout",
+    name: "Boutique",
+    at: [-33, -9.4],
+    face: "n",
+  },
+  {
+    id: "pagoda",
+    act: "skills",
+    name: "Pagoda of forms",
+    at: [-9.4, 38],
+    face: "w",
+  },
+  {
+    id: "noodle",
+    act: "noodle",
+    name: "Lantern noodles",
+    at: [9.4, 31],
+    face: "e",
+  },
+  {
+    id: "vend1",
+    act: "vend",
+    name: "Drinks machine",
+    at: [22.6, -10.7],
+    face: "n",
+  },
+  {
+    id: "vend2",
+    act: "vend",
+    name: "Drinks machine",
+    at: [-21.6, 9.7],
+    face: "s",
+  },
+  {
+    id: "vend3",
+    act: "vend",
+    name: "Drinks machine",
+    at: [-25.6, -46],
+    face: "w",
+  },
+  {
+    id: "vend4",
+    act: "vend",
+    name: "Drinks machine",
+    at: [36.4, 46],
+    face: "e",
+  },
+];
+
+// Hidden capsules: x, z, grade 0 to 2, and a height for those that are not on
+// the topmost surface there. Their number is what a save remembers, so new ones
+// go at the end.
+export const CAPSULES = [
+  // Lantern Alley
+  [13, 20, 1],
+  [19, 28, 0],
+  [12.5, 47, 1],
+  [32.5, 12.5, 0],
+  [26.5, 29.5, 0],
+  [32.5, 47.5, 1],
+  [47.5, 22.5, 2],
+  [47, 29.5, 0],
+  [47.5, 47.5, 2],
+  [23, 24, 0], // in the alley's crossing
+  // Shrine Hill
+  [-18.5, 12.5, 1],
+  [-12.5, 28.5, 0],
+  [-47.5, 16.5, 0],
+  [-33, 43, 1], // the ridge of the shrine
+  [-44.5, 45.5, 0], // behind it
+  [-15.5, 38, 2], // the top of the pagoda
+  // Electric Block
+  [-12.5, -20.5, 2],
+  [-36.5, -20.5, 1],
+  [-47.5, -12.5, 1],
+  [-22.5, -47.5, 1],
+  [-34.5, -47.5, 2],
+  [-47.5, -47.5, 1],
+  // Bathhouse Row
+  [12.5, -20.5, 0],
+  [34.5, -20.5, 0],
+  [47.5, -12.5, 1],
+  [12.5, -47.5, 1],
+  [30.5, -37.5, 0],
+  [47.5, -47.5, 1],
+  // The railway
+  [36, -28.5, 0],
+  [0, -29.7, 0, 0], // under the deck, in the middle of the avenue
+];
+
+// Where friends stand, and the streets the one who never stands still skates.
+export const FRIENDS = [
+  [-6, 14.5],
+  [14, -31.8],
+  [-30, 25, 2.4],
+];
+export const LOOP = [
+  [0, 0],
+  [55, 4],
+  [55, 55],
+  [4, 54],
+  [-55, 55],
+  [-55, -4],
+  [-55, -55],
+  [0, -54],
+  [55, -55],
+  [4, -4],
+];
+const { max } = Math;
+export default {
+  id: "town",
+  name: "Kagari Ward",
+  text: "Shops, friends and four gates",
+  wallTop: 7,
+  spawns: [[0, -14], ...FRIENDS],
+  stage: [40, -46, 3.14],
+  build({ block, wedge, rail, pad }) {
+    for (const [x0, x1, z0, z1, top] of BUILDINGS)
+      block(x0, x1, z0, z1, top, "house");
+
+    // Shrine Hill: a stone terrace with the hall on it, and stairs up from the
+    // avenue that are smooth to skate.
+    block(-47, -23, 24, 47, 2.4, "terrace");
+    wedge("z", -37, -29, 15, 24, 2.4, 1, "stairs");
+    block(-40, -26, 36, 45.5, 7.6, "shrine");
+    block(-38.4, -37.8, 13, 13.6, 6.4, "red");
+    block(-28.2, -27.6, 13, 13.6, 6.4, "red");
+    block(-39.6, -26.4, 12.9, 13.7, 7.1, "torii", 6.4);
+    // The pagoda: three storeys, each a ledge for the next.
+    block(-20, -11, 33.5, 42.5, 5.2, "pagoda");
+    block(-18.9, -12.1, 34.6, 41.4, 9.8, "pagoda");
+    block(-17.8, -13.2, 35.7, 40.3, 14.4, "pagoda");
+
+    // The railway deck, a ramp at both ends.
+    block(-38, 38, -31, -26, 6, "deck", 5.3);
+    for (const s of [-1, 1]) {
+      block(s * 38.75 - 0.75, s * 38.75 + 0.75, -31, -26, 6, "abutment");
+      for (const x of [9.6, 25])
+        block(s * x - 0.6, s * x + 0.6, -29.1, -27.9, 5.3, "pillar");
+    }
+    wedge("x", 39.5, 51.5, -31, -26, 6, -1, "ramp");
+    wedge("x", -51.5, -39.5, -31, -26, 6, 1, "ramp");
+
+    // Four gates, one for each arena, at the ends of the avenues.
+    for (const s of [-1, 1]) {
+      for (const e of [-1, 1]) {
+        block(
+          e * 6.4 - 0.4,
+          e * 6.4 + 0.4,
+          s * 57 - 0.4,
+          s * 57 + 0.4,
+          7.4,
+          "gate",
+        );
+        block(
+          s * 57 - 0.4,
+          s * 57 + 0.4,
+          e * 6.4 - 0.4,
+          e * 6.4 + 0.4,
+          7.4,
+          "gate",
+        );
+      }
+      block(-7.4, 7.4, s * 57 - 0.5, s * 57 + 0.5, 8.4, "lintel", 7.4);
+      block(s * 57 - 0.5, s * 57 + 0.5, -7.4, 7.4, 8.4, "lintel", 7.4);
+    }
+
+    // Billboards on the roofs are walls to ride up there.
+    block(39, 48, 17, 17.5, 15, "screen", 10.5);
+    block(-23, -12, -17, -16.5, 18.5, "screen", 14);
+    block(-48, -41, -42.2, -41.7, 12.5, "screen", 8.5);
+    // Tanks and stair heads: steps to what is higher.
+    block(12, 16, 12, 15, 11, "stairhead", 9);
+    block(39.5, 42.5, 42, 45, 14.4, "stairhead", 12);
+    block(-22.5, -19.5, -38.5, -35.8, 13.8, "stairhead", 11.5);
+    block(44.5, 48, -41, -38, 11.6, "stairhead", 9.2);
+    // The bathhouse chimney.
+    block(18, 19.4, -38, -36.6, 15, "chimney", 6.6);
+
+    // Low things on the streets: a bus shelter, planters round the scramble.
+    block(-29, -23, 9.4, 11, 2.7, "shelter", 2.5);
+    for (const s of [-1, 1])
+      wedge("x", s * 30 - 3, s * 30, 53.5, 57.5, 1.5, 1, "kicker");
+    for (const s of [-1, 1])
+      wedge("x", s * 30, s * 30 + 3, 53.5, 57.5, 1.5, -1, "kicker");
+
+    // Parked vans, to hop onto.
+    const van = (x, z, along) =>
+      block(
+        x - (along ? 1 : 2.3),
+        x + (along ? 1 : 2.3),
+        z - (along ? 2.3 : 1),
+        z + (along ? 2.3 : 1),
+        2.1,
+        "van",
+      );
+    van(52.4, 21, true);
+    van(-52.4, -39, true);
+    van(-52.4, -15, true);
+    van(16, 52.4, false);
+    van(-33, 52.4, false);
+    van(28, -52.6, false);
+
+    // ----------------------------------------------------------- to grind on
+    for (const z of [-30.85, -26.15])
+      rail(-37.5, 6.1, z, 37.5, 6.1, z, "coping");
+    for (const s of [-1, 1]) {
+      rail(s * 8.3, 0.85, 12.5, s * 8.3, 0.85, 25, "street");
+      rail(s * 8.3, 0.85, -24, s * 8.3, 0.85, -12.5, "street");
+      rail(s * 24, 0.85, 8.3, s * 38, 0.85, 8.3, "street");
+      rail(s * 24, 0.85, -8.3, s * 38, 0.85, -8.3, "street");
+    }
+    // Cables from roof to roof.
+    const cable = (...p) => rail(...p, "cable");
+    cable(21.2, 9.1, 16, 38, 10.6, 16.5 - 0.3);
+    cable(29.5, 6.3, 19.2, 29.5, 5.4, 22.9);
+    cable(16, 8.5, 39.8, 16, 6.6, 36.2);
+    cable(34.2, 7.3, 43, 37.8, 12.1, 43.2);
+    cable(43.5, 10.6, 24.2, 43.5, 5.8, 27.8);
+    cable(10.8, 9.1, 15, -10.8, 7, 15);
+    cable(-24.2, 14.1, -14, -27.8, 10.2, -14);
+    cable(-38.2, 10.1, -16, -41.8, 7.2, -16);
+    cable(-17, 14.1, -22.2, -17, 6.3, -26);
+    cable(-24.2, 11.6, -42, -27.8, 16.1, -42);
+    cable(-10.8, 11.6, -40, 10.8, 6.8, -40);
+    cable(20.2, 6.7, -42, 23.8, 5, -42);
+    cable(32.2, 4.9, -40, 35.8, 9.3, -40);
+    cable(23.2, 4.4, -17, 26.8, 6.3, -17);
+    cable(36.2, 6.3, -14, 39.8, 8.1, -14);
+    // One launch pad, up onto the railway.
+    pad(5.2, -20.5, 5.2, -28.5);
+  },
+  tags: [],
+  loot: [],
+  gates: [],
+  props: [],
+};
+// The highest thing there is over a capsule's place, or the height it names.
+export const capsuleAt = ([x, z, grade, y], ground) => ({
+  x,
+  z,
+  grade,
+  y: y ?? max(0, ground(x, z, 99)),
+});

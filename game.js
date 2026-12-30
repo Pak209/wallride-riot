@@ -22,6 +22,7 @@ import {
   VEIL,
   FINALE,
   WAR,
+  TOWN,
 } from "./src/core/config.js";
 import { Input } from "./src/core/input.js";
 import { ChaseCamera } from "./src/camera/camera.js";
@@ -59,6 +60,15 @@ import { CHAPTERS, rankOf } from "./src/story/chapters.js";
 import { KINDS } from "./src/story/foes.js";
 import { Story, casting } from "./src/story/story.js";
 import { War } from "./src/story/war.js";
+import { Town, outside, SIDE } from "./src/story/town.js";
+import {
+  FRIEND_LINES,
+  KEEPERS,
+  NOODLES,
+  WELCOME,
+  GATE,
+  face,
+} from "./src/story/townsfolk.js";
 import { foeBuild } from "./src/story/foes.js";
 import { WarPage, partPic, listed } from "./src/ui/war.js";
 import { openWar, closeWar, foeOf } from "./src/progress/wars.js";
@@ -70,6 +80,7 @@ import { Host, Guest, cleanName } from "./src/net/room.js";
 import * as rtc from "./src/net/rtc.js";
 import * as Save from "./src/progress/save.js";
 import { COSMETICS } from "./src/progress/catalog.js";
+import { PARTS } from "./src/progress/parts.js";
 const $ = (q) => document.querySelector(q),
   canvas = $("canvas"),
   renderer = new T.WebGLRenderer({ canvas, antialias: true }),
@@ -235,6 +246,7 @@ sim.level =
   DIFFICULTY[new URLSearchParams(location.search).get("difficulty")] ||
   DIFFICULTY.normal;
 let p,
+  ward = null, // { at, door } while the town is where one comes back to
   state,
   practice,
   script = null, // the chapter or lesson being played
@@ -351,7 +363,10 @@ function overlay(m) {
   $("#talk").hidden = m !== "talk";
   sound.ride(p || {}, false);
   if (m === "play") return;
-  if (m === "menu" && script) endScript();
+  if (m === "menu") {
+    ward = null;
+    if (script || map.id === TOWN_ID) endScript();
+  }
   document.exitPointerLock?.();
   $("details").open = false;
   $("#menu").classList.toggle("pause", m !== "menu" && !ask);
@@ -377,7 +392,9 @@ function overlay(m) {
     ? "Leave the room"
     : save.war
       ? "Give up and lose " + listed(save.war.mine)
-      : "Title screen";
+      : ward && !script?.town
+        ? "Back to town"
+        : "Title screen";
   if (m === "pause") drawBag();
   if (m === "result" && !practice) drawReport();
   $("h1").innerHTML =
@@ -405,9 +422,11 @@ function overlay(m) {
         " sec"
       : script?.war
         ? "First to " + WAR.need + " rounds　 /　 " + script.progress()
-        : script && practice
-          ? card.clock + "　 /　 " + script.step.name
-          : "Last skater standing　 /　 or hold five tags";
+        : script?.town
+          ? "Kagari Ward　 /　 " + script.progress()
+          : script && practice
+            ? card.clock + "　 /　 " + script.step.name
+            : "Last skater standing　 /　 or hold five tags";
   $("#play").textContent =
     m === "menu"
       ? "Enter arena　　 »"
@@ -420,7 +439,8 @@ function overlay(m) {
 }
 function start(training, quiet = false) {
   script = null;
-  setMap(arena.value);
+  // The locker shows a skater where it was opened from.
+  setMap(quiet && ward ? TOWN_ID : arena.value);
   p = roster[+pick.value];
   for (const a of roster) {
     a.who = "";
@@ -464,7 +484,7 @@ function begin(team, training, story = null) {
     if (rivals[i].holo === 2) {
       el.className = "guide";
       el.dataset.who = NAMES.guide;
-    }
+    } else if (story?.town) el.className = "guide";
     return { el, tag: "", hp: -1 };
   });
   for (const a of sim.team) ((a.rx = a.x), (a.ry = a.y), (a.rz = a.z));
@@ -493,13 +513,14 @@ $("#play").onclick = () =>
         : state === "result"
           ? start(practice)
           : invite(() => start(false));
-$("#story").onclick = () => invite(openStory);
+$("#story").onclick = () => invite(() => openTown());
 $("#wars").onclick = () => invite(openWars);
 $("#lesson").onclick = () => openCourse();
 $("#map").onclick = () => openStory();
 $("#practice").onclick = () => start(true);
 $("#skip").onclick = () => skipStep();
-$("#home").onclick = () => (room ? leave() : overlay("menu"));
+$("#home").onclick = () =>
+  room ? leave() : script?.town ? overlay("menu") : home();
 $("#friends").onclick = () => openLobby();
 $("#locker").onclick = () => openHub();
 $("#pause").onclick = () => overlay("pause");
@@ -518,11 +539,11 @@ onkeydown = (e) => {
       talk.next();
     } else if (e.code === "Escape")
       // A question has no Skip: Escape leaves it unanswered.
-      talk.choices ? ((talk.live = false), overlay("menu")) : talk.finish();
+      talk.choices ? ((talk.live = false), back()) : talk.finish();
     return;
   }
   if (e.code === "Escape" && (state === "story" || state === "war"))
-    return overlay("menu");
+    return home();
   if (e.repeat)
     return state === "play" && !e.metaKey ? e.preventDefault() : undefined;
   if ((e.code === "Escape" || e.code === "KeyB") && state === "pause")
@@ -582,7 +603,7 @@ const hub = new Hub($("#hub"), {
 // Back to the screen from which the locker was opened.
 let hubFrom = null;
 function closeHub() {
-  const back = hubFrom || (() => overlay("menu"));
+  const back = hubFrom || home;
   hubFrom = null;
   back();
 }
@@ -876,6 +897,27 @@ function down(a, b) {
   KO_STYLE[looks[a.id].ko]?.(b, 1 + looks[a.id].loud.ko * 0.45);
 }
 const HANDLERS = {
+  capsule({ data: c, n }) {
+    const g = Save.openCapsule(save, c.i);
+    if (!g) return;
+    Save.store(disk, save);
+    say(g.part ? PARTS[g.part].name : "+" + g.volts + " volts", 1.8);
+    tip =
+      "Capsule " +
+      n +
+      " of " +
+      script.capsules.length +
+      (g.part ? "　 /　 a skate part and " + g.volts + " volts" : "") +
+      (g.all
+        ? "　 /　 all of them! +" + g.all.volts + " volts and a trail"
+        : "");
+    tipT = 5;
+    script.lead();
+    sound.tone(659, 659, 0.1, 0.12, "square");
+    sound.tone(988, 988, 0.12, 0.12, "square", 0.1);
+    sound.tone(1319, 1319, 0.3, 0.12, "square", 0.2);
+    input.rumble(0.3, 0.6, 140);
+  },
   hit({ a, b, data: mv, n }) {
     const mine = a === p || b === p,
       big = mv.kb >= COMBAT.tumble || mv.heavy;
@@ -1806,7 +1848,7 @@ function drawMark() {
   } else y = T.MathUtils.clamp(y, -0.6, 0.62);
   // In the exam it leads to an enemy with a bar of its own: only while that
   // is out of view.
-  if (here && script.live && !side) return void (el.hidden = true);
+  if (here && script.live && practice && !side) return void (el.hidden = true);
   // Never underneath the course's card.
   const c = here && practice && card.box;
   if (c) {
@@ -1896,9 +1938,9 @@ function drawBars() {
     v.applyMatrix4(camera.projectionMatrix);
     // A story foe out of view keeps its bar, at the edge it will come from.
     const out = behind || Math.abs(v.z) > 1,
-      hunted = !!script && !practice,
+      hunted = !!script && !practice && !script.town,
       off = hunted && (out || Math.abs(v.x) > 0.94 || Math.abs(v.y) > 0.94);
-    b.el.hidden = !a.hp || (out && !hunted);
+    b.el.hidden = !a.hp || (out && !hunted) || (!!script?.town && !near(a));
     if (b.el.hidden) continue;
     let x = v.x,
       y = v.y;
@@ -1915,7 +1957,7 @@ function drawBars() {
     if (b.off !== off) b.el.classList.toggle("off", (b.off = off));
     b.el.style.left = 50 * (1 + x) + "%";
     b.el.style.top = 50 * (1 - y) + "%";
-    if (a.holo === 2) continue;
+    if (a.holo === 2 || script?.town) continue;
     const hp = (a.hp / a.maxHp) * 100;
     const plate = a.plateMax ? (a.plate / a.plateMax) * 100 : 0;
     if (b.hp !== hp || b.plate !== plate) {
@@ -1956,7 +1998,12 @@ function drawHud() {
   if (shell.style.transform !== sw) shell.style.transform = sw;
   drawBagBar();
   drawScript();
-  put("#score", practice && !p.score ? "" : p.score.toLocaleString("en-US"));
+  put(
+    "#score",
+    script?.town || (practice && !p.score)
+      ? ""
+      : p.score.toLocaleString("en-US"),
+  );
   put(
     "#line",
     p.tally.line * p.tally.mult >= 40
@@ -2025,59 +2072,72 @@ function drawHud() {
   );
   put(
     "#hint",
-    tipT > 0
-      ? tip
-      : p.near && p.mode === "ground"
-        ? "Bag full　 /　 " +
-          key("swap") +
-          " to swap for " +
-          TIERS[p.near.tier].name +
-          " " +
-          nameOf(p.near.type)
-        : p.mode === "wall"
-          ? p.wallHold
-            ? "Release " + key("jump") + " to launch"
-            : key("jump") + " to kick off　 /　 Steer to climb"
-          : p.mode === "grind"
-            ? key("jump") + " to jump off, toward your direction"
-            : sim.goals.leader
-              ? (sim.goals.leader === p
-                  ? "Hold your turf "
-                  : nameFor(sim.goals.leader) + " wins in ") +
-                ceil(sim.goals.hold)
-              : !practice &&
-                  (!script || script.ring) &&
-                  Math.hypot(p.x, p.z) > sim.zone
-                ? "Outside zone"
-                : p.counter > 0
-                  ? "Attack now to counter"
-                  : p.sliding
-                    ? "Release " +
-                      key("guard") +
-                      " to burst　 /　 " +
-                      key("light") +
-                      " for slide wave"
-                    : p.mode === "air"
-                      ? key("jump") +
-                        " air dash　 /　 " +
-                        key("heavy") +
-                        " dive kick　 /　 Touch a wall to ride"
-                      : p.lock
-                        ? "Locked on · " + key("lock") + " to release"
-                        : script && practice && !script.live
-                          ? card.hint
-                          : key("boost") +
-                            " boost　 /　 " +
-                            key("boost") +
-                            " + " +
-                            key("jump") +
-                            " boosted jump　 /　 Hold " +
-                            key("guard") +
-                            " and turn to powerslide",
+    script?.town && script.near
+      ? key("gear") +
+          "　 /　 " +
+          (script.near.friend
+            ? "Talk to " + nameFor(script.near.friend)
+            : doorText(script.near))
+      : tipT > 0
+        ? tip
+        : p.near && p.mode === "ground"
+          ? "Bag full　 /　 " +
+            key("swap") +
+            " to swap for " +
+            TIERS[p.near.tier].name +
+            " " +
+            nameOf(p.near.type)
+          : p.mode === "wall"
+            ? p.wallHold
+              ? "Release " + key("jump") + " to launch"
+              : key("jump") + " to kick off　 /　 Steer to climb"
+            : p.mode === "grind"
+              ? key("jump") + " to jump off, toward your direction"
+              : sim.goals.leader
+                ? (sim.goals.leader === p
+                    ? "Hold your turf "
+                    : nameFor(sim.goals.leader) + " wins in ") +
+                  ceil(sim.goals.hold)
+                : !practice &&
+                    (!script || script.ring) &&
+                    Math.hypot(p.x, p.z) > sim.zone
+                  ? "Outside zone"
+                  : p.counter > 0
+                    ? "Attack now to counter"
+                    : p.sliding
+                      ? "Release " +
+                        key("guard") +
+                        " to burst　 /　 " +
+                        key("light") +
+                        " for slide wave"
+                      : p.mode === "air"
+                        ? key("jump") +
+                          " air dash　 /　 " +
+                          key("heavy") +
+                          " dive kick　 /　 Touch a wall to ride"
+                        : p.lock
+                          ? "Locked on · " + key("lock") + " to release"
+                          : script && practice && !script.live
+                            ? card.hint
+                            : script?.town
+                              ? "Skate at a wall and hold " +
+                                key("jump") +
+                                " to ride up it　 /　 " +
+                                key("boost") +
+                                " for speed"
+                              : key("boost") +
+                                " boost　 /　 " +
+                                key("boost") +
+                                " + " +
+                                key("jump") +
+                                " boosted jump　 /　 Hold " +
+                                key("guard") +
+                                " and turn to powerslide",
   );
 }
 // Which way to the next gate, relative to the camera.
 function gateText(text) {
+  if (!gates.length) return "";
   const g = sim.goals,
     q = gates[g.gate],
     off = Math.atan2(
@@ -2123,6 +2183,9 @@ function loop(now) {
   if (state === "play" || (state === "pause" && room)) {
     pump(dt);
     render(dt, min(1, acc / STEP));
+    // A door in town opens between two pictures, never in the middle of one.
+    const door = script?.town && script.opened;
+    if (door) ((script.opened = null), visit(door));
     if (endT > 0 && (endT -= dt) <= 0) finished();
   } else if (state === "result") render(dt, 1);
   else if (state === "hub") renderHub(dt);
@@ -2131,6 +2194,7 @@ function loop(now) {
       talk.nav.firstChild ? talk.pick(0) : talk.next();
     if (input.tap.has("pad:dodge"))
       talk.nav.firstChild ? talk.pick(1) : talk.finish();
+    if (input.tap.has("pad:heavy")) talk.pick(2);
     input.tap.clear();
     talk.tick(dt);
     if (scene3d) render(dt, 1);
@@ -2244,7 +2308,7 @@ const chapters = new StoryPage($("#chapters"), {
     pick.onchange();
   },
   start: startChapter,
-  close: () => overlay("menu"),
+  close: () => home(),
 });
 function openStory(at) {
   endScript();
@@ -2257,9 +2321,146 @@ function endScript() {
     closeWar(save, false);
     Save.store(disk, save);
   }
+  if (script?.town && ward) ward.at = script.safe;
   script = null;
   sim.script = null;
-  setMap(arena.value);
+  setMap(ward ? TOWN_ID : arena.value);
+}
+// ------------------------------------------------------------------ town
+// Kagari Ward: from its doors one gets to everything else, and back.
+const TOWN_ID = "town";
+// Where one comes out of a page or a match: the town, if one came from there.
+function home() {
+  if (ward) openTown(ward.door);
+  else overlay("menu");
+}
+// Away from a question without an answer.
+function back() {
+  if (script?.town) overlay("play");
+  else home();
+}
+// `door`: come out of this one. Otherwise where the player last stood.
+function openTown(door = null) {
+  ward ||= {};
+  endScript();
+  ward.door = null;
+  p = roster[+pick.value];
+  for (const a of roster) {
+    a.who = a === p ? "" : names[a.id].split(" ")[0];
+    a.build = { ...(a === p ? Save.buildFor(save, a.id) : {}), side: SIDE };
+    dress(a.id, a === p ? Save.lookFor(save, a.id) : PLAIN);
+  }
+  const next = Save.nextChapter(save);
+  script = new Town({
+    found: save.town.found,
+    at: outside(door) || ward.at,
+    goal: next < CHAPTERS.length ? CHAPTERS[next].arena : null,
+  });
+  begin([p, ...roster.filter((a) => a !== p)], false, script);
+  if (save.town.seen) return go("Kagari Ward");
+  save.town.seen = 1;
+  Save.store(disk, save);
+  converse(voices(WELCOME.map((s) => ["dez", s])), () => go("Kagari Ward"));
+}
+const VERBS = {
+  arena: "Enter the ",
+  vend: "A can for " + TOWN.drink + " volts",
+  noodle: "Eat at ",
+};
+const doorText = (q) =>
+  q.act === "vend"
+    ? VERBS.vend
+    : (VERBS[q.act] || "") +
+      (q.act === "arena" ? q.name.toLowerCase() : q.name);
+const said = {}; // how often each friend has been talked to
+const pages = {
+  story: () => openStory(),
+  wars: () => openWars(),
+  course: () => openCourse(),
+  friends: () => openLobby(),
+  shop: () => openHub("shop"),
+  workshop: () => openHub("workshop"),
+  loadout: () => openHub("loadout"),
+  skills: () => openHub("skills"),
+};
+function visit(q) {
+  const speak = (who, lines, choices, done = () => overlay("play")) =>
+      converse(
+        [].concat(lines).map((text) => ({
+          name: who[0],
+          text,
+          image: face(who),
+          color: "#ffc029",
+        })),
+        done,
+        choices,
+      ),
+    stay = ["Stay here", () => overlay("play")];
+  sound.tone(440, 660, 0.09, 0.1, "triangle");
+  if (q.act === "friend") {
+    const { id } = q.friend,
+      list = FRIEND_LINES[id];
+    said[id] = (said[id] ?? -1) + 1;
+    return converse(
+      [
+        {
+          name: names[id],
+          text: list[said[id] % list.length],
+          image: faces[id],
+          color: css(id),
+        },
+      ],
+      () => overlay("play"),
+    );
+  }
+  if (q.act === "vend") {
+    if (!Save.spendVolts(save, TOWN.drink)) return say("Not enough volts");
+    Save.store(disk, save);
+    p.turboT = max(p.turboT, TOWN.turbo);
+    sound.tone(300, 1200, 0.2, 0.12, "square");
+    return say("Turbo wheels!", 1);
+  }
+  if (q.act === "noodle") {
+    const lost = script.hint();
+    if (!lost) return speak(KEEPERS.noodle, NOODLES.full);
+    return speak(KEEPERS.noodle, NOODLES.ask, [
+      [
+        "A bowl for " + TOWN.bowl + " volts",
+        () => {
+          if (!Save.spendVolts(save, TOWN.bowl))
+            return speak(KEEPERS.noodle, NOODLES.poor);
+          Save.store(disk, save);
+          script.spot = { x: lost.x, y: lost.y + 0.8, z: lost.z };
+          speak(KEEPERS.noodle, NOODLES.tell(lost.quarter, lost.y));
+        },
+      ],
+      stay,
+    ]);
+  }
+  ward.door = q.id;
+  if (q.act !== "arena") return pages[q.act]();
+  // A gate: the chapter that waits behind it, or a match with nothing at stake.
+  const at = Save.nextChapter(save),
+    here = CHAPTERS[at]?.arena === q.id;
+  speak(KEEPERS.arena, GATE[q.id], [
+    ...(here
+      ? [
+          [
+            "Chapter " + (at + 1) + ", " + CHAPTERS[at].name,
+            () => startChapter(at),
+          ],
+        ]
+      : []),
+    [
+      "Open match",
+      () => {
+        arena.value = q.id;
+        arena.onchange();
+        start(false);
+      },
+    ],
+    stay,
+  ]);
 }
 // ------------------------------------------------------------- Parts Wars
 const warPage = new WarPage($("#war"), {
@@ -2278,7 +2479,7 @@ const warPage = new WarPage($("#war"), {
     hubFrom = openWars;
     openHub(tab);
   },
-  close: () => overlay("menu"),
+  close: () => home(),
 });
 function openWars() {
   endScript();
@@ -2370,7 +2571,7 @@ function openCourse() {
               ]
             : ["Back to " + called(next), first],
         ],
-        false,
+        !!script?.town,
       ),
     first = () =>
       ask(
@@ -2444,11 +2645,11 @@ function finished() {
 }
 // What the big button does when a chapter or the lesson is over.
 function afterwards() {
-  if (practice) return openStory();
+  if (practice) return openTown("dojo");
   if (script.war) return openWars();
   if (!sim.won) return startChapter(script.index);
   if (script.index + 1 < CHAPTERS.length) return startChapter(script.index + 1);
-  openStory();
+  openTown();
 }
 function drawEnding() {
   const won = sim.won;
@@ -2493,7 +2694,7 @@ function drawEnding() {
       ? "Try again"
       : script.index + 1 < CHAPTERS.length
         ? "Next chapter　　 »"
-        : "Story map";
+        : "Back to town";
   $("#map").hidden = practice || (won && script.index + 1 === CHAPTERS.length);
 }
 const card = new CourseCard($("#coach"), {
@@ -2503,6 +2704,13 @@ const card = new CourseCard($("#coach"), {
 addEventListener("resize", () => card.stale());
 function scriptText() {
   if (practice) return card.clock;
+  if (script.town)
+    return (
+      script.progress() +
+      "　 /　 " +
+      save.volts.toLocaleString("en-US") +
+      " volts"
+    );
   const clocked = script.war || script.clock;
   const t = ceil(script.clock),
     left = floor(t / 60) + ":" + String(t % 60).padStart(2, "0"),
@@ -2624,6 +2832,7 @@ function leave() {
   if (room) room.close();
   room = null;
   sim.remote = false;
+  if (ward) return openTown("arcade");
   arena.onchange(); // back to the arena chosen for solo play
   overlay("menu");
 }
@@ -2702,6 +2911,7 @@ if (typeof DEBUG !== "undefined" && DEBUG)
     openLobby,
     limit: LIMIT,
     openStory,
+    openTown,
     openWars,
     startChapter,
     startLesson,

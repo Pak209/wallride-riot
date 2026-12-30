@@ -7,7 +7,8 @@ import { allOf, isOpen, status } from "./skills.js";
 import { combine } from "./mods.js";
 import { PARTS, SLOTS, WAS, COPIES, isPart } from "./parts.js";
 import { CHAPTERS } from "../story/chapters.js";
-import { LESSON } from "../core/config.js";
+import { LESSON, TOWN } from "../core/config.js";
+import { CAPSULES } from "../maps/town.js";
 export const KEY = "wallride-riot-save";
 export const LEVEL_MAX = 100;
 export const REWARD = {
@@ -62,6 +63,7 @@ export const newSave = () => ({
   lesson: 0, // the training course: see stagesDone
   story: {}, // stars of each finished chapter, as bits: 1 done, 2 quick, 4 healthy
   tries: {}, // failed tries in a row, by chapter: the crew eases off
+  town: { seen: 0, found: [] }, // been there, and the capsules opened, by number
 });
 const whole = (v, lo, hi, d) =>
   Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.floor(v))) : d;
@@ -90,6 +92,13 @@ export function clean(raw) {
     for (const k in WEAPON)
       if (own(raw.weapons, k)) s.weapons[k] = whole(raw.weapons[k], 0, 4, 0);
   cleanParts(s, raw);
+  if (raw.town && typeof raw.town === "object") {
+    s.town.seen = whole(raw.town.seen, 0, 1, 0);
+    if (Array.isArray(raw.town.found))
+      s.town.found = [...new Set(raw.town.found)]
+        .filter((i) => Number.isInteger(i) && i >= 0 && i < CAPSULES.length)
+        .sort((a, b) => a - b);
+  }
   for (const c of list(raw.cosmetics)) {
     const [kind, id] = c.split(":");
     if (
@@ -390,3 +399,23 @@ export function passLesson(s) {
   s.volts += LESSON.volts;
   return LESSON.volts;
 }
+
+// -------------------------------------------------------------------- town
+// Opens capsule `i` once. Returns what was in it, or null.
+export function openCapsule(s, i) {
+  const c = CAPSULES[i];
+  if (!c || s.town.found.includes(i)) return null;
+  s.town.found.push(i);
+  const g = { volts: TOWN.volts[c[2]], part: TOWN.parts[i] || null, all: null };
+  if (g.part && !gainPart(s, g.part)) ((g.part = null), (g.volts *= 2));
+  s.volts += g.volts;
+  if (s.town.found.length === CAPSULES.length) {
+    s.volts += TOWN.all.volts;
+    if (!s.cosmetics.includes(TOWN.all.cosmetic))
+      s.cosmetics.push(TOWN.all.cosmetic);
+    g.all = TOWN.all;
+  }
+  return g;
+}
+// A small purchase in the street. False if there is not enough.
+export const spendVolts = (s, n) => pay(s, n);

@@ -210,6 +210,7 @@ export function buildCity(root, map) {
   // ------------------------------------------------------------- buildings
   const recess = recesses(boxes);
   boxes.forEach((b, i) => {
+    if (theme.here?.has(b.kind)) return; // drawn by the theme itself
     const tint = NEON[i % 4];
     const mid = (b.top + b.base) / 2,
       tall = b.top - b.base,
@@ -417,6 +418,7 @@ export function buildCity(root, map) {
 
   // ------------------------------------------------------------- ramps
   for (const w of wedges) {
+    if (theme.here?.has(w.kind)) continue;
     const alongX = w.axis === "x",
       half = alongX ? w.hx : w.hz,
       side = alongX ? w.hz : w.hx,
@@ -791,7 +793,7 @@ export function buildCity(root, map) {
 
   // `practice`: show the next gate of the run. `turf`: show the tags.
   function update(sim, clock, practice, eye, turf = !practice) {
-    if (animate) animate(clock);
+    if (animate) animate(clock, sim);
     padGlow.opacity = 0.16 + 0.08 * sin(clock * 6);
     for (const v of tagViews) {
       const live = sim.goals && turf;
@@ -806,8 +808,9 @@ export function buildCity(root, map) {
       v.light.opacity = o ? 0.26 : 0.13;
       v.star.rotation.y = clock * 2;
     }
-    gate.visible = !!practice;
-    if (practice && sim.goals) {
+    const run = practice && gates.length > 0;
+    gate.visible = run;
+    if (run && sim.goals) {
       const n = gates[sim.goals.gate];
       gate.position.set(n.x, n.y, n.z);
       hoop.rotation.y = atan2(eye.x - n.x, eye.z - n.z);

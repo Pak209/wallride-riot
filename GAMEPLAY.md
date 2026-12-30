@@ -113,6 +113,23 @@ The hologram enemies stand still, guard, or swing at half speed; one that ends u
 
 Progress is kept at the end of each stage, skipped drills included. The title screen then offers to carry on at the next stage or at an earlier one. Finishing pays 300 volts once.
 
+## Kagari Ward
+
+Story on the title screen opens the town. Nobody can be hurt there and nothing runs out. E (RB on a controller) opens the door, machine or friend you stand at; the line at the bottom names it.
+
+| Where | What |
+| --- | --- |
+| Four gates at the ends of the avenues | the chapter that is next in that arena, or an open match there |
+| Dez's garage, Parts Wars den, Training hall, Friends' arcade | story map, Parts Wars, training course, rooms |
+| All-night store, Wheel workshop, Boutique, Pagoda of forms | shop, skate parts, looks and loadout, skills |
+| Lantern noodles | 25 volts: the marker leads to a capsule you have not found |
+| Drinks machines | 10 volts: turbo wheels for 10 s |
+
+- **Getting up:** skate at a wall with boost and hold jump. Every building's roof can be reached that way from the street. Roofs step up from one to the next, cables join them, and alleys are narrow enough to kick from wall to wall.
+- **Capsules:** 30, mostly on roofs, a few in odd corners. White pays 40 volts, blue 80, gold 160; three also hold a skate part (twice the volts if you cannot take it). Each opens once per save. All 30 pay 1500 volts and the Prism trail.
+- The marker shows the gate of the next chapter, and the way to a capsule after a bowl of noodles.
+- Leaving a match or a page brings you back to the door you went in by.
+
 ## Story
 
 Twelve chapters, three in each arena, opened one after the other. The third of each arena is a boss.

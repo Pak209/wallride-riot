@@ -318,6 +318,7 @@ export class Sim {
   tick(dt) {
     if (this.over) return;
     this.time += dt;
+    this.script?.before?.(this);
     if (!this.practice && (!this.script || this.script.ring))
       this.zone = this.zoneAt(this.time);
     let low = 1e9;

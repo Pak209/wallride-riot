@@ -1,0 +1,151 @@
+// Kagari Ward as a match script: nobody is against anybody, nothing ends. The
+// player skates about by the same rules as in a match, finds doors, friends
+// and hidden capsules, and the game opens what is behind them. No DOM.
+import { TOWN, POWER } from "../core/config.js";
+import { hypot, abs, min, max, atan2, wrap, exp } from "../core/math.js";
+import { groundAt, collide, map } from "../core/world.js";
+import { route, way } from "../core/nav.js";
+import { PLACES, CAPSULES, LOOP, capsuleAt } from "../maps/town.js";
+export const SIDE = 9; // all who skate here: they cannot hurt each other
+
+export class Town {
+  // `found`: numbers of the capsules that are open. `at`: { x, y, z, yaw } to
+  // come back to. `goal`: the id of the place the story goes on at.
+  constructor({ found = [], at = null, goal = null } = {}) {
+    this.town = true;
+    this.live = true;
+    this.turf = false;
+    this.found = new Set(found);
+    this.at = at;
+    this.goal = goal;
+    this.near = null; // what E would open: a place, or { friend }
+    this.opened = null; // what it has just opened; whoever reads it clears it
+    this.spot = null; // where the marker leads
+    this.safe = null; // the last place the player stood on firmly
+    this.still = 0;
+    this.leg = 0;
+    this.stuck = 0;
+    this.capsules = CAPSULES.map((c, i) => ({ i, ...capsuleAt(c, groundAt) }));
+    this.places = PLACES.map((p) => ({
+      ...p,
+      x: p.at[0],
+      y: groundAt(...p.at, 0.5),
+      z: p.at[1],
+    }));
+  }
+  begin(sim) {
+    const p = sim.player;
+    if (this.at) {
+      Object.assign(p, this.at, { vx: 0, vz: 0, speed: 0 });
+      p.px = p.x;
+      p.py = p.y;
+      p.pz = p.z;
+    }
+    this.keep(p);
+    this.lead();
+  }
+  keep(p) {
+    this.safe = { x: p.x, y: p.y, z: p.z, yaw: p.yaw };
+  }
+  lead() {
+    const g = this.places.find((q) => q.id === this.goal);
+    this.spot = g ? { x: g.x, y: g.y + 1.5, z: g.z } : null;
+  }
+  event() {}
+  // Before anybody moves: at a door the weapon button opens it instead.
+  before(sim) {
+    const I = sim.player.intent;
+    if (!I.gear || !this.near) return;
+    I.gear = false;
+    this.opened = this.near;
+  }
+  // Friends stand about, and the last one skates his rounds.
+  intent(a, I, sim, dt) {
+    for (const k in I) if (typeof I[k] === "boolean") I[k] = false;
+    I.steer = I.look = I.slot = 0;
+    I.aim = null;
+    const p = sim.player,
+      d = hypot(p.x - a.x, p.z - a.z),
+      rounds = a === sim.team[sim.team.length - 1] && d > TOWN.reach + 0.8;
+    if (!rounds) {
+      I.idle = I.brake = true;
+      if (d < TOWN.friend && hypot(a.vx, a.vz) < 1)
+        a.yaw += wrap(atan2(p.x - a.x, p.z - a.z) - a.yaw) * (1 - exp(-5 * dt));
+      return true;
+    }
+    let [x, z] = LOOP[this.leg];
+    if (hypot(x - a.x, z - a.z) < 5) {
+      this.leg = (this.leg + 1) % LOOP.length;
+      [x, z] = LOOP[this.leg];
+    }
+    const known = route(a, x, 0, z);
+    I.aim = known ? atan2(way.x - a.x, way.z - a.z) : atan2(x - a.x, z - a.z);
+    I.push = true;
+    I.jump = !!(known && way.leap && a.mode === "ground");
+    this.stuck = hypot(a.vx, a.vz) < 2 ? this.stuck + dt : 0;
+    if (this.stuck > 3)
+      ((this.stuck = 0), (this.leg = (this.leg + 1) % LOOP.length));
+    return true;
+  }
+  tick(sim, dt) {
+    const p = sim.player;
+    p.power = min(POWER.max, p.power + TOWN.power * dt);
+    this.still = p.mode === "ground" && !p.down ? this.still + dt : 0;
+    if (this.still > TOWN.safe) this.keep(p);
+    // The nearest thing that answers.
+    let best = TOWN.reach,
+      near = null;
+    for (const q of this.places) {
+      const d = hypot(p.x - q.x, p.z - q.z);
+      if (d < best && abs(p.y - q.y) < TOWN.high) ((best = d), (near = q));
+    }
+    for (const a of sim.team) {
+      if (a === p) continue;
+      const d = hypot(p.x - a.x, p.z - a.z);
+      if (d < best && abs(p.y - a.y) < TOWN.high)
+        ((best = d), (near = { act: "friend", friend: a }));
+    }
+    this.near = near;
+    for (const c of this.capsules)
+      if (
+        !this.found.has(c.i) &&
+        hypot(p.x - c.x, p.y - c.y, p.z - c.z) < TOWN.grab
+      ) {
+        this.found.add(c.i);
+        sim.emit("capsule", p, null, c, this.found.size);
+      }
+  }
+  // Which way a capsule that is still hidden lies, for those who ask.
+  hint() {
+    const c = this.capsules.find((q) => !this.found.has(q.i));
+    if (!c) return null;
+    const quarter =
+      abs(c.z + 28.5) < 3
+        ? "the railway"
+        : c.x > 0
+          ? c.z > 0
+            ? "Lantern Alley"
+            : "Bathhouse Row"
+          : c.z > 0
+            ? "Shrine Hill"
+            : "the Electric Block";
+    return { ...c, quarter };
+  }
+  progress() {
+    return "Capsules " + this.found.size + " of " + CAPSULES.length;
+  }
+}
+// Stand a little in front of a door, looking at the street, when coming back.
+export function outside(id) {
+  const q = PLACES.find((p) => p.id === id);
+  if (!q || map.id !== "town") return null;
+  const [dx, dz] = { n: [0, 1], s: [0, -1], w: [1, 0], e: [-1, 0] }[q.face];
+  // Not in an alley that is too narrow for it.
+  const off = [2.5, 1].find(
+      (d) =>
+        !collide({ x: q.at[0] + dx * d, y: 0, z: q.at[1] + dz * d }, 0.4).hit,
+    ),
+    x = q.at[0] + dx * (off || 0),
+    z = q.at[1] + dz * (off || 0);
+  return { x, z, y: max(0, groundAt(x, z, 0.5)), yaw: atan2(dx, dz) };
+}

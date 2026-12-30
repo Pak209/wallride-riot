@@ -62,7 +62,13 @@ const { chromium } = require("playwright"),
     assert.equal(await read(() => riot.save.lesson), 1);
     assert.equal(await read(() => riot.save.volts), volts + 300);
     // On to the story.
+    // It starts in the town; the map of the chapters is on the pause screen.
     await page.click("#play");
+    assert.equal(await state(), "talk");
+    await page.keyboard.press("Escape");
+    assert.ok(await read(() => riot.state === "play" && riot.script.town));
+    await page.keyboard.press("Escape");
+    await page.click("#map");
     assert.equal(await state(), "story");
     assert.equal(await page.locator("#chapters .chapter").count(), 12);
     assert.equal(await page.locator("#chapters .chapter.locked").count(), 11);
@@ -136,10 +142,16 @@ const { chromium } = require("playwright"),
     await page.reload();
     await page.evaluate(() => riot.modelsReady.then(() => 0));
     await page.click("#story");
+    assert.ok(await read(() => riot.state === "play" && riot.script.town));
+    await page.keyboard.press("Escape");
+    await page.click("#map");
     assert.equal(await state(), "story");
     assert.equal(await page.locator("#chapters .chapter.locked").count(), 10);
     assert.ok((await page.textContent("#chapters .sum")).includes("of 36"));
     await page.keyboard.press("Escape");
+    assert.ok(await read(() => riot.state === "play" && riot.script.town));
+    await page.keyboard.press("Escape");
+    await page.click("#home");
     assert.equal(await state(), "menu");
     await page.click("#play");
     assert.equal(await state(), "play");

@@ -25,6 +25,7 @@ import {
   glow,
 } from "./paint.js";
 import { sheer } from "./veil.js";
+import { town } from "./town.js";
 import { VEIL } from "../core/config.js";
 const { sin, cos, max, min, PI, round, abs } = Math;
 
@@ -145,7 +146,7 @@ const lamps = (kit, list, bulb, pool, pole = INK) => {
   }
 };
 // Two rows of city behind the wall, taller at the back.
-function skyline(
+export function skyline(
   kit,
   { near = 0xe8d4f0, far = 0x9a86c8, dark = 0x2a2148, neon = kit.theme.neon },
 ) {
@@ -1418,4 +1419,4 @@ const harbor = {
       ship.position.set(((clock * 5) % 300) - 150, 10, LIMIT + 20.5);
   },
 };
-export const THEMES = { district, drain, shrine, harbor };
+export const THEMES = { district, drain, shrine, harbor, town };

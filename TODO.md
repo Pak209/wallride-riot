@@ -4,6 +4,7 @@
 
 - [ ] **Dial in movement.** Keep playtesting and note what feels off: speed, turning, jump height, wallrides, rails, camera. Every number is in `src/core/config.js`, so changes are quick.
 - [ ] Say if turning is now too sharp or still too slow, and if the camera speed feels right.
+- [ ] **Explore Kagari Ward.** Is it the right size, are the roofs fun to get onto, and are 30 capsules too easy or too hard to find? Nobody has played it by hand.
 - [ ] **Play a few Parts Wars.** Are Easy, Even and Hard what they say? Do you feel the difference between parts, and does losing one sting the right amount?
 - [ ] Try all three rushes. Too many, too few, or the right prizes?
 - [ ] Try a real gamepad. Only simulated pads have been tested.
@@ -19,6 +20,7 @@
 
 ## Done
 
+- [x] Kagari Ward: a town between the matches, with shops, people, gates and hidden capsules
 - [x] Parts Wars, first version: twelve skate parts, a workshop, bets and duels against bots
 - [x] Training course for newcomers and a twelve-chapter story with harder crews and four bosses
 - [x] Arenas of twice the area

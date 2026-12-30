@@ -1462,3 +1462,19 @@ export const SWAY = {
     lift: 0.004,
   },
 };
+
+// Kagari Ward, the town between the matches.
+export const TOWN = {
+  reach: 3.2, // metres from a door, a machine or a friend at which it answers
+  high: 2.5, // and so far above or below it at most
+  grab: 1.7, // metres from the middle of a capsule at which it opens
+  power: 14, // power a second: nobody runs out of it on the way up a wall
+  friend: 9, // metres at which a friend turns to look at the player
+  volts: [40, 80, 160], // in a capsule, by grade
+  parts: { 6: "coolers", 15: "climbers", 20: "hammers" }, // capsules with a part too
+  all: { volts: 1500, cosmetic: "trail:prism" }, // for every capsule there is
+  drink: 10, // volts for a can: turbo wheels for a while
+  turbo: 10, // seconds of it
+  bowl: 25, // volts for noodles: a hint to a capsule that is still hidden
+  safe: 1.2, // seconds on solid ground before a place counts as one to return to
+};
