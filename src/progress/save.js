@@ -2,9 +2,10 @@
 // skills and outfit. Pure functions over one plain object, so it runs in
 // tests; the browser's storage is touched only by load() and store().
 import { WEAPON } from "../items/bag.js";
-import { COSMETICS, SKATES, WEAPON_PRICE, UPGRADE, LOUD } from "./catalog.js";
+import { COSMETICS, WEAPON_PRICE, UPGRADE, LOUD } from "./catalog.js";
 import { allOf, isOpen, status } from "./skills.js";
 import { combine } from "./mods.js";
+import { PARTS, SLOTS, WAS, COPIES, isPart } from "./parts.js";
 import { CHAPTERS } from "../story/chapters.js";
 import { LESSON } from "../core/config.js";
 export const KEY = "wallride-riot-save";
@@ -22,13 +23,15 @@ export const REWARD = {
 // XP from this level to the next. It stops growing at level 30.
 export const need = (level) => 260 + Math.min(level, 30) * 60;
 export const REPATH = 300; // volts to leave a specialist path
+// Two loose parts, so that a newcomer has something to bet.
+const STARTER = { jets: 1, springs: 1 };
 const newAvatar = () => ({
   level: 1,
   xp: 0,
   points: 1,
   skills: [],
   weapon: "BAT",
-  skates: "street",
+  fit: {}, // the part in each slot of the skates; none is the street one
   finish: "none",
   trail: "own",
   ko: "pop",
@@ -40,7 +43,9 @@ export const newSave = () => ({
   version: 1,
   volts: 200,
   weapons: { BAT: 0 }, // owned weapons and their tier
-  skates: ["street"],
+  parts: { ...STARTER }, // skate parts, by the number of copies
+  war: null, // parts on the table: { mine, theirs, rival }
+  wars: { won: 0, lost: 0, left: [] }, // `left`: lost by walking away
   cosmetics: [
     "finish:none",
     "trail:own",
@@ -84,8 +89,7 @@ export function clean(raw) {
   if (raw.weapons && typeof raw.weapons === "object")
     for (const k in WEAPON)
       if (own(raw.weapons, k)) s.weapons[k] = whole(raw.weapons[k], 0, 4, 0);
-  for (const k of list(raw.skates))
-    if (own(SKATES, k) && !s.skates.includes(k)) s.skates.push(k);
+  cleanParts(s, raw);
   for (const c of list(raw.cosmetics)) {
     const [kind, id] = c.split(":");
     if (
@@ -120,11 +124,69 @@ export function clean(raw) {
     }
     a.points = a.level - spent;
     if (own(s.weapons, r.weapon)) a.weapon = r.weapon;
-    if (s.skates.includes(r.skates)) a.skates = r.skates;
     for (const k in COSMETICS)
       if (s.cosmetics.includes(k + ":" + r[k])) a[k] = r[k];
   });
   return s;
+}
+// ------------------------------------------------------------------- parts
+const fitted = (s, id) =>
+  s.avatars.filter((a) => a.fit[PARTS[id].slot] === id).length;
+// Copies that are on nobody's skates. Only these can be fitted or bet.
+export const spare = (s, id) => (s.parts[id] || 0) - fitted(s, id);
+export function gainPart(s, id) {
+  if ((s.parts[id] || 0) >= COPIES) return false;
+  s.parts[id] = (s.parts[id] || 0) + 1;
+  return true;
+}
+// Fits a spare part, or the street one if `id` is empty.
+export function fitPart(s, who, slot, id = "") {
+  const { fit } = s.avatars[who];
+  if (!id) return delete fit[slot];
+  if (!isPart(id) || PARTS[id].slot !== slot) return false;
+  if (fit[slot] === id) return true;
+  if (spare(s, id) < 1) return false;
+  fit[slot] = id;
+  return true;
+}
+function cleanParts(s, raw) {
+  const object = (v) => (v && typeof v === "object" ? v : {}),
+    who = (i) => object(Array.isArray(raw.avatars) && raw.avatars[i]);
+  if (raw.parts && typeof raw.parts === "object") {
+    s.parts = {};
+    for (const k in PARTS) {
+      const n = own(raw.parts, k) ? whole(raw.parts[k], 0, COPIES, 0) : 0;
+      if (n) s.parts[k] = n;
+    }
+    s.avatars.forEach((a, i) => {
+      const fit = object(who(i).fit);
+      for (const slot in SLOTS)
+        if (own(fit, slot) && typeof fit[slot] === "string")
+          fitPart(s, i, slot, fit[slot]);
+    });
+  } else {
+    // An older save owned whole frames, which all four could wear at once:
+    // each has become a part, with a copy for everybody who had it on.
+    const had = list(raw.skates).filter((k) => own(WAS, k));
+    for (const k of new Set(had)) {
+      const wore = s.avatars
+          .map((_, i) => i)
+          .filter((i) => who(i).skates === k),
+        id = WAS[k];
+      for (let n = 0; n < Math.max(1, wore.length); n++) gainPart(s, id);
+      for (const i of wore) fitPart(s, i, PARTS[id].slot, id);
+    }
+  }
+  const w = object(raw.wars),
+    left = object(raw.war);
+  s.wars.won = whole(w.won, 0, 1e9, 0);
+  s.wars.lost = whole(w.lost, 0, 1e9, 0);
+  s.wars.left = list(w.left).filter(isPart).slice(0, 4);
+  // The game was closed in the middle of a war: that war is lost.
+  if (raw.war) {
+    s.wars.lost++;
+    s.wars.left = list(left.mine).filter(isPart).slice(0, 4);
+  }
 }
 export function load(storage) {
   try {
@@ -172,10 +234,10 @@ export function buyWeapon(s, kind) {
   s.weapons[kind] = own(s.weapons, kind) ? s.weapons[kind] + 1 : 0;
   return true;
 }
-export function buySkates(s, id) {
-  if (s.skates.includes(id) || !pay(s, SKATES[id].price)) return false;
-  s.skates.push(id);
-  return true;
+export function buyPart(s, id) {
+  const { price } = PARTS[id];
+  if (!price || (s.parts[id] || 0) >= COPIES || !pay(s, price)) return false;
+  return gainPart(s, id);
 }
 export function buyCosmetic(s, kind, id) {
   const c = COSMETICS[kind][id],
@@ -214,16 +276,17 @@ export function wear(s, id, kind, value) {
     ok =
       kind === "weapon"
         ? own(s.weapons, value)
-        : kind === "skates"
-          ? s.skates.includes(value)
-          : s.cosmetics.includes(kind + ":" + value);
+        : own(COSMETICS, kind) && s.cosmetics.includes(kind + ":" + value);
   if (ok) a[kind] = value;
   return ok;
 }
+// What the parts on a skater's skates do together.
+export const partMods = (s, id) =>
+  combine(Object.values(s.avatars[id].fit).map((k) => PARTS[k].mod));
 // What a skater takes into the simulation.
 export function buildFor(s, id) {
   const a = s.avatars[id],
-    mods = [SKATES[a.skates].mod];
+    mods = Object.values(a.fit).map((k) => PARTS[k].mod);
   for (const b of allOf(id))
     for (const q of b.skills)
       if (q.mod && a.skills.includes(b.id + "." + q.id)) mods.push(q.mod);

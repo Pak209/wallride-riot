@@ -21,6 +21,7 @@ import {
   HOLO,
   VEIL,
   FINALE,
+  WAR,
 } from "./src/core/config.js";
 import { Input } from "./src/core/input.js";
 import { ChaseCamera } from "./src/camera/camera.js";
@@ -57,6 +58,10 @@ import { StoryPage, stars, giftText } from "./src/ui/story.js";
 import { CHAPTERS, rankOf } from "./src/story/chapters.js";
 import { KINDS } from "./src/story/foes.js";
 import { Story, casting } from "./src/story/story.js";
+import { War } from "./src/story/war.js";
+import { foeBuild } from "./src/story/foes.js";
+import { WarPage, partPic, listed } from "./src/ui/war.js";
+import { openWar, closeWar, foeOf } from "./src/progress/wars.js";
 import { Lesson, STAGES, NAMES } from "./src/story/lesson.js";
 import { CourseCard } from "./src/ui/course.js";
 import { keyName } from "./src/ui/keys.js";
@@ -327,7 +332,7 @@ function drawCall(dt) {
   word.x = at;
   word.el.style.setProperty("--x", at.toFixed(1) + "px");
 }
-const PAGES = ["play", "hub", "lobby", "story", "talk"];
+const PAGES = ["play", "hub", "lobby", "story", "war", "talk"];
 function overlay(m) {
   state = m;
   closeDropdown();
@@ -342,6 +347,7 @@ function overlay(m) {
   $("#lobby").hidden = m !== "lobby";
   $("#hub").hidden = m !== "hub";
   $("#chapters").hidden = m !== "story";
+  $("#war").hidden = m !== "war";
   $("#talk").hidden = m !== "talk";
   sound.ride(p || {}, false);
   if (m === "play") return;
@@ -358,8 +364,8 @@ function overlay(m) {
   $("#practice").hidden =
     m === "pause" || scripted || (m === "result" && !!room);
   $("#lesson").hidden = m !== "menu";
-  $("#story").hidden = m !== "menu";
-  $("#map").hidden = !scripted || m === "menu";
+  $("#modes").hidden = m !== "menu";
+  $("#map").hidden = !scripted || script.war || m === "menu";
   $("#skip").hidden = !(scripted && practice && m === "pause");
   $("#friends").hidden = m !== "menu";
   $("#arena").hidden = m === "pause" || scripted || !!room;
@@ -367,7 +373,11 @@ function overlay(m) {
   if (PAGES.includes(m)) return;
   $("#bag").hidden = m !== "pause";
   $("#report").hidden = m !== "result" || practice;
-  $("#home").textContent = room ? "Leave the room" : "Title screen";
+  $("#home").textContent = room
+    ? "Leave the room"
+    : save.war
+      ? "Give up and lose " + listed(save.war.mine)
+      : "Title screen";
   if (m === "pause") drawBag();
   if (m === "result" && !practice) drawReport();
   $("h1").innerHTML =
@@ -393,9 +403,11 @@ function overlay(m) {
         " hit combo / " +
         Math.floor(sim.time) +
         " sec"
-      : script && practice
-        ? card.clock + "　 /　 " + script.step.name
-        : "Last skater standing　 /　 or hold five tags";
+      : script?.war
+        ? "First to " + WAR.need + " rounds　 /　 " + script.progress()
+        : script && practice
+          ? card.clock + "　 /　 " + script.step.name
+          : "Last skater standing　 /　 or hold five tags";
   $("#play").textContent =
     m === "menu"
       ? "Enter arena　　 »"
@@ -482,6 +494,7 @@ $("#play").onclick = () =>
           ? start(practice)
           : invite(() => start(false));
 $("#story").onclick = () => invite(openStory);
+$("#wars").onclick = () => invite(openWars);
 $("#lesson").onclick = () => openCourse();
 $("#map").onclick = () => openStory();
 $("#practice").onclick = () => start(true);
@@ -508,13 +521,14 @@ onkeydown = (e) => {
       talk.choices ? ((talk.live = false), overlay("menu")) : talk.finish();
     return;
   }
-  if (e.code === "Escape" && state === "story") return overlay("menu");
+  if (e.code === "Escape" && (state === "story" || state === "war"))
+    return overlay("menu");
   if (e.repeat)
     return state === "play" && !e.metaKey ? e.preventDefault() : undefined;
   if ((e.code === "Escape" || e.code === "KeyB") && state === "pause")
     return overlay("play");
   if (state === "lobby") return;
-  if (e.code === "Escape" && state === "hub") return overlay("menu");
+  if (e.code === "Escape" && state === "hub") return closeHub();
   if (state !== "play" || e.metaKey) return;
   e.preventDefault();
   if (endT > 0) return hasten();
@@ -563,8 +577,15 @@ const hub = new Hub($("#hub"), {
     stage();
   },
   preview: (look) => dress(+pick.value, Save.lookFor(save, +pick.value, look)),
-  close: () => overlay("menu"),
+  close: closeHub,
 });
+// Back to the screen from which the locker was opened.
+let hubFrom = null;
+function closeHub() {
+  const back = hubFrom || (() => overlay("menu"));
+  hubFrom = null;
+  back();
+}
 // Stands the chosen skater on a rooftop so the locker shows the real thing.
 function stage() {
   start(true, true);
@@ -701,7 +722,8 @@ function settleUp() {
     xp: p.tally.xp,
     base: !script || sim.won,
   });
-  if (script) {
+  if (script?.war) earned.war = closeWar(save, sim.won);
+  else if (script) {
     earned.gift = Save.clearChapter(save, script.index, script.stars);
     Save.noteTry(save, script.chapter, sim.won);
   }
@@ -748,10 +770,31 @@ function drawReport() {
   if (r.gift) add(" gift", giftText(r.gift));
   if (!r.saved) add("This browser is blocking saves", "");
   $("#report").replaceChildren(
-    script ? stars(script.stars) : line("div", grade(p.score), "grade"),
+    r.war
+      ? prize(r.war)
+      : script
+        ? stars(script.stars)
+        : line("div", grade(p.score), "grade"),
     table,
     pay,
   );
+}
+
+// What changed hands in a Parts War.
+function prize({ won, got, lost, volts }) {
+  const box = line("div", "", won ? "prize" : "prize lost");
+  for (const id of won ? got : lost) box.append(partPic(id));
+  box.append(
+    line(
+      "b",
+      won
+        ? got.length
+          ? "Won " + listed(got)
+          : "You have enough of those: +" + volts + " volts"
+        : "Lost " + listed(lost),
+    ),
+  );
+  return box;
 }
 
 // ---------------------------------------------------------------- feedback
@@ -934,6 +977,25 @@ const HANDLERS = {
       tip = hint;
       tipT = 7;
     }
+  },
+  roundOver({ a, b }) {
+    const text = !b ? "Both down" : b === a ? "Round won" : "Round lost";
+    say(text + "　" + script.rounds.join(" : "), 2);
+    sound.tone(b === a ? 523 : 300, b === a ? 784 : 180, 0.3, 0.16, "square");
+  },
+  // Both are back where they started, unhurt.
+  round({ n }) {
+    for (const a of sim.team) {
+      a.victory = false;
+      a.ko = a.useT = a.shellHit = 0;
+      a.rx = a.x;
+      a.ry = a.y;
+      a.rz = a.z;
+      fx.trails[a.id].reset(a.x, a.y, a.z);
+    }
+    chase.reset(p.yaw);
+    say("Round " + n, 1.2);
+    sound.tone(392, 784, 0.2, 0.16, "square");
   },
   wave({ n }) {
     say("Wave " + n, 1.4);
@@ -1535,7 +1597,7 @@ function render(dt, alpha) {
       script ? !!script.turf : !practice,
     );
   rushFx.update(sim, clock, p);
-  zone.visible = curtain.visible = !practice && !script;
+  zone.visible = curtain.visible = !practice && (!script || !!script.ring);
   zone.scale.setScalar(sim.zone);
   curtain.scale.set(sim.zone, 1, sim.zone);
   const mark = sim.over
@@ -1983,7 +2045,9 @@ function drawHud() {
                   ? "Hold your turf "
                   : nameFor(sim.goals.leader) + " wins in ") +
                 ceil(sim.goals.hold)
-              : !practice && !script && Math.hypot(p.x, p.z) > sim.zone
+              : !practice &&
+                  (!script || script.ring) &&
+                  Math.hypot(p.x, p.z) > sim.zone
                 ? "Outside zone"
                 : p.counter > 0
                   ? "Attack now to counter"
@@ -2188,9 +2252,65 @@ function openStory(at) {
   chapters.open(Number.isInteger(at) ? at : undefined);
 }
 function endScript() {
+  // Whoever walks out of a war leaves the bet on the table.
+  if (script?.war && save.war) {
+    closeWar(save, false);
+    Save.store(disk, save);
+  }
   script = null;
   sim.script = null;
   setMap(arena.value);
+}
+// ------------------------------------------------------------- Parts Wars
+const warPage = new WarPage($("#war"), {
+  save,
+  names,
+  faces,
+  colors: colors.map(hex),
+  tint: (finish) => TINT[finish],
+  who: () => +pick.value,
+  pick(i) {
+    pick.value = i;
+    pick.onchange();
+  },
+  start: startWar,
+  workshop(tab) {
+    hubFrom = openWars;
+    openHub(tab);
+  },
+  close: () => overlay("menu"),
+});
+function openWars() {
+  endScript();
+  overlay("war");
+  warPage.open();
+}
+function startWar(offer, stake) {
+  if (!openWar(save, offer, stake)) return;
+  Save.store(disk, save); // the bet is made: leaving now loses it
+  setMap(offer.rival.arena);
+  p = roster[+pick.value];
+  const foe = foeOf(offer),
+    rival = roster[foe.bodies.find((i) => i !== p.id)];
+  for (const a of roster) a.who = "";
+  p.build = Save.buildFor(save, p.id);
+  dress(p.id, Save.lookFor(save, p.id));
+  rival.build = foeBuild(foe, rival.id, offer.rank, Math.random);
+  script = new War(offer);
+  begin([p, rival], false, script);
+  sim.drain(handle);
+  converse(
+    [
+      {
+        name: foe.name,
+        text: offer.rival.say,
+        image: faces[rival.id],
+        tint: TINT[foe.look.finish],
+        color: "#ff9a5c",
+      },
+    ],
+    () => go("Round 1"),
+  );
 }
 function crew(story, training) {
   p = roster[+pick.value];
@@ -2315,7 +2435,7 @@ function pressed() {
 }
 // The match is over and the dust has settled.
 function finished() {
-  if (script && !practice && sim.won && !script.closed) {
+  if (script && !practice && !script.war && sim.won && !script.closed) {
     script.closed = true;
     const c = script.chapter;
     return converse(voices(c.after, c), () => overlay("result"));
@@ -2325,12 +2445,26 @@ function finished() {
 // What the big button does when a chapter or the lesson is over.
 function afterwards() {
   if (practice) return openStory();
+  if (script.war) return openWars();
   if (!sim.won) return startChapter(script.index);
   if (script.index + 1 < CHAPTERS.length) return startChapter(script.index + 1);
   openStory();
 }
 function drawEnding() {
   const won = sim.won;
+  if (script.war) {
+    $("h1").innerHTML = won ? "Part<br><em>won</em>" : "Part<br><em>lost</em>";
+    $("#menu > p").textContent =
+      (won ? "Beat " : "Beaten by ") +
+      script.offer.rival.name +
+      "　 /　 " +
+      script.rounds.join(" : ") +
+      "　 /　 " +
+      floor(sim.time) +
+      " sec";
+    $("#play").textContent = "Next war　　 »";
+    return;
+  }
   $("h1").innerHTML = practice
     ? "Ready to<br><em>roll</em>"
     : won
@@ -2369,11 +2503,12 @@ const card = new CourseCard($("#coach"), {
 addEventListener("resize", () => card.stale());
 function scriptText() {
   if (practice) return card.clock;
+  const clocked = script.war || script.clock;
   const t = ceil(script.clock),
     left = floor(t / 60) + ":" + String(t % 60).padStart(2, "0"),
     text = script.progress(sim);
-  if (script.goal.kind === "race") return gateText(text) + "　 /　 " + left;
-  return script.clock
+  if (script.goal?.kind === "race") return gateText(text) + "　 /　 " + left;
+  return clocked
     ? left + "　 /　 " + text
     : (text || script.chapter.name) +
         "　 /　 " +
@@ -2389,7 +2524,9 @@ function drawScript() {
   if (box.hidden !== !lesson) box.hidden = !lesson;
   const boss =
     script && !practice
-      ? sim.team.find((a) => a.side && a.hp && a.build.foe?.boss)
+      ? sim.team.find(
+          (a) => a.side && a.hp && (script.war || a.build.foe?.boss),
+        )
       : null;
   if (big.hidden !== !boss) big.hidden = !boss;
   if (boss) {
@@ -2565,6 +2702,7 @@ if (typeof DEBUG !== "undefined" && DEBUG)
     openLobby,
     limit: LIMIT,
     openStory,
+    openWars,
     startChapter,
     startLesson,
     openCourse,

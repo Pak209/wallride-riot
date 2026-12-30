@@ -306,6 +306,7 @@ export class Sim {
   }
   // How far the ring reaches at a given second. It never closes on a crew.
   zoneAt(time) {
+    if (this.script?.ring) return this.script.ring(time);
     if (this.practice || this.script) return MATCH.zoneStart;
     return max(
       MATCH.zoneEnd,
@@ -317,7 +318,8 @@ export class Sim {
   tick(dt) {
     if (this.over) return;
     this.time += dt;
-    if (!this.practice && !this.script) this.zone = this.zoneAt(this.time);
+    if (!this.practice && (!this.script || this.script.ring))
+      this.zone = this.zoneAt(this.time);
     let low = 1e9;
     // The course's guide is nobody's rival: its health is not in the count.
     for (const a of this.team)

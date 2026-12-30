@@ -9,33 +9,6 @@ export const WEAPON_PRICE = {
   KNUCKLES: 800,
 };
 export const UPGRADE = [300, 700, 1500, 3000]; // to uncommon, rare, epic, legendary
-export const SKATES = {
-  street: { name: "Street frames", text: "Balanced", price: 0, mod: {} },
-  jets: {
-    name: "Jet frames",
-    text: "Boost 7% faster",
-    price: 600,
-    mod: { boost: 1.07 },
-  },
-  springs: {
-    name: "Spring frames",
-    text: "Boosted jump goes higher",
-    price: 600,
-    mod: { leap: 1.08 },
-  },
-  coolers: {
-    name: "Cool frames",
-    text: "Boost rests 0.8 seconds less",
-    price: 900,
-    mod: { leapCool: 0.8 },
-  },
-  climbers: {
-    name: "Climber frames",
-    text: "Longer wallrides, quicker push",
-    price: 900,
-    mod: { wall: 1.25, accel: 1.08 },
-  },
-};
 const aura = (name, price, colors, rise, spread) => ({
   name,
   price,
