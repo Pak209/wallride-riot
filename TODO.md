@@ -7,6 +7,7 @@
 - [ ] **Play a few Parts Wars.** Are Easy, Even and Hard what they say? Do you feel the difference between parts, and does losing one sting the right amount?
 - [ ] Try all three rushes. Too many, too few, or the right prizes?
 - [ ] Try a real gamepad. Only simulated pads have been tested.
+- [ ] **Play on your iPhone** (steps in README). Are the buttons where your thumbs are, does it run smoothly, is the camera too quick or slow? Only a simulated phone has been tested.
 - [ ] Check prices and level speed after a few matches. Too fast, too slow, or right?
 
 - [ ] Play a match with a friend in another house. Only two browsers on one computer have been tested.
@@ -19,6 +20,7 @@
 
 ## Done
 
+- [x] Touch controls for a phone held sideways
 - [x] Parts Wars, first version: twelve skate parts, a workshop, bets and duels against bots
 - [x] Training course for newcomers and a twelve-chapter story with harder crews and four bosses
 - [x] Arenas of twice the area

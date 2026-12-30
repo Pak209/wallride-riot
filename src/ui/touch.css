@@ -1,0 +1,426 @@
+/* Touch only: nothing here applies without html.fit or html.touch, which
+   src/ui/touch.js sets on a touch screen. Kept plain, to be restyled. */
+#touch,
+#turn,
+#fingers {
+  display: none;
+}
+.fit #fingers {
+  display: block;
+}
+
+/* ---- the page holds still ---- */
+.fit {
+  --l: env(safe-area-inset-left, 0px);
+  --r: env(safe-area-inset-right, 0px);
+  --t: env(safe-area-inset-top, 0px);
+  --b: env(safe-area-inset-bottom, 0px);
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: pan-x pan-y;
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
+}
+.fit body {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  overscroll-behavior: none;
+}
+.fit :is(input, textarea) {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+/* ---- the controls ---- */
+.touch #touch {
+  display: block;
+  position: absolute;
+  inset: 0;
+  pointer-events: auto;
+  touch-action: none;
+  padding: var(--t) var(--r) var(--b) var(--l);
+}
+#touch b {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  pointer-events: none;
+  background: #10172699;
+  border: 2px solid #fff1cf80;
+  color: #fff1cf;
+  font-weight: inherit;
+  font-size: calc(13px * var(--k));
+  line-height: 1;
+  text-shadow: 1px 1px 2px #101726;
+}
+#touch b[data-b="light"],
+#touch b[data-b="heavy"] {
+  border-color: #ff5630;
+  font-size: calc(17px * var(--k));
+}
+#touch b[data-b="jump"],
+#touch b[data-b="boost"] {
+  border-color: #ffc029;
+  font-size: calc(15px * var(--k));
+}
+#touch b[data-b="guard"] {
+  border-color: #19e3f2;
+  font-size: calc(15px * var(--k));
+}
+#touch b.on {
+  background: #ffc029;
+  color: #101726;
+  text-shadow: none;
+}
+#touch .ring {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  opacity: 0.45;
+  pointer-events: none;
+}
+#touch .ring.on {
+  opacity: 0.9;
+}
+#touch .ring:before {
+  content: "";
+  position: absolute;
+  width: calc(100px * var(--k));
+  height: calc(100px * var(--k));
+  margin: calc(-50px * var(--k));
+  border: 2px solid #fff1cf;
+  border-radius: 50%;
+  background: #10172640;
+}
+#touch .ring i {
+  position: absolute;
+  width: calc(44px * var(--k));
+  height: calc(44px * var(--k));
+  margin: calc(-22px * var(--k));
+  border: 0;
+  border-radius: 50%;
+  background: #fff1cf;
+  transform: none;
+}
+
+/* ---- the display makes room for the thumbs ---- */
+.touch #hud header {
+  left: calc(var(--l) + 10px);
+  right: calc(var(--r) + 60px);
+  top: calc(var(--t) + 6px);
+}
+.touch #hud header aside {
+  padding: 5px 12px;
+}
+.touch #hud footer {
+  left: calc(var(--l) + 10px);
+  right: auto;
+  top: calc(var(--t) + 62px);
+  bottom: auto;
+  flex-direction: column;
+  align-items: start;
+  gap: 3px;
+}
+.touch #hud footer aside {
+  padding: 2px 10px;
+  font-size: 13px;
+}
+.touch #pause {
+  display: none;
+}
+.touch #bagbar {
+  right: calc(var(--r) + 60px);
+  top: calc(var(--t) + 54px);
+  gap: 5px;
+}
+.touch #bagbar b {
+  width: 44px;
+  height: 44px;
+  pointer-events: auto;
+  touch-action: none;
+}
+.touch #coach {
+  left: calc(var(--l) + 10px);
+  top: calc(var(--t) + 106px);
+  bottom: auto;
+  width: 270px;
+  pointer-events: none;
+}
+.touch #coach nav {
+  display: flex;
+}
+.touch #coach button {
+  min-height: 34px;
+  padding: 6px 14px;
+  font-size: 14px;
+  touch-action: none;
+}
+.touch #hint {
+  bottom: calc(var(--b) + 8px);
+  left: 40%;
+  width: max-content;
+  max-width: 34vw;
+  font-size: 13px;
+}
+
+/* ---- upright ---- */
+#turn {
+  position: fixed;
+  inset: 0;
+  z-index: 9;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 10vw;
+  background: #101726;
+  color: #ffc029;
+  font-size: 34px;
+}
+@media (orientation: portrait) and (max-width: 600px) {
+  .fit #turn {
+    display: flex;
+  }
+}
+
+/* ---- more room for the thumbs ---- */
+.touch #hud #scorebox {
+  left: 42%;
+  top: calc(var(--t) + 40px);
+  font-size: 24px;
+}
+.touch :is(#rush, #hype) {
+  font-size: 15px;
+}
+.touch #line {
+  font-size: 15px;
+}
+.touch #hud footer {
+  flex-direction: row;
+  top: calc(var(--t) + 58px);
+}
+.touch #coach {
+  top: calc(var(--t) + 90px);
+  padding: 7px 14px;
+}
+.touch #coach b {
+  font-size: 21px;
+}
+.touch #coach p {
+  font-size: 14px;
+  margin: 2px 0 6px;
+}
+.touch #coach #keys {
+  margin-bottom: 9px;
+}
+.touch #coach button {
+  min-height: 36px;
+  margin-top: 6px;
+}
+.touch #hint {
+  left: 38%;
+  max-width: 32vw;
+}
+
+/* ---- menus: clear of the notch, and big enough to hit ---- */
+.fit #menu {
+  padding-left: max(4vw, calc(var(--l) + 10px));
+  padding-right: max(4vw, calc(var(--r) + 10px));
+  padding-bottom: calc(var(--b) + 10px);
+}
+.fit :is(#hub, #war, #lobby, #chapters) {
+  padding: 10px calc(var(--r) + 14px) calc(var(--b) + 6px) calc(var(--l) + 14px);
+}
+.fit #talk {
+  padding-left: calc(var(--l) + 14px);
+  padding-right: calc(var(--r) + 14px);
+  padding-bottom: calc(var(--b) + 10px);
+}
+.fit #talk .skip {
+  right: calc(var(--r) + 14px);
+}
+.fit :is(#menu, #hub, #war, #lobby, #chapters, #talk) button {
+  min-height: 40px;
+}
+.fit #menu summary {
+  padding: 12px 16px 12px 0;
+}
+.fit #lobby .tick {
+  min-height: 40px;
+}
+.fit #lobby :is(input:not([type="checkbox"]), textarea) {
+  font-size: 16px;
+} /* smaller, and an iPhone zooms in on it */
+.fit .opt {
+  min-height: 44px;
+}
+
+@media (max-height: 500px) {
+  /* The title, pause and report screens put things beside each other. */
+  .fit #menu:not([hidden]) {
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: flex-start;
+    align-content: safe center;
+    gap: 6px 12px;
+  }
+  .fit #menu > p {
+    flex: 1 0 50%;
+  }
+  .fit #menu > :is(#report, #bag, details) {
+    max-width: 100%;
+    flex: 0 0 100%;
+    margin: 0;
+  }
+  .fit #menu > p {
+    font-size: 13px;
+    margin: 0;
+  }
+  .fit #menu h1 {
+    flex: 0 0 auto;
+    font-size: 40px;
+    margin: 6px 8px 6px 0;
+  }
+  .fit #menu h1 br {
+    display: none;
+  }
+  .fit #menu h1 em {
+    font-size: 1em;
+  }
+  .fit #menu > button,
+  .fit #menu .pair button,
+  .fit #menu :is(#pick, #arena) {
+    margin: 0;
+  }
+  .fit #menu #pick img {
+    width: 56px;
+    height: 56px;
+  }
+  .fit #menu #arena {
+    min-height: 56px;
+  }
+  .fit #menu #arena span {
+    display: none;
+  }
+  .fit #menu #play {
+    flex: 0 0 auto;
+    min-width: 280px;
+  }
+  .fit #menu #home {
+    min-width: 0;
+  }
+  .fit #report {
+    padding: 8px 18px;
+    gap: 22px;
+  }
+  .fit #report table {
+    font-size: 14px;
+    border-spacing: 12px 0;
+  }
+  .fit #report .grade {
+    font-size: 64px;
+  }
+  .fit #report .pay {
+    font-size: 16px;
+  }
+  .fit #bag {
+    flex-wrap: nowrap;
+  }
+  .fit #bag > div {
+    flex: 1 1 0;
+    min-width: 0;
+    padding: 6px;
+    font-size: 14px;
+  }
+  .fit #bag i {
+    height: 48px;
+  }
+  .fit #bag button {
+    margin: 4px 4px 0 0;
+  }
+  /* Pages with a list in the middle leave it more of the height. */
+  .fit :is(#hub, #war, #lobby, #chapters) {
+    gap: 7px;
+  }
+  .fit :is(#hub, #war, #chapters) .face,
+  .fit :is(#hub, #war, #chapters) .face img {
+    width: 42px;
+    height: 42px;
+  }
+  .fit :is(#war, #lobby, #chapters) .title {
+    font-size: 28px;
+  }
+  .fit #hub .level b,
+  .fit #hub .volts {
+    font-size: 20px;
+  }
+  .fit :is(#war, #hub, #chapters) footer {
+    min-height: 0;
+    padding: 5px 14px;
+  }
+  .fit :is(#war, #chapters) footer b {
+    font-size: 19px;
+  }
+  .fit :is(#war, #chapters) footer span {
+    font-size: 15px;
+  }
+  .fit :is(#war, #chapters) .go {
+    font-size: 20px;
+    padding: 8px 20px;
+  }
+  .fit #chapters ul {
+    font-size: 14px;
+    line-height: 1.2;
+  }
+  .fit #lobby .seats {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  .fit #lobby .seat b {
+    font-size: 18px;
+  }
+  .fit #lobby footer:has(> span:empty:only-child) {
+    display: none;
+  }
+  .fit #lobby footer {
+    min-height: 42px;
+  }
+  .fit #war .dares {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .fit #war .dare {
+    padding: 8px;
+    gap: 6px;
+  }
+  .fit #war .rival img {
+    width: 48px;
+    height: 48px;
+  }
+  .fit #war .rival b,
+  .fit #war .bet b {
+    font-size: 19px;
+  }
+  .fit #war .dare p {
+    font-size: 14px;
+    min-height: 0;
+  }
+  .fit #war .bet {
+    padding: 6px;
+  }
+  .fit #war .bet .art {
+    width: 52px;
+    height: 40px;
+  }
+}
+
+/* What is called out stays small enough to leave the buttons in view. */
+.touch #msg:not(.call) {
+  font-size: max(20px, 2.8vw);
+}

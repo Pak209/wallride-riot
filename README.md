@@ -1,12 +1,14 @@
 # Wallride Riot
 
-A desktop browser game about inline skating and melee combat. Choose Kiri, Bo, Juno or Vale. Fight three AI skaters or invited friends across four arenas (Night district, Storm drain, Cloud shrine, Iron harbor): outlast them, or hold five of the seven turf tags. Collect weapons and power-ups from the rooftops, score with tricks and combos, and spend what you earn on skills, weapons and looks. A training course, where a hologram shows every move and holograms stand in for rivals, teaches it all step by step, and a twelve-chapter story sends four crews and their bosses after you. Practice Yard has a sparring partner and a timed gate tour of the arena.
+A browser game for desktop and phone about inline skating and melee combat. Choose Kiri, Bo, Juno or Vale. Fight three AI skaters or invited friends across four arenas (Night district, Storm drain, Cloud shrine, Iron harbor): outlast them, or hold five of the seven turf tags. Collect weapons and power-ups from the rooftops, score with tricks and combos, and spend what you earn on skills, weapons and looks. A training course, where a hologram shows every move and holograms stand in for rivals, teaches it all step by step, and a twelve-chapter story sends four crews and their bosses after you. Practice Yard has a sparring partner and a timed gate tour of the arena.
 
 The arena and menu art are new. The four skaters are rigged 3D models embedded in the HTML file, driven by the game's own pose library. The character selector shows portraits rendered from the same models. No connection is needed to play alone. Playing with friends connects the players' browsers directly, with codes swapped by chat.
 
 ## Run
 
-With Node 20 or newer, run `npm ci` and `npm run build`. Open `Wallride-Riot-Demo.html` in a desktop WebGL browser. All assets are embedded.
+With Node 20 or newer, run `npm ci` and `npm run build`. Open `Wallride-Riot-Demo.html` in a WebGL browser. All assets are embedded.
+
+On a phone in the same Wi-Fi: put the file in a folder of its own, run `python3 -m http.server 8080` there, and open `http://<the computer's name>.local:8080/Wallride-Riot-Demo.html` on the phone, held sideways. Anyone in the network can read that folder while the server runs; Ctrl-C stops it. Share, then Add to Home Screen, gives the game the whole screen.
 
 Run `npm test` with Chrome or Chromium installed, or set CHROMIUM to its executable path.
 

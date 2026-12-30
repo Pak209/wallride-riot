@@ -1,5 +1,14 @@
 # Changelog
 
+## Touch controls
+
+- The game can be played on a phone held sideways, in its browser. The left thumb skates with a stick that is where it lands, the right one drags to look and has buttons for every move of a controller. See Touch in GAMEPLAY.md. Keys, mouse and controllers work as before, and whoever uses them never sees any of it.
+- One thumb can hold two buttons: slide from Boost on to Jump for a boosted jump, from Guard on to Heavy for the launcher.
+- The course's card, the hints and the help on the title screen name the buttons on the glass.
+- Menus, HUD and room screens fit a phone and keep clear of notch and home bar. In play the page does not scroll, zoom or select, and turning the phone upright pauses.
+- `npm run test:browser` also plays the built demo by touch alone, at the size of a phone (`test/touch.cjs`).
+- Timing: nothing changed. A held Guard on the glass parries at once and guards after 0.14 s, or at once while steering; a blow slid to from Guard comes 0.24 s after Guard went down, so that the parry does not swallow it (`TOUCH`). Online, this version plays with the last one (`PROTOCOL` 5).
+
 ## Parts Wars, first version
 
 - Skates have four slots and there are twelve parts for them, each with a strength and a weakness. Four are rare and can only be won. The locker has a Workshop, and the shop sells the other eight.

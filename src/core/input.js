@@ -25,6 +25,7 @@ export class Input {
     this.lookX = this.lookY = 0;
     this.lastBrake = -9;
     this.usingPad = false;
+    this.touch = null; // the layer of src/ui/touch.js, a controller of glass
     // Modern: skate where the keys or stick point, seen from a free camera.
     // Classic: A and D turn the skater, who never stops rolling.
     this.modern = true;
@@ -48,12 +49,18 @@ export class Input {
     this.tap.clear();
     this.lookX = this.lookY = 0;
     this.lastBrake = -9; // match time starts over
+    this.touch?.reset();
+  }
+  // What is in the player's hands: "touch", or whether it is a controller.
+  get held() {
+    return this.touch?.on ? "touch" : this.usingPad;
   }
   poll() {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     let g = null;
     for (const q of pads)
       if (q && q.connected && q.mapping === "standard") g = q;
+    if (this.touch?.on) g = this.touch.read(g);
     this.raw = g;
     if (!g) return;
     for (const i in PAD) {

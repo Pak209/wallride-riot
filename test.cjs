@@ -99,6 +99,8 @@ async function dropdowns(page) {
       await page.keyboard.press("e");
       await page.keyboard.press("Space");
       await page.waitForTimeout(300);
+      assert.ok(!(await page.isVisible("#touch")), "no touch layer here");
+      assert.equal(await page.getAttribute("html", "class"), null);
       if (!i)
         await page.screenshot({ path: path.join(os.tmpdir(), "play.png") });
       await page.keyboard.press("Escape");

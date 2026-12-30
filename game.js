@@ -53,6 +53,7 @@ import { nameOf, equip, drop, useItem, isWeapon } from "./src/items/bag.js";
 import { grade, placeOf } from "./src/core/score.js";
 import { dropdown, closeDropdown } from "./src/ui/dropdown.js";
 import { Lobby } from "./src/ui/lobby.js";
+import { TouchLayer } from "./src/ui/touch.js";
 import { Talk } from "./src/ui/talk.js";
 import { StoryPage, stars, giftText } from "./src/ui/story.js";
 import { CHAPTERS, rankOf } from "./src/story/chapters.js";
@@ -149,6 +150,10 @@ let earned = null;
 const sim = new Sim(),
   input = new Input(),
   sound = new Sound(),
+  touch = (input.touch = new TouchLayer($("#hud"), input, {
+    wake: () => sound.start(),
+    pause: () => state === "play" && overlay("pause"),
+  })),
   chase = new ChaseCamera(camera),
   fx = new Effects(scene, camera, colors),
   anims = roster.map((a) => new Animator(a));
@@ -1858,7 +1863,7 @@ function rushText() {
   );
 }
 // The name of a control on whatever the player is holding.
-const key = (k) => keyName(k, input.usingPad, !input.modern);
+const key = (k) => keyName(k, input.held, !input.modern);
 function drawBagBar() {
   let t = "" + p.hand;
   for (const s of p.bag)
@@ -2008,20 +2013,25 @@ function drawHud() {
       (p.turboT > 0 ? "　Turbo " + ceil(p.turboT) : "") +
       (p.rageT > 0 ? "　Power tape " + ceil(p.rageT) : ""),
   );
+  touch.offer("swap", !!p.near);
   put(
     "#skills",
-    key("dodge") +
-      " " +
-      (p.fade ? p.fade.toFixed(1) : "Dodge") +
-      "　 " +
-      key("parry") +
-      " Parry　 " +
-      key("spin") +
-      " Spin　 " +
-      key("special") +
-      " Special　 /　" +
-      floor(p.power) +
-      " MP",
+    touch.on // the buttons are named already
+      ? floor(p.power) +
+          " MP" +
+          (p.fade ? "　Dodge in " + p.fade.toFixed(1) : "")
+      : key("dodge") +
+          " " +
+          (p.fade ? p.fade.toFixed(1) : "Dodge") +
+          "　 " +
+          key("parry") +
+          " Parry　 " +
+          key("spin") +
+          " Spin　 " +
+          key("special") +
+          " Special　 /　" +
+          floor(p.power) +
+          " MP",
   );
   put(
     "#hint",
@@ -2066,14 +2076,16 @@ function drawHud() {
                         ? "Locked on · " + key("lock") + " to release"
                         : script && practice && !script.live
                           ? card.hint
-                          : key("boost") +
-                            " boost　 /　 " +
-                            key("boost") +
-                            " + " +
-                            key("jump") +
-                            " boosted jump　 /　 Hold " +
-                            key("guard") +
-                            " and turn to powerslide",
+                          : touch.on
+                            ? "Slide from Boost on to Jump for a boosted jump"
+                            : key("boost") +
+                              " boost　 /　 " +
+                              key("boost") +
+                              " + " +
+                              key("jump") +
+                              " boosted jump　 /　 Hold " +
+                              key("guard") +
+                              " and turn to powerslide",
   );
 }
 // Which way to the next gate, relative to the camera.
@@ -2104,7 +2116,8 @@ function loop(now) {
   last = now;
   passed = dt;
   input.poll();
-  if (state === "play" && endT > 0 && pressed()) hasten();
+  if (state === "play" && endT > 0 && pressed())
+    hasten(touch.on ? performance.now() : 0);
   // Select shows the course's move again. Anywhere else it pauses, like Start.
   if (input.tap.has("pad:again")) {
     input.tap.delete("pad:again");
@@ -2538,7 +2551,7 @@ function drawScript() {
       (boss.plateMax ? boss.plate / boss.plateMax : 0).toFixed(3) +
       ")";
   }
-  if (lesson) card.draw(script, input.usingPad, input.modern);
+  if (lesson) card.draw(script, input.held, input.modern);
 }
 
 // ---------------------------------------------------------------- friends

@@ -5,7 +5,7 @@
 | Command | What it does |
 | --- | --- |
 | `npm run test:sim` | Headless physics, combat, AI and 30 bot-only matches (seconds) |
-| `npm run test:browser` | Builds, then plays in Chrome or Chromium with keys and a fake gamepad |
+| `npm run test:browser` | Builds, then plays in Chrome or Chromium with keys, a fake gamepad and by touch at phone size (`SHOTS=DIR node test/touch.cjs` keeps pictures) |
 | `npm run playtest` | 240 bot matches over all arenas and skill paths, every tick checked. `-- --map drain` for one arena |
 | `npm run playtest:online` | Online matches in memory over a slow, lossy line |
 | `node test/friends.cjs DIR` | Two real browsers join by code and play; needs the debug build |
@@ -40,6 +40,7 @@
 | `src/ui/hub.js` | Locker, workshop, skill tree and shop screens |
 | `src/progress/parts.js`, `src/progress/wars.js` | Skate parts; rivals, bets and who gets what. `src/story/war.js` is the duel, `src/ui/war.js` the table, `src/ui/part-art.js` draws the parts |
 | `src/core/input.js` | Keyboard, mouse, gamepad to intent |
+| `src/core/touch.js`, `src/ui/touch.js`, `src/ui/touch.css` | Fingers become a standard controller that `input.js` reads like a real one: the first is the logic without DOM, the second passes touches on and draws, the third holds every style for phones. `html.touch` is set while fingers play, `html.fit` stays for menus once they have. One more button is a line in `BUTTONS`, a place in `TOUCH.buttons` and a name in `FINGERS` (`src/ui/keys.js`) |
 | `src/movement/skate.js` | Ground, air, wall, rail, dodge |
 | `src/combat/` | Attack data and rules; `tell.js` when a heavy blow lands, for the ring that warns of it (`src/effects/tell.js`, numbers in `TELL`) |
 | `src/weapons/`, `src/ai/`, `src/characters/` | Weapons, bots, skater stats |
