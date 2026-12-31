@@ -3,6 +3,7 @@
 ## Play on a phone
 
 - `npm run phone` serves the built game, and nothing else, to a phone in the same Wi-Fi and prints the address to open.
+- An iPhone app in `ios/`: the same game full screen, with vibration for hits, controllers, and the silent switch respected. iOS 16.4 or later, landscape only. Not on TestFlight yet.
 - Timing: nothing changed.
 
 ## A street built for skaters, and real pictures

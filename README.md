@@ -10,6 +10,8 @@ With Node 20 or newer, run `npm ci` and `npm run build`. Open `Wallride-Riot-Dem
 
 On a phone in the same Wi-Fi: run `npm run phone` and open the address it prints, phone held sideways. It serves the built game and nothing else, to anyone in the network, until Ctrl-C stops it; after a new build, reload on the phone. Share, then Add to Home Screen, gives the game the whole screen.
 
+As an iPhone app: open `ios/WallrideRiot.xcodeproj` in Xcode after `npm run build`. It is the same HTML file in a full screen app, so there is one game for phone and web.
+
 Run `npm test` with Chrome or Chromium installed, or set CHROMIUM to its executable path.
 
 ## Learn more

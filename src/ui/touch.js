@@ -17,6 +17,13 @@ export class TouchLayer extends TouchPad {
     this.on = false;
     this.input = input;
     this.hud = hud;
+    // The iPhone app (ios/) shakes the phone where a controller would rumble.
+    const buzz = window.webkit?.messageHandlers?.buzz;
+    if (buzz)
+      this.pad.vibrationActuator = {
+        playEffect: async (_, { strongMagnitude, weakMagnitude, duration }) =>
+          buzz.postMessage([strongMagnitude, weakMagnitude, duration]),
+      };
     const make = (tag, cls = "", text = "") => {
       const e = document.createElement(tag);
       e.className = cls;

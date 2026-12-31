@@ -8,6 +8,7 @@
     "test:sim": "node --test test/*.test.js",
     "test:browser": "node build.cjs && node build.cjs --debug && node test.cjs && node test/friends.cjs && node test/story.cjs && node test/wars.cjs && node test/town.cjs && node test/touch.cjs",
     "phone": "node build.cjs && node tools/phone.cjs",
+    "ios": "node build.cjs && xcodebuild -project ios/WallrideRiot.xcodeproj -scheme WallrideRiot -destination generic/platform=iOS -derivedDataPath ios/build/release -archivePath ios/build/WallrideRiot.xcarchive -allowProvisioningUpdates archive",
     "playtest": "node tools/playtest.mjs",
     "playtest:online": "node tools/playtest-online.mjs",
     "playtest:browser": "node build.cjs --debug && node tools/playtest-browser.cjs",
