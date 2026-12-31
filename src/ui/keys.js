@@ -18,6 +18,7 @@ export const KEYS = {
   item: ["4", "D-pad right"],
   weapon: ["2", "D-pad left"],
   again: ["H", "Select"],
+  map: ["M", "Select"],
 };
 // What a control does, under its key on the course's card.
 export const ACTS = {

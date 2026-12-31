@@ -32,7 +32,7 @@ const { chromium } = require("playwright"),
     await read(() => (riot.save.lesson = 2));
     await shot("menu");
     // Fit a part, and it is no longer a spare one.
-    await page.click("#locker");
+    await read(() => (riot.openTown(), riot.openHub()));
     await page.click('[data-tab="workshop"]');
     await page.click('[data-key="part:motor:jets"]');
     await shot("workshop");
@@ -41,7 +41,8 @@ const { chromium } = require("playwright"),
     await page.click('[data-tab="shop"]');
     assert.ok(await page.isVisible('[data-key="buy:storm"]'));
     await page.click("#hub .back");
-    await page.click("#wars");
+    assert.ok(await read(() => riot.script.town), "back on the street");
+    await read(() => riot.openWars());
     assert.equal(await page.locator("#war .dare").count(), 3);
     assert.ok(await page.isDisabled('[data-part="jets"]'), "it is on Kiri");
     assert.ok(await page.isDisabled("#war .go"), "nothing bet yet");
@@ -124,12 +125,12 @@ const { chromium } = require("playwright"),
     assert.equal(await has(part), left);
     assert.ok(await read(() => riot.save.wars.lost === 1 && !riot.save.war));
     // So does closing the page, and the table says so.
-    await page.click("#wars");
+    await read(() => riot.openWars());
     part = await bet();
     await page.reload();
     await ready();
     assert.equal(await read(() => riot.save.wars.lost), 2);
-    await page.click("#wars");
+    await read(() => riot.openWars());
     assert.match(await page.textContent("#war footer b"), /You left/);
     // Lost in the ring: the report says what is gone.
     if (await read(() => !document.querySelector(".stake:not(:disabled)")))
@@ -148,7 +149,8 @@ const { chromium } = require("playwright"),
     assert.match(await page.textContent("#report .prize"), /Lost Girder/);
     // A free match afterwards has all four skaters again.
     await page.click("#home");
-    await page.click("#play");
+    assert.ok(await read(() => riot.script.town));
+    await read(() => riot.start(false));
     await reach(() => riot.state === "play", "a match");
     assert.equal(await read(() => riot.sim.team.length), 4);
     assert.deepEqual(errors, []);

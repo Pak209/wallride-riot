@@ -21,10 +21,10 @@ async function play(browser, id) {
   });
   await page.goto("file://" + path.resolve("Wallride-Riot-Debug.html"));
   await page.evaluate(() => riot.modelsReady.then(() => 0));
-  await page.selectOption("select", String(id));
+  await page.evaluate((id) => riot.setSkater(+id), id);
   const before = await page.evaluate(() => riot.save.volts);
   await page.evaluate(() => (riot.save.lesson = 2)); // no course, thanks
-  await page.click("#play");
+  await page.evaluate(() => riot.start(false));
   const down = new Set();
   const hold = async (key, on) => {
     if (on === down.has(key)) return;

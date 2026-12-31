@@ -25,6 +25,8 @@ import {
   glow,
 } from "./paint.js";
 import { sheer } from "./veil.js";
+import { town } from "./town.js";
+import { dome, parking, playhouse, metro } from "./venues.js";
 import { VEIL } from "../core/config.js";
 const { sin, cos, max, min, PI, round, abs } = Math;
 
@@ -145,14 +147,14 @@ const lamps = (kit, list, bulb, pool, pole = INK) => {
   }
 };
 // Two rows of city behind the wall, taller at the back.
-function skyline(
+export function skyline(
   kit,
   { near = 0xe8d4f0, far = 0x9a86c8, dark = 0x2a2148, neon = kit.theme.neon },
 ) {
   const { at, solid } = kit;
   for (let s = 0; s < 4; s++)
     for (let row = 0; row < 2; row++)
-      for (let u = -92; u <= 92; u += row ? 18 : 14) {
+      for (let u = -LIMIT - 24; u <= LIMIT + 24; u += row ? 18 : 14) {
         const w = (row ? 6.5 : 5) + rnd() * 1.4,
           h = (row ? 30 : 15) + rnd() * (row ? 26 : 15),
           q = at(s, u + rnd() * 2, LIMIT + (row ? 34 : 13.5)),
@@ -1141,7 +1143,7 @@ const shrine = {
 };
 
 // ---------------------------------------------------------------- harbor
-const ribs = () =>
+export const ribs = () =>
   paint(512, 256, (g) => {
     // Grey corrugation: each container is tinted by its corners.
     for (let x = 0; x < 512; x += 16) {
@@ -1418,4 +1420,14 @@ const harbor = {
       ship.position.set(((clock * 5) % 300) - 150, 10, LIMIT + 20.5);
   },
 };
-export const THEMES = { district, drain, shrine, harbor };
+export const THEMES = {
+  district,
+  drain,
+  shrine,
+  harbor,
+  dome,
+  parking,
+  playhouse,
+  metro,
+  town,
+};

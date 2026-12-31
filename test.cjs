@@ -5,73 +5,53 @@ const { chromium } = require("playwright"),
   path = require("path"),
   assert = require("node:assert/strict"),
   launch = require("./test/browser.cjs");
-// The menu's own dropdowns, by mouse and by keyboard.
+// The game's own dropdowns, by mouse and by keyboard, on the pause screen.
 async function dropdowns(page) {
-  const value = (q) => page.$eval(q, (s) => s.value),
-    open = () => page.$$eval(".droplist", (l) => l.length);
-  await page.click("#pick .drop");
-  assert.equal(await open(), 1, "a click opens the list");
-  assert.equal(await page.$$eval(".opt img", (l) => l.length), 4);
-  await page.click(".opt >> text=Juno Reyes");
-  assert.equal(await open(), 0, "choosing closes it");
-  assert.equal(await value("#pick select"), "2");
-  assert.equal(await page.textContent("#pick .drop b"), "Juno Reyes");
-  assert.equal(await page.textContent("#pick small"), "Glide sweep");
-  await page.click("#pick img");
-  assert.equal(await open(), 1, "the portrait opens it too");
-  await page.click("#pick img");
-  assert.equal(await open(), 0, "and closes it");
-  await page.click("#arena .drop");
-  await page.click("h1");
-  assert.equal(await open(), 0, "a click elsewhere closes it");
-  await page.focus("#arena .drop");
-  await page.keyboard.press("Space");
-  assert.equal(await open(), 1, "space opens it");
-  await page.keyboard.press("End");
-  await page.keyboard.press("Space");
-  assert.equal(await open(), 0, "space chooses, and does not open it again");
-  assert.equal(await value("#arena select"), "harbor");
-  assert.equal(
-    await page.textContent("#arena > span"),
-    "Container alleys, rail yard and quays under the cranes",
-  );
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("n");
-  await page.keyboard.press("Escape");
-  assert.equal(
-    await value("#arena select"),
-    "harbor",
-    "escape changes nothing",
-  );
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("n");
-  await page.keyboard.press("Enter");
-  assert.equal(await value("#arena select"), "district", "typing finds it");
-  await page.keyboard.press("c");
-  await page.keyboard.press("Enter");
-  assert.equal(await value("#arena select"), "shrine", "typing opens it too");
-  await page.keyboard.press("n");
-  await page.keyboard.press("Enter");
-  // Escape closes the list first, then the pause screen.
-  await page.click("#practice");
-  await page.waitForFunction(() => riot.state === "play");
-  await page.keyboard.press("Escape");
+  const open = () => page.$$eval(".droplist", (l) => l.length),
+    modern = () => page.evaluate(() => riot.input.modern),
+    speed = () => page.$eval("#feel label:nth-child(2) select", (s) => s.value),
+    camera = "#feel label:nth-child(2) .drop",
+    k = page.keyboard;
+  await page.evaluate(() => riot.start(true));
+  await k.press("Escape");
   await page.click("summary");
   await page.click("#feel .drop");
+  assert.equal(await open(), 1, "a click opens the list");
   await page.click(".opt >> text=Classic");
-  assert.equal(await page.evaluate(() => riot.input.modern), false);
+  assert.equal(await open(), 0, "choosing closes it");
+  assert.equal(await modern(), false);
   await page.click("#feel .drop");
-  await page.keyboard.press("Escape");
+  await page.click("h1");
+  assert.equal(await open(), 0, "a click elsewhere closes it");
+  // Escape closes the list first, then the pause screen.
+  await page.click("#feel .drop");
+  await k.press("Escape");
+  assert.equal(await open(), 0);
   assert.equal(await page.evaluate(() => riot.state), "pause");
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("Home");
-  await page.keyboard.press("Enter");
-  assert.equal(await page.evaluate(() => riot.input.modern), true);
-  await page.keyboard.press("Escape");
+  await k.press("ArrowDown");
+  await k.press("Home");
+  await k.press("Enter");
+  assert.equal(await modern(), true);
+  await page.focus(camera);
+  await k.press("Space");
+  assert.equal(await open(), 1, "space opens it");
+  await k.press("End");
+  await k.press("Space");
+  assert.equal(await open(), 0, "space chooses, and does not open it again");
+  assert.equal(await speed(), "2.1");
+  await k.press("ArrowDown");
+  await k.press("s");
+  await k.press("Escape");
+  assert.equal(await speed(), "2.1", "escape changes nothing");
+  await k.press("ArrowDown");
+  await k.press("s");
+  await k.press("Enter");
+  assert.equal(await speed(), "0.6", "typing finds it");
+  await k.press("n");
+  await k.press("Enter");
+  assert.equal(await speed(), "1", "typing opens it too");
+  await k.press("Escape");
   assert.equal(await page.evaluate(() => riot.state), "play");
-  await page.keyboard.press("Escape");
-  await page.click("#home");
-  await page.selectOption("#pick select", "0");
 }
 (async () => {
   const browser = await launch(chromium);
@@ -88,24 +68,35 @@ async function dropdowns(page) {
       "release build hides the test hook",
     );
     await page.screenshot({ path: path.join(os.tmpdir(), "title.png") });
+    // From the picture into town, by keys alone, and through a question.
+    await page.keyboard.press("Space");
+    await page.waitForSelector("#talk nav button >> nth=1", { timeout: 9000 });
+    await page.click("#talk nav button >> nth=1");
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(
+      () =>
+        !document.querySelector("#hud").hidden &&
+        document.querySelector("#clock").textContent.includes("0 of 60") &&
+        document.querySelector("#weapon").textContent.includes("Bat"),
+      null,
+      { timeout: 9000 },
+    );
+    await page.keyboard.press("e");
+    await page.keyboard.press("Space");
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: path.join(os.tmpdir(), "play.png") });
+    await page.goto("file://" + path.resolve("Wallride-Riot-Debug.html"));
+    await dropdowns(page);
     for (let i = 0; i < 4; i++) {
-      await page.selectOption("select", String(i));
-      await page.click("#practice");
+      await page.evaluate((i) => (riot.setSkater(i), riot.start(true)), i);
       await page.waitForFunction(
         () => document.querySelector("#weapon").textContent.includes("Bat"),
         null,
         { timeout: 9000 },
       );
-      await page.keyboard.press("e");
-      await page.keyboard.press("Space");
-      await page.waitForTimeout(300);
-      if (!i)
-        await page.screenshot({ path: path.join(os.tmpdir(), "play.png") });
-      await page.keyboard.press("Escape");
-      await page.click("#home");
+      assert.equal(await page.evaluate(() => riot.player.id), i);
     }
-    await page.goto("file://" + path.resolve("Wallride-Riot-Debug.html"));
-    await dropdowns(page);
+    await page.evaluate(() => riot.setSkater(0));
     const read = (f) => page.evaluate(f);
     const reach = (f, why) =>
       page
@@ -136,7 +127,7 @@ async function dropdowns(page) {
         p.vx = Math.sin(p.yaw) * o.speed;
         p.vz = Math.cos(p.yaw) * o.speed;
       }, o);
-    await page.click("#practice");
+    await read(() => (riot.setMap("district"), riot.start(true)));
     await page.keyboard.down("w");
     await page.keyboard.down("Shift");
     await put({ x: 6, z: -14, yaw: 0, speed: 10 });
@@ -219,8 +210,7 @@ async function dropdowns(page) {
     assert.equal(await page.locator("#bag > div").count(), 5);
     await page.click("#home");
     // Locker: learn, buy, equip, and keep it all after a reload.
-    await page.evaluate(() => (riot.save.volts = 1000));
-    await page.click("#locker");
+    await page.evaluate(() => ((riot.save.volts = 1000), riot.openHub()));
     await page.click('[data-tab="skills"]');
     await page.click('[data-key="ride.wheels"]');
     await page.click(".go");
@@ -230,11 +220,13 @@ async function dropdowns(page) {
     await page.click('[data-key="finish:gold"]');
     assert.ok(await page.locator(".go").isDisabled(), "too expensive");
     await page.reload();
-    // A first match asks about the training course once; "no" goes straight on.
-    await page.click("#play");
+    // A newcomer is asked about the training course once; "no" goes on.
+    await page.keyboard.press("Space");
     assert.equal(await read(() => riot.state), "talk");
     await page.click("#talk nav button >> nth=1");
     assert.equal(await read(() => riot.save.lesson), 2);
+    await page.keyboard.press("Escape"); // the welcome
+    await read(() => riot.start(false));
     const kept = await read(() => ({
       volts: riot.save.volts,
       gear: riot.player.gear,
@@ -282,7 +274,7 @@ async function dropdowns(page) {
     });
     await reach(() => riot.state === "result", "the second report");
     assert.equal(await read(mood), "lost");
-    await page.click("#locker");
+    await read(() => riot.openHub());
     await page.waitForTimeout(300);
     assert.equal(await read(mood), "", "the match is over in the locker");
     assert.deepEqual(errors, []);

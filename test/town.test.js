@@ -1,0 +1,317 @@
+// The town: sound as a place, its walls can be ridden outside of any match, and
+// every hidden capsule can be reached and left.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import * as W from "../src/core/world.js";
+import { MAPS, TOWN as MAP } from "../src/maps/index.js";
+import { nodes, nodeAt, fieldTo, distanceTo } from "../src/core/nav.js";
+import { AIR, POWER, TOWN } from "../src/core/config.js";
+import { Sim } from "../src/core/sim.js";
+import { Town, outside, SIDE } from "../src/story/town.js";
+import {
+  BUILDINGS,
+  VENUES,
+  WALKS,
+  WARDS,
+  PLACES,
+  CAPSULES,
+  wardAt,
+} from "../src/maps/town.js";
+import * as Save from "../src/progress/save.js";
+const { hypot, abs, max, floor, PI, atan2 } = Math,
+  ROOFS = [...BUILDINGS, ...Object.values(VENUES)],
+  STEP = 1 / 60;
+const visit = (o) => {
+  W.useMap("town");
+  const s = new Sim(() => 0.5),
+    t = new Town(o);
+  s.start(
+    [0, 1, 2, 3].map((id) => ({ id, build: { side: SIDE } })),
+    false,
+    false,
+    t,
+  );
+  return [s, t, s.player];
+};
+const put = (p, x, y, z, yaw, speed = 0) => {
+  Object.assign(p, { x, y, z, yaw, mode: "ground", vy: 0, power: POWER.max });
+  p.vx = Math.sin(yaw) * speed;
+  p.vz = Math.cos(yaw) * speed;
+};
+
+test("the town is no arena", () => {
+  assert.ok(!MAPS.includes(MAP));
+  W.useMap("town");
+  assert.equal(W.map.id, "town");
+  W.useMap("district");
+});
+test("nothing in town is buried, and there is a way everywhere and back", () => {
+  const [, t] = visit(),
+    s0 = W.spawns[0];
+  for (const s of W.spawns)
+    assert.ok(!W.collide({ ...s }, 0.3).hit, "clear start " + [s.x, s.z]);
+  for (const q of [...t.places, ...t.capsules]) {
+    const at = (q.id ?? "capsule " + q.i) + " at " + [q.x, q.y, q.z];
+    assert.ok(!W.collide({ x: q.x, y: q.y, z: q.z }).touch, at + " in a wall");
+    // The route finder rides no walls. The roofs of houses are climbed below,
+    // so it may set out from those too.
+    assert.ok(
+      distanceTo(s0.x, s0.y, s0.z, q.x, q.y, q.z) < 300 ||
+        ROOFS.some(([x0, x1, z0, z1, top]) => {
+          const x = (x0 + x1) / 2,
+            z = (z0 + z1) / 2;
+          return (
+            hypot(x - q.x, z - q.z) < 45 &&
+            [
+              [x, z],
+              [x0 + 1.5, z0 + 1.5],
+              [x1 - 1.5, z1 - 1.5],
+              [x0 + 1.5, z1 - 1.5],
+              [x1 - 1.5, z0 + 1.5],
+            ].some(
+              ([x, z]) =>
+                abs(W.groundAt(x, z, 99) - top) < 0.01 &&
+                distanceTo(x, top, z, q.x, q.y, q.z) < 60,
+            )
+          );
+        }),
+      at + " reached",
+    );
+    assert.ok(distanceTo(q.x, q.y, q.z, s0.x, s0.y, s0.z) < 300, at + " left");
+  }
+  const f = fieldTo(nodeAt(s0.x, s0.y, s0.z)),
+    lost = nodes.filter((n) => f[n.id] === Infinity);
+  assert.equal(
+    lost.length,
+    0,
+    "dead ends: " + lost.slice(0, 5).map((n) => [n.x, n.y, n.z]),
+  );
+  for (const p of W.pads) {
+    let { x, y, z, vy } = p;
+    y += 0.02;
+    for (let k = 0; k < 480; k++) {
+      vy -= (vy > 0 ? AIR.gravityUp : AIR.gravityDown) / 120;
+      x += p.vx / 120;
+      z += p.vz / 120;
+      y += vy / 120;
+      assert.ok(
+        !W.collide({ x, y, z }).touch,
+        "pad " + [p.x, p.z] + " hits a wall",
+      );
+      if (vy <= 0 && y <= W.groundAt(x, z, y + 0.3)) break;
+    }
+    assert.ok(hypot(x - p.tx, z - p.tz) < 1.6, "pad " + [p.x, p.z] + " lands");
+  }
+  for (const r of W.rails)
+    for (let k = 1; k < 20; k++) {
+      const f = k / 20,
+        q = {
+          x: r.ax + (r.bx - r.ax) * f,
+          y: r.ay + (r.by - r.ay) * f,
+          z: r.az + (r.bz - r.az) * f,
+        };
+      assert.ok(
+        W.slopeTop(q.x, q.z) < q.y + 0.1 && !W.collide(q).touch,
+        "rail " + [r.ax, r.az, r.bx, r.bz] + " is clear at " + [q.x, q.y, q.z],
+      );
+    }
+});
+
+test("people walk on free ground, and every place has a name", () => {
+  W.useMap("town");
+  for (const [x0, x1, z0, z1] of WALKS)
+    for (let k = 0; k < 400; k++) {
+      const u = (k % 100) / 100,
+        [x, z] = [
+          [x0 + (x1 - x0) * u, z0],
+          [x1, z0 + (z1 - z0) * u],
+          [x1 - (x1 - x0) * u, z1],
+          [x0, z1 - (z1 - z0) * u],
+        ][floor(k / 100)];
+      assert.ok(
+        W.groundAt(x, z, 0.3) < 0.05 && !W.collide({ x, y: 0, z }).touch,
+        "somebody walks into something at " + [x, z],
+      );
+    }
+  for (const q of [...PLACES.map((p) => p.at), ...CAPSULES])
+    assert.ok(wardAt(q[0], q[1]), "a ward for " + q);
+  for (const w of WARDS)
+    if (w.id !== "railway")
+      assert.ok(
+        CAPSULES.filter((c) => wardAt(c[0], c[1]) === w).length >= 3,
+        "something to find in " + w.name,
+      );
+});
+test("each hall in town has a door, and leads to an arena of its own", () => {
+  for (const id in VENUES) {
+    const q = PLACES.find((p) => p.id === id),
+      m = MAPS.find((m) => m.id === id),
+      [x0, x1, z0, z1] = VENUES[id];
+    assert.ok(q && q.act === "arena" && m?.ceiling, id);
+    assert.ok(
+      hypot(
+        max(x0 - q.at[0], 0, q.at[0] - x1),
+        max(z0 - q.at[1], 0, q.at[1] - z1),
+      ) < 2.5,
+      "the door is at the building: " + id,
+    );
+  }
+});
+
+// From the street at a wall with boost on: up it, over its edge, onto the roof.
+const FACES = [
+  [0, 1],
+  [0, -1],
+  [1, 0],
+  [-1, 0],
+];
+function climb(b, [nx, nz], run) {
+  const [s, , p] = visit(),
+    x = (b[0] + b[1]) / 2 + nx * ((b[1] - b[0]) / 2 + run),
+    z = (b[2] + b[3]) / 2 + nz * ((b[3] - b[2]) / 2 + run);
+  if (W.groundAt(x, z, 99) > 0.1 || W.collide({ x, y: 0, z }).touch)
+    return null;
+  put(p, x, 0, z, atan2(-nx, -nz), 20);
+  let rode = false;
+  for (let i = 0; i < 60 * 5; i++) {
+    Object.assign(p.intent, {
+      push: true,
+      boost: true,
+      aim: atan2(-nx, -nz),
+      jump: i === 1,
+      jumpHeld: p.mode !== "ground" || i < 9,
+    });
+    s.tick(STEP);
+    rode ||= p.mode === "wall";
+    if (rode && p.mode === "ground" && p.y > 1) break;
+  }
+  return { rode, y: p.y };
+}
+test("every building can be climbed by riding its walls, with no fight on", () => {
+  let walls = 0;
+  for (const b of ROOFS) {
+    // Where the street is too narrow for a long run-up, from closer by.
+    const tries = FACES.map(
+      (f) => climb(b, f, 5) || climb(b, f, 3.5) || climb(b, f, 2),
+    ).filter(Boolean);
+    assert.ok(tries.length, "a run-up to " + b);
+    for (const t of tries) if (t.rode) walls++;
+    assert.ok(
+      tries.some((t) => t.rode),
+      "a wall to ride on " + b,
+    );
+    const top = max(...tries.map((t) => t.y));
+    assert.ok(top >= b[4] - 0.2, `the roof of ${b} at ${b[4]}, got to ${top}`);
+  }
+  assert.ok(walls > 40, walls + " walls ridden");
+});
+test("a ride along a wall and a kick across the alley work in town", () => {
+  const [s, , p] = visit(),
+    seen = new Set();
+  // The alley between 21 and 25, across it more than along it.
+  put(p, 23, 0, 11, PI * 0.25, 9);
+  let kicks = 0;
+  let high = 0;
+  for (let i = 0; i < 110; i++) {
+    const wall = p.mode === "wall";
+    Object.assign(p.intent, {
+      push: true,
+      aim: wall ? atan2(p.wnx, 0.5) : atan2(kicks % 2 ? -1 : 1, 0.6),
+      jump: i === 1 || (wall && p.wallAge > 0.25),
+      jumpHeld: !wall,
+    });
+    s.tick(STEP);
+    high = max(high, p.y);
+    s.drain((e) => {
+      if (e.a !== p) return;
+      seen.add(e.type);
+      if (e.type === "kick") kicks++;
+    });
+  }
+  assert.ok(high > 6, "up to " + high);
+  assert.ok(seen.has("wall") && kicks >= 2, "kicks: " + kicks);
+});
+test("nobody can be hurt in town, and power comes back", () => {
+  const [s, , p] = visit(),
+    b = s.team[1];
+  put(p, b.x, b.y, b.z - 1.4, 0);
+  p.power = 0;
+  for (let i = 0; i < 240; i++) {
+    p.intent.light = i % 20 === 0;
+    p.intent.heavy = i % 50 === 0;
+    s.tick(STEP);
+  }
+  assert.ok(s.team.every((a) => a.hp === a.maxHp));
+  assert.ok(p.power > 30 && !s.over);
+});
+test("the button at a door opens it, and throws a weapon elsewhere", () => {
+  const [s, t, p] = visit();
+  for (const q of PLACES) {
+    put(p, ...[q.at[0], 0, q.at[1]], 0);
+    p.intent.gear = false;
+    s.tick(STEP);
+    assert.equal(t.near?.id, q.id);
+    p.intent.gear = true;
+    s.tick(STEP);
+    assert.equal(t.opened?.id, q.id);
+    assert.equal(p.intent.gear, false);
+    t.opened = null;
+  }
+  put(p, 0, 0, 0, 0);
+  p.intent.gear = false;
+  s.tick(STEP);
+  p.intent.gear = true;
+  s.tick(STEP);
+  assert.equal(t.near, null);
+  assert.equal(t.opened, null);
+});
+test("one comes back out of a door on free ground", () => {
+  W.useMap("town");
+  for (const q of PLACES) {
+    const at = outside(q.id);
+    assert.ok(!W.collide({ ...at }, 0.2).hit, q.id);
+    assert.ok(W.groundAt(at.x, at.z, 99) < 0.2, q.id);
+  }
+});
+test("the friend on his rounds gets round the whole town", () => {
+  const [s, t, p] = visit();
+  put(p, 0, 0, -14, 0);
+  const legs = new Set();
+  for (let i = 0; i < 60 * 90; i++) {
+    p.intent.idle = true;
+    s.tick(STEP);
+    s.events.length = 0;
+    legs.add(t.leg);
+  }
+  assert.ok(legs.size >= 10, "legs: " + legs.size);
+});
+test("a capsule opens once, pays, and is remembered", () => {
+  const [s, t, p] = visit(),
+    save = Save.newSave(),
+    c = t.capsules[3];
+  put(p, c.x, c.y, c.z, 0);
+  let got = 0;
+  for (let i = 0; i < 5; i++) {
+    s.tick(STEP);
+    s.drain((e) => e.type === "capsule" && got++);
+  }
+  assert.equal(got, 1);
+  const before = save.volts;
+  assert.equal(Save.openCapsule(save, 3).volts, TOWN.volts[c.grade]);
+  assert.equal(Save.openCapsule(save, 3), null);
+  assert.equal(save.volts, before + TOWN.volts[c.grade]);
+  let last;
+  for (let i = 0; i < CAPSULES.length; i++)
+    last = Save.openCapsule(save, i) || last;
+  assert.ok(last.all && save.cosmetics.includes(TOWN.all.cosmetic));
+  for (const i in TOWN.parts) assert.ok(save.parts[TOWN.parts[i]], "part " + i);
+  const back = Save.clean(JSON.parse(JSON.stringify(save)));
+  assert.deepEqual(back.town, {
+    ...save.town,
+    found: [...save.town.found].sort((a, b) => a - b),
+  });
+  assert.deepEqual(
+    Save.clean({ town: { seen: "x", found: [1, 1, -4, 999, "2", null] } }).town,
+    { seen: 0, found: [1] },
+  );
+});

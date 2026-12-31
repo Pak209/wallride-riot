@@ -13,7 +13,7 @@ const out = process.argv[2] || ".";
     await page.evaluate(() => riot.modelsReady);
     for (const [id, name] of ["kiri", "bo", "juno", "vale"].entries()) {
       await page.evaluate((id) => {
-        document.querySelector("select").value = id;
+        riot.setSkater(+id);
         riot.start(true);
       }, id);
       await page.waitForTimeout(500);

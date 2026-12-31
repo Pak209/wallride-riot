@@ -6,6 +6,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { bend, FACING, soften } from "./skin.js";
 import { worn } from "../effects/veil.js";
+import { steps } from "./steps.js";
 import kiri from "../../models/kiri.glb";
 import bo from "../../models/bo.glb";
 import juno from "../../models/juno.glb";
@@ -17,14 +18,6 @@ export const MODELS = [
   { data: juno, height: 1.96 },
   { data: vale, height: 2.12 },
 ];
-export const steps = new T.DataTexture(
-  new Uint8Array([120, 190, 255]),
-  3,
-  1,
-  T.RedFormat,
-);
-steps.minFilter = steps.magFilter = T.NearestFilter;
-steps.needsUpdate = true;
 // Three-band shading plus a rim light in the skater's own colour.
 // Shop finishes recolour the whole skater from the brightness of its texture.
 // "holo" is one of them, a paint. The training course's holograms are not a

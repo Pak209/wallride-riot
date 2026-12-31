@@ -30,6 +30,7 @@ import {
   reseed,
   Quads,
   Cubes,
+  CELL,
   glow,
 } from "./paint.js";
 const { sin, cos, abs, max, min, PI, round, hypot, atan2 } = Math;
@@ -166,7 +167,11 @@ export function buildCity(root, map) {
   reseed();
   root.background = new T.Color(theme.sky.background);
   root.fog = new T.Fog(...theme.sky.fog);
-  sky(scene, theme.sky);
+  // Larger than the map by far, also when that is large itself.
+  const heaven = new T.Group();
+  heaven.scale.setScalar(max(1, LIMIT / 68));
+  scene.add(heaven);
+  sky(heaven, theme.sky);
   const [skyC, groundC, amount, sunC, sun] = theme.light,
     key = new T.DirectionalLight(sunC, sun);
   key.position.set(8, 12, -6);
@@ -210,6 +215,7 @@ export function buildCity(root, map) {
   // ------------------------------------------------------------- buildings
   const recess = recesses(boxes);
   boxes.forEach((b, i) => {
+    if (theme.here?.has(b.kind)) return; // drawn by the theme itself
     const tint = NEON[i % 4];
     const mid = (b.top + b.base) / 2,
       tall = b.top - b.base,
@@ -417,6 +423,7 @@ export function buildCity(root, map) {
 
   // ------------------------------------------------------------- ramps
   for (const w of wedges) {
+    if (theme.here?.has(w.kind)) continue;
     const alongX = w.axis === "x",
       half = alongX ? w.hx : w.hz,
       side = alongX ? w.hz : w.hx,
@@ -463,7 +470,7 @@ export function buildCity(root, map) {
   const N = 9,
     edge = LIMIT + 0.45;
   // A floor with its own shape carries the banks in one mesh instead.
-  for (let k = 0; k < N && !map.terrain; k++) {
+  for (let k = 0; k < N && !map.terrain && BANK.height; k++) {
     const d0 = BANK.from + ((edge - BANK.from) * k) / N,
       d1 = BANK.from + ((edge - BANK.from) * (k + 1)) / N,
       h0 = baseAt(d0, 0) + 0.015,
@@ -488,7 +495,8 @@ export function buildCity(root, map) {
     }
   }
   const FAR = [0, 1, 2, 3].map(() => new Quads());
-  const low = map.terrain ? 0 : 2.3;
+  const low = map.terrain || !BANK.height ? 0 : 2.3,
+    parts = max(1, round((edge * 2) / 34.2));
   for (let s = 0; s < 4; s++) {
     const at = (u, d) =>
       [
@@ -497,9 +505,9 @@ export function buildCity(root, map) {
         [-u, -d],
         [-d, u],
       ][s];
-    for (let k = 0; k < 4; k++) {
-      const a = at(edge - (k * edge) / 2, edge),
-        b = at(edge - ((k + 1) * edge) / 2, edge);
+    for (let k = 0; k < parts; k++) {
+      const a = at(edge - (k * edge * 2) / parts, edge),
+        b = at(edge - ((k + 1) * edge * 2) / parts, edge);
       board.add(
         [a[0], low, a[1]],
         [b[0], low, b[1]],
@@ -509,6 +517,7 @@ export function buildCity(root, map) {
     }
     const c = at(0, edge),
       flat = s % 2 === 0;
+    if (map.ceiling) continue; // a hall has no fence on its walls
     for (const [y, col] of [
       [PERIMETER_TOP, NEON[2]],
       [PERIMETER_TOP + 1.4, theme.steel],
@@ -636,13 +645,16 @@ export function buildCity(root, map) {
   draw(ads, () => flat(theme.signs()));
   const lit = () => new T.MeshStandardMaterial(),
     plain = () => new T.MeshBasicMaterial({ fog: false });
+  const cell = LIMIT > 100 && CELL;
   for (const [cubes, material] of [
     [solid, lit],
     [neon, plain],
   ]) {
     const loose = cubes.split(prop);
-    cubes.mesh(scene, material());
-    loose.mesh(scene, sheer(material()));
+    const near = material(),
+      sheerer = sheer(material());
+    for (const c of cubes.cells(cell)) c.mesh(scene, near);
+    for (const c of loose.cells(cell)) c.mesh(scene, sheerer);
   }
   const disc = new T.CircleGeometry(1, 28).rotateX(-PI / 2);
   if (pools.m.length)
@@ -692,7 +704,7 @@ export function buildCity(root, map) {
   floor.material.vertexColors = true;
   scene.add(floor);
   const beyond = new T.Mesh(
-    new T.PlaneGeometry(460, 460).rotateX(-PI / 2),
+    new T.PlaneGeometry(LIMIT * 2 + 324, LIMIT * 2 + 324).rotateX(-PI / 2),
     new T.MeshBasicMaterial({ color: theme.ground }),
   );
   beyond.position.y = -0.15;
@@ -791,7 +803,7 @@ export function buildCity(root, map) {
 
   // `practice`: show the next gate of the run. `turf`: show the tags.
   function update(sim, clock, practice, eye, turf = !practice) {
-    if (animate) animate(clock);
+    if (animate) animate(clock, sim, eye);
     padGlow.opacity = 0.16 + 0.08 * sin(clock * 6);
     for (const v of tagViews) {
       const live = sim.goals && turf;
@@ -806,8 +818,9 @@ export function buildCity(root, map) {
       v.light.opacity = o ? 0.26 : 0.13;
       v.star.rotation.y = clock * 2;
     }
-    gate.visible = !!practice;
-    if (practice && sim.goals) {
+    const run = practice && gates.length > 0;
+    gate.visible = run;
+    if (run && sim.goals) {
       const n = gates[sim.goals.gate];
       gate.position.set(n.x, n.y, n.z);
       hoop.rotation.y = atan2(eye.x - n.x, eye.z - n.z);
@@ -828,6 +841,24 @@ export function buildCity(root, map) {
 }
 // The floor. Maps with their own terrain say where the mesh needs vertices.
 function ground(map) {
+  if (map.hole) {
+    // A frame: the theme draws the ground in the middle itself.
+    const p = [],
+      e = [-LIMIT, -map.hole, map.hole, LIMIT];
+    for (let j = 0; j < 3; j++)
+      for (let i = 0; i < 3; i++) {
+        if (i === 1 && j === 1) continue;
+        const [a, b, c, d] = [e[i], e[i + 1], e[j], e[j + 1]];
+        p.push(a, 0, c, a, 0, d, b, 0, c, b, 0, c, a, 0, d, b, 0, d);
+      }
+    const g = new T.BufferGeometry();
+    g.setAttribute("position", new T.Float32BufferAttribute(p, 3));
+    g.setAttribute(
+      "uv",
+      new T.Float32BufferAttribute(new Float32Array((p.length / 3) * 2), 2),
+    );
+    return g;
+  }
   if (!map.terrain)
     return new T.PlaneGeometry(LIMIT * 2, LIMIT * 2).rotateX(-PI / 2);
   const rim = [5.5, 4.5, 3.4, 2.2, 1, 0].map((v) => BANK.from + v),

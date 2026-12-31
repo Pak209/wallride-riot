@@ -6,7 +6,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import bytes from "../../models/items.glb";
 import lighter from "../../models/items-far.json";
-import { steps } from "../characters/models.js";
+import { steps } from "../characters/steps.js";
 import { worn } from "./veil.js";
 
 const V = new T.Vector3();

@@ -146,7 +146,7 @@ async function keys(browser) {
     click = async () => (await page.mouse.click(700, 400), run(2)),
     text = (q) => page.textContent(q);
   // A newcomer goes straight in.
-  await page.click("#lesson");
+  await read(() => riot.openCourse());
   await run(3);
   assert.equal(await read(() => riot.state), "play");
   assert.equal(await read(drill), "Skate");
@@ -440,8 +440,10 @@ async function keys(browser) {
   for (const n of ["Skate", "Boost", "Launcher", "Combo"])
     assert.ok(caps.lit[n]?.length, "the keys lit up in " + n);
   // A second time it offers a stage, and pays nothing.
-  await page.click("#home");
-  await page.click("#lesson");
+  assert.equal(await text("#play"), "Back to town");
+  await page.click("#play");
+  assert.ok(await read(() => riot.script.town));
+  await read(() => riot.openCourse());
   await run(120);
   assert.ok((await text("#talk p")).startsWith("You passed."));
   await k.press("Enter");
@@ -459,13 +461,12 @@ async function keys(browser) {
         (a) => !a.holo && !riot.holos[a.id].kind && !(a.build && a.build.holo),
       );
     }).then((ok) => assert.ok(ok, "a hologram left in " + why));
-  await page.click("#home");
   await page.click("#play");
+  await read(() => riot.start(false));
   await solid("a match");
-  await read(() => riot.overlay("menu"));
-  await page.click("#practice");
+  await read(() => riot.start(true));
   await solid("practice");
-  await read(() => (riot.overlay("menu"), riot.openHub()));
+  await read(() => riot.openHub());
   await solid("the locker");
   assert.deepEqual(page.errors, []);
   await page.close();
@@ -479,12 +480,12 @@ async function odd(browser) {
     state = () => read(() => riot.state),
     again = () => read(() => riot.script.guide.shown);
   // The first question: Escape leaves it, also once its answers are there.
-  await page.click("#story");
+  await k.press("Space");
   await run(150);
   assert.equal(await page.locator("#talk nav button").count(), 2);
   assert.ok((await page.textContent("#talk p")).includes("seven minutes"));
   await k.press("Escape");
-  assert.equal(await state(), "menu");
+  assert.ok(await read(() => riot.state === "play" && riot.script.town));
   assert.equal(await read(() => riot.save.lesson), 0);
   // Where the button leads, from every value the save can have.
   const NAMES = [
@@ -497,7 +498,7 @@ async function odd(browser) {
   ];
   for (const v of [0, 2, 3, 4, 5, 6, 7, 1]) {
     await read((v) => (riot.save.lesson = v), v);
-    await page.click("#lesson");
+    await read(() => riot.openCourse());
     await run(150);
     const next = v === 1 ? 5 : Math.max(0, v - 2);
     if (!next) assert.equal(await state(), "play");
@@ -526,7 +527,7 @@ async function odd(browser) {
   }
   // A card button in focus takes neither Space nor Enter a second time.
   await read(() => (riot.save.lesson = 0));
-  await page.click("#lesson");
+  await read(() => riot.openCourse());
   await run(5);
   await page.click("#coach .skip");
   await run(5);
@@ -679,7 +680,7 @@ async function pad(browser) {
     },
     state = () => read(() => riot.state);
   await read(() => (riot.save.lesson = 4));
-  await page.click("#lesson");
+  await read(() => riot.openCourse());
   await run(150);
   await press(1); // B: an earlier stage
   await run(120);

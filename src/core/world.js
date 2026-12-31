@@ -3,11 +3,15 @@
 // when looking north; heights are metres above the plaza.
 import { abs, max, min, hypot, clamp, sqrt } from "./math.js";
 import { AIR } from "./config.js";
-import { MAPS } from "../maps/index.js";
+import { MAPS, TOWN } from "../maps/index.js";
 export const RADIUS = 0.45;
 export const HEAD = 1.7; // clearance needed to pass under something
-export const LIMIT = 68;
+// Metres from the middle to the outer wall, and the height of the roof over the
+// whole map. Both belong to the current map.
+export let LIMIT = 68;
 export let PERIMETER_TOP = 9;
+const OPEN = 1e9;
+export let ROOF = OPEN;
 let terrain = null; // a map may shape its own floor
 // Curved banks run along the whole perimeter and feed skaters into the wall.
 export const BANK = { from: LIMIT - 5.5, height: 2.4 };
@@ -120,9 +124,13 @@ const refill = (list, items) => {
 };
 // Swaps the arena. The lists above keep their identity and change contents.
 export function useMap(id) {
-  const next = MAPS.find((m) => m.id === id) || MAPS[0];
+  const next = id === TOWN.id ? TOWN : MAPS.find((m) => m.id === id) || MAPS[0];
   if (next === map) return map;
   map = next;
+  LIMIT = map.limit || 68;
+  BANK.from = LIMIT - 5.5;
+  BANK.height = map.bank ?? 2.4;
+  ROOF = map.ceiling || OPEN;
   PERIMETER_TOP = map.wallTop;
   terrain = map.terrain || null;
   boxes.length = wedges.length = rails.length = pads.length = 0;
@@ -141,7 +149,7 @@ export function useMap(id) {
   );
   refill(
     spawns,
-    map.spawns.map(([x, z]) => ({ x, y: groundAt(x, z, 0), z })),
+    map.spawns.map(([x, z, y = 0]) => ({ x, y: groundAt(x, z, y), z })),
   );
   for (const fn of listeners) fn(map);
   return map;
@@ -221,7 +229,7 @@ export function groundAt(x, z, y) {
 }
 // Underside of whatever hangs over a skater at height y.
 export function ceilingAt(x, z, y) {
-  let c = 1e9;
+  let c = ROOF;
   for (const b of boxes)
     if (
       b.base &&
@@ -372,6 +380,7 @@ export function clearance(
     t = min(t, max(0, ((bx > 0 ? lim : -lim) - ax) / dx));
   if (abs(bz) > lim && dz)
     t = min(t, max(0, ((bz > 0 ? lim : -lim) - az) / dz));
+  if (by > ROOF - 0.3 && dy > 0) t = min(t, max(0, (ROOF - 0.3 - ay) / dy));
   for (let i = 0; i < n; i++) {
     const b = list[i];
     if (b.hx < thin && b.hz < thin) continue;

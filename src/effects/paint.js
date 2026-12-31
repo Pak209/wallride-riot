@@ -249,6 +249,8 @@ export class Quads {
     return m;
   }
 }
+// Metres to the side of a square of `cells`, for the town.
+export const CELL = 92;
 // Collects tinted cubes for one instanced mesh.
 export class Cubes {
   constructor() {
@@ -265,7 +267,7 @@ export class Cubes {
     );
     this.c.push(new T.Color(color));
   }
-  // Takes out the cubes that `test` picks by where their middle is.
+  // Takes out the cubes that `test` picks by where their middle is, and how wide.
   split(test) {
     const out = new Cubes(),
       { m, c } = this;
@@ -273,11 +275,26 @@ export class Cubes {
     this.c = [];
     m.forEach((q, i) => {
       const [x, y, z] = q.elements.slice(12),
-        to = test(x, y, z) ? out : this;
+        to = test(x, y, z, hypot(...q.elements.slice(0, 3))) ? out : this;
       to.m.push(q);
       to.c.push(c[i]);
     });
     return out;
+  }
+  // The same in squares of `cell` metres, so that what is off the screen is not
+  // drawn. For maps too large to be drawn whole.
+  cells(cell) {
+    if (!cell) return [this];
+    const all = new Map();
+    this.m.forEach((m, i) => {
+      const e = m.elements,
+        key = Math.floor(e[12] / cell) + "," + Math.floor(e[14] / cell);
+      if (!all.has(key)) all.set(key, new Cubes());
+      const to = all.get(key);
+      to.m.push(m);
+      to.c.push(this.c[i]);
+    });
+    return [...all.values()];
   }
   mesh(scene, material, geometry = new T.BoxGeometry()) {
     const i = new T.InstancedMesh(geometry, material, this.m.length);
@@ -300,14 +317,15 @@ export const glow = (o) =>
     ...o,
   });
 
-// A square plan of the whole floor. `draw` gets a pen that works in metres.
-export const floorPlan = (draw, S = 3072) =>
+// A square plan of the floor, `half` metres from its middle to its edge. `draw`
+// gets a pen that works in metres.
+export const floorPlan = (draw, S = 3072, half = LIMIT) =>
   paint(
     S,
     S,
     (g) => {
-      const k = S / (LIMIT * 2),
-        X = (v) => (v + LIMIT) * k;
+      const k = S / (half * 2),
+        X = (v) => (v + half) * k;
       draw({
         g,
         S,
