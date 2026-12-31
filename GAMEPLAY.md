@@ -105,21 +105,24 @@ Footing is how hard you are to knock away.
 
 ## Training course
 
-A new player is asked once whether they want the course; it is also on the title screen. It runs in the Night district, in six stages: Rolling, Street lines, Attack, Defence, Power and gear, and the Exam; 22 drills and three exam fights in all.
+A new player is asked once whether they want the course; it is also at the Training hall in town. It runs in the Night district, in six stages: Rolling, Street lines, Attack, Defence, Power and gear, and the Exam; 22 drills and three exam fights in all.
 
 A hologram guide, Dez, shows each move first, with the same controls a player has: in front of you for skating, at the marked wall, tag or rail, and on a hologram enemy for fighting. The card on the left lights each key or button as he presses it, named for whatever is held, and says whether to watch or whether it is your turn. While he shows a move the camera turns to him. It is yours at the first touch, and turns back once you have let go: after half a second while you are to watch, at his next showing when it is your turn. A small twitch of the mouse does not count. The wall or rail of a drill is lit in blue. H shows the move again (Select on a controller), and says so if there is no room for it where you stand. Air dash, Weapon and Parry are asked for twice; the card counts them. Dez passes through you and can neither hurt you nor be hurt, and doing the move yourself counts at any moment, also while he is still showing it.
 
 The hologram enemies stand still, guard, or swing at half speed; one that ends up out of reach is brought back. Pickups are cleared away. The exam is a Rookie, a Blocker and a Brute that fight back. The Blocker's guard stops light hits from the front, even while it swings: use a charged heavy, get behind it, or hit it as it recovers. Light hits barely crack the Brute's plating; one charged heavy or a parry breaks it. Nobody can be knocked out in the course. Enter skips a drill (Start, then Y on a controller; the pause screen has the same button).
 
-Progress is kept at the end of each stage, skipped drills included. The title screen then offers to carry on at the next stage or at an earlier one. Finishing pays 300 volts once.
+Progress is kept at the end of each stage, skipped drills included. The hall then offers to carry on at the next stage or at an earlier one. Finishing pays 300 volts once.
 
 ## Kagari Ward
 
-Story on the title screen opens the town. Nobody can be hurt there and nothing runs out. E (RB on a controller) opens the door, machine or friend you stand at; the line at the bottom names it.
+The game opens in the town, and there is no menu: whatever there is to do is a place to skate to. Any key, click or button starts it. Nobody can be hurt there and nothing runs out. E (RB on a controller) opens the door, machine or friend you stand at; the line at the bottom names it.
 
 | Where | What |
 | --- | --- |
-| Four gates at the ends of the avenues | the chapter that is next in that arena, or an open match there |
+| Four gates at the ends of the avenues | an open match in that arena, at once |
+| The gold star beside a gate | the next chapter of the story |
+| Practice yard | a sparring partner and the gate tour, in the arena of the last open match |
+| A friend on the street | a word, or changing places: that is how to change skater |
 | Dez's garage, Parts Wars den, Training hall, Friends' arcade | story map, Parts Wars, training course, rooms |
 | All-night store, Wheel workshop, Boutique, Pagoda of forms | shop, skate parts, looks and loadout, skills |
 | Lantern noodles | 25 volts: the marker leads to a capsule you have not found |
@@ -127,7 +130,9 @@ Story on the title screen opens the town. Nobody can be hurt there and nothing r
 
 - **Getting up:** skate at a wall with boost and hold jump. Every building's roof can be reached that way from the street. Roofs step up from one to the next, cables join them, and alleys are narrow enough to kick from wall to wall.
 - **Capsules:** 30, mostly on roofs, a few in odd corners. White pays 40 volts, blue 80, gold 160; three also hold a skate part (twice the volts if you cannot take it). Each opens once per save. All 30 pay 1500 volts and the Prism trail.
-- The marker shows the gate of the next chapter, and the way to a capsule after a bowl of noodles.
+- **Finding things:** each place has a sign over it. The radar shows what is within 42 m, with the gates and the next chapter at its rim; M (Select) opens the whole map, and the town goes on behind it.
+- Esc pauses: bag, steering, camera and the list of controls.
+- The marker shows the way to the next chapter, and the way to a capsule after a bowl of noodles.
 - Leaving a match or a page brings you back to the door you went in by.
 
 ## Story

@@ -2,17 +2,19 @@
 
 ## Kagari Ward, a town to explore
 
-- Story on the title screen now opens a town: two avenues, lantern alleys, a shrine on a hill, a pagoda, a bathhouse, an electric quarter and an old railway, at night. Nobody can be hurt there. Skating, wall rides, kicks, rails and air dashes are the same as in a match, and power comes back faster.
-- Four gates lead to the arenas: to the chapter that is next there, or to an open match. Doors lead to the story map, Parts Wars, the training course, rooms with friends, and the shop, workshop, looks and skills. One comes back out of the same door, also after a match. The marker shows the gate at which the story goes on.
+- There is no title menu any more. The game opens on the town, live behind its name; any key, click or button starts it, and every activity is a place to skate to.
+- The town: two avenues, lantern alleys, a shrine on a hill, a pagoda, a bathhouse, an electric quarter and an old railway, at night. Nobody can be hurt there. Skating, wall rides, kicks, rails and air dashes are the same as in a match, and power comes back faster.
+- Each of the four gates starts an open match in its arena, and the next chapter waits beside its own gate; both start at once, without a question. There is a practice yard by the training hall. Doors lead to the story map, Parts Wars, the training course, rooms with friends, and the shop, workshop, looks and skills. One comes back out of the same door, also after a match. The marker shows the gate at which the story goes on.
 - 30 capsules are hidden, nearly all on roofs. Each pays once: 40, 80 or 160 volts, and three hold a skate part as well. All of them together pay 1500 volts and the Prism trail.
-- The three skaters you did not choose are about and talk. People walk the pavements and step aside, shopkeepers stand at their doors, machines sell a can that gives turbo wheels, and the noodle shop sells a hint to a capsule.
-- The chapter list is now at Dez's garage and on the town's pause screen. After the training course one comes to the town.
+- A sign floats over everything there is to do, a radar in the corner shows what is near, and M (Select on a controller) opens a map with names.
+- The three skaters you are not are about and talk, and changing places with one is how to change skater. The game remembers who you are. People walk the pavements and step aside, shopkeepers stand at their doors, machines sell a can that gives turbo wheels, and the noodle shop sells a hint to a capsule.
+- Each shop shows its own things only. Chapters already won are at Dez's garage.
 - Timing: nothing changed in matches. No online rule or packet changed.
 
 ## Parts Wars, first version
 
 - Skates have four slots and there are twelve parts for them, each with a strength and a weakness. Four are rare and can only be won. The locker has a Workshop, and the shop sells the other eight.
-- Parts Wars, on the title screen: three rivals dare you, each bets a part off its own skates, you put up spare ones, and the winner of a best-of-three duel takes them all. Giving up or closing the game loses the bet. Street parts cannot be lost.
+- Parts Wars, at the den in town: three rivals dare you, each bets a part off its own skates, you put up spare ones, and the winner of a best-of-three duel takes them all. Giving up or closing the game loses the bet. Street parts cannot be lost.
 - The five skate frames of the shop have become parts. Saves are carried over: what you bought is a part, with a copy for each skater who wore it. These parts now have a weakness as well, which the frames did not.
 - New numbers a part can change: top speed, grip and footing (how hard somebody is to knock away).
 - Timing: nothing changed for skaters on street parts. Online, this version does not play with older ones (`PROTOCOL` 5), because saves are read differently.

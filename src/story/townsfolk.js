@@ -25,7 +25,6 @@ export const FRIEND_LINES = [
 // Who keeps which door: a name, coat and hair for the portrait, a greeting.
 export const KEEPERS = {
   noodle: ["Old Hoshi", "#f2f2ea", "#b9b4b8"],
-  arena: ["Gatekeeper", "#3a4464", "#15121a"],
 };
 export const NOODLES = {
   ask: "A bowl, and I tell you what I saw from my window. Deal?",
@@ -38,15 +37,9 @@ export const NOODLES = {
     ". Follow the marker.",
 };
 export const WELCOME = [
-  "This is Kagari Ward. Nobody fights here: the four gates lead to the arenas, and the marker shows where the story goes on.",
+  "This is Kagari Ward. Everything starts from these streets: skate to it. The four gates lead to the arenas, and the star shows where the story goes on.",
   "Shops open with one button. But look up! Thirty capsules are hidden on the roofs. Skate at a wall, hold jump and ride it to the top.",
 ];
-export const GATE = {
-  shrine: "Beyond the mist: the cloud shrine. Mind the edges.",
-  district: "Through here is the night district. It never closes.",
-  harbor: "The iron harbor. Cranes, cargo and no manners.",
-  drain: "The storm drain. When it rains, you skate faster.",
-};
 export const face = ([, coat, hair]) =>
   "data:image/svg+xml," +
   encodeURIComponent(

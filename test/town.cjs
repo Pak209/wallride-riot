@@ -1,5 +1,5 @@
-// Kagari Ward in a real browser, by mouse and keyboard: in from the title,
-// up a wall to a capsule, shops, noodles, a gate and back, and what is saved.
+// Kagari Ward in a real browser, by mouse and keyboard: from the opening
+// picture onto the street, where every activity is a place to skate to. Up a wall to a capsule, shops, noodles, a gate and back, and what is saved.
 // SHOTS=folder keeps pictures.
 const { chromium } = require("playwright"),
   path = require("path"),
@@ -71,7 +71,11 @@ const { chromium } = require("playwright"),
     await ready();
     await read(() => (riot.save.lesson = 2));
     // The first visit has a welcome, later ones do not.
-    await page.click("#story");
+    assert.equal(await state(), "title");
+    for (const b of ["#play", "#home", "#map", "#skip", "details"])
+      assert.ok(await page.isHidden(b), "no menu: " + b);
+    await shot("town-title");
+    await page.mouse.click(700, 300);
     assert.equal(await state(), "talk");
     await keys.press("Escape");
     assert.equal(await state(), "play");
@@ -79,6 +83,24 @@ const { chromium } = require("playwright"),
     assert.match(await page.textContent("#clock"), /Capsules 0 of 30/);
     await page.waitForTimeout(400);
     await shot("town-street");
+    // The radar, and the whole map on a key, while the town goes on.
+    assert.ok(await page.isVisible("#radar"));
+    const lit = () =>
+      read(() => {
+        const c = document.querySelector("#radar");
+        return [c.width, c.classList.contains("wide")];
+      });
+    const [small] = await lit();
+    await keys.press("KeyM");
+    await page.waitForTimeout(80);
+    const [large, wide] = await lit();
+    assert.ok(wide && large > small * 2, "the map is larger than the radar");
+    assert.equal(await state(), "play");
+    await shot("town-map");
+    await keys.press("Escape");
+    await page.waitForTimeout(80);
+    assert.equal((await lit())[1], false, "Escape closes the map first");
+    assert.equal(await state(), "play");
 
     // Up the front of the bookshop, by keys alone, with nobody to fight.
     await stand(5, 47, Math.PI / 2);
@@ -111,6 +133,13 @@ const { chromium } = require("playwright"),
       assert.equal(
         await read(() => document.querySelector("#hub").hidden),
         false,
+      );
+      assert.deepEqual(
+        await page.$$eval("#hub nav [data-tab]", (l) =>
+          l.map((b) => b.dataset.tab),
+        ),
+        [tab],
+        "a shop sells its own things only",
       );
       await page.waitForTimeout(150);
       await shot("town-" + tab);
@@ -152,6 +181,29 @@ const { chromium } = require("playwright"),
     await reach(() => riot.state === "talk", "a talk");
     await keys.press("Escape");
     assert.equal(await state(), "play");
+    // One changes skaters by changing places with a friend.
+    const them = await read(() => {
+      const a = riot.script.near.friend;
+      return { id: a.id, x: a.x, z: a.z, me: riot.player.id };
+    });
+    await keys.press("KeyE");
+    await answer(0);
+    assert.equal(await state(), "play");
+    const now = await read(
+      (me) => ({
+        id: riot.player.id,
+        x: riot.player.x,
+        z: riot.player.z,
+        old: riot.sim.team.find((a) => a.id === me).side,
+      }),
+      them.me,
+    );
+    assert.equal(now.id, them.id);
+    assert.ok(now.old, "the old skater is about as a friend");
+    assert.ok(Math.hypot(now.x - them.x, now.z - them.z) < 1);
+    await page.waitForTimeout(150);
+    await shot("town-swap");
+    await read((i) => (riot.setSkater(i), riot.openTown()), them.me);
 
     // Pages for the story and Parts Wars, and back out.
     for (const [id, page_] of [
@@ -166,26 +218,30 @@ const { chromium } = require("playwright"),
     }
     await door("arcade");
     assert.equal(await state(), "lobby");
-    await read(() => riot.overlay("menu"));
-    await page.click("#story");
-    assert.equal(await state(), "play", "no welcome the second time");
+    await page.click("#lobby header button");
+    assert.ok(await read(() => riot.state === "play" && riot.script.town));
 
     // Through a gate into a match, and back.
     await door("harbor");
-    assert.equal(await state(), "talk");
-    await answer(0);
-    assert.equal(await state(), "play");
+    assert.equal(await state(), "play", "straight in, without a question");
     assert.equal(await read(() => riot.script), null);
     assert.ok(await read(() => riot.sim.team.every((a) => !a.side && a.hp)));
     await reach(() => riot.sim.time > 0.5, "a match that runs");
-    assert.equal(await page.inputValue("#arena select"), "harbor");
+    assert.equal(
+      await read(() => localStorage.getItem("wallride-riot-arena")),
+      "harbor",
+    );
     await keys.press("Escape");
     assert.equal(await page.textContent("#home"), "Back to town");
     await page.click("#home");
     assert.ok(await read(() => riot.script.town && riot.player.x > 50));
-    // The next chapter waits behind its own gate.
-    await door("district");
-    await answer(0);
+    // Practice has a yard of its own.
+    await door("yard");
+    assert.ok(await read(() => riot.state === "play" && !riot.script));
+    await keys.press("Escape");
+    await page.click("#home");
+    // The next chapter waits before its own gate.
+    assert.match(await door("chapter"), /Chapter 1, /);
     assert.equal(await state(), "talk");
     assert.equal(await read(() => riot.script.index), 0);
     await keys.press("Escape");
@@ -223,16 +279,37 @@ const { chromium } = require("playwright"),
           requestAnimationFrame(step);
         }),
     );
-    // All of it is still there after a reload; from the title one can leave.
-    await keys.press("Escape");
-    await page.click("#home");
-    assert.equal(await state(), "menu");
+    // All of it is still there after a reload.
     await page.reload();
     await ready();
     assert.deepEqual(await read(() => riot.save.town), { seen: 1, found: [2] });
-    await page.click("#play");
-    assert.equal(await read(() => riot.script), null);
-    assert.ok(await read(() => riot.sim.team.every((a) => !a.side)));
+    // This time with a (made-up) controller: any button, then Select.
+    await read(() => {
+      window.fake = {
+        connected: true,
+        mapping: "standard",
+        axes: [0, 0, 0, 0],
+        buttons: [...Array(17)].map(() => ({ pressed: false, value: 0 })),
+      };
+      navigator.getGamepads = () => [window.fake];
+    });
+    const button = async (i) => {
+      for (const on of [true, false]) {
+        await page.evaluate(
+          ([i, on]) => (fake.buttons[i] = { pressed: on, value: +on }),
+          [i, on],
+        );
+        await page.waitForTimeout(80);
+      }
+    };
+    assert.equal(await state(), "title");
+    await button(0);
+    assert.equal(await state(), "play", "no welcome the second time");
+    await button(8);
+    assert.ok(await read(() => riot.radar.wide), "Select opens the map");
+    await button(8);
+    assert.ok(await read(() => !riot.radar.wide && riot.state === "play"));
+    assert.ok(await read(() => riot.script.town));
     assert.deepEqual(errors, []);
     console.log(
       "Browser: town, wall ride to a capsule, shops, gates, saving passed (" +

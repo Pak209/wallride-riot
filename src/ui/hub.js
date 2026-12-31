@@ -78,9 +78,12 @@ export class Hub {
     this.id = 0;
     this.chosen = null;
     this.note = "";
+    this.only = false;
   }
-  open(id, tab) {
+  // `only`: just that tab, as in a shop that sells nothing else.
+  open(id, tab, only = this.only) {
     this.id = id;
+    this.only = only;
     if (tab) this.tab = tab;
     this.chosen = null;
     this.note = "";
@@ -146,6 +149,7 @@ export class Hub {
       ["skills", "Skills" + (a.points ? " (" + a.points + ")" : "")],
       ["shop", "Shop"],
     ]) {
+      if (this.only && t !== this.tab) continue;
       const b = el("button", this.tab === t ? "on" : "", label);
       b.dataset.tab = t;
       b.onclick = () => this.open(this.id, t);

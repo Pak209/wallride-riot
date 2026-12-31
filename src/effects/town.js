@@ -24,6 +24,8 @@ import {
 } from "./paint.js";
 import { skyline } from "./themes.js";
 import { sheer } from "./veil.js";
+import { drawSpot, colorOf } from "../ui/spots.js";
+import { SIGNS } from "../core/config.js";
 const { sin, cos, max, min, PI, round, abs, hypot, floor, atan2 } = Math;
 const JA =
   "'Hiragino Sans','Hiragino Kaku Gothic ProN','Yu Gothic','Noto Sans CJK JP','Noto Sans JP',Meiryo,sans-serif";
@@ -2509,12 +2511,14 @@ function scenery(kit) {
     for (let x = -104; x <= 104; x += 16)
       solid.add(0x222a44, x, 5.6, s * (LIMIT + 6), 0.9, 11.2, 0.9);
   }
-  const people = new People(scene),
+  const marks = new Signs(scene),
+    people = new People(scene),
     capsules = new Capsules(scene),
     m = new T.Matrix4();
-  return (clock, sim) => {
+  return (clock, sim, eye) => {
     const p = sim?.player;
     people.update(clock, p);
+    marks.update(clock, sim?.script?.town ? sim.script : null, eye);
     capsules.update(clock, sim?.script?.town ? sim.script : null);
     for (const [i, [x, y, z, a]] of seeds.entries())
       where.setXYZ(
@@ -2550,6 +2554,55 @@ function scenery(kit) {
       (LIMIT + 6) * (lap < 260 ? 1 : -1),
     );
   };
+}
+// A sign floats over everything there is to do, and a ring of light lies where
+// one has to stand for it. The next chapter's comes and goes with the story.
+class Signs {
+  constructor(scene) {
+    this.scene = scene;
+    this.all = new Map();
+    this.ring = new T.RingGeometry(1.05, 1.3, 40).rotateX(-PI / 2);
+  }
+  make(q) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 128;
+    drawSpot(c.getContext("2d"), q, 64, 64, 56);
+    const map = new T.CanvasTexture(c);
+    map.colorSpace = T.SRGBColorSpace;
+    const sign = new T.Sprite(
+        new T.SpriteMaterial({ map, transparent: true, fog: false }),
+      ),
+      ring = new T.Mesh(
+        this.ring,
+        glow({ color: new T.Color(colorOf(q)), opacity: 0.8, fog: false }),
+      );
+    this.scene.add(sign, ring);
+    const s = { sign, ring };
+    this.all.set(q.id, s);
+    return s;
+  }
+  update(clock, town, eye) {
+    for (const s of this.all.values()) s.sign.visible = s.ring.visible = false;
+    if (!town || !eye) return;
+    for (const q of town.places) {
+      const { sign, ring } = this.all.get(q.id) || this.make(q),
+        d = hypot(q.x - eye.x, q.y + SIGNS.high - eye.y, q.z - eye.z),
+        big = q.act === "chapter" ? 1.35 : q.act === "vend" ? 0.7 : 1,
+        see = min(1, (SIGNS.far - d) / 12, max(0.25, d / SIGNS.near));
+      if (see <= 0) continue;
+      sign.visible = ring.visible = true;
+      sign.material.opacity = see;
+      sign.position.set(
+        q.x,
+        q.y + SIGNS.high + 0.12 * sin(clock * 2 + q.x),
+        q.z,
+      );
+      sign.scale.setScalar(max(SIGNS.size, d * SIGNS.grow) * big);
+      const beat = 1 + 0.06 * sin(clock * 3 + q.z);
+      ring.position.set(q.x, q.y + 0.07, q.z);
+      ring.scale.set(beat * big, 1, beat * big);
+    }
+  }
 }
 const curtain = () =>
   paint(256, 256, (g) => {

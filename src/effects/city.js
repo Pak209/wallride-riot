@@ -793,7 +793,7 @@ export function buildCity(root, map) {
 
   // `practice`: show the next gate of the run. `turf`: show the tags.
   function update(sim, clock, practice, eye, turf = !practice) {
-    if (animate) animate(clock, sim);
+    if (animate) animate(clock, sim, eye);
     padGlow.opacity = 0.16 + 0.08 * sin(clock * 6);
     for (const v of tagViews) {
       const live = sim.goals && turf;

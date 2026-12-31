@@ -93,6 +93,13 @@ export const PLACES = [
     face: "s",
   },
   {
+    id: "yard",
+    act: "practice",
+    name: "Practice yard",
+    at: [-37.6, 9.4],
+    face: "s",
+  },
+  {
     id: "arcade",
     act: "friends",
     name: "Friends' arcade",

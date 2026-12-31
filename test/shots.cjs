@@ -16,7 +16,7 @@ require("fs").mkdirSync(out, { recursive: true });
   const go = async (id, training) => {
     await page.evaluate(
       ([i, t]) => {
-        document.querySelector("select").value = i;
+        riot.setSkater(+i);
         riot.start(t);
       },
       [id, training],

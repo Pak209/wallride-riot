@@ -38,7 +38,7 @@
 | `src/items/bag.js` | Weapons and power-ups data, tiers, the five-slot bag |
 | `src/progress/` | Skills, shop catalogue, saves, modifiers. Pure, tested without a browser |
 | `src/ui/hub.js` | Locker, workshop, skill tree and shop screens |
-| `src/maps/town.js`, `src/story/town.js` | Kagari Ward: its solids, doors and capsules; its rules, a script like a chapter's. It is `TOWN` in `src/maps/index.js`, not in `MAPS`, so arena lists, bots and rooms never see it. `src/story/townsfolk.js` holds what people say, `src/effects/town.js` the drawing, `openTown` and `visit` in `game.js` what is behind each door. Saves know capsules by their number: add new ones at the end |
+| `src/maps/town.js`, `src/story/town.js` | Kagari Ward: its solids, doors and capsules; its rules, a script like a chapter's. It is `TOWN` in `src/maps/index.js`, not in `MAPS`, so arena lists, bots and rooms never see it. `src/story/townsfolk.js` holds what people say, `src/effects/town.js` the drawing, `openTown` and `visit` in `game.js` what is behind each door. There is no title menu: a new activity needs a place in `PLACES`, an entry in `pages` and a symbol in `src/ui/spots.js`, which the radar (`src/ui/radar.js`) and the signs share. Saves know capsules by their number: add new ones at the end |
 | `src/progress/parts.js`, `src/progress/wars.js` | Skate parts; rivals, bets and who gets what. `src/story/war.js` is the duel, `src/ui/war.js` the table, `src/ui/part-art.js` draws the parts |
 | `src/core/input.js` | Keyboard, mouse, gamepad to intent |
 | `src/movement/skate.js` | Ground, air, wall, rail, dodge |

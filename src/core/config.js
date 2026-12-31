@@ -1464,8 +1464,21 @@ export const SWAY = {
 };
 
 // Kagari Ward, the town between the matches.
+export const RADAR = {
+  reach: 42, // metres from the middle of the radar to its rim
+};
+// Signs over what there is to do in town.
+export const SIGNS = {
+  high: 2.9, // metres above the street, clear of a skater's head
+  size: 1.15, // metres across, near by
+  grow: 0.034, // and at least so much for each metre of distance
+  far: 75, // metres at which they are gone
+  mark: 14, // metres from which the distance on the screen is left out
+  near: 5, // from here on they fade: the line below says what it is
+};
 export const TOWN = {
   reach: 3.2, // metres from a door, a machine or a friend at which it answers
+  chapter: [7, 4.5], // the next chapter: metres before its gate, and beside it
   high: 2.5, // and so far above or below it at most
   grab: 1.7, // metres from the middle of a capsule at which it opens
   power: 14, // power a second: nobody runs out of it on the way up a wall

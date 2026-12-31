@@ -7,17 +7,24 @@ import { groundAt, collide, map } from "../core/world.js";
 import { route, way } from "../core/nav.js";
 import { PLACES, CAPSULES, LOOP, capsuleAt } from "../maps/town.js";
 export const SIDE = 9; // all who skate here: they cannot hurt each other
+// Where the next chapter waits: on this side of a gate, off its middle.
+const before = ([x, z]) => {
+  const [a, b] = TOWN.chapter,
+    k = 1 - a / hypot(x, z);
+  return [x * k + (z ? b : 0), z * k + (x ? b : 0)];
+};
 
 export class Town {
   // `found`: numbers of the capsules that are open. `at`: { x, y, z, yaw } to
-  // come back to. `goal`: the id of the place the story goes on at.
-  constructor({ found = [], at = null, goal = null } = {}) {
+  // come back to. `story`: { gate, name }, the arena at whose gate the next
+  // chapter waits and what it is called.
+  constructor({ found = [], at = null, story = null } = {}) {
     this.town = true;
     this.live = true;
     this.turf = false;
     this.found = new Set(found);
     this.at = at;
-    this.goal = goal;
+
     this.near = null; // what E would open: a place, or { friend }
     this.opened = null; // what it has just opened; whoever reads it clears it
     this.spot = null; // where the marker leads
@@ -26,7 +33,20 @@ export class Town {
     this.leg = 0;
     this.stuck = 0;
     this.capsules = CAPSULES.map((c, i) => ({ i, ...capsuleAt(c, groundAt) }));
-    this.places = PLACES.map((p) => ({
+    const gate = story && PLACES.find((p) => p.id === story.gate);
+    this.places = [
+      ...PLACES,
+      ...(gate
+        ? [
+            {
+              id: "chapter",
+              act: "chapter",
+              name: story.name,
+              at: before(gate.at),
+            },
+          ]
+        : []),
+    ].map((p) => ({
       ...p,
       x: p.at[0],
       y: groundAt(...p.at, 0.5),
@@ -48,7 +68,7 @@ export class Town {
     this.safe = { x: p.x, y: p.y, z: p.z, yaw: p.yaw };
   }
   lead() {
-    const g = this.places.find((q) => q.id === this.goal);
+    const g = this.places.find((q) => q.id === "chapter");
     this.spot = g ? { x: g.x, y: g.y + 1.5, z: g.z } : null;
   }
   event() {}

@@ -1,0 +1,72 @@
+// One symbol for each thing to do in town: the same on the radar, on the map
+// and on the sign that floats over the place itself. Paths are 24 by 24.
+const ARENA = {
+  district: "#ff4fa0",
+  drain: "#35c9ff",
+  shrine: "#5affc8",
+  harbor: "#ff9a3c",
+};
+const SPOTS = {
+  chapter: [
+    "#ffc029",
+    "M12 1.500l3.200 7.200 7.800.8-5.900 5.200 1.700 7.700L12 18.400l-6.800 4 1.700-7.700L1 9.500l7.800-.8z",
+  ],
+  arena: ["#ffffff", "M1 3h22v3h-3v15h-4V10H8v11H4V6H1z"],
+  story: [
+    "#ffe2a0",
+    "M2 5c4-1.500 7-1.200 9 1v14c-2-2-5-2.300-9-1zM22 5c-4-1.500-7-1.200-9 1v14c2-2 5-2.300 9-1z",
+  ],
+  wars: ["#ff5a6e", "M3 9h11V4l8 6.500H3zM21 15H10v5l-8-6.500h19z"],
+  course: [
+    "#19e3f2",
+    "M12 3L0 9l12 6 9-4.500V17h2V9zM5 13.500V18c4 3 10 3 14 0v-4.500l-7 3.500z",
+  ],
+  practice: [
+    "#b6ff3c",
+    "M12 1a11 11 0 100 22 11 11 0 000-22zm0 4a7 7 0 110 14 7 7 0 010-14zm0 4a3 3 0 100 6 3 3 0 000-6z",
+  ],
+  friends: [
+    "#c98bff",
+    "M8 3a4 4 0 110 8 4 4 0 010-8zM0 21c0-11 16-11 16 0zM17.500 5a3.200 3.200 0 110 6.400 3.200 3.200 0 010-6.400zM18 21c0-3-.8-5.500-2.400-7.300C20 12 24 15 24 21z",
+  ],
+  workshop: [
+    "#ffbb19",
+    "M22 6a6 6 0 01-8 7L7 20.500A2.500 2.500 0 013.500 17L11 10a6 6 0 017-8l-4 4 1 3 3 1z",
+  ],
+  shop: [
+    "#7dffb0",
+    "M4 8h16l1.500 14h-19zM7 8a5 5 0 0110 0h-2.500a2.500 2.500 0 00-5 0z",
+  ],
+  loadout: [
+    "#ff8fd0",
+    "M8 2l4 3 4-3 7 4-3.500 5.500L17 10v12H7V10l-2.500 1.500L1 6z",
+  ],
+  skills: ["#9fb7ff", "M12 2l10 10h-5l-5-5-5 5H2zM12 11l10 10h-5l-5-5-5 5H2z"],
+  noodle: [
+    "#ff9a5c",
+    "M1 11h22c0 5-3 8-7 9.500V22H8v-1.500C4 19 1 16 1 11zM12 9l7-8 2 1.500L15 9z",
+  ],
+  vend: ["#8fd8ff", "M8 2h8l1.500 3v14L16 22H8l-1.500-3V5z"],
+};
+export const colorOf = (q) =>
+  (q.act === "arena" && ARENA[q.id]) || SPOTS[q.act][0];
+const paths = {};
+// The symbol of a place on a dark disc of radius `r`, its middle at x, y.
+export function drawSpot(g, q, x, y, r) {
+  const c = colorOf(q),
+    k = r / 17;
+  g.save();
+  g.translate(x, y);
+  g.beginPath();
+  g.arc(0, 0, r, 0, 7);
+  g.fillStyle = q.act === "chapter" ? c : "#101726";
+  g.fill();
+  g.lineWidth = r * 0.16;
+  g.strokeStyle = q.act === "chapter" ? "#101726" : c;
+  g.stroke();
+  g.scale(k, k);
+  g.translate(-12, -12);
+  g.fillStyle = q.act === "chapter" ? "#101726" : c;
+  g.fill((paths[q.act] ||= new Path2D(SPOTS[q.act][1])), "evenodd");
+  g.restore();
+}

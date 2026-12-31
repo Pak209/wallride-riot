@@ -19,7 +19,7 @@ const shots = process.argv[2];
         "file://" + path.resolve("Wallride-Riot-Debug.html") + "?stun=off",
       );
       await page.evaluate(() => riot.modelsReady.then(() => 0));
-      await page.click("#friends");
+      await page.evaluate(() => riot.openLobby());
       await page.fill('#lobby input[aria-label="Your name"]', name);
       return page;
     };
@@ -71,6 +71,13 @@ const shots = process.argv[2];
     await host.click("#lobby .start");
     for (const p of [host, guest])
       await p.waitForFunction(() => riot.state === "play" && riot.sim.time > 1);
+    for (const p of [host, guest])
+      assert.ok(
+        await p.evaluate(
+          () => !riot.script && riot.sim.team.every((a) => !a.side),
+        ),
+        "a fight, not a stroll through town",
+      );
     assert.equal(await guest.evaluate(() => riot.player.id), 1);
     for (const p of [host, guest])
       assert.ok(!(await p.isVisible("#lobby")) && (await p.isVisible("#hud")));
@@ -145,7 +152,8 @@ const shots = process.argv[2];
     await host.click("#home");
     await guest.waitForSelector("text=The host closed the room");
     await guest.click("#lobby header button");
-    await guest.click("#play");
+    await guest.waitForFunction(() => riot.script?.town);
+    await guest.evaluate(() => riot.start(false));
     await guest.waitForFunction(
       () => riot.state === "play" && riot.sim.time > 0.3,
     );

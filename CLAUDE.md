@@ -3,7 +3,7 @@
 Read README.md. Run npm ci and npm test before changing gameplay. Work on a feature branch and report test results, any untested changes, and timing changes.
 
 - src/ holds gameplay; DEVELOPMENT.md maps it. src/core/sim.js must stay free of DOM and Three.js so tests run headless.
-- src/maps/ holds the four arena layouts, one file each; src/core/world.js loads the current one. nav.js, city.js and the tests read it, so change a layout there only. Looks are in src/effects/themes.js. town.js there is Kagari Ward, the story's town: not an arena, drawn by src/effects/town.js, with its rules in src/story/town.js.
+- src/maps/ holds the four arena layouts, one file each; src/core/world.js loads the current one. nav.js, city.js and the tests read it, so change a layout there only. Looks are in src/effects/themes.js. town.js there is Kagari Ward, the town the game opens in and its only menu: not an arena, drawn by src/effects/town.js, with its rules in src/story/town.js.
 - src/net/ is online play: the host's game decides, guests predict. State that affects play must fit wire.js; numbers and switches on a skater join by themselves, references and strings do not. Raise PROTOCOL in room.js when rules or packets change.
 - src/core/config.js holds every tuning number. Bots and players share one intent object and one controller.
 - game.js owns menus, HUD and feedback. art.js builds skater skeletons, weapons and lights; src/effects/city.js draws the arena.
