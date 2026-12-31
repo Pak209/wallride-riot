@@ -95,6 +95,8 @@ async function dropdowns(page) {
         { timeout: 9000 },
       );
       assert.equal(await page.evaluate(() => riot.player.id), i);
+      assert.ok(!(await page.isVisible("#touch")), "no touch layer here");
+      assert.equal(await page.getAttribute("html", "class"), null);
     }
     await page.evaluate(() => riot.setSkater(0));
     const read = (f) => page.evaluate(f);

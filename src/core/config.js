@@ -1516,3 +1516,43 @@ export const TOWN = {
   bowl: 25, // volts for noodles: a hint to a capsule that is still hidden
   safe: 1.2, // seconds on solid ground before a place counts as one to return to
 };
+// ---------------------------------------------------------------- touch
+// The controls on the glass of a phone held sideways, see src/core/touch.js.
+// Sizes are CSS pixels on a screen `high` pixels high and grow and shrink with
+// it. Buttons are [from the right edge, from the bottom edge, across], to their
+// middle, inside the safe area; a negative second number counts from the top.
+export const TOUCH = {
+  high: 390,
+  scale: [0.8, 1.35], // at least and at most
+  buttons: {
+    light: [54, 54, 84],
+    heavy: [44, 140, 66],
+    jump: [142, 40, 66],
+    guard: [122, 112, 64],
+    boost: [214, 44, 62],
+    dodge: [194, 114, 58],
+    gear: [108, 180, 50],
+    lock: [40, 206, 48],
+    spin: [264, 98, 46],
+    special: [280, 40, 48],
+    swap: [234, 164, 50], // there only while there is something to swap
+    pause: [26, -26, 44],
+    auto: [168, 176, 50],
+  },
+  grace: 1.15, // a touch this far out, in radii, still counts
+  // Hold one of these and slide on to another button: both are down. Boost and
+  // Jump is the boosted jump, Guard and Heavy the launcher.
+  slides: ["boost", "guard"],
+  stick: {
+    zone: 0.42, // share of the width where the left thumb lands
+    radius: 50, // it comes along if the thumb goes further
+    full: 28, // and is all the way over from here
+    rest: [92, 88], // where its shadow waits, from the left and the bottom
+  },
+  look: 2.3, // pixels of a mouse for one of a finger
+  slop: 14, // a finger on a button turns the view only after this many
+  guard: 0.14, // seconds until a held Guard is more than a parry, unless steering
+  // A blow slid to from Guard waits this long from when that went down: until
+  // COMBAT.parryRecover is over, less some of COMBAT.buffer.
+  follow: 0.24,
+};

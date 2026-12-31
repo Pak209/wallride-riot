@@ -42,7 +42,37 @@ export const ACTS = {
 };
 // Sticks that are pressed down, by the letter on them.
 export const CLICKS = { special: "L", lock: "R" };
-// The name of a control on a controller (`pad`), or with classic steering
+// On a phone: the names on the glass, and the slots of the bag to tap.
+export const FINGERS = {
+  jump: "Jump",
+  boost: "Boost",
+  guard: "Guard",
+  heavy: "Heavy",
+  light: "Light",
+  lock: "Lock",
+  swap: "Swap",
+  gear: "Use",
+  dodge: "Dodge",
+  parry: "Guard",
+  spin: "Spin",
+  special: "Special",
+  move: "Left thumb",
+  look: "Right thumb",
+  item: "Slot 4",
+  weapon: "Slot 2",
+  again: "Replay",
+  pause: "Pause",
+  auto: "Auto",
+  map: "Tap the radar",
+};
+// The name of a control on a controller (`pad`), on a phone (`pad` is "touch"),
+// or with classic steering
 // (`tank`). One that is not listed goes by its own name.
 export const keyName = (k, pad, tank) =>
-  k === "guard" && tank && !pad ? "S" : KEYS[k] ? KEYS[k][pad ? 1 : 0] : k;
+  pad === "touch"
+    ? FINGERS[k] || k
+    : k === "guard" && tank && !pad
+      ? "S"
+      : KEYS[k]
+        ? KEYS[k][pad ? 1 : 0]
+        : k;

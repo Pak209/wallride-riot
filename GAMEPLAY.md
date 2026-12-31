@@ -4,33 +4,58 @@ All numbers are in `src/core/config.js`; per-skater multipliers are in `src/char
 
 ## Controls
 
-| Action | Keyboard / mouse | Gamepad (standard layout) |
-| --- | --- | --- |
-| Skate | W A S D, relative to the camera | Left stick |
-| Look | Mouse | Right stick |
-| Stop | Let go | Let go |
-| Boost | Shift | RT |
-| Brake and guard | Hold F | LT |
-| Powerslide | F + a direction key pressed together (within a quarter of a second), release F for a burst; F alone guards | LT + stick |
-| Quick turn | Press the opposite way | Flick stick backwards |
-| Jump / air dash | Space / Space again | A |
-| Wallride | Touch a wall in the air, hold Space near one, or boost into one | Same |
-| Climb | Skate into the wall | Same |
-| Wall kick | Release Space, or press it if hands-free | A |
-| Rail transfer | Space + a direction | A + stick |
-| Light / heavy | Click or Z / right click or X (hold to charge) | X / Y |
-| Dodge / parry | C / tap F | B / LB |
-| Shockwave / signature | Q / R | D-pad up / left stick click |
-| Boosted jump | Hold Shift + Space | RT + A, held |
-| Use weapon, recall ring | E | RB |
-| Pick weapon (again to put away) / next | 1 2 3 / wheel | - / D-pad left |
-| Use power-up | 4 5 | D-pad right |
-| Swap with the ground / drop / bag | V / G / B | D-pad down / - / Start |
-| Lock on / pause | Tab / Esc | Right stick click / Start (or Select, outside the training course) |
-| Auto-skate to the locked foe | T | Hold the right stick down |
-| Training course: show the move again / skip the drill | H / Enter | Select / Start, then Y |
+| Action                                                | Keyboard / mouse                                                                                           | Gamepad (standard layout)                                          |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Skate                                                 | W A S D, relative to the camera                                                                            | Left stick                                                         |
+| Look                                                  | Mouse                                                                                                      | Right stick                                                        |
+| Stop                                                  | Let go                                                                                                     | Let go                                                             |
+| Boost                                                 | Shift                                                                                                      | RT                                                                 |
+| Brake and guard                                       | Hold F                                                                                                     | LT                                                                 |
+| Powerslide                                            | F + a direction key pressed together (within a quarter of a second), release F for a burst; F alone guards | LT + stick                                                         |
+| Quick turn                                            | Press the opposite way                                                                                     | Flick stick backwards                                              |
+| Jump / air dash                                       | Space / Space again                                                                                        | A                                                                  |
+| Wallride                                              | Touch a wall in the air, hold Space near one, or boost into one                                            | Same                                                               |
+| Climb                                                 | Skate into the wall                                                                                        | Same                                                               |
+| Wall kick                                             | Release Space, or press it if hands-free                                                                   | A                                                                  |
+| Rail transfer                                         | Space + a direction                                                                                        | A + stick                                                          |
+| Light / heavy                                         | Click or Z / right click or X (hold to charge)                                                             | X / Y                                                              |
+| Dodge / parry                                         | C / tap F                                                                                                  | B / LB                                                             |
+| Shockwave / signature                                 | Q / R                                                                                                      | D-pad up / left stick click                                        |
+| Boosted jump                                          | Hold Shift + Space                                                                                         | RT + A, held                                                       |
+| Use weapon, recall ring                               | E                                                                                                          | RB                                                                 |
+| Pick weapon (again to put away) / next                | 1 2 3 / wheel                                                                                              | - / D-pad left                                                     |
+| Use power-up                                          | 4 5                                                                                                        | D-pad right                                                        |
+| Swap with the ground / drop / bag                     | V / G / B                                                                                                  | D-pad down / - / Start                                             |
+| Lock on / pause                                       | Tab / Esc                                                                                                  | Right stick click / Start (or Select, outside the training course) |
+| Auto-skate to the locked foe                          | T                                                                                                          | Hold the right stick down                                          |
+| Training course: show the move again / skip the drill | H / Enter                                                                                                  | Select / Start, then Y                                             |
 
 Classic steering (A and D turn the skater, S brakes, S S reverses) and camera speed are under Controls & credits in the menu and the pause screen. With a wall close behind you the camera goes round you, and only rises above you where there is no room beside you either.
+
+## Touch
+
+On a phone or tablet the game shows its own controls, for a screen held sideways; held upright it pauses and asks to be turned. They are gone as soon as a key, a mouse or a controller is used, and back at the next touch. Every button works like the one of a controller, so all rules and timings are the same.
+
+| Action                                               | Touch                                                                                          |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Skate                                                | Left thumb: the stick is where it lands, on the left two fifths of the screen, and comes along |
+| Look                                                 | Drag on any empty place on the right, or on from a button (not from Boost or Guard)            |
+| Light, heavy, jump, dodge, boost                     | Their buttons. Hold Heavy to charge, press Jump again in the air to dash                       |
+| Parry and guard                                      | Tap Guard to parry, hold it to guard                                                           |
+| Powerslide                                           | Guard while the left thumb steers, let go to burst                                             |
+| Boosted jump                                         | Hold Boost and slide on to Jump                                                                |
+| Launcher                                             | Hold Guard and slide on to Heavy                                                               |
+| Wallride, wall kick                                  | Hold Jump near a wall, let go to kick off                                                      |
+| Shockwave, signature                                 | Spin, Special                                                                                  |
+| Use weapon, recall ring                              | Use                                                                                            |
+| Pick a weapon, use a power-up                        | Tap its slot at the top right                                                                  |
+| Swap with the ground                                 | Swap, there only while something lies in reach                                                 |
+| Auto-skate                                           | Auto: to the foe locked on or nearest, in town to the marker                                   |
+| Map of the town                                      | Tap the radar; a tap anywhere closes it                                                        |
+| Lock on, pause                                       | Lock, the button in the top right corner                                                       |
+| Training course: show the move again, skip the drill | Replay and Skip on the card                                                                    |
+
+Putting a weapon down (G) is in the bag on the pause screen. Codes for a room: Copy code copies; to paste, tap the field, tap it again and choose Paste. Sizes and timings are `TOUCH` in `src/core/config.js`.
 
 ## Movement
 
@@ -64,21 +89,21 @@ Its numbers are `AUTO` in `src/core/config.js`.
 
 ## Items
 
-| Weapon | Range | Damage | Uses |
-| --- | --- | --- | --- |
-| Shock knuckles | 2.9 m | 25, heavy 34 | 10 |
-| Bat | 4.9 m | 19, heavy 24 | 8 |
-| Street stick | 6 m | 14, heavy 18 and launches | 11 |
-| Boomerang | about 15 m | 10 each way | 8 |
-| Slingshot | 34 m | 7 | 14 |
+| Weapon         | Range      | Damage                    | Uses |
+| -------------- | ---------- | ------------------------- | ---- |
+| Shock knuckles | 2.9 m      | 25, heavy 34              | 10   |
+| Bat            | 4.9 m      | 19, heavy 24              | 8    |
+| Street stick   | 6 m        | 14, heavy 18 and launches | 11   |
+| Boomerang      | about 15 m | 10 each way               | 8    |
+| Slingshot      | 34 m       | 7                         | 14   |
 
-| Tier | Damage | Power-up strength |
-| --- | --- | --- |
-| Common | x1 | x1 |
-| Uncommon | x1.12 | x1.15 |
-| Rare | x1.25 | x1.35 |
-| Epic | x1.4 | x1.6 |
-| Legendary | x1.6 | x2 |
+| Tier      | Damage | Power-up strength |
+| --------- | ------ | ----------------- |
+| Common    | x1     | x1                |
+| Uncommon  | x1.12  | x1.15             |
+| Rare      | x1.25  | x1.35             |
+| Epic      | x1.4   | x1.6              |
+| Legendary | x1.6   | x2                |
 
 - **Power-ups:** First aid (30 HP), Energy can (60 power and a refill), Turbo wheels (faster, free boost), Shell (soaks 30), Power tape (30% more damage).
 - **Bag:** slot 1 is your own weapon, 2 and 3 hold found weapons, 4 and 5 hold power-ups. A better copy replaces a worse one by itself. When full, hold V to swap.
@@ -102,12 +127,12 @@ Tricks build a line, shown under the score, multiplied by flow. It is banked aft
 
 Skates have four slots: wheels, frame, motor and boots. Street parts fill them at first; everybody has those and nobody can lose them. The other twelve each trade a strength for a weakness. Fit them in the locker's Workshop. A part is a thing: one copy fits one skater.
 
-| Slot | In the shop | Only to be won |
-| --- | --- | --- |
-| Wheels | **Glass slicks** top speed +5%, grip −18%. **Gecko wheels** wall ride +25%, push +6%, top speed −2% | **Black tar** grip +30%, push +15%, top speed −3% |
-| Frame | **Bird bone** push +12%, boosted jump +5%, health −8. **Girder** health +6, footing +15%, push −15%, top speed −3% | **Tramline** rail speed +15%, rail and line power +30%, footing +10%, boosted jump −4% |
-| Motor | **Jet motor** boost speed +7%, boost cost +20%. **Cold motor** boost rests 0.8 s less, boost cost −8%, boost speed −3% | **Thunderhead** boost speed +12%, boost rests 0.4 s less, grip −10% |
-| Boots | **Coil boots** boosted jump +10%, footing −12%. **Anvil boots** air damage +20%, footing +12%, boosted jump −6% | **Cloudstep** one more air dash, air damage +10%, footing −15% |
+| Slot   | In the shop                                                                                                            | Only to be won                                                                         |
+| ------ | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Wheels | **Glass slicks** top speed +5%, grip −18%. **Gecko wheels** wall ride +25%, push +6%, top speed −2%                    | **Black tar** grip +30%, push +15%, top speed −3%                                      |
+| Frame  | **Bird bone** push +12%, boosted jump +5%, health −8. **Girder** health +6, footing +15%, push −15%, top speed −3%     | **Tramline** rail speed +15%, rail and line power +30%, footing +10%, boosted jump −4% |
+| Motor  | **Jet motor** boost speed +7%, boost cost +20%. **Cold motor** boost rests 0.8 s less, boost cost −8%, boost speed −3% | **Thunderhead** boost speed +12%, boost rests 0.4 s less, grip −10%                    |
+| Boots  | **Coil boots** boosted jump +10%, footing −12%. **Anvil boots** air damage +20%, footing +12%, boosted jump −6%        | **Cloudstep** one more air dash, air damage +10%, footing −15%                         |
 
 Footing is how hard you are to knock away.
 
@@ -132,17 +157,17 @@ Progress is kept at the end of each stage, skipped drills included. The hall the
 
 The game opens in the town, and there is no menu: whatever there is to do is a place to skate to. Any key, click or button starts it. Nobody can be hurt there and nothing runs out. E (RB on a controller) opens the door, machine or friend you stand at; the line at the bottom names it.
 
-| Where | What |
-| --- | --- |
-| Four gates at the ends of the avenues | an open match in that open-air arena, at once |
-| Kagari Dome (Stadium Quarter), Parking (Concrete Yards), Playhouse (Candy Hill), Underground (Canal Market) | an open match inside that building, at once |
-| The gold star beside a gate | the next chapter of the story |
-| Practice yard | a sparring partner and the gate tour, in the arena of the last open match |
-| A friend on the street | a word, or changing places: that is how to change skater |
-| Dez's garage, Parts Wars den, Training hall, Friends' arcade | story map, Parts Wars, training course, rooms |
-| All-night store, Wheel workshop, Boutique, Pagoda of forms | shop, skate parts, looks and loadout, skills |
-| Lantern noodles | 25 volts: the marker leads to a capsule you have not found |
-| Drinks machines | 10 volts: turbo wheels for 10 s |
+| Where                                                                                                       | What                                                                      |
+| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Four gates at the ends of the avenues                                                                       | an open match in that open-air arena, at once                             |
+| Kagari Dome (Stadium Quarter), Parking (Concrete Yards), Playhouse (Candy Hill), Underground (Canal Market) | an open match inside that building, at once                               |
+| The gold star beside a gate                                                                                 | the next chapter of the story                                             |
+| Practice yard                                                                                               | a sparring partner and the gate tour, in the arena of the last open match |
+| A friend on the street                                                                                      | a word, or changing places: that is how to change skater                  |
+| Dez's garage, Parts Wars den, Training hall, Friends' arcade                                                | story map, Parts Wars, training course, rooms                             |
+| All-night store, Wheel workshop, Boutique, Pagoda of forms                                                  | shop, skate parts, looks and loadout, skills                              |
+| Lantern noodles                                                                                             | 25 volts: the marker leads to a capsule you have not found                |
+| Drinks machines                                                                                             | 10 volts: turbo wheels for 10 s                                           |
 
 - **Getting up:** skate at a wall with boost and hold jump. Every building's roof can be reached that way from the street. Roofs step up from one to the next, cables join them, and alleys are narrow enough to kick from wall to wall.
 - **Wards:** the old town lies in the middle; eight more surround it, joined by the avenues, a ring street and a ring road along the outer wall. A cable, bridge or pad leads up to most of what is high.
@@ -156,12 +181,12 @@ The game opens in the town, and there is no menu: whatever there is to do is a p
 
 Twelve chapters, three in each of the four open-air arenas, opened one after the other. The third of each arena is a boss.
 
-| Arena | Crew | Chapters |
-| --- | --- | --- |
+| Arena          | Crew        | Chapters                                                                                   |
+| -------------- | ----------- | ------------------------------------------------------------------------------------------ |
 | Night district | Night Shift | waves of rookies; a 13-gate parcel run against the clock, ending on the skyline; Neon Rook |
-| Storm drain | Low Tide | smash five drones; break a line of blockers; Old Sump |
-| Cloud shrine | White Bell | hold five tags; keep the crown for 32 s; Sister Kaze |
-| Iron harbor | Iron Crown | three mixed waves; last 90 s; Magnus |
+| Storm drain    | Low Tide    | smash five drones; break a line of blockers; Old Sump                                      |
+| Cloud shrine   | White Bell  | hold five tags; keep the crown for 32 s; Sister Kaze                                       |
+| Iron harbor    | Iron Crown  | three mixed waves; last 90 s; Magnus                                                       |
 
 - **Foes:** rookies; blockers, who guard until hit hard or from behind; slingers, who shoot and back off; flyers, who dive; brutes in plating; aces, who use everything. A crew never hurts its own, takes no pickups, leaves its own drones alone, and paints tags as one: a mate never takes a mate's tag, and their tags count together.
 - **Plating:** takes 40% off a blow and stops light hits from staggering. Heavies crack it twice as fast, a parry shatters it and stuns for 1.5 s. It grows back after 8 s without a hit. Until half of it is back it flakes off again without a stagger. Light hits it shrugs off do not add up to a burst-free.
@@ -207,18 +232,18 @@ Winning a race or the crown fills the power bar and doubles points for 12 s. Mor
 
 Attacks have windup, contact and recovery. An attack near a target lunges to it, matches its speed, and gives your entry speed back afterwards.
 
-| Situation | Attack |
-| --- | --- |
-| Light x3 | String with a different third hit per skater |
-| Light while steering | Wide hook |
-| Light while boosting | Shoulder check |
-| Light during or just after a powerslide | Slide wave (ranged) |
-| Light after a wall kick | Elbow |
-| Light x2 then heavy, or S + heavy | Launcher; jump on hit to follow |
-| Light in the air | Juggle, fourth hit spikes |
-| Heavy in the air | Dive kick, or ground slam if it misses |
-| Heavy on a stunned rival under 22 HP | Finisher |
-| Attack after a parry or slip | Counter |
+| Situation                               | Attack                                       |
+| --------------------------------------- | -------------------------------------------- |
+| Light x3                                | String with a different third hit per skater |
+| Light while steering                    | Wide hook                                    |
+| Light while boosting                    | Shoulder check                               |
+| Light during or just after a powerslide | Slide wave (ranged)                          |
+| Light after a wall kick                 | Elbow                                        |
+| Light x2 then heavy, or S + heavy       | Launcher; jump on hit to follow              |
+| Light in the air                        | Juggle, fourth hit spikes                    |
+| Heavy in the air                        | Dive kick, or ground slam if it misses       |
+| Heavy on a stunned rival under 22 HP    | Finisher                                     |
+| Attack after a parry or slip            | Counter                                      |
 
 - Parry window 0.15 s; the first 0.075 s is perfect. A foe's heavy blow is announced by a red ring that closes round them: tap as it shuts for a perfect parry. It is white for as long as a tap parries at all.
 - Any landed hit can be cancelled by jump; dodge cancels anything for 15 power.
@@ -233,11 +258,11 @@ Bots fill in the same intent object as a player. Kiri rushes, Bo trades, Juno fl
 
 ## Differences from the original PRD
 
-| PRD | Now | Why |
-| --- | --- | --- |
-| Speed adds knockback only | Also up to 40% damage | Handoff asks for momentum-based damage |
-| E is the signature ability | R is signature, E is weapons | Weapons came later and already used E |
-| Wallride on marked strips | Any wall, automatic in the air | Fluid travel |
-| Cruise 14, boost 22, jump 7 | 12 / 15.5 / 23, jump 8.9 with stronger gravity | Snappier, less floaty |
+| PRD                         | Now                                            | Why                                    |
+| --------------------------- | ---------------------------------------------- | -------------------------------------- |
+| Speed adds knockback only   | Also up to 40% damage                          | Handoff asks for momentum-based damage |
+| E is the signature ability  | R is signature, E is weapons                   | Weapons came later and already used E  |
+| Wallride on marked strips   | Any wall, automatic in the air                 | Fluid travel                           |
+| Cruise 14, boost 22, jump 7 | 12 / 15.5 / 23, jump 8.9 with stronger gravity | Snappier, less floaty                  |
 
 Air Gear and Shinobi Striker informed ideas only (automatic wall attach, wall chaining, braking as an attack, stacked city levels round a landmark, launch devices, territory and course contests). The PRD requires original IP, so do not use their names or terms.

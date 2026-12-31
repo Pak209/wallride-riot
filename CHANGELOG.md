@@ -35,6 +35,22 @@
 - `npm run playtest -- --style rider` plays whole matches with auto-skate, and every other guest of `npm run playtest:online` rides with it.
 - Timing: skating by hand is unchanged. To within reach of a foe 20 m away, from a standing start, auto-skate takes 1.13 s (pushing by hand 1.08 s, because it slows down at the end); a hard bot takes 0.75 s, a player who boosts 0.73 s. While it rides, the lock holds to 45 m instead of 25 m. On a controller a lock is let go about a tenth of a second later, when the stick comes up. Online, this version does not play with older ones (`PROTOCOL` 6), because the buttons in a packet have moved.
 
+## Touch controls and auto-skate in town
+
+- In town, T (Auto on a phone) rides to the marker: the next chapter, or a capsule the noodle shop has told of. It lands and brakes before it hands back, so that one stands at the door. Up on a roof it may stop short and say "No way through": the last climb is the player's.
+- On a phone the radar is above the left thumb; a tap on it opens the map, a tap anywhere closes it. Auto is a button of its own. A tap starts the game.
+- Auto-skate no longer turns back at the edge of a roof. In the four halls it arrives on 98 of 100 ways or more.
+- Timing: no move changed. Online version 8: everybody in a room needs the same build.
+
+## Touch controls
+
+- The game can be played on a phone held sideways, in its browser. The left thumb skates with a stick that is where it lands, the right one drags to look and has buttons for every move of a controller. See Touch in GAMEPLAY.md. Keys, mouse and controllers work as before, and whoever uses them never sees any of it.
+- One thumb can hold two buttons: slide from Boost on to Jump for a boosted jump, from Guard on to Heavy for the launcher.
+- The course's card, the hints and the help on the title screen name the buttons on the glass.
+- Menus, HUD and room screens fit a phone and keep clear of notch and home bar. In play the page does not scroll, zoom or select, and turning the phone upright pauses.
+- `npm run test:browser` also plays the built demo by touch alone, at the size of a phone (`test/touch.cjs`).
+- Timing: nothing changed. A held Guard on the glass parries at once and guards after 0.14 s, or at once while steering; a blow slid to from Guard comes 0.24 s after Guard went down, so that the parry does not swallow it (`TOUCH`).
+
 ## Parts Wars, first version
 
 - Skates have four slots and there are twelve parts for them, each with a strength and a weakness. Four are rare and can only be won. The locker has a Workshop, and the shop sells the other eight.

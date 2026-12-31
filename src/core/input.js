@@ -16,6 +16,7 @@ const PAD = {
   13: "swap",
   14: "next",
   15: "quick",
+  17: "auto", // on the glass only
 };
 // The keys that say which way to skate.
 const WAYS = [
@@ -36,6 +37,7 @@ export class Input {
     this.lookX = this.lookY = 0;
     this.lastBrake = -9;
     this.usingPad = false;
+    this.touch = null; // the layer of src/ui/touch.js, a controller of glass
     // Modern: skate where the keys or stick point, seen from a free camera.
     // Classic: A and D turn the skater, who never stops rolling.
     this.modern = true;
@@ -67,12 +69,18 @@ export class Input {
     this.tap.clear();
     this.lookX = this.lookY = 0;
     this.lastBrake = -9; // match time starts over
+    this.touch?.reset();
+  }
+  // What is in the player's hands: "touch", or whether it is a controller.
+  get held() {
+    return this.touch?.on ? "touch" : this.usingPad;
   }
   poll() {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     let g = null;
     for (const q of pads)
       if (q && q.connected && q.mapping === "standard") g = q;
+    if (this.touch?.on) g = this.touch.read(g);
     this.raw = g;
     if (!g) return;
     for (const i in PAD) {
@@ -119,7 +127,7 @@ export class Input {
     // Auto-skate goes on and off with T, or with the right stick held down.
     // A click of that stick locks on at once, as ever. With a foe locked it
     // lets go when the stick comes up, so that holding it keeps the foe.
-    let auto = p("KeyT"),
+    let auto = p("KeyT") || p("pad:auto"),
       lock = p("Tab");
     if (p("pad:lock")) {
       this.stickT = 0;
