@@ -27,6 +27,7 @@ All numbers are in `src/core/config.js`; per-skater multipliers are in `src/char
 | Use power-up | 4 5 | D-pad right |
 | Swap with the ground / drop / bag | V / G / B | D-pad down / - / Start |
 | Lock on / pause | Tab / Esc | Right stick click / Start (or Select, outside the training course) |
+| Auto-skate to the locked foe | T | Hold the right stick down |
 | Training course: show the move again / skip the drill | H / Enter | Select / Start, then Y |
 
 Classic steering (A and D turn the skater, S brakes, S S reverses) and camera speed are under Controls & credits in the menu and the pause screen. With a wall close behind you the camera goes round you, and only rises above you where there is no room beside you either.
@@ -46,6 +47,20 @@ Velocity is stored separately from heading. Grip pulls one toward the other, so 
 - **Forgiveness:** 0.13 s coyote time, 0.16 s jump buffer, variable jump height.
 
 - **Boosted jump:** about 8 m, enough for most roofs. Costs 12 power, then boost rests for 2.5 s.
+
+## Auto-skate
+
+Locked on, press T (on a controller, hold the right stick down for 0.3 s) and the skater rides to the foe by itself. With nobody locked it takes the nearest foe within 25 m first. It is there for playing with few fingers, on a phone later: the skating is done for you and everything else stays yours.
+
+- **The way.** It follows the route map of the bots at push speed and never boosts along it. It jumps where the way crosses a gap, as high as the gap needs, rolls off a roof where the way leads down, slowing first if it would fly past, and makes a boosted jump only where the way goes up the face of a building. That costs power as always; with too little, the ride ends and says so. A launch pad on its way it uses, the others it goes round.
+- **Not a trick.** It takes no rail and no banked wall and starts no trick. It rides a wall only on a climb that the way needs: a boosted jump, or the throw of a launch pad on its route. A wall that a fall or a hop carries it into is glanced off, unless you hold the jump down yourself. Switched on in the middle of a grind, it steps off the rail. Skating by hand stays faster: to within reach of a foe 20 m away it takes 1.13 s from a standing start (pushing by hand 1.08 s), where a hard bot takes 0.75 s and a player who boosts 0.73 s.
+- **Yours while it rides:** light and heavy blows, parry, dodge, jump, boost, the weapon and the bag. Holding boost makes it as fast as boosting by hand.
+- **It ends** within 4.5 m of the foe and no more than 1.6 m above or below, where a blow closes the rest. It comes in at 6 m/s, so that it rolls out about 2 m short of the foe if you press nothing; a foe who skates off is followed at full speed. It also ends when the lock is lost or let go; with T again; and at once when you steer, brake or hold the guard, or are staggered or knocked down. A direction that was held already when it went on does not count until you let it go or change it.
+- **Giving up.** After 6 s without getting nearer it stops and tells you ("No way through"). A foe who skates off is not that: chasing counts as getting nearer.
+- While it rides the lock holds to 45 m instead of 25 m, because the way may lead round a block.
+- Bots do not use it. Online the match itself steers it, so the host and a guest's own picture steer alike.
+
+Its numbers are `AUTO` in `src/core/config.js`.
 
 ## Items
 

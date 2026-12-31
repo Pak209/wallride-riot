@@ -1,7 +1,7 @@
 // Route map for bots. Nodes are the walkable surfaces of a 2 m grid: street,
 // ramps, roofs and the overpass can share one cell at different heights.
 // Distance fields are computed once per destination and then reused.
-import { abs, floor, hypot, clamp } from "./math.js";
+import { abs, floor, hypot, clamp, max, min } from "./math.js";
 import {
   LIMIT,
   ROOF,
@@ -73,6 +73,22 @@ export function nodeAt(x, y, z) {
           const s = hypot(n.x - x, n.z - z) + abs(n.y - y) * 2;
           if (s < score) ((score = s), (best = n));
         }
+      }
+  return best;
+}
+// Where a skater is on the map. At the edge of a roof the cell underfoot may
+// have its middle over the street: whoever stands up there is on the roof.
+function under(a) {
+  const n = nodeAt(a.x, a.y, a.z);
+  if (!n || a.y - n.y < STEP || groundAt(a.x, a.z, a.y + 0.1) < a.y - 0.3)
+    return n;
+  let best = n,
+    score = 1e9;
+  for (let j = max(0, n.j - 1); j <= min(N - 1, n.j + 1); j++)
+    for (let i = max(0, n.i - 1); i <= min(N - 1, n.i + 1); i++)
+      for (const m of cells[j * N + i]) {
+        const s = hypot(m.x - a.x, m.z - a.z);
+        if (abs(m.y - a.y) < STEP && s < score) ((score = s), (best = m));
       }
   return best;
 }
@@ -214,16 +230,32 @@ export function rollsTo(p) {
   const n = nodeAt(p.x, p.y, p.z);
   return !!n && n.street && abs(n.y - p.y) < STEP;
 }
-// Next place to steer for. Returns false when no route is known.
-export const way = { x: 0, y: 0, z: 0, leap: false, boost: false, left: 0 };
-export function route(a, gx, gy, gz) {
-  let n = nodeAt(a.x, a.y, a.z);
+// Next place to steer for. Returns false when no route is known. With `leap`
+// or `boost`, (fx, fz) is the middle of the cell the jump starts from: the
+// jump goes straight from there to (x, z), square to the edge or the wall.
+// `pad` is the launch pad the way leads onto, if it does.
+export const way = {
+  x: 0,
+  y: 0,
+  z: 0,
+  leap: false,
+  boost: false,
+  left: 0,
+  fx: 0,
+  fz: 0,
+  pad: null,
+};
+// `edges`: at the edge of a roof one is still on the roof. Bots do without:
+// they were tuned that way.
+export function route(a, gx, gy, gz, edges = false) {
+  let n = edges ? under(a) : nodeAt(a.x, a.y, a.z);
   const goal = nodeAt(gx, gy, gz);
   if (!n || !goal) return false;
   const f = fieldTo(goal);
   if (f[n.id] === Infinity) return false;
   way.left = f[n.id] * CELL;
   way.leap = way.boost = false;
+  way.pad = null;
   if (n === goal) {
     way.x = gx;
     way.y = gy;
@@ -244,10 +276,15 @@ export function route(a, gx, gy, gz) {
     if (edge.kind === "leap") {
       if (k > 1) break; // line up with the edge first
       way.leap = true;
+      way.fx = n.x;
+      way.fz = n.z;
     } else if (edge.kind === "boost") {
       if (k > 1) break;
       way.boost = true;
+      way.fx = n.x;
+      way.fz = n.z;
     } else if (edge.kind !== "roll") {
+      way.pad = edge.kind;
       way.x = edge.kind.x;
       way.y = edge.kind.y;
       way.z = edge.kind.z;

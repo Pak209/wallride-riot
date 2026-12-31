@@ -311,7 +311,7 @@ function wallMove(a, I, dt, sim) {
       a.vy = 0;
       a.x -= a.wnx * 0.9;
       a.z -= a.wnz * 0.9;
-      if (tryRail(a, sim, 1.4)) return;
+      if (!I.plain && tryRail(a, sim, 1.4)) return;
       a.vy = max(4, up * 0.6);
       return;
     }
@@ -891,11 +891,14 @@ export function moveActor(a, I, dt, sim) {
         total > WALL.min;
       const grab =
         a.mode === "air"
-          ? (into > 0 || I.jumpHeld) && a.vy > -24
+          ? (into > 0 || I.jumpHeld) && a.vy > -24 && (!I.plain || I.climb)
           : I.jumpHeld ||
             (I.boost && into > total * 0.35) ||
             // Rolling up a bank carries straight on into the wall.
-            (!I.brake && a.rise > WALL.bankRise && baseAt(a.x, a.z) > 0.6);
+            (!I.brake &&
+              !I.plain &&
+              a.rise > WALL.bankRise &&
+              baseAt(a.x, a.z) > 0.6);
       if (free && fresh && grab && into > -2) {
         if (a.mode === "ground") a.vy = max(0, a.rise);
         attach(a, c, I, sim);
@@ -927,6 +930,7 @@ export function moveActor(a, I, dt, sim) {
       control &&
       !a.engage &&
       !(a.padT > 0) &&
+      !I.plain && // auto-skate takes no rail on its way
       (a.mode === "ground" ? !I.brake : a.vy <= 2.5)
     )
       tryRail(a, sim, a.transfer > 0 ? RAIL.transferSnap : RAIL.snap);

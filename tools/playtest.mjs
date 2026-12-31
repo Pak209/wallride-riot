@@ -41,7 +41,7 @@ export const STYLES = {
   masher: (r) => {
     const hold = {},
       keys =
-        "push boost brake jumpHeld heavyHeld swap light heavy jump dodge parry spin signature gear reverse next quick drop lock".split(
+        "push boost brake jumpHeld heavyHeld swap light heavy jump dodge parry spin signature gear reverse next quick drop lock auto".split(
           " ",
         );
     let steer = 0,
@@ -115,7 +115,32 @@ export const STYLES = {
   },
   // Stands still and is beaten up: damage and knockouts with no defence.
   dummy: () => (a, I) => Object.assign(I, newIntent(), { idle: true }),
+  // Leaves the skating to auto-skate, as on a phone: switches it on whenever
+  // it is off and only fights. Not part of a full pass; `--style rider` and
+  // test/auto.test.js play it.
+  rider: (r) => (a, I, sim) => {
+    Object.assign(I, newIntent(), { rest: true });
+    if (!a.auto) I.auto = r() < 0.1;
+    const b = a.lock || sim.others(a)[0];
+    if (!b) return;
+    const d = hypot(b.x - a.x, b.z - a.z);
+    // Nobody near enough to lock on to: over there by hand.
+    if (!a.lock) {
+      I.aim = atan2(b.x - a.x, b.z - a.z);
+      I.push = true;
+      I.rest = false;
+    }
+    if (d < 6)
+      I[["light", "light", "heavy", "gear", "parry", "dodge"][(r() * 6) | 0]] =
+        r() < 0.25;
+    I.brake = d < 5 && r() < 0.02; // a guard now and then
+    I.jump = r() < 0.004;
+    I.signature = r() < 0.004;
+    I.spin = r() < 0.004;
+  },
 };
+// What a full pass plays.
+const FULL = Object.keys(STYLES).filter((s) => s !== "rider");
 
 // ------------------------------------------------------------------ checks
 export class Referee {
@@ -482,12 +507,7 @@ export function playMatch(style, seed, report, save, arena) {
     ...paid,
   };
 }
-export function run({
-  styles = Object.keys(STYLES),
-  matches = 40,
-  seed = 1,
-  map,
-}) {
+export function run({ styles = FULL, matches = 40, seed = 1, map }) {
   const report = newReport(),
     rows = [];
   for (const style of styles) {

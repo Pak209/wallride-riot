@@ -1,5 +1,5 @@
 // Keyboard, mouse and gamepad become one intent object, sampled per tick.
-import { MOVE, CAMERA } from "./config.js";
+import { MOVE, CAMERA, AUTO } from "./config.js";
 import { abs, atan2, hypot, wrap, sign } from "./math.js";
 const PAD = {
   0: "jump",
@@ -17,6 +17,17 @@ const PAD = {
   14: "next",
   15: "quick",
 };
+// The keys that say which way to skate.
+const WAYS = [
+  "KeyW",
+  "KeyA",
+  "KeyS",
+  "KeyD",
+  "ArrowUp",
+  "ArrowLeft",
+  "ArrowDown",
+  "ArrowRight",
+];
 export class Input {
   constructor() {
     this.keys = new Set();
@@ -34,6 +45,14 @@ export class Input {
     this.turnYaw = 0; // where the skater was heading then
     this.slide = false; // the two came together: a powerslide, not a guard
     this.view = { x: 0, y: 0, used: false };
+    // Auto-skate. How long the right stick has been down (-1: it is up), and
+    // whether its click waits for the stick to come up to let go of a foe.
+    this.stickT = -1;
+    this.late = false;
+    // The ways that were held when it went on do not take the skating back
+    // until they are let go: those keys, and where the left stick pointed.
+    this.mute = new Set();
+    this.stuck = null;
   }
   down(code) {
     this.keys.add(code);
@@ -95,8 +114,40 @@ export class Input {
   read(I, a, camYaw, now) {
     const k = this.keys,
       t = this.tap,
-      h = (c) => k.has(c),
+      h = (c) => k.has(c) && !this.mute.has(c),
       p = (c) => t.has(c);
+    // Auto-skate goes on and off with T, or with the right stick held down.
+    // A click of that stick locks on at once, as ever. With a foe locked it
+    // lets go when the stick comes up, so that holding it keeps the foe.
+    let auto = p("KeyT"),
+      lock = p("Tab");
+    if (p("pad:lock")) {
+      this.stickT = 0;
+      this.late = !!a.lock;
+      lock ||= !this.late;
+    }
+    if (this.stickT >= 0) {
+      if (!this.pad[11]) {
+        lock ||= this.late && this.stickT < AUTO.press;
+        this.stickT = -1;
+      } else if (
+        this.stickT < AUTO.press &&
+        (this.stickT += 1 / 60) >= AUTO.press
+      )
+        auto = true;
+    }
+    if (a.auto) {
+      for (const c of this.mute) if (!k.has(c)) this.mute.delete(c);
+    } else {
+      this.mute.clear();
+      this.stuck = null;
+      if (auto) {
+        for (const c of WAYS) if (k.has(c)) this.mute.add(c);
+        const s = this.raw;
+        if (s && hypot(s.axes[0], s.axes[1]) > 0.22)
+          this.stuck = atan2(s.axes[0], -s.axes[1]);
+      }
+    }
     I.steer =
       (h("KeyA") || h("ArrowLeft") ? 1 : 0) -
       (h("KeyD") || h("ArrowRight") ? 1 : 0);
@@ -150,7 +201,8 @@ export class Input {
     I.spin = p("KeyQ") || p("pad:spin");
     I.gear = p("KeyE") || p("pad:gear");
     I.signature = p("KeyR") || p("pad:signature");
-    I.lock = p("Tab") || p("pad:lock");
+    I.lock = lock;
+    I.auto = auto;
     I.slot = 0;
     for (let i = 1; i <= 5; i++) if (p("Digit" + i)) I.slot = i;
     I.next = p("wheel") || p("pad:next");
@@ -172,7 +224,13 @@ export class Input {
       const x = g.axes[0],
         y = g.axes[1],
         m = hypot(x, y);
-      if (m > 0.22) {
+      // A stick that still points where it did when auto-skate went on.
+      if (
+        this.stuck != null &&
+        !(m > 0.22 && abs(wrap(atan2(x, -y) - this.stuck)) < AUTO.yank)
+      )
+        this.stuck = null;
+      if (m > 0.22 && this.stuck == null) {
         I.aim = wrap(camYaw - atan2(x, -y));
         I.push = m > 0.6;
         I.rest = false;

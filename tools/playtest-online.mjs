@@ -8,6 +8,7 @@ import { MATCH } from "../src/core/config.js";
 import { botIntent } from "../src/ai/ai.js";
 import * as Save from "../src/progress/save.js";
 import { Host, Guest, pair } from "../src/net/room.js";
+import { STYLES } from "./playtest.mjs";
 const arg = (k, d) => {
   const i = process.argv.indexOf("--" + k);
   return i < 0 ? d : +process.argv[i + 1];
@@ -47,6 +48,7 @@ for (let n = 0; n < arg("matches", 8); n++) {
       sim = new Sim(rng(seed * 77 + i));
     host.add(wire.a);
     const q = { wire, sim, over: 0, hits: 0 };
+    if ((n + i) % 2 === 0) q.ride = STYLES.rider(rng(seed * 13 + i));
     q.g = new Guest(
       sim,
       Save.newSave(),
@@ -86,8 +88,13 @@ for (let n = 0; n < arg("matches", 8); n++) {
     const pilot = (sim) => (I) =>
       sim.player.hp && botIntent(sim.player, I, sim, DT);
     if (host.playing) host.tick(DT, pilot(hs));
-    for (const { g, sim } of list) {
-      g.tick(DT, pilot(sim));
+    for (const { g, sim, ride } of list) {
+      // Every other guest leaves the skating to auto-skate: both copies of
+      // the match have to steer it alike.
+      g.tick(
+        DT,
+        ride ? (I) => sim.player.hp && ride(sim.player, I, sim) : pilot(sim),
+      );
       if (!g.playing) continue;
       sim.team.forEach((a, k) => {
         if (!Number.isFinite(a.x + a.y + a.z + a.vx + a.hp + a.score))

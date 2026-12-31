@@ -315,3 +315,32 @@ test("a capsule opens once, pays, and is remembered", () => {
     { seen: 0, found: [1] },
   );
 });
+
+test("auto-skate rides to the next chapter from every door, and stops there", () => {
+  const gates = PLACES.filter((q) => q.act === "arena" && !q.venue);
+  let rides = 0;
+  for (const g of gates)
+    for (const from of PLACES) {
+      if (from === g) continue;
+      const [s, t, p] = visit({
+        at: outside(from.id),
+        story: { gate: g.id, name: "Next" },
+      });
+      p.intent.rest = true;
+      p.intent.auto = true;
+      let why = "";
+      for (let k = 0; k < 60 * 30 && !why; k++) {
+        s.tick(1 / 60);
+        p.intent.auto = false;
+        s.drain((e) => {
+          if (e.type === "auto" && e.data !== "on") why = e.data;
+        });
+      }
+      for (let k = 0; k < 60; k++) s.tick(1 / 60);
+      const what = `${from.id} to ${g.id}`;
+      assert.equal(why, "there", what);
+      assert.equal(t.near?.id, "chapter", what);
+      rides++;
+    }
+  assert.ok(rides > 100, `${rides} rides`);
+});
