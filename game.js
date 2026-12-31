@@ -4,6 +4,9 @@ import kiri from "./kiri.png";
 import bo from "./bo.png";
 import juno from "./juno.png";
 import vale from "./vale.png";
+import hoshi from "./items/hoshi.webp";
+import townsfolk from "./models/townsfolk.glb";
+import { pack } from "./src/effects/townsfolk.js";
 import { Sim } from "./src/core/sim.js";
 import { groundAt, gates, LIMIT, MAPS, map, useMap } from "./src/core/world.js";
 import {
@@ -62,13 +65,7 @@ import { KINDS } from "./src/story/foes.js";
 import { Story, casting } from "./src/story/story.js";
 import { War } from "./src/story/war.js";
 import { Town, outside, SIDE } from "./src/story/town.js";
-import {
-  FRIEND_LINES,
-  KEEPERS,
-  NOODLES,
-  WELCOME,
-  face,
-} from "./src/story/townsfolk.js";
+import { COOK, FRIEND_LINES, NOODLES, WELCOME } from "./src/story/townsfolk.js";
 import { foeBuild } from "./src/story/foes.js";
 import { WarPage, partPic, listed } from "./src/ui/war.js";
 import { openWar, closeWar, foeOf } from "./src/progress/wars.js";
@@ -94,6 +91,7 @@ onresize = () => {
   tune(renderer);
 };
 onresize();
+pack.data = townsfolk;
 const names = ["Kiri Vance", "Bo Mardell", "Juno Reyes", "Vale Sato"],
   colors = [gold, 0xff2470, 0x12cddf, 0x9751eb];
 const roster = colors.map((c, i) => skater(i, c));
@@ -2403,12 +2401,12 @@ const pages = {
   skills: () => openHub("skills", true),
 };
 function visit(q) {
-  const speak = (who, lines, choices, done = () => overlay("play")) =>
+  const speak = (lines, choices, done = () => overlay("play")) =>
       converse(
         [].concat(lines).map((text) => ({
-          name: who[0],
+          name: COOK,
           text,
-          image: face(who),
+          image: hoshi,
           color: "#ffc029",
         })),
         done,
@@ -2451,16 +2449,15 @@ function visit(q) {
   }
   if (q.act === "noodle") {
     const lost = script.hint();
-    if (!lost) return speak(KEEPERS.noodle, NOODLES.full);
-    return speak(KEEPERS.noodle, NOODLES.ask, [
+    if (!lost) return speak(NOODLES.full);
+    return speak(NOODLES.ask, [
       [
         "A bowl for " + TOWN.bowl + " volts",
         () => {
-          if (!Save.spendVolts(save, TOWN.bowl))
-            return speak(KEEPERS.noodle, NOODLES.poor);
+          if (!Save.spendVolts(save, TOWN.bowl)) return speak(NOODLES.poor);
           Save.store(disk, save);
           script.spot = { x: lost.x, y: lost.y + 0.8, z: lost.z };
-          speak(KEEPERS.noodle, NOODLES.tell(lost.quarter, lost.y));
+          speak(NOODLES.tell(lost.quarter, lost.y));
         },
       ],
       stay,

@@ -24,6 +24,9 @@ import {
 } from "./paint.js";
 import { skyline } from "./themes.js";
 import { sheer } from "./veil.js";
+import { steps } from "../characters/steps.js";
+import { loadTownsfolk } from "./townsfolk.js";
+import { LOOKS } from "./townsfolk-looks.js";
 import { drawSpot, colorOf } from "../ui/spots.js";
 import { SIGNS } from "../core/config.js";
 const { sin, cos, max, min, PI, round, abs, hypot, floor, atan2 } = Math;
@@ -1096,37 +1099,39 @@ const WALKS = [
   [9.8, 50.2, -50.2, -33],
   [22.4, 36.6, 21.8, 34],
 ];
-// Keepers stand by their doors: x, z, facing, coat.
+// Who keeps which door, and in which of their coats (townsfolk-looks.js).
 const KEEPERS = {
-  noodle: 0xf2f2ea,
-  konbini: 0x19a87a,
-  boutique: 0xff4fae,
-  wheels: 0x2f7f9a,
-  arcade: 0x8a4fe0,
-  wars: 0xd84a24,
-  garage: 0xe0a02a,
-  dojo: 0xe8e4da,
+  noodle: ["cook", 0],
+  konbini: ["clerk", 0],
+  boutique: ["boutique", 0],
+  wheels: ["mechanic", 1],
+  arcade: ["clerk", 1],
+  wars: ["city", 1],
+  garage: ["mechanic", 0],
+  dojo: ["teacher", 0],
 };
-const COATS = [
-  0x2f3f6a, 0x8c2f3a, 0xd8b06a, 0x3f6a58, 0x6a4f8a, 0xc8ccd8, 0x23232f,
-  0xd86a4a, 0x5a8ab8, 0x9a6a4a,
-];
 const OUT = { n: [0, 1], s: [0, -1], w: [1, 0], e: [-1, 0] };
+const STROLL = 0.44, // how far a leg swings, in radians
+  PACES = 4.3, // radians of a stride to the metre, so that no shoe slides
+  FAR = 85; // metres from the lens beyond which nobody is drawn
 class People {
   constructor(scene) {
     this.list = [];
+    const met = Object.keys(LOOKS).filter((k) => LOOKS[k].walks);
     for (const [i, w] of WALKS.entries())
       for (let k = 0; k < (i === 6 ? 3 : 5); k++) {
-        const round = 2 * (w[1] - w[0] + w[3] - w[2]);
+        const round = 2 * (w[1] - w[0] + w[3] - w[2]),
+          // Nobody meets a double on the same pavement.
+          look = met[(i * 2 + k) % met.length],
+          { coats, tall } = LOOKS[look];
         this.list.push({
           w,
-          at: rnd() * round,
+          at: ((k + rnd() * 0.7) / 5) * round,
           round,
-          pace: (1 + rnd() * 0.6) * (k % 2 ? 1 : -1),
-          size: 0.9 + rnd() * 0.16,
-          coat: COATS[(rnd() * COATS.length) | 0],
-          legs: [0x1c1f2e, 0x3a3f58, 0x5a4a3f][(rnd() * 3) | 0],
-          hair: [0x15121a, 0x2c1d18, 0x6a4326, 0xb9b4b8][(rnd() * 4) | 0],
+          pace: (1 + rnd() * 0.5) * (k % 2 ? 1 : -1),
+          size: (tall / 1.8) * (0.96 + rnd() * 0.08),
+          look,
+          coat: coats[(i + k) % coats.length],
           brolly: rnd() < 0.3 ? HUES[(rnd() * 8) | 0] : 0,
           off: 0,
           fear: 0,
@@ -1135,94 +1140,90 @@ class People {
     for (const q of PLACES) {
       const c = KEEPERS[q.id];
       if (!c) continue;
-      const [ox, oz] = OUT[q.face];
+      const [ox, oz] = OUT[q.face],
+        look = LOOKS[c[0]];
       this.list.push({
         x: q.at[0] - ox * 0.7 + oz * 1.9,
         z: q.at[1] - oz * 0.7 + ox * 1.9,
         yaw: atan2(ox, oz),
+        out: [ox, oz],
         pace: 0,
-        size: 1,
-        coat: c,
-        legs: 0x23232f,
-        hair: 0x15121a,
-        apron: true,
+        size: look.tall / 1.8,
+        look: c[0],
+        coat: look.coats[c[1]],
         brolly: 0,
         off: 0,
         fear: 0,
       });
     }
-    const n = this.list.length,
-      lit = () => new T.MeshStandardMaterial({ roughness: 0.85 }),
-      make = (geo, color) => {
-        const m = new T.InstancedMesh(geo, lit(), n);
-        this.list.forEach((p, i) => m.setColorAt(i, new T.Color(color(p))));
-        m.frustumCulled = false;
-        scene.add(m);
-        return m;
-      };
-    const coat = new T.LatheGeometry(
-        [
-          [0.0, 0.72],
-          [0.235, 0.72],
-          [0.215, 0.95],
-          [0.18, 1.12],
-          [0.205, 1.32],
-          [0.17, 1.42],
-          [0.07, 1.47],
-          [0.0, 1.48],
-        ].map(([x, y]) => new T.Vector2(x, y)),
-        10,
-      ).scale(1, 1, 0.72),
-      leg = new T.CapsuleGeometry(0.075, 0.62, 3, 8).translate(0, -0.37, 0),
-      arm = new T.CapsuleGeometry(0.052, 0.46, 3, 8).translate(0, -0.27, 0),
-      head = new T.SphereGeometry(0.125, 12, 10).scale(0.92, 1.12, 1),
-      hair = new T.SphereGeometry(0.142, 12, 8, 0, PI * 2, 0, PI * 0.58)
-        .rotateX(-0.42)
-        .scale(0.96, 1.1, 1.03),
-      shoe = new T.BoxGeometry(0.11, 0.08, 0.26).translate(0, -0.74, 0.05),
-      brolly = new T.ConeGeometry(0.62, 0.28, 8, 1, true),
-      stick = new T.CylinderGeometry(0.012, 0.012, 0.85, 5).translate(
-        0,
-        -0.35,
-        0,
+    // Umbrellas: a scalloped canopy, and a stick with a grip.
+    const canopy = new T.SphereGeometry(0.62, 16, 5, 0, PI * 2, 0, PI * 0.36),
+      at = canopy.attributes.position;
+    for (let i = 0; i < at.count; i++) {
+      const x = at.getX(i),
+        z = at.getZ(i),
+        r = hypot(x, z),
+        rib = 1 - 0.07 * r * abs(sin(atan2(z, x) * 4));
+      at.setXYZ(
+        i,
+        x * 1.15 * rib,
+        (at.getY(i) - 0.62) * 0.85 + 0.85,
+        z * 1.15 * rib,
       );
-    this.parts = {
-      coat: make(coat, (p) => p.coat),
-      apron: make(new T.BoxGeometry(0.34, 0.5, 0.03), () => 0xf4efe2),
-      head: make(head, () => 0xe2ab86),
-      hair: make(hair, (p) => p.hair),
-      legL: make(leg, (p) => p.legs),
-      legR: make(leg, (p) => p.legs),
-      shoeL: make(shoe, () => 0xe8e6ee),
-      shoeR: make(shoe, () => 0xe8e6ee),
-      armL: make(arm, (p) => p.coat),
-      armR: make(arm, (p) => p.coat),
-      brolly: make(brolly, (p) => p.brolly || 0xffffff),
-      stick: make(stick, () => 0x22222c),
-    };
-    this.parts.brolly.material.side = T.DoubleSide;
-    this.last = 0;
-    this.m = new T.Matrix4();
-    this.root = new T.Matrix4();
-    this.q = new T.Quaternion();
-    this.e = new T.Euler();
-    this.v = new T.Vector3();
-    this.one = new T.Vector3(1, 1, 1);
-    this.none = new T.Matrix4().makeScale(0, 0, 0);
-  }
-  set(part, i, x, y, z, swing = 0, side = 0, show = true) {
-    const m = this.parts[part];
-    if (!show) return m.setMatrixAt(i, this.none);
-    this.m.compose(
-      this.v.set(x, y, z),
-      this.q.setFromEuler(this.e.set(swing, 0, side)),
-      this.one,
+    }
+    canopy.computeVertexNormals();
+    const n = this.list.length,
+      toon = (more) => new T.MeshToonMaterial({ gradientMap: steps, ...more });
+    this.brolly = new T.InstancedMesh(canopy, toon({ side: T.DoubleSide }), n);
+    this.stick = new T.InstancedMesh(
+      new T.CylinderGeometry(0.011, 0.014, 1, 6).translate(0, 0.38, 0),
+      toon({ color: 0x22222c }),
+      n,
     );
-    m.setMatrixAt(i, this.m.premultiply(this.root));
+    for (const m of [this.brolly, this.stick]) {
+      m.count = 0;
+      m.frustumCulled = false;
+      scene.add(m);
+    }
+    this.still = this.list.filter((p) => !p.pace);
+    // A soft shadow under each.
+    this.shade = new T.InstancedMesh(
+      new T.PlaneGeometry(1.15, 1.15).rotateX(-PI / 2),
+      new T.MeshBasicMaterial({
+        color: 0x05040f,
+        alphaMap: radial(),
+        transparent: true,
+        opacity: 0.5,
+        depthWrite: false,
+      }),
+      n,
+    );
+    this.shade.count = 0;
+    this.shade.frustumCulled = false;
+    scene.add(this.shade);
+    this.last = 0;
+    this.root = new T.Matrix4();
+    this.m = new T.Matrix4();
+    this.v = new T.Vector3();
+    this.hue = new T.Color();
+    this.crowds = null;
+    loadTownsfolk(this.list).then(
+      (crowds) => {
+        this.crowds = crowds;
+        for (const k in crowds) scene.add(crowds[k].mesh);
+      },
+      // The town works without them.
+      (e) => console.warn("No townspeople:", e),
+    );
   }
-  update(clock, me) {
+  update(clock, me, eye) {
     const dt = min(0.05, max(0, clock - this.last));
     this.last = clock;
+    if (!this.crowds) return;
+    for (const k in this.crowds) this.crowds[k].begin();
+    let shades = 0;
+    const ahead = me && eye ? hypot(me.x - eye.x, me.z - eye.z) : 0;
+    this.shade.count = 0;
     this.list.forEach((p, i) => {
       let { x, z, yaw } = p;
       if (p.pace) {
@@ -1247,44 +1248,70 @@ class People {
         sz = -sin(yaw),
         px = me ? me.x - x : 99,
         pz = me ? me.z - z : 99,
-        close = me && abs(me.y) < 2.4 && hypot(px, pz) < 3 ? 1 : 0,
-        want = p.pace && close ? (px * sx + pz * sz > 0 ? -0.95 : 0.95) : 0;
+        far = hypot(px, pz),
+        close = me && abs(me.y) < 2.4 && far < 3 ? 1 : 0,
+        // Round whoever stands at a door, on the side of the road.
+        met =
+          p.pace &&
+          this.still.find((o) => abs(o.x - x) < 1.5 && abs(o.z - z) < 1.5),
+        right = (qx, qz) => (qx * sx + qz * sz > 0 ? -1 : 1),
+        want = !p.pace
+          ? 0
+          : close
+            ? right(px, pz) * 0.95
+            : met
+              ? right(-met.out[0], -met.out[1]) * 0.75
+              : 0;
       p.off += (want - p.off) * min(1, dt * 8);
       p.fear +=
         (close * min(1, (me?.speed || 0) / 9) - p.fear) * min(1, dt * 6);
       x += sx * p.off;
       z += sz * p.off;
-      const step = p.pace ? p.at * 2.9 * (p.pace > 0 ? 1 : -1) : 0,
-        s = p.pace ? sin(step) * 0.52 : 0,
-        bob = p.pace ? abs(cos(step)) * 0.035 : sin(clock * 1.7 + i) * 0.008,
-        up = p.fear * 2.2;
+      // They look at whoever comes near, as far as a neck turns.
+      const side = atan2(px, pz) - yaw,
+        turn = atan2(sin(side), cos(side)),
+        see = far < 7 && abs(turn) < 1.7 ? max(-0.9, min(0.9, turn)) : 0;
+      p.gaze = (p.gaze ?? 0) + (see - (p.gaze ?? 0)) * min(1, dt * 5);
+      // The lens looks at the player: whoever is well behind it is not drawn.
+      if (eye) {
+        const ex = x - eye.x,
+          ez = z - eye.z;
+        if (hypot(ex, ez) > FAR) return;
+        if (me && ex * (me.x - eye.x) + ez * (me.z - eye.z) < -3 * ahead)
+          return;
+      }
       this.root
         .makeRotationY(yaw)
-        .setPosition(x, bob, z)
+        .setPosition(x, 0, z)
         .scale(this.v.setScalar(p.size));
-      this.set("coat", i, 0, 0, 0, 0.03);
-      this.set("apron", i, 0, 0.98, 0.17, 0, 0, !!p.apron);
-      this.set("head", i, 0, 1.6, 0.02, sin(clock * 0.7 + i) * 0.05);
-      this.set("hair", i, 0, 1.63, 0);
-      this.set("legL", i, 0.09, 0.8, 0, s);
-      this.set("legR", i, -0.09, 0.8, 0, -s);
-      this.set("shoeL", i, 0.09, 0.8, 0, s);
-      this.set("shoeR", i, -0.09, 0.8, 0, -s);
-      const wave = p.pace ? 0 : max(0, sin(clock * 0.9 + i * 2)) > 0.86 ? 1 : 0;
-      this.set("armL", i, 0.21, 1.36, 0, -s * 0.8 - up, 0.12 + up * 0.15);
-      this.set(
-        "armR",
-        i,
-        -0.21,
-        1.36,
-        0,
-        p.brolly ? -1.2 : s * 0.8 - up - wave * 2.6,
-        -0.12 - wave * sin(clock * 9) * 0.3,
-      );
-      this.set("brolly", i, -0.16, 2.02, 0.22, 0, 0, !!p.brolly);
-      this.set("stick", i, -0.16, 2, 0.22, 0, 0, !!p.brolly);
+      this.m.copy(this.root).setPosition(x, 0.035, z);
+      this.shade.setMatrixAt(this.shade.count++, this.m);
+      const wave = p.pace
+          ? 0
+          : max(0, min(1, (sin(clock * 0.9 + i * 2) - 0.8) * 9)),
+        hand = this.crowds[p.look].add(p.k, this.root, {
+          step: p.pace ? p.at * PACES * (p.pace > 0 ? 1 : -1) : 0,
+          swing: p.pace ? STROLL * (1 + p.fear * 0.3) : 0,
+          up: p.fear,
+          wave: wave * (1 + sin(clock * 9) * 0.12),
+          hold: !!p.brolly,
+          look: p.gaze + sin(clock * 0.5 + i * 1.7) * 0.12,
+          nod: sin(clock * 0.7 + i) * 0.03,
+          idle: p.pace ? 0 : sin(clock * 0.8 + i),
+        });
+      if (!p.brolly) return;
+      this.m.makeTranslation(hand.x, hand.y, hand.z).premultiply(this.root);
+      this.brolly.setMatrixAt(shades, this.m);
+      this.brolly.setColorAt(shades, this.hue.set(p.brolly));
+      this.stick.setMatrixAt(shades++, this.m);
     });
-    for (const k in this.parts) this.parts[k].instanceMatrix.needsUpdate = true;
+    for (const k in this.crowds) this.crowds[k].end();
+    this.shade.instanceMatrix.needsUpdate = true;
+    for (const m of [this.brolly, this.stick]) {
+      m.count = shades;
+      m.instanceMatrix.needsUpdate = true;
+    }
+    if (this.brolly.instanceColor) this.brolly.instanceColor.needsUpdate = true;
   }
 }
 
@@ -2517,7 +2544,7 @@ function scenery(kit) {
     m = new T.Matrix4();
   return (clock, sim, eye) => {
     const p = sim?.player;
-    people.update(clock, p);
+    people.update(clock, p, eye);
     marks.update(clock, sim?.script?.town ? sim.script : null, eye);
     capsules.update(clock, sim?.script?.town ? sim.script : null);
     for (const [i, [x, y, z, a]] of seeds.entries())

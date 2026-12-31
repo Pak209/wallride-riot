@@ -8,6 +8,7 @@
 - 30 capsules are hidden, nearly all on roofs. Each pays once: 40, 80 or 160 volts, and three hold a skate part as well. All of them together pay 1500 volts and the Prism trail.
 - A sign floats over everything there is to do, a radar in the corner shows what is near, and M (Select on a controller) opens a map with names.
 - The three skaters you are not are about and talk, and changing places with one is how to change skater. The game remembers who you are. People walk the pavements and step aside, shopkeepers stand at their doors, machines sell a can that gives turbo wheels, and the noodle shop sells a hint to a capsule.
+- The people of the ward are characters in the style of the skaters: a cook, a shop clerk, a mechanic, a teacher, an office worker, a boutique owner, a city guy and a grandmother, in many colours. They walk with real steps, carry umbrellas in the hand, look at whoever comes near, throw up their arms when somebody races past, and go round the shopkeepers, who wave.
 - Each shop shows its own things only. Chapters already won are at Dez's garage.
 - Timing: nothing changed in matches. No online rule or packet changed.
 

@@ -22,10 +22,7 @@ export const FRIEND_LINES = [
     "Behind the shrine hall there is something that nobody has picked up.",
   ],
 ];
-// Who keeps which door: a name, coat and hair for the portrait, a greeting.
-export const KEEPERS = {
-  noodle: ["Old Hoshi", "#f2f2ea", "#b9b4b8"],
-};
+export const COOK = "Old Hoshi";
 export const NOODLES = {
   ask: "A bowl, and I tell you what I saw from my window. Deal?",
   full: "You have found every one of them. This bowl is on the house!",
@@ -40,8 +37,3 @@ export const WELCOME = [
   "This is Kagari Ward. Everything starts from these streets: skate to it. The four gates lead to the arenas, and the star shows where the story goes on.",
   "Shops open with one button. But look up! Thirty capsules are hidden on the roofs. Skate at a wall, hold jump and ride it to the top.",
 ];
-export const face = ([, coat, hair]) =>
-  "data:image/svg+xml," +
-  encodeURIComponent(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><path fill="${coat}" d="M8 64q2-20 24-20t24 20z"/><path fill="#0003" d="M27 44l5 8 5-8z"/><rect x="26" y="34" width="12" height="13" fill="#c98f6c"/><ellipse cx="32" cy="25" rx="13" ry="15" fill="#e2ab86"/><path fill="${hair}" d="M18 25q-3-18 14-18t14 18q-3-9-9-10-10 4-19 10z"/><path stroke="#2a1a16" stroke-width="2" stroke-linecap="round" fill="none" d="M24 26h5M35 26h5M28 34q4 3 8 0"/></svg>`,
-  );

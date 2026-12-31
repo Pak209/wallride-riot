@@ -12,7 +12,12 @@ const { chromium } = require("playwright"),
         viewport: { width: 1280, height: 720 },
       }),
       errors = [];
+    const warnings = [];
     page.on("pageerror", (e) => errors.push(e.message));
+    page.on("console", (m) => {
+      if (/townspeople|GL_INVALID|shader/i.test(m.text()))
+        warnings.push(m.text());
+    });
     const read = (f, a) => page.evaluate(f, a),
       state = () => read(() => riot.state),
       keys = page.keyboard,
@@ -310,6 +315,18 @@ const { chromium } = require("playwright"),
     await button(8);
     assert.ok(await read(() => !riot.radar.wide && riot.state === "play"));
     assert.ok(await read(() => riot.script.town));
+    // The townspeople are models: every look is there, and people are drawn.
+    const crowd = await read(() => {
+      const looks = [];
+      riot.scene.traverse((o) => {
+        if (o.isInstancedMesh && o.geometry.attributes._bone)
+          looks.push(o.count);
+      });
+      return looks;
+    });
+    assert.equal(crowd.length, 8, "eight looks in town");
+    assert.ok(crowd.reduce((a, b) => a + b, 0) > 5, "people about: " + crowd);
+    assert.deepEqual(warnings, []);
     assert.deepEqual(errors, []);
     console.log(
       "Browser: town, wall ride to a capsule, shops, gates, saving passed (" +
