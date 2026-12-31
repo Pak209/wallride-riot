@@ -1,5 +1,10 @@
 # Changelog
 
+## Play on a phone
+
+- `npm run phone` serves the built game, and nothing else, to a phone in the same Wi-Fi and prints the address to open.
+- Timing: nothing changed.
+
 ## A street built for skaters, and real pictures
 
 - Nearly everything that stands in Kagari Ward is new and in scale with the skaters, who are 2.25 m tall: trees with leaves, drinks machines, lamps, poles, traffic lights, vans, bicycles, market stalls, boats, swings, stone lanterns and more. Before, vans and machines were lower than a skater's head and made of plain blocks.

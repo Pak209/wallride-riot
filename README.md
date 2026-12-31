@@ -8,7 +8,7 @@ The arena and menu art are new. The four skaters are rigged 3D models embedded i
 
 With Node 20 or newer, run `npm ci` and `npm run build`. Open `Wallride-Riot-Demo.html` in a WebGL browser. All assets are embedded.
 
-On a phone in the same Wi-Fi: put the file in a folder of its own, run `python3 -m http.server 8080` there, and open `http://<the computer's name>.local:8080/Wallride-Riot-Demo.html` on the phone, held sideways. Anyone in the network can read that folder while the server runs; Ctrl-C stops it. Share, then Add to Home Screen, gives the game the whole screen.
+On a phone in the same Wi-Fi: run `npm run phone` and open the address it prints, phone held sideways. It serves the built game and nothing else, to anyone in the network, until Ctrl-C stops it; after a new build, reload on the phone. Share, then Add to Home Screen, gives the game the whole screen.
 
 Run `npm test` with Chrome or Chromium installed, or set CHROMIUM to its executable path.
 

@@ -6,6 +6,7 @@
 | ----------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `npm run test:sim`                        | Headless physics, combat, AI and 30 bot-only matches (seconds)                                                                                 |
 | `npm run test:browser`                    | Builds, then plays in Chrome or Chromium with keys, a fake gamepad and by touch at phone size (`SHOTS=DIR node test/touch.cjs` keeps pictures) |
+| `npm run phone`                           | Builds, then serves the demo to a phone in the same Wi-Fi (`tools/phone.cjs`)                                                                  |
 | `npm run playtest`                        | 240 bot matches over all arenas and skill paths, every tick checked. `-- --map drain` for one arena                                            |
 | `npm run playtest:online`                 | Online matches in memory over a slow, lossy line                                                                                               |
 | `npm run playtest -- --style rider`       | Matches played with auto-skate, which a full pass leaves out (`test/auto.test.js` plays 24 of them)                                            |
