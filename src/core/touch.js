@@ -3,8 +3,7 @@
 // and draws what they do. Places are CSS pixels.
 import { TOUCH } from "./config.js";
 import { hypot } from "./math.js";
-// The controller's button behind each one on the glass. One more needs a line
-// here, a place in TOUCH.buttons and a name in FINGERS, src/ui/keys.js.
+// The controller's button behind each thing to do.
 export const BUTTONS = {
   jump: 0,
   dodge: 1,
@@ -20,6 +19,21 @@ export const BUTTONS = {
   swap: 13,
   auto: 17, // no controller has this one: there it is the held right stick
 };
+// What each button on the glass does: when tapped, and when held if that is
+// something else. One more needs a line here, a place in TOUCH.buttons, a
+// symbol in src/ui/touch.js and a name in FINGERS, src/ui/keys.js.
+export const GLASS = {
+  attack: ["light", "heavy"],
+  dash: ["dodge", "boost"],
+  special: ["special", "spin"],
+  jump: ["jump"],
+  guard: ["guard"],
+  gear: ["gear"],
+  lock: ["lock"], // Input itself tells a held one: auto-skate
+  auto: ["auto"],
+  swap: ["swap"],
+  pause: ["pause"],
+};
 const PARRY = 4;
 export class TouchPad {
   constructor() {
@@ -32,6 +46,7 @@ export class TouchPad {
     this.fingers = new Map();
     this.spots = {}; // where each button is: { x, y, r }
     this.off = new Set(); // buttons that are not there just now
+    this.acts = { ...GLASS };
     this.lookX = this.lookY = 0; // dragged since the last look, as a mouse would
     this.stick = { on: false, x: 0, y: 0, dx: 0, dy: 0 };
     this.steps = this.pad.buttons.map(() => []); // presses not yet read
@@ -77,15 +92,40 @@ export class TouchPad {
     this.steps[PARRY].push(on);
     this.guardAt = on ? performance.now() : 0;
   }
+  // A finger comes down on a button. One that does two things waits to see
+  // which is meant.
+  press(f) {
+    const [tap, hold] = this.acts[f.b];
+    f.wait = hold
+      ? { tap, hold, until: performance.now() + TOUCH.hold * 1000 }
+      : null;
+    if (!hold) this.set((f.act = tap), true);
+  }
+  // It is held, then.
+  settle(f) {
+    if (!f.wait) return;
+    this.set((f.act = f.wait.hold), true);
+    f.wait = null;
+  }
   down(id, x, y) {
     const b = this.at(x, y),
-      f = { x, y, x0: x, y0: y, b, also: null, what: b ? "button" : "look" };
+      f = {
+        x,
+        y,
+        x0: x,
+        y0: y,
+        b,
+        also: null,
+        act: null,
+        wait: null,
+        what: b ? "button" : "look",
+      };
     if (!b && x < this.zone && !this.stick.on) {
       f.what = "stick";
       Object.assign(this.stick, { on: true, x, y, dx: 0, dy: 0 });
     }
     this.fingers.set(id, f);
-    this.set(b, true);
+    if (b) this.press(f);
   }
   move(id, x, y) {
     const f = this.fingers.get(id);
@@ -104,11 +144,19 @@ export class TouchPad {
       const b = this.at(x, y),
         also = b === f.b ? null : b;
       if (also !== f.also) {
-        this.set(f.also, false);
-        this.set((f.also = also), true);
-        // The parry that Guard began with would swallow the blow: it follows.
-        if (also && f.b === "guard")
-          this.after[BUTTONS[also]] = this.guardAt + TOUCH.follow * 1000;
+        this.set(f.does, false);
+        f.also = also;
+        f.does = null;
+        if (also) {
+          this.settle(f);
+          const [tap, hold] = this.acts[also];
+          // Out of a guard every blow is the launcher, and needs no holding.
+          f.does = f.b === "guard" && also === "attack" ? hold || tap : tap;
+          this.set(f.does, true);
+          // The parry that Guard began with would swallow the blow: it follows.
+          if (f.b === "guard")
+            this.after[BUTTONS[f.does]] = this.guardAt + TOUCH.follow * 1000;
+        }
       }
     } else if (
       f.what === "look" ||
@@ -128,8 +176,9 @@ export class TouchPad {
     if (!f) return;
     this.fingers.delete(id);
     if (f.what === "stick") this.stick.on = false;
-    this.set(f.also, false);
-    this.set(f.b, false);
+    this.set(f.does, false);
+    if (f.wait) this.set((f.act = f.wait.tap), true);
+    this.set(f.act, false);
   }
   // Everything is let go, whatever the fingers still do.
   reset() {
@@ -149,6 +198,8 @@ export class TouchPad {
     pad.axes[0] = stick.dx * m;
     pad.axes[1] = stick.dy * m;
     const now = performance.now();
+    for (const f of this.fingers.values())
+      if (f.wait && now >= f.wait.until) this.settle(f);
     pad.buttons.forEach((b, i) => {
       if (this.steps[i].length && !(now < this.after[i]))
         b.pressed = this.steps[i].shift();

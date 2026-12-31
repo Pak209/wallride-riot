@@ -3,10 +3,28 @@
 // where things are and how big is TOUCH in src/core/config.js.
 //   html.fit    the page is on a touch screen: menus keep clear of the notch
 //   html.touch  fingers are what is played with just now, not keys or a pad
-import { TouchPad, BUTTONS } from "../core/touch.js";
+import { TouchPad, GLASS } from "../core/touch.js";
 import { hypot } from "../core/math.js";
-import { FINGERS } from "./keys.js";
 import css from "./touch.css";
+// Their symbols, 24 by 24, drawn in lines.
+const SIGNS = {
+  attack:
+    '<path d="M5 12V8.500a1.750 1.750 0 0 1 3.500 0V11M8.500 8.500V6.800a1.750 1.750 0 0 1 3.500 0V11M12 7a1.750 1.750 0 0 1 3.500 0v4M15.500 8.500a1.750 1.750 0 0 1 3.500 0V14c0 4-2.800 6.500-6.500 6.500S5 18 5 14v-2h7.500a1.800 1.800 0 0 1 0 3.600H10"/>',
+  jump: '<path d="m5 12.500 7-7 7 7M5 19l7-7 7 7"/>',
+  dash: '<path d="m12 5 7 7-7 7M5 5l7 7-7 7"/>',
+  guard:
+    '<path d="M12 3.500 19 6v5.500c0 4.300-2.800 7.300-7 9-4.200-1.700-7-4.700-7-9V6z"/>',
+  special: '<path d="M13.500 3 5.500 13.500h5.500L10 21l8.500-11H13z"/>',
+  lock: '<circle cx="12" cy="12" r="6"/><path d="M12 2.500v5M12 16.500v5M2.500 12h5M16.500 12h5"/>',
+  auto: '<path d="M12 3.500 18.500 20 12 16.200 5.500 20z"/>',
+  swap: '<path d="M4 8.500h14l-3.500-4M20 15.500H6l3.500 4"/>',
+  pause: '<path d="M9 6v12M15 6v12"/>',
+  enter: '<path d="M11 4h8v16h-8M4 12h10M10.500 8l4 4-4 4"/>',
+  talk: '<path d="M4 5h16v11h-8.500L7 20v-4H4z"/>',
+};
+const NAMES = { attack: "Attack", jump: "Jump", dash: "Dash", guard: "Guard" };
+Object.assign(NAMES, { special: "Special", gear: "Weapon", lock: "Lock" });
+const sign = (id) => `<svg viewBox="0 0 24 24">${SIGNS[id]}</svg>`;
 const root = document.documentElement,
   FIELD = "input,textarea";
 export class TouchLayer extends TouchPad {
@@ -38,9 +56,11 @@ export class TouchLayer extends TouchPad {
     this.ring.append(this.knob);
     this.el.append(this.ring);
     this.keys = {};
-    for (const id in BUTTONS) {
-      const b = (this.keys[id] = make("b", "", FINGERS[id]));
+    for (const id in GLASS) {
+      const b = (this.keys[id] = make("b"));
       b.dataset.b = id;
+      if (SIGNS[id]) b.innerHTML = sign(id);
+      if (NAMES[id]) b.dataset.n = NAMES[id];
       this.el.append(b);
     }
     hud.prepend(this.el);
@@ -165,6 +185,24 @@ export class TouchLayer extends TouchPad {
     if (this.off.has(id) !== on) return;
     on ? this.off.delete(id) : this.off.add(id);
     this.keys[id].hidden = !on;
+  }
+  // At a door the big button opens it: `way` is "enter" or "talk".
+  door(way) {
+    if (this.way === way) return;
+    this.way = way;
+    this.acts.attack = way ? ["gear"] : GLASS.attack;
+    this.keys.attack.innerHTML = sign(way || "attack");
+    this.keys.attack.classList.toggle("door", !!way);
+  }
+  // Nothing comes of it just now.
+  dim(id, on) {
+    this.keys[id].classList.toggle("dim", on);
+  }
+  // The weapon in the hand is the picture on its button.
+  weapon(url) {
+    if (this.pic === url) return;
+    this.pic = url;
+    this.keys.gear.style.backgroundImage = url ? `url(${url})` : "";
   }
   // A real controller takes over at the first button or a push of its stick.
   read(real) {

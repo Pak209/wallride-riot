@@ -49,34 +49,64 @@
   align-items: center;
   justify-content: center;
   transform: translate(-50%, -50%);
+  transition:
+    transform 0.08s,
+    opacity 0.15s;
   border-radius: 50%;
   pointer-events: none;
-  background: #10172699;
-  border: 2px solid #fff1cf80;
+  background: #0d132599 center/74% no-repeat;
+  box-shadow: inset 0 0 0 1.5px #fff1cf59;
   color: #fff1cf;
-  font-weight: inherit;
-  font-size: calc(13px * var(--k));
-  line-height: 1;
-  text-shadow: 1px 1px 2px #101726;
 }
-#touch b[data-b="light"],
-#touch b[data-b="heavy"] {
-  border-color: #ff5630;
-  font-size: calc(17px * var(--k));
+#touch b[hidden] {
+  display: none;
 }
-#touch b[data-b="jump"],
-#touch b[data-b="boost"] {
-  border-color: #ffc029;
-  font-size: calc(15px * var(--k));
+#touch b svg {
+  width: 50%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 2px #0d1325);
 }
-#touch b[data-b="guard"] {
-  border-color: #19e3f2;
-  font-size: calc(15px * var(--k));
+#touch b[data-b="attack"] {
+  background-color: #ff5630d9;
+  box-shadow: inset 0 0 0 2px #fff1cfb3;
+}
+#touch b[data-b="attack"].door {
+  background-color: #ffc029;
+  color: #101726;
+}
+#touch b[data-b="attack"].door svg {
+  filter: none;
+}
+#touch b[data-b="pause"] {
+  background: none;
+  box-shadow: none;
+}
+#touch b.dim {
+  opacity: 0.4;
 }
 #touch b.on {
-  background: #ffc029;
+  transform: translate(-50%, -50%) scale(0.9);
+  background-color: #fff1cf;
   color: #101726;
-  text-shadow: none;
+}
+#touch b.on svg {
+  filter: none;
+}
+/* Their names are there while the moves are learnt. */
+.touch #hud:has(#coach:not([hidden])) #touch b[data-n]:after {
+  content: attr(data-n);
+  position: absolute;
+  top: calc(100% - 9px);
+  padding: 1px 5px;
+  background: #101726;
+  color: #fff1cf;
+  font-size: 11px;
+  font-weight: inherit;
+  line-height: 1.1;
 }
 #touch .ring {
   position: absolute;
@@ -135,6 +165,9 @@
 }
 .touch #pause {
   display: none;
+}
+.touch #weapon {
+  visibility: hidden; /* the bag and its button say it */
 }
 .touch #bagbar {
   right: calc(var(--r) + 60px);

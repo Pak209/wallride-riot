@@ -77,7 +77,7 @@ async function shipped(browser, errors) {
   await shot("title");
   assert.match(await page.textContent("#menu > p"), /Tap to skate/);
   await intoTown(page, hand);
-  await page.waitForSelector("#touch [data-b=light]");
+  await page.waitForSelector("#touch [data-b=attack]");
   await hand.on(1, [150, 300]);
   await hand.to(1, [150, 240]);
   const speed = () => parseInt(document.querySelector("#speed").textContent);
@@ -91,7 +91,7 @@ async function shipped(browser, errors) {
   await page.waitForSelector("#bag");
   assert.ok(!(await page.isVisible("#touch")));
   await page.tap("#play");
-  await page.waitForSelector("#touch [data-b=light]");
+  await page.waitForSelector("#touch [data-b=attack]");
 }
 // From the picture onto the street: a tap, no course yet, and the welcome.
 async function intoTown(page, hand) {
@@ -141,7 +141,14 @@ async function town(browser, errors) {
     "a tap closes it",
   );
   assert.equal(await read(() => riot.state), "play");
-  // Auto takes the skater to the next chapter; Use starts it.
+  // A few buttons, and none for a fight.
+  assert.deepEqual(
+    await page.$$eval("#touch b:not([hidden])", (l) =>
+      l.map((e) => e.dataset.b).sort(),
+    ),
+    ["attack", "auto", "dash", "guard", "jump", "pause"],
+  );
+  // Auto takes the skater to the next chapter; the big button starts it.
   await read(() => {
     const s = riot.script.spot;
     Object.assign(riot.player, { x: s.x * 0.6, z: s.z * 0.6, y: 0 });
@@ -152,7 +159,8 @@ async function town(browser, errors) {
   await reach(() => riot.script.near?.id === "chapter", "to the marker");
   await reach(() => !riot.player.auto, "and hands back");
   await page.waitForTimeout(100);
-  assert.match(await page.textContent("#hint"), /^Use/);
+  assert.ok(await page.isVisible("#touch .door"), "the big button opens it");
+  await shot("door");
   // The thumb takes over from it at any time.
   await read(() => Object.assign(riot.player, { x: 0, z: 20, y: 0 }));
   await hand.tap("auto");
@@ -167,7 +175,7 @@ async function town(browser, errors) {
     Object.assign(riot.player, { x: q.x, z: q.z, y: 0, vx: 0, vz: 0 });
   });
   await reach(() => riot.script.near?.id === "dome", "the door answers");
-  await hand.tap("gear");
+  await hand.tap("attack");
   await reach(() => !riot.script && riot.sim.time > 0.3, "a match in the dome");
   await shot("dome");
   await hand.tap("pause");
@@ -299,30 +307,31 @@ async function moves(browser, errors) {
   await put({}, 1.6);
   await read(() => (riot.player.bestCombo = 0));
   for (let i = 0; i < 8; i++) {
-    await hand.tap("light");
+    await hand.tap("attack");
     await page.waitForTimeout(60);
   }
   await reach(() => riot.player.bestCombo >= 2, "light blows land");
   await put({}, 1.6);
-  await hand.on(2, "heavy");
+  await hand.on(2, "attack");
   await reach(() => seen.has("charged"), "held to charge");
   await hand.off(2);
   await reach(() => seen.has("hurt"), "and it lands");
   await put({}, 1.6);
   await hand.on(2, "guard");
   await reach(() => riot.player.guard, "guard");
-  await hand.to(2, "heavy");
+  await hand.to(2, "attack");
   await reach(() => seen.has("upper"), "launcher");
   await hand.off(2);
   await put({});
   await hand.tap("guard");
   await reach(() => seen.has("parry"), "parry");
   await put({});
-  await hand.tap("dodge");
+  await hand.tap("dash");
   await reach(() => seen.has("dodge"), "dodge");
   await put({});
-  await hand.tap("spin");
+  await hand.on(2, "special");
   await reach(() => seen.has("spin"), "shockwave");
+  await hand.off(2);
   await put({});
   await hand.tap("special");
   await reach(() => seen.has(riot.player.prof.signature), "special");
@@ -338,7 +347,7 @@ async function moves(browser, errors) {
   await hand.tap("jump");
   await reach(() => riot.player.mode === "air", "jump");
   await put({ x: 6, speed: 12 });
-  await hand.on(2, "boost");
+  await hand.on(2, "dash");
   await reach(() => riot.input.raw.buttons[7].value === 1, "boost");
   await hand.to(2, "jump");
   await reach(() => seen.has("high"), "one thumb: boosted jump");
@@ -441,7 +450,7 @@ async function moves(browser, errors) {
   await page.setViewportSize({ width: 844, height: 390 });
   assert.ok(!(await page.isVisible("#turn")));
   await page.tap("#play");
-  await hand.on(3, "light");
+  await hand.on(3, "attack");
   await hand.tap("pause", 4);
   assert.equal(await read(() => riot.state), "pause", "pause, two-handed");
   await hand.off(3);
@@ -466,7 +475,7 @@ async function course(browser, errors) {
   };
   await press("#coach .skip");
   await reach(() => riot.script.at === 1, "skip by a tap");
-  assert.match(await page.textContent("#coach p"), /Hold Boost/);
+  assert.match(await page.textContent("#coach p"), /Hold Dash/);
   await press("#coach .again");
   await page.waitForTimeout(300);
   assert.equal(await page.evaluate(() => riot.script.at), 1);

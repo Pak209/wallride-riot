@@ -2044,7 +2044,7 @@ function drawHud() {
         ? "Returning"
         : key("gear") + " / Recall"
       : p.gear
-        ? key("gear") + " / " + nameOf(p.gear) + " ×" + p.uses
+        ? (touch.on ? "" : key("gear") + " / ") + nameOf(p.gear) + " ×" + p.uses
         : p.bag[p.hand] && p.bag[p.hand].cool > 0
           ? nameOf(p.bag[p.hand].kind) + " in " + ceil(p.bag[p.hand].cool)
           : "Bare hands",
@@ -2059,8 +2059,20 @@ function drawHud() {
       (p.rageT > 0 ? "　Power tape " + ceil(p.rageT) : ""),
   );
   touch.offer("swap", !!p.near);
-  // Not in the course, whose drills are done by hand.
-  touch.offer("auto", script?.town ? !!script.spot : !(script && practice));
+  if (touch.on) {
+    const town = !!script?.town,
+      s = p.bag[p.hand],
+      door = town && script.near;
+    touch.door(door ? (door.friend ? "talk" : "enter") : "");
+    touch.offer("auto", town && !!script.spot);
+    // Nobody fights in town.
+    touch.offer("lock", !town);
+    touch.offer("special", !town);
+    touch.offer("gear", !town && (p.shot.live || !!(s && p.hand < 3)));
+    touch.weapon(s ? ICONS[s.kind] : "");
+    touch.dim("gear", !p.shot.live && !p.gear);
+    touch.dim("special", p.power < COMBAT.spinCost);
+  }
   put(
     "#skills",
     touch.on // the buttons are named already
@@ -2083,8 +2095,7 @@ function drawHud() {
   put(
     "#hint",
     script?.town && script.near
-      ? key("gear") +
-          "　 /　 " +
+      ? (touch.on ? "" : key("gear") + "　 /　 ") +
           (script.near.friend
             ? "Talk to " + nameFor(script.near.friend)
             : doorText(script.near))
@@ -2123,6 +2134,7 @@ function drawHud() {
                       : p.mode === "air"
                         ? key("jump") +
                           " air dash　 /　 " +
+                          (touch.on ? "Hold " : "") +
                           key("heavy") +
                           " dive kick　 /　 Touch a wall to ride"
                         : p.lock
@@ -2147,7 +2159,7 @@ function drawHud() {
                                         " to the marker"
                                       : "")
                               : touch.on
-                                ? "Slide from Boost on to Jump for a boosted jump"
+                                ? "Hold Dash, then slide on to Jump for a boosted jump"
                                 : key("boost") +
                                   " boost　 /　 " +
                                   key("boost") +
@@ -2162,11 +2174,13 @@ function drawHud() {
 const lockHint = () =>
   p.auto
     ? "Auto-skate　 /　 Steer or " + key("guard") + " to take over"
-    : "Locked on　 /　 " +
-      key("lock") +
-      " to release　 /　 " +
-      key("auto") +
-      " auto-skate";
+    : touch.on
+      ? "Tap Lock to let go　 /　 Hold it to auto-skate"
+      : "Locked on　 /　 " +
+        key("lock") +
+        " to release　 /　 " +
+        key("auto") +
+        " auto-skate";
 // Which way to the next gate, relative to the camera.
 function gateText(text) {
   if (!gates.length) return "";

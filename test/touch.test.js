@@ -1,7 +1,7 @@
 // Fingers on the glass become a controller, and Input reads it as one.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { TouchPad, BUTTONS } from "../src/core/touch.js";
+import { TouchPad, BUTTONS, GLASS } from "../src/core/touch.js";
 import { Input } from "../src/core/input.js";
 import { newIntent } from "../src/core/sim.js";
 import { TOUCH } from "../src/core/config.js";
@@ -47,6 +47,11 @@ test.after(() =>
 test("every button has a place and a name, and none lies on another", () => {
   assert.deepEqual(
     Object.keys(TOUCH.buttons).sort(),
+    Object.keys(GLASS).sort(),
+  );
+  // Every move of a controller is on one of them.
+  assert.deepEqual(
+    Object.values(GLASS).flat().sort(),
     Object.keys(BUTTONS).sort(),
   );
   for (const id in BUTTONS) assert.equal(keyName(id, "touch"), FINGERS[id]);
@@ -61,7 +66,8 @@ test("every button has a place and a name, and none lies on another", () => {
       assert.ok(s.x - s.r > t.zone, id + " leaves the left thumb its room");
       assert.ok(s.r >= 18, id + " is big enough to hit");
       for (const [q, o] of all)
-        if (q !== id)
+        // Lock and auto take turns in one place.
+        if (q !== id && !(id + q).match(/^(lockauto|autolock)$/))
           assert.ok(
             Math.hypot(s.x - o.x, s.y - o.y) > s.r + o.r,
             `${id} and ${q} at ${w} x ${h}`,
@@ -86,21 +92,21 @@ test("the left thumb steers from wherever it lands", () => {
 });
 test("a tap shorter than a picture is not lost, nor one of two", () => {
   const { t, on, step } = hands();
-  on("light");
+  on("attack");
   t.up(1);
-  on("light", 2);
+  on("attack", 2);
   t.up(2);
   const hits = [step().light, step().light, step().light, step().light];
   assert.deepEqual(hits, [true, false, true, false]);
 });
-test("a thumb slides from Boost on to Jump and holds both", () => {
+test("a thumb slides from Dash on to Jump and holds both", () => {
   const { t, on, to, step } = hands();
-  on("boost");
-  assert.ok(step().boost);
-  to("jump");
+  on("dash");
+  assert.ok(!step().boost);
+  to("jump"); // sliding on says at once that it is held
   const I = step();
   assert.ok(I.boost && I.jump && I.jumpHeld);
-  to("boost");
+  to("dash");
   assert.ok(step().boost && !step().jumpHeld);
   t.up(1);
   assert.ok(!step().boost);
@@ -114,7 +120,7 @@ test("Guard parries at once and guards when it is held", async () => {
   I = step();
   assert.ok(!I.parry && I.brake);
   // The blow after it waits out the parry, which would swallow it.
-  to("heavy");
+  to("attack");
   assert.ok(!step().heavy);
   await new Promise((r) => setTimeout(r, TOUCH.follow * 1000));
   I = step();
@@ -134,18 +140,43 @@ test("the right thumb turns the view, also from a button once it is meant", () =
   t.move(1, 540, 100);
   assert.ok(input.touch.lookX > 80);
   t.reset();
-  on("light", 2);
-  const { x, y } = t.spots.light;
+  on("attack", 2);
+  const { x, y } = t.spots.attack;
   t.move(2, x + 5, y);
   assert.equal(t.lookX, 0);
   t.move(2, x - 30, y);
   assert.ok(t.lookX < 0);
 });
-test("clearing the input lets go of everything", () => {
+test("one button does two things: tapped, or held", async () => {
+  const held = () => new Promise((r) => setTimeout(r, TOUCH.hold * 1000 + 30));
+  for (const [id, tap, hold] of [
+    ["attack", "light", "heavyHeld"],
+    ["dash", "dodge", "boost"],
+    ["special", "signature", "spin"],
+  ]) {
+    const { t, on, step } = hands();
+    on(id);
+    let I = step();
+    assert.ok(!I[tap] && !I[hold], id + " waits to see which");
+    t.up(1);
+    I = step();
+    assert.ok(I[tap] && !I[hold], id + " tapped");
+    assert.ok(!step()[tap]);
+    on(id);
+    await held();
+    I = step();
+    assert.ok(!I[tap] && I[hold], id + " held");
+    t.up(1);
+    I = step();
+    assert.ok(!I[tap] && !I[hold], id + " let go");
+  }
+});
+test("clearing the input lets go of everything", async () => {
   const { t, on, input, step } = hands();
-  on("heavy");
+  on("attack");
   t.down(2, 100, 200);
   t.move(2, 100, 150);
+  await new Promise((r) => setTimeout(r, TOUCH.hold * 1000 + 30));
   assert.ok(step().heavyHeld);
   input.clear();
   const I = step();

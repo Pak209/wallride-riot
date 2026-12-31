@@ -34,23 +34,26 @@ Classic steering (A and D turn the skater, S brakes, S S reverses) and camera sp
 
 ## Touch
 
-On a phone or tablet the game shows its own controls, for a screen held sideways; held upright it pauses and asks to be turned. They are gone as soon as a key, a mouse or a controller is used, and back at the next touch. Every button works like the one of a controller, so all rules and timings are the same.
+On a phone or tablet the game shows its own controls, for a screen held sideways; held upright it pauses and asks to be turned. They are gone as soon as a key, a mouse or a controller is used, and back at the next touch. The buttons bear symbols; their names show during the training course. Three of them do two things: a tap counts when the thumb lifts, a hold after 0.17 s (`hold` in `TOUCH`). Otherwise all rules and timings are those of a controller.
 
 | Action                                               | Touch                                                                                          |
 | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | Skate                                                | Left thumb: the stick is where it lands, on the left two fifths of the screen, and comes along |
-| Look                                                 | Drag on any empty place on the right, or on from a button (not from Boost or Guard)            |
-| Light, heavy, jump, dodge, boost                     | Their buttons. Hold Heavy to charge, press Jump again in the air to dash                       |
+| Look                                                 | Drag on any empty place on the right, or on from a button (not from Dash or Guard)             |
+| Light and heavy blow                                 | Tap Attack (the big one), hold it for a heavy blow and on to charge                            |
+| Dodge, boost                                         | Tap Dash, hold it                                                                              |
+| Jump                                                 | Jump; press it again in the air to dash                                                        |
 | Parry and guard                                      | Tap Guard to parry, hold it to guard                                                           |
 | Powerslide                                           | Guard while the left thumb steers, let go to burst                                             |
-| Boosted jump                                         | Hold Boost and slide on to Jump                                                                |
-| Launcher                                             | Hold Guard and slide on to Heavy                                                               |
+| Boosted jump                                         | Hold Dash and slide on to Jump                                                                 |
+| Launcher                                             | Hold Guard and slide on to Attack                                                              |
 | Wallride, wall kick                                  | Hold Jump near a wall, let go to kick off                                                      |
-| Shockwave, signature                                 | Spin, Special                                                                                  |
-| Use weapon, recall ring                              | Use                                                                                            |
+| Signature, shockwave                                 | Tap Special, hold it for the shockwave                                                         |
+| Use weapon, recall ring                              | The button with its picture, there while a weapon is in the hand                               |
 | Pick a weapon, use a power-up                        | Tap its slot at the top right                                                                  |
 | Swap with the ground                                 | Swap, there only while something lies in reach                                                 |
-| Auto-skate                                           | Auto: to the foe locked on or nearest, in town to the marker                                   |
+| Auto-skate                                           | Hold Lock: to the foe locked on or nearest. In town the arrow in its place: to the marker      |
+| Doors and people in town                             | The big button turns yellow and opens or talks                                                 |
 | Map of the town                                      | Tap the radar; a tap anywhere closes it                                                        |
 | Lock on, pause                                       | Lock, the button in the top right corner                                                       |
 | Training course: show the move again, skip the drill | Replay and Skip on the card                                                                    |

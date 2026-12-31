@@ -1524,25 +1524,25 @@ export const TOWN = {
 export const TOUCH = {
   high: 390,
   scale: [0.8, 1.35], // at least and at most
+  // From the right edge and the bottom, and how wide. The big one is under the
+  // thumb, four lie round it, and the small ones come up when they are of use.
   buttons: {
-    light: [54, 54, 84],
-    heavy: [44, 140, 66],
-    jump: [142, 40, 66],
-    guard: [122, 112, 64],
-    boost: [214, 44, 62],
-    dodge: [194, 114, 58],
-    gear: [108, 180, 50],
-    lock: [40, 206, 48],
-    spin: [264, 98, 46],
-    special: [280, 40, 48],
-    swap: [234, 164, 50], // there only while there is something to swap
+    attack: [60, 58, 96],
+    jump: [160, 42, 68],
+    dash: [140, 120, 62],
+    guard: [58, 160, 64],
+    special: [218, 92, 50],
+    gear: [124, 188, 48],
+    lock: [38, 228, 44],
+    auto: [38, 228, 44], // in lock's place, in town
+    swap: [190, 162, 48], // only while there is something to swap
     pause: [26, -26, 44],
-    auto: [168, 176, 50],
   },
+  hold: 0.17, // seconds until a held button is more than a tap: see GLASS
   grace: 1.15, // a touch this far out, in radii, still counts
-  // Hold one of these and slide on to another button: both are down. Boost and
-  // Jump is the boosted jump, Guard and Heavy the launcher.
-  slides: ["boost", "guard"],
+  // Hold one of these and slide on to another button: both are down. Dash and
+  // Jump is the boosted jump, Guard and Attack the launcher.
+  slides: ["dash", "guard"],
   stick: {
     zone: 0.42, // share of the width where the left thumb lands
     radius: 50, // it comes along if the thumb goes further

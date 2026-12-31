@@ -42,19 +42,20 @@ export const ACTS = {
 };
 // Sticks that are pressed down, by the letter on them.
 export const CLICKS = { special: "L", lock: "R" };
-// On a phone: the names on the glass, and the slots of the bag to tap.
+// On a phone: the names of the buttons on the glass, two moves to some of them
+// (GLASS in src/core/touch.js), and the slots of the bag to tap.
 export const FINGERS = {
   jump: "Jump",
-  boost: "Boost",
+  boost: "Dash",
   guard: "Guard",
-  heavy: "Heavy",
-  light: "Light",
+  heavy: "Attack",
+  light: "Attack",
   lock: "Lock",
   swap: "Swap",
-  gear: "Use",
-  dodge: "Dodge",
+  gear: "Weapon",
+  dodge: "Dash",
   parry: "Guard",
-  spin: "Spin",
+  spin: "Hold Special",
   special: "Special",
   move: "Left thumb",
   look: "Right thumb",
@@ -62,7 +63,7 @@ export const FINGERS = {
   weapon: "Slot 2",
   again: "Replay",
   pause: "Pause",
-  auto: "Auto",
+  auto: "Hold Lock",
   map: "Tap the radar",
 };
 // The name of a control on a controller (`pad`), on a phone (`pad` is "touch"),

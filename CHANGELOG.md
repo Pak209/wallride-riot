@@ -1,5 +1,11 @@
 # Changelog
 
+## Fewer buttons on the phone
+
+- Five main buttons with symbols in place of up to thirteen with words. Attack: tap for light, hold for heavy. Dash: tap to dodge, hold to boost. Special: tap for the signature, hold for the shockwave. Jump and Guard as before. No move is gone.
+- Small ones come up only when they are of use: the weapon in the hand (with its picture), Lock (hold it for auto-skate), Swap. In town there are Attack, Jump, Dash, Guard and the arrow to the marker, and at a door the big button opens it.
+- Timing, by touch only: a light blow, a dodge and the signature start when the thumb lifts; a heavy blow, boost and the shockwave start 0.17 s after it lands, or at once when it slides on. Guard, parry and jump start at once as before. Keys and controllers are unchanged.
+
 ## Play on a phone
 
 - `npm run phone` serves the built game, and nothing else, to a phone in the same Wi-Fi and prints the address to open.
