@@ -1,5 +1,4 @@
 // Conversation box: a portrait, a name and one line at a time.
-const DEZ = `<svg viewBox="0 0 64 64"><path fill="#19e3f2" d="M20 24h24v30H20z"/><path fill="#101726" d="M24 28h16v9H24zM24 41h5v4h-5zm11 0h5v4h-5z"/><path fill="none" stroke="#19e3f2" stroke-width="4" d="M25 24V9"/><path fill="none" stroke="#ffc029" stroke-width="3" d="M33 15q4-4 8 0M31 9q6-6 13 0"/></svg>`;
 export class Talk {
   constructor(root) {
     this.root = root;
@@ -33,13 +32,11 @@ export class Talk {
     this.name.textContent = q.name;
     this.text.textContent = "";
     this.nav.replaceChildren();
-    if (q.image) {
-      const img = document.createElement("img");
-      img.src = q.image;
-      img.alt = "";
-      img.style.filter = q.tint || "none";
-      this.face.replaceChildren(img);
-    } else this.face.innerHTML = DEZ;
+    const img = document.createElement("img");
+    img.src = q.image;
+    img.alt = "";
+    img.style.filter = q.tint || "none";
+    this.face.replaceChildren(img);
   }
   reveal() {
     this.shown = this.full.length;

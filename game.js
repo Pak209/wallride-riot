@@ -1,10 +1,11 @@
 import * as T from "three";
 import { scene, hoop, skater, gold } from "./art.js";
-import kiri from "./kiri.png";
-import bo from "./bo.png";
-import juno from "./juno.png";
-import vale from "./vale.png";
-import hoshi from "./items/hoshi.webp";
+import kiri from "./faces/kiri.webp";
+import bo from "./faces/bo.webp";
+import juno from "./faces/juno.webp";
+import vale from "./faces/vale.webp";
+import dez from "./faces/dez.webp";
+import hoshi from "./faces/hoshi.webp";
 import townsfolk from "./models/townsfolk.glb";
 import { pack } from "./src/effects/townsfolk.js";
 import { Sim } from "./src/core/sim.js";
@@ -2290,7 +2291,8 @@ const voices = (list, chapter) => {
     : [];
   const cast = chapter ? casting(chapter, me) : {};
   return list.map(([who, text]) => {
-    if (who === "dez") return { name: "Dez", text, color: "#19e3f2" };
+    if (who === "dez")
+      return { name: "Dez", text, image: dez, color: "#19e3f2" };
     if (who === "you")
       return { name: names[me], text, image: faces[me], color: css(me) };
     // The face of the body they will turn up in.

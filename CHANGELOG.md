@@ -1,5 +1,14 @@
 # Changelog
 
+## A street built for skaters, and real pictures
+
+- Nearly everything that stands in Kagari Ward is new and in scale with the skaters, who are 2.25 m tall: trees with leaves, drinks machines, lamps, poles, traffic lights, vans, bicycles, market stalls, boats, swings, stone lanterns and more. Before, vans and machines were lower than a skater's head and made of plain blocks.
+- The kerbs of both avenues now have bins, flower troughs, letter boxes, hydrants and trees. Shop doors are higher, so that a skater fits through.
+- Vans, market stalls and the bus shelter are larger to skate on too. Drinks machines are solid now: go round them, or hop on top. Smaller things in the street are still looks only.
+- Dez has a face. He and Old Hoshi are shown in the same drawn style as the four skaters, whose portraits are sharper and have clean edges.
+- All 16 skate parts have new pictures in the style of the items.
+- Timing: no move, hit or window changed. Nothing changed in the arenas or online.
+
 ## A bigger ward, and fights indoors
 
 - Kagari Ward is four times as large. Round the old town lie eight wards, each built in its own style: Silk Lanes (old wooden houses in a maze of alleys), Hanami Park (a pond with a bridge, a hill with an old cherry tree, a skate garden, a playground), Candy Hill, the Stadium Quarter, Neon Core (towers, bridges of light, a hologram over the plaza), the Concrete Yards, Rust Docks (containers under a crane) and the Canal Market.

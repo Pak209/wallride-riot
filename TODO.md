@@ -43,6 +43,10 @@
 - [x] Levels and a skill tree for each skater
 - [x] Currency, round rewards, shop and starting loadout
 
+## Next
+
+- [ ] Earned moves: air dash, wall launch, full speed and more are won from rival crews. The plan is in MOVES.md
+
 ## Later
 
 - [ ] Parts Wars, next: a crew emblem to defend, a map of districts to win, four boss relics with a last chapter

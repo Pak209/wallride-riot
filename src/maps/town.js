@@ -161,14 +161,14 @@ export const PLACES = [
     id: "vend1",
     act: "vend",
     name: "Drinks machine",
-    at: [22.6, -10.7],
+    at: [22.6, -10.25],
     face: "n",
   },
   {
     id: "vend2",
     act: "vend",
     name: "Drinks machine",
-    at: [-21.6, 9.7],
+    at: [-21.6, 9.25],
     face: "s",
   },
   {
@@ -182,12 +182,20 @@ export const PLACES = [
     id: "vend4",
     act: "vend",
     name: "Drinks machine",
-    at: [36.4, 46],
+    at: [35.95, 46],
     face: "e",
   },
   ...OUTER_PLACES,
 ];
 
+// The drinks machines stand in pairs, their backs against the wall: `at` is in
+// front of them, this much from their middle.
+const BACK = { vend1: 1.35, vend2: 1.35, vend3: 1.95, vend4: 1.6 };
+export const MACHINES = PLACES.filter((q) => q.act === "vend").map((q) => {
+  const [ox, oz] = { n: [0, 1], s: [0, -1], w: [1, 0], e: [-1, 0] }[q.face],
+    d = (BACK[q.id] ?? 1.45) - 0.12;
+  return { x: q.at[0] - ox * d, z: q.at[1] - oz * d, ox, oz };
+});
 // Hidden capsules: x, z, grade 0 to 2, and a height for those that are not on
 // the topmost surface there. Their number is what a save remembers, so new ones
 // go at the end.
@@ -324,20 +332,25 @@ export default {
     block(18, 19.4, -38, -36.6, 15, "chimney", 6.6);
 
     // Low things on the streets: a bus shelter, planters round the scramble.
-    block(-29, -23, 9.4, 11, 2.7, "shelter", 2.5);
+    block(-29, -23, 9.4, 11, 3.5, "shelter", 3.3);
     for (const s of [-1, 1])
       wedge("x", s * 30 - 3, s * 30, 53.5, 57.5, 1.5, 1, "kicker");
     for (const s of [-1, 1])
       wedge("x", s * 30, s * 30 + 3, 53.5, 57.5, 1.5, -1, "kicker");
 
+    for (const { x, z, ox } of MACHINES) {
+      const [hx, hz] = ox ? [0.48, 1.54] : [1.54, 0.48];
+      block(x - hx, x + hx, z - hz, z + hz, 2.65, "vend");
+    }
+
     // Parked vans, to hop onto.
     const van = (x, z, along) =>
       block(
-        x - (along ? 1 : 2.3),
-        x + (along ? 1 : 2.3),
-        z - (along ? 2.3 : 1),
-        z + (along ? 2.3 : 1),
-        2.1,
+        x - (along ? 1.2 : 2.8),
+        x + (along ? 1.2 : 2.8),
+        z - (along ? 2.8 : 1.2),
+        z + (along ? 2.8 : 1.2),
+        2.8,
         "van",
       );
     van(52.4, 21, true);
