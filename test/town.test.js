@@ -8,9 +8,18 @@ import { nodes, nodeAt, fieldTo, distanceTo } from "../src/core/nav.js";
 import { AIR, POWER, TOWN } from "../src/core/config.js";
 import { Sim } from "../src/core/sim.js";
 import { Town, outside, SIDE } from "../src/story/town.js";
-import { BUILDINGS, PLACES, CAPSULES } from "../src/maps/town.js";
+import {
+  BUILDINGS,
+  VENUES,
+  WALKS,
+  WARDS,
+  PLACES,
+  CAPSULES,
+  wardAt,
+} from "../src/maps/town.js";
 import * as Save from "../src/progress/save.js";
-const { hypot, abs, max, PI, atan2 } = Math,
+const { hypot, abs, max, floor, PI, atan2 } = Math,
+  ROOFS = [...BUILDINGS, ...Object.values(VENUES)],
   STEP = 1 / 60;
 const visit = (o) => {
   W.useMap("town");
@@ -44,17 +53,28 @@ test("nothing in town is buried, and there is a way everywhere and back", () => 
   for (const q of [...t.places, ...t.capsules]) {
     const at = (q.id ?? "capsule " + q.i) + " at " + [q.x, q.y, q.z];
     assert.ok(!W.collide({ x: q.x, y: q.y, z: q.z }).touch, at + " in a wall");
-    // The route finder rides no walls: roofs that need it are climbed below.
-    const roof = BUILDINGS.some(
-      (b) =>
-        abs(b[4] - q.y) < 0.01 &&
-        q.x > b[0] &&
-        q.x < b[1] &&
-        q.z > b[2] &&
-        q.z < b[3],
-    );
+    // The route finder rides no walls. The roofs of houses are climbed below,
+    // so it may set out from those too.
     assert.ok(
-      roof || distanceTo(s0.x, s0.y, s0.z, q.x, q.y, q.z) < 300,
+      distanceTo(s0.x, s0.y, s0.z, q.x, q.y, q.z) < 300 ||
+        ROOFS.some(([x0, x1, z0, z1, top]) => {
+          const x = (x0 + x1) / 2,
+            z = (z0 + z1) / 2;
+          return (
+            hypot(x - q.x, z - q.z) < 45 &&
+            [
+              [x, z],
+              [x0 + 1.5, z0 + 1.5],
+              [x1 - 1.5, z1 - 1.5],
+              [x0 + 1.5, z1 - 1.5],
+              [x1 - 1.5, z0 + 1.5],
+            ].some(
+              ([x, z]) =>
+                abs(W.groundAt(x, z, 99) - top) < 0.01 &&
+                distanceTo(x, top, z, q.x, q.y, q.z) < 60,
+            )
+          );
+        }),
       at + " reached",
     );
     assert.ok(distanceTo(q.x, q.y, q.z, s0.x, s0.y, s0.z) < 300, at + " left");
@@ -97,6 +117,47 @@ test("nothing in town is buried, and there is a way everywhere and back", () => 
     }
 });
 
+test("people walk on free ground, and every place has a name", () => {
+  W.useMap("town");
+  for (const [x0, x1, z0, z1] of WALKS)
+    for (let k = 0; k < 400; k++) {
+      const u = (k % 100) / 100,
+        [x, z] = [
+          [x0 + (x1 - x0) * u, z0],
+          [x1, z0 + (z1 - z0) * u],
+          [x1 - (x1 - x0) * u, z1],
+          [x0, z1 - (z1 - z0) * u],
+        ][floor(k / 100)];
+      assert.ok(
+        W.groundAt(x, z, 0.3) < 0.05 && !W.collide({ x, y: 0, z }).touch,
+        "somebody walks into something at " + [x, z],
+      );
+    }
+  for (const q of [...PLACES.map((p) => p.at), ...CAPSULES])
+    assert.ok(wardAt(q[0], q[1]), "a ward for " + q);
+  for (const w of WARDS)
+    if (w.id !== "railway")
+      assert.ok(
+        CAPSULES.filter((c) => wardAt(c[0], c[1]) === w).length >= 3,
+        "something to find in " + w.name,
+      );
+});
+test("each hall in town has a door, and leads to an arena of its own", () => {
+  for (const id in VENUES) {
+    const q = PLACES.find((p) => p.id === id),
+      m = MAPS.find((m) => m.id === id),
+      [x0, x1, z0, z1] = VENUES[id];
+    assert.ok(q && q.act === "arena" && m?.ceiling, id);
+    assert.ok(
+      hypot(
+        max(x0 - q.at[0], 0, q.at[0] - x1),
+        max(z0 - q.at[1], 0, q.at[1] - z1),
+      ) < 2.5,
+      "the door is at the building: " + id,
+    );
+  }
+});
+
 // From the street at a wall with boost on: up it, over its edge, onto the roof.
 const FACES = [
   [0, 1],
@@ -128,7 +189,7 @@ function climb(b, [nx, nz], run) {
 }
 test("every building can be climbed by riding its walls, with no fight on", () => {
   let walls = 0;
-  for (const b of BUILDINGS) {
+  for (const b of ROOFS) {
     // Where the street is too narrow for a long run-up, from closer by.
     const tries = FACES.map(
       (f) => climb(b, f, 5) || climb(b, f, 3.5) || climb(b, f, 2),

@@ -76,7 +76,7 @@ async function dropdowns(page) {
     await page.waitForFunction(
       () =>
         !document.querySelector("#hud").hidden &&
-        document.querySelector("#clock").textContent.includes("0 of 30") &&
+        document.querySelector("#clock").textContent.includes("0 of 60") &&
         document.querySelector("#weapon").textContent.includes("Bat"),
       null,
       { timeout: 9000 },

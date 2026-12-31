@@ -51,7 +51,7 @@ export const RIVALS = [
   {
     name: "Halogen",
     crew: "Night Shift",
-    arena: "district",
+    arena: "dome",
     kind: "ace",
     look: { finish: "chrome", trail: "gilt" },
     bodies: [0, 3, 2, 1],
@@ -61,7 +61,7 @@ export const RIVALS = [
   {
     name: "Undertow",
     crew: "Low Tide",
-    arena: "drain",
+    arena: "metro",
     kind: "ace",
     look: { finish: "shadow", trail: "venom" },
     bodies: [3, 1, 0, 2],
@@ -71,7 +71,7 @@ export const RIVALS = [
   {
     name: "Paper Crane",
     crew: "White Bell",
-    arena: "shrine",
+    arena: "playhouse",
     kind: "ace",
     look: { finish: "sakura", trail: "mint" },
     bodies: [2, 3, 0, 1],
@@ -81,12 +81,12 @@ export const RIVALS = [
   {
     name: "Signalman",
     crew: "Iron Crown",
-    arena: "harbor",
+    arena: "parking",
     kind: "ace",
     look: { finish: "lava", trail: "ember", aura: "embers" },
     bodies: [3, 0, 1, 2],
     fit: { wheels: "climbers", frame: "tramline", motor: "jets" },
-    say: "Every rail in this harbor is mine. So is your frame.",
+    say: "Three floors, one way out. Your frame stays here.",
   },
 ];
 const rare = (r) => Object.values(r.fit).some((id) => PARTS[id].worth > 1);

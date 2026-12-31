@@ -22,9 +22,16 @@ for (const m of W.MAPS)
     assert.equal(W.tags.filter((t) => t.kind === "wall").length, 2);
     assert.equal(W.spawns.length, 4);
     // The outer blocks are part of the arena, not an empty rim.
-    const outer = (l) => l.filter((q) => max(abs(q.x), abs(q.z)) > 43).length;
-    assert.ok(outer(W.boxes) >= 14, "outer blocks: " + outer(W.boxes));
-    assert.ok(outer(W.loot) >= 12, "outer loot: " + outer(W.loot));
+    const share = W.LIMIT / 68,
+      outer = (l) =>
+        l.filter((q) => max(abs(q.x), abs(q.z)) > 43 * share).length;
+    // A hall is smaller than an arena in the open, and has less in it.
+    if (share === 1)
+      assert.ok(outer(W.boxes) >= 14, "outer blocks: " + outer(W.boxes));
+    assert.ok(
+      outer(W.loot) >= (share < 1 ? 8 : 12),
+      "outer loot: " + outer(W.loot),
+    );
     assert.ok(outer(W.tags) >= 2, "outer tags: " + outer(W.tags));
     assert.ok(outer(W.gates) >= 4, "outer gates: " + outer(W.gates));
     for (const l of W.loot) {
@@ -109,7 +116,8 @@ for (const m of W.MAPS)
     }
     const f = fieldTo(nodeAt(s0.x, s0.y, s0.z));
     assert.ok(
-      nodes.length > 3000 && nodes.every((n) => f[n.id] < Infinity),
+      nodes.length > 3000 * share ** 2 &&
+        nodes.every((n) => f[n.id] < Infinity),
       "no dead ends",
     );
   });

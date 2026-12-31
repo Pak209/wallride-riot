@@ -5,6 +5,10 @@ const ARENA = {
   drain: "#35c9ff",
   shrine: "#5affc8",
   harbor: "#ff9a3c",
+  dome: "#5aa8ff",
+  parking: "#ffd23a",
+  playhouse: "#ff7ab0",
+  metro: "#2fd0a8",
 };
 const SPOTS = {
   chapter: [
@@ -12,6 +16,11 @@ const SPOTS = {
     "M12 1.500l3.200 7.200 7.800.8-5.900 5.200 1.700 7.700L12 18.400l-6.800 4 1.700-7.700L1 9.500l7.800-.8z",
   ],
   arena: ["#ffffff", "M1 3h22v3h-3v15h-4V10H8v11H4V6H1z"],
+  // An arena inside a building: a roof over two who face each other.
+  hall: [
+    "#ffffff",
+    "M12 1L0 8v3h2v11h20V11h2V8zM8 10.500a2 2 0 110 4 2 2 0 010-4zM16 10.500a2 2 0 110 4 2 2 0 010-4zM4.800 20c0-6 6.400-6 6.400 0zM12.800 20c0-6 6.400-6 6.400 0z",
+  ],
   story: [
     "#ffe2a0",
     "M2 5c4-1.500 7-1.200 9 1v14c-2-2-5-2.300-9-1zM22 5c-4-1.500-7-1.200-9 1v14c2-2 5-2.300 9-1z",
@@ -67,6 +76,7 @@ export function drawSpot(g, q, x, y, r) {
   g.scale(k, k);
   g.translate(-12, -12);
   g.fillStyle = q.act === "chapter" ? "#101726" : c;
-  g.fill((paths[q.act] ||= new Path2D(SPOTS[q.act][1])), "evenodd");
+  const kind = q.venue ? "hall" : q.act;
+  g.fill((paths[kind] ||= new Path2D(SPOTS[kind][1])), "evenodd");
   g.restore();
 }

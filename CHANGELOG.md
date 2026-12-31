@@ -1,5 +1,16 @@
 # Changelog
 
+## A bigger ward, and fights indoors
+
+- Kagari Ward is four times as large. Round the old town lie eight wards, each built in its own style: Silk Lanes (old wooden houses in a maze of alleys), Hanami Park (a pond with a bridge, a hill with an old cherry tree, a skate garden, a playground), Candy Hill, the Stadium Quarter, Neon Core (towers, bridges of light, a hologram over the plaza), the Concrete Yards, Rust Docks (containers under a crane) and the Canal Market.
+- Four new arenas, each inside a building that stands in the ward: Kagari Dome (a packed stadium), Kagari Parking (three floors of a car park), Kagari Playhouse (slides, trampolines, rainbow bridges) and Kagari Underground (a station with trains to skate over). Skate to the door and the match starts. Practice, rooms with friends and Parts Wars have them too: the four rivals of the second round fight there.
+- The gates of the four open arenas are now at the far ends of the avenues. Arches with names stand where the avenues leave the old town.
+- 30 more capsules, 60 in all. Those already found stay found; the prize for all of them now asks for all 60.
+- 13 new kinds of shop, more people, and a door keeper at each hall. The name of a ward comes up when you enter it. The map shows the wards in their colours; the radar shows only arenas nearer than 110 m at its rim.
+- An arena can have a size and a roof of its own (`limit`, `ceiling`, `bank`, `wallTop`). The ring starts and ends smaller in a smaller arena.
+- A wall ride goes round the corner between a building and the outer wall, both ways. In the older arenas the two never meet, so nothing changes there.
+- Timing: no move, hit or window changed. Online version 7: everybody in a room needs the same build.
+
 ## Kagari Ward, a town to explore
 
 - There is no title menu any more. The game opens on the town, live behind its name; any key, click or button starts it, and every activity is a place to skate to.

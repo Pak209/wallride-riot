@@ -74,6 +74,8 @@ test("the camera stays out of a wall right behind the skater, and off his head",
           Math.abs(z - q.z) < q.hz + 0.45,
       );
       if (taken || world.groundAt(b.x, z, 0) > 0.01) continue;
+      // Inside a ramp, or outside the hall.
+      if (world.slopeTop(b.x, z) > 0.3 || z > world.LIMIT) continue;
       const p = { yaw: 0, mode: "ground", speed: 0, turn: 0, dashT: 0 },
         cam = lens(),
         chase = new ChaseCamera(cam);
@@ -145,7 +147,8 @@ test("with his back to a wall it goes round him to where there is room, and neve
               Math.abs(x - q.x) < q.hx + 0.45 &&
               Math.abs(z - q.z) < q.hz + 0.45,
           );
-        if (taken || Math.max(Math.abs(x), Math.abs(z)) > 67) continue;
+        if (taken || Math.max(Math.abs(x), Math.abs(z)) > world.LIMIT - 1)
+          continue;
         if (world.slopeTop(x, z) > y + 0.3) continue;
         const p = skater(x, y, z, Math.atan2(nx, nz)),
           cam = lens(),

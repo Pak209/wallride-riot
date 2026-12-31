@@ -82,7 +82,7 @@ import { PARTS } from "./src/progress/parts.js";
 const $ = (q) => document.querySelector(q),
   canvas = $("canvas"),
   renderer = new T.WebGLRenderer({ canvas, antialias: true }),
-  camera = new T.PerspectiveCamera(62, 1, 0.05, 300);
+  camera = new T.PerspectiveCamera(62, 1, 0.05, 720);
 onresize = () => {
   renderer.setSize(innerWidth, innerHeight);
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
@@ -871,6 +871,9 @@ function down(a, b) {
   KO_STYLE[looks[a.id].ko]?.(b, 1 + looks[a.id].loud.ko * 0.45);
 }
 const HANDLERS = {
+  ward({ data }) {
+    say(data.name.replace(/^the /, ""), 1.5);
+  },
   capsule({ data: c, n }) {
     const g = Save.openCapsule(save, c.i);
     if (!g) return;

@@ -5,7 +5,7 @@ import { TOWN, POWER } from "../core/config.js";
 import { hypot, abs, min, max, atan2, wrap, exp } from "../core/math.js";
 import { groundAt, collide, map } from "../core/world.js";
 import { route, way } from "../core/nav.js";
-import { PLACES, CAPSULES, LOOP, capsuleAt } from "../maps/town.js";
+import { PLACES, CAPSULES, LOOP, capsuleAt, wardAt } from "../maps/town.js";
 export const SIDE = 9; // all who skate here: they cannot hurt each other
 // Where the next chapter waits: on this side of a gate, off its middle.
 const before = ([x, z]) => {
@@ -29,6 +29,8 @@ export class Town {
     this.opened = null; // what it has just opened; whoever reads it clears it
     this.spot = null; // where the marker leads
     this.safe = null; // the last place the player stood on firmly
+    this.ward = null; // the part of town the player is in
+    this.since = 0;
     this.still = 0;
     this.leg = 0;
     this.stuck = 0;
@@ -112,6 +114,14 @@ export class Town {
     p.power = min(POWER.max, p.power + TOWN.power * dt);
     this.still = p.mode === "ground" && !p.down ? this.still + dt : 0;
     if (this.still > TOWN.safe) this.keep(p);
+    // Whoever comes into another part of town, and stays, is told its name.
+    const ward = wardAt(p.x, p.z);
+    this.since = ward && ward !== this.ward ? this.since + dt : 0;
+    if (this.since > TOWN.arrive) {
+      this.ward = ward;
+      this.since = 0;
+      sim.emit("ward", p, null, ward);
+    }
     // The nearest thing that answers.
     let best = TOWN.reach,
       near = null;
@@ -139,16 +149,7 @@ export class Town {
   hint() {
     const c = this.capsules.find((q) => !this.found.has(q.i));
     if (!c) return null;
-    const quarter =
-      abs(c.z + 28.5) < 3
-        ? "the railway"
-        : c.x > 0
-          ? c.z > 0
-            ? "Lantern Alley"
-            : "Bathhouse Row"
-          : c.z > 0
-            ? "Shrine Hill"
-            : "the Electric Block";
+    const quarter = wardAt(c.x, c.z)?.name || "the ring street";
     return { ...c, quarter };
   }
   progress() {

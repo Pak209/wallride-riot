@@ -85,7 +85,7 @@ const { chromium } = require("playwright"),
     await keys.press("Escape");
     assert.equal(await state(), "play");
     assert.ok(await read(() => riot.script.town && riot.save.town.seen === 1));
-    assert.match(await page.textContent("#clock"), /Capsules 0 of 30/);
+    assert.match(await page.textContent("#clock"), /Capsules 0 of 60/);
     await page.waitForTimeout(400);
     await shot("town-street");
     // The radar, and the whole map on a key, while the town goes on.
@@ -123,7 +123,7 @@ const { chromium } = require("playwright"),
     assert.ok(await read(() => riot.player.y > 7), "up on the roof");
     assert.equal(await read(() => riot.save.volts), volts + 80);
     await page.waitForTimeout(100);
-    assert.match(await page.textContent("#clock"), /Capsules 1 of 30/);
+    assert.match(await page.textContent("#clock"), /Capsules 1 of 60/);
     await shot("town-roof");
 
     // Shops open the locker at their own page and lead back to their door.
@@ -240,6 +240,31 @@ const { chromium } = require("playwright"),
     assert.equal(await page.textContent("#home"), "Back to town");
     await page.click("#home");
     assert.ok(await read(() => riot.script.town && riot.player.x > 50));
+    // The four halls: in by their doors, under a roof, and out onto the street.
+    for (const id of ["dome", "parking", "playhouse", "metro"]) {
+      await door(id);
+      assert.equal(await state(), "play", id);
+      assert.equal(await read(() => riot.script), null, id);
+      await reach(() => riot.sim.time > 0.5, "a match in " + id);
+      assert.equal(
+        await read(() => localStorage.getItem("wallride-riot-arena")),
+        id,
+      );
+      await shot("hall-" + id);
+      await keys.press("Escape");
+      await page.click("#home");
+      assert.ok(
+        await read((id) => {
+          const q = riot.script.places.find((q) => q.id === id),
+            p = riot.player;
+          return Math.hypot(p.x - q.x, p.z - q.z) < 3;
+        }, id),
+        "outside the door of " + id,
+      );
+    }
+    // Whoever skates into another part of town is told its name.
+    await page.waitForTimeout(1100);
+    assert.equal(await read(() => riot.script.ward.id), "canal");
     // Practice has a yard of its own.
     await door("yard");
     assert.ok(await read(() => riot.state === "play" && !riot.script));

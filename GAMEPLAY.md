@@ -119,7 +119,8 @@ The game opens in the town, and there is no menu: whatever there is to do is a p
 
 | Where | What |
 | --- | --- |
-| Four gates at the ends of the avenues | an open match in that arena, at once |
+| Four gates at the ends of the avenues | an open match in that open-air arena, at once |
+| Kagari Dome (Stadium Quarter), Parking (Concrete Yards), Playhouse (Candy Hill), Underground (Canal Market) | an open match inside that building, at once |
 | The gold star beside a gate | the next chapter of the story |
 | Practice yard | a sparring partner and the gate tour, in the arena of the last open match |
 | A friend on the street | a word, or changing places: that is how to change skater |
@@ -129,15 +130,16 @@ The game opens in the town, and there is no menu: whatever there is to do is a p
 | Drinks machines | 10 volts: turbo wheels for 10 s |
 
 - **Getting up:** skate at a wall with boost and hold jump. Every building's roof can be reached that way from the street. Roofs step up from one to the next, cables join them, and alleys are narrow enough to kick from wall to wall.
-- **Capsules:** 30, mostly on roofs, a few in odd corners. White pays 40 volts, blue 80, gold 160; three also hold a skate part (twice the volts if you cannot take it). Each opens once per save. All 30 pay 1500 volts and the Prism trail.
-- **Finding things:** each place has a sign over it. The radar shows what is within 42 m, with the gates and the next chapter at its rim; M (Select) opens the whole map, and the town goes on behind it.
+- **Wards:** the old town lies in the middle; eight more surround it, joined by the avenues, a ring street and a ring road along the outer wall. A cable, bridge or pad leads up to most of what is high.
+- **Capsules:** 60, mostly on roofs, a few in odd corners. White pays 40 volts, blue 80, gold 160; three also hold a skate part (twice the volts if you cannot take it). Each opens once per save. All 60 pay 1500 volts and the Prism trail.
+- **Finding things:** each place has a sign over it. The radar shows what is within 42 m, with the next chapter and arenas nearer than 110 m at its rim; M (Select) opens the whole map, and the town goes on behind it.
 - Esc pauses: bag, steering, camera and the list of controls.
 - The marker shows the way to the next chapter, and the way to a capsule after a bowl of noodles.
 - Leaving a match or a page brings you back to the door you went in by.
 
 ## Story
 
-Twelve chapters, three in each arena, opened one after the other. The third of each arena is a boss.
+Twelve chapters, three in each of the four open-air arenas, opened one after the other. The third of each arena is a boss.
 
 | Arena | Crew | Chapters |
 | --- | --- | --- |
@@ -182,7 +184,7 @@ Winning a race or the crown fills the power bar and doubles points for 12 s. Mor
 
 ## Ways to win
 
-- **Last standing:** the zone waits 60 s, then closes from the whole arena to a 42 m radius over 150 s; the match ends at 240 s and the best score still rolling wins.
+- **Last standing:** the zone waits 60 s, then closes from the whole arena to a 42 m radius (less in the smaller halls) over 150 s; the match ends at 240 s and the best score still rolling wins.
 - **Turf:** touch a tag to claim it (+30 power, +10 HP). Hold five of seven for 12 s to win. Two tags are on ride walls and need a wallride. Tags free up when their owner is knocked out.
 - **Practice run:** follow the green light through the arena's 21 or 22 gates, a tour of all four sides. The best lap is kept until you change arena or close the page.
 

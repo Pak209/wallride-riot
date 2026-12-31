@@ -1,15 +1,26 @@
 // The radar in the corner while in town, turned the way one looks, and the
 // whole map of the ward when it is opened (`wide`). It reads the town's script
 // and draws on a canvas of its own.
-import { BUILDINGS } from "../maps/town.js";
-import { drawSpot } from "./spots.js";
+import { BUILDINGS, VENUES, WARDS } from "../maps/town.js";
+import { drawSpot, colorOf } from "./spots.js";
 import { RADAR } from "../core/config.js";
 const { min, max, hypot, sin, cos, round, abs, PI } = Math;
 const SIZE = 1024,
-  HALF = 68; // metres from the middle of the ward to the edge of the plan
+  HALF = 136; // metres from the middle of the ward to the edge of the plan
 // North (+z) is up; +x is then on the left, as it is for whoever looks north.
 const px = (x) => ((HALF - x) / (2 * HALF)) * SIZE,
   pz = (z) => ((HALF - z) / (2 * HALF)) * SIZE;
+// The ground of each ward, and where its name stands on the open map.
+const GROUND = {
+  silk: ["#4a4040", 91, 118],
+  park: ["#2c6244", 0, 101],
+  candy: ["#7a4a68", -91, 118],
+  stadium: ["#4a6284", -91, -31],
+  neon: ["#2a2266", -91, -91],
+  yards: ["#4c4e52", 32, -99],
+  docks: ["#5a3f34", 91, -99],
+  canal: ["#5e4a3e", 91, 36],
+};
 function plan() {
   const c = document.createElement("canvas");
   c.width = c.height = SIZE;
@@ -19,6 +30,28 @@ function plan() {
       g.fillRect(px(x1), pz(z1), px(x0) - px(x1), pz(z0) - pz(z1));
     };
   box("#2b3654", -HALF, HALF, -HALF, HALF);
+  for (const { id } of WARDS) {
+    if (!GROUND[id]) continue;
+    const [color, x, z] = GROUND[id],
+      wide = abs(x) < 61 ? 51 : 30,
+      deep = abs(z) < 61 ? 51 : 30,
+      cx = abs(x) < 61 ? 0 : 91 * Math.sign(x),
+      cz = abs(z) < 61 ? 0 : 91 * Math.sign(z);
+    box(color, cx - wide, cx + wide, cz - deep, cz + deep);
+  }
+  const s = SIZE / (2 * HALF);
+  g.fillStyle = "#3f8fb4";
+  g.beginPath();
+  g.ellipse(px(31), pz(91), 14 * s, 12.4 * s, 0, 0, 7);
+  g.fill();
+  box("#3f8fb4", 61, 121, 28, 34);
+  g.fillStyle = "#f09abc";
+  g.beginPath();
+  g.arc(px(-34), pz(90), 7 * s, 0, 7);
+  g.fill();
+  // The avenues, out to the gates.
+  box("#2b3654", -9, 9, -121, 121);
+  box("#2b3654", -121, 121, -9, 9);
   // The four quarters between the avenues, and the streets left between them.
   for (const x of [-49.5, 10])
     for (const z of [-49.5, 10]) box("#1a2238", x, x + 39.5, z, z + 39.5);
@@ -26,6 +59,11 @@ function plan() {
   box("#b8485a", -40, -26, 36, 45.5);
   box("#b8485a", -20, -11, 33.5, 42.5); // the pagoda
   for (const [x0, x1, z0, z1] of BUILDINGS) box("#54648c", x0, x1, z0, z1);
+  for (const id in VENUES) {
+    const [x0, x1, z0, z1] = VENUES[id];
+    box("#101726", x0 - 1, x1 + 1, z0 - 1, z1 + 1);
+    box(colorOf({ act: "arena", id }), x0, x1, z0, z1);
+  }
   box("#8792b4", -51.5, 51.5, -31, -26); // the railway
   return c;
 }
@@ -75,6 +113,7 @@ export class Radar {
     g.clip();
     g.globalAlpha = wide ? 0.96 : 0.86;
     g.rotate(turn);
+    this.one = one;
     const k = (2 * HALF * one) / SIZE;
     g.drawImage(
       this.base,
@@ -84,7 +123,7 @@ export class Radar {
       2 * HALF * one,
     );
     g.restore();
-    const r = max(7, W * (wide ? 0.019 : 0.055)),
+    const r = max(7, W * (wide ? 0.017 : 0.055)),
       rim = R * 0.96 - r;
     for (const a of team) {
       if (a === p) continue;
@@ -98,6 +137,18 @@ export class Radar {
     // What is out of reach stays off the radar, but gates and the next
     // chapter show the way to them from its rim. The chapter goes on top.
     this.names = [];
+    if (wide)
+      for (const w of WARDS) {
+        if (!GROUND[w.id]) continue;
+        const [, x, z] = GROUND[w.id],
+          [u, v] = at(x, z);
+        g.font = "italic " + round(r * 1.5) + "px race, sans-serif";
+        g.textAlign = "center";
+        g.fillStyle = "rgba(255,241,207,.85)";
+        const t = w.name.replace(/^the /, "").toUpperCase();
+        g.fillText(t, u, v);
+        this.names.push({ x: u, v, w: g.measureText(t).width / 2 });
+      }
     for (const q of town.places) this.spot(g, q, at(q.x, q.z), r, rim, wide);
     const m = town.spot;
     if (m && !town.places.some((q) => q.x === m.x && q.z === m.z)) {
@@ -140,7 +191,11 @@ export class Radar {
   spot(g, q, [x, y], r, rim, wide) {
     const far = hypot(x, y);
     if (!wide && far > rim) {
-      if (q.act !== "chapter" && q.act !== "arena") return;
+      if (
+        q.act !== "chapter" &&
+        (q.act !== "arena" || far > RADAR.call * this.one)
+      )
+        return;
       ((x *= rim / far), (y *= rim / far));
     }
     drawSpot(g, q, x, y, q.act === "vend" ? r * 0.65 : r);

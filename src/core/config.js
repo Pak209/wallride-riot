@@ -1466,6 +1466,7 @@ export const SWAY = {
 // Kagari Ward, the town between the matches.
 export const RADAR = {
   reach: 42, // metres from the middle of the radar to its rim
+  call: 110, // arenas nearer than this show at the rim
 };
 // Signs over what there is to do in town.
 export const SIGNS = {
@@ -1482,6 +1483,7 @@ export const TOWN = {
   high: 2.5, // and so far above or below it at most
   grab: 1.7, // metres from the middle of a capsule at which it opens
   power: 14, // power a second: nobody runs out of it on the way up a wall
+  arrive: 0.7, // seconds in another part of town before its name comes up
   friend: 9, // metres at which a friend turns to look at the player
   volts: [40, 80, 160], // in a capsule, by grade
   parts: { 6: "coolers", 15: "climbers", 20: "hammers" }, // capsules with a part too

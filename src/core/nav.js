@@ -4,6 +4,7 @@
 import { abs, floor, hypot, clamp } from "./math.js";
 import {
   LIMIT,
+  ROOF,
   HEAD,
   boxes,
   wedges,
@@ -16,11 +17,11 @@ import {
   spawns,
 } from "./world.js";
 const CELL = 2,
-  N = floor((LIMIT * 2) / CELL),
   STEP = 1.8, // rise of the steepest ramp over one cell
   LEAP = 4, // cells a roof-to-roof jump may cross
   BOOST = 7.2; // highest ledge a boosted jump is trusted with
-let cells = [];
+let N = 0, // cells along each side of the current map
+  cells = [];
 export let nodes = [];
 const centre = (i) => -LIMIT + CELL / 2 + i * CELL;
 const index = (v) => clamp(floor((v + LIMIT) / CELL), 0, N - 1);
@@ -132,8 +133,9 @@ function build() {
             if (
               b.y - a.y > 1.3 &&
               b.y - a.y <= BOOST &&
-              ceilingAt(a.x, a.z, a.y) > 90 &&
-              ceilingAt(b.x, b.z, a.y) > 90 &&
+              ceilingAt(a.x, a.z, a.y) >= ROOF &&
+              ceilingAt(b.x, b.z, a.y) >= ROOF &&
+              b.y + 3 < ROOF &&
               groundAt((a.x + b.x) / 2, (a.z + b.z) / 2, 99) <= b.y
             )
               link(a, b, 7 + k, "boost");
@@ -171,6 +173,7 @@ function build() {
       if (e.kind === "roll" && !m.street) ((m.street = true), todo.push(m));
 }
 onMap((map) => {
+  N = floor((LIMIT * 2) / CELL);
   const old = made.get(map.id);
   if (old) return void ({ cells, nodes, out, fields } = old);
   cells = Array.from({ length: N * N }, () => []);

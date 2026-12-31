@@ -40,6 +40,7 @@ import {
   ceilingAt,
   pads,
   LIMIT,
+  PERIMETER_TOP,
   HEAD,
   blocker,
   collide,
@@ -344,37 +345,39 @@ function wallMove(a, I, dt, sim) {
   if (b) {
     if (a.wnx) a.x = b.x + a.wnx * (b.hx + 0.45);
     else a.z = b.z + a.wnz * (b.hz + 0.45);
-    // Another solid across the path is an inner corner: carry on along it.
-    const n = blocker(a, b);
-    if (n) {
-      const old = abs(a.wt),
-        go = a.wnx ? tz * a.wt : tx * a.wt,
-        s = -sign(go),
-        to = a.wnx ? n.z + s * (n.hz + 0.45) : n.x + s * (n.hx + 0.45);
-      // Only a face right in front is a corner. Anything else is overhead.
-      if (abs(to - (a.wnx ? a.z : a.x)) > 1.2) return detach(a, 1);
-      a.vx = a.wnx * old;
-      a.vz = a.wnz * old;
-      if (a.wnx) a.z = to;
-      else a.x = to;
-      const c = {
-        nx: a.wnx ? 0 : s,
-        nz: a.wnx ? s : 0,
-        top: n.top,
-        box: n,
-        id: n.id * 4 + (a.wnx ? (s > 0 ? 12 : 13) : s > 0 ? 10 : 11),
-      };
-      return attach(a, c, I, sim, old);
-    }
+  } else if (a.wnx) a.x = -a.wnx * LIMIT;
+  else a.z = -a.wnz * LIMIT;
+  // Another solid across the path is an inner corner: carry on along it.
+  const n = blocker(a, b);
+  if (n) {
+    const old = abs(a.wt),
+      go = a.wnx ? tz * a.wt : tx * a.wt,
+      s = -sign(go),
+      to = a.wnx ? n.z + s * (n.hz + 0.45) : n.x + s * (n.hx + 0.45);
+    // Only a face right in front is a corner. Anything else is overhead.
+    if (abs(to - (a.wnx ? a.z : a.x)) > 1.2) return detach(a, 1);
+    a.vx = a.wnx * old;
+    a.vz = a.wnz * old;
+    if (a.wnx) a.z = to;
+    else a.x = to;
+    const c = {
+      nx: a.wnx ? 0 : s,
+      nz: a.wnx ? s : 0,
+      top: n.top,
+      box: n,
+      id: n.id * 4 + (a.wnx ? (s > 0 ? 12 : 13) : s > 0 ? 10 : 11),
+    };
+    return attach(a, c, I, sim, old);
+  }
+  const side = a.wnx ? abs(a.z) : abs(a.x);
+  if (b && side <= LIMIT) {
     if (a.wnx ? abs(a.z - b.z) > b.hz + 0.3 : abs(a.x - b.x) > b.hx + 0.3) {
       detach(a, 0);
       a.vy = max(a.vy, 3.5);
       return;
     }
   } else {
-    if (a.wnx) a.x = -a.wnx * LIMIT;
-    else a.z = -a.wnz * LIMIT;
-    const side = a.wnx ? abs(a.z) : abs(a.x);
+    // The outer wall: so it does in its corners, and from a building's side.
     if (side > LIMIT - 0.05) {
       const old = abs(a.wt),
         nx = a.wnx,
@@ -386,7 +389,7 @@ function wallMove(a, I, dt, sim) {
         : { nx: -sign(a.x), nz: 0, id: a.x > 0 ? 0 : 1 };
       a.x = clamp(a.x, -LIMIT, LIMIT);
       a.z = clamp(a.z, -LIMIT, LIMIT);
-      n.top = a.wallTop;
+      n.top = PERIMETER_TOP;
       n.box = null;
       attach(a, n, I, sim, old);
     }

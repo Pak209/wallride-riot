@@ -1,7 +1,7 @@
 // Fixed-step match simulation. No DOM and no Three.js, so it runs in Node.
 import { MATCH, DIFFICULTY, COMBAT, POWER, FOE } from "./config.js";
 import { max, hypot, PI, dist, against, ghosts } from "./math.js";
-import { collide, slopeAt, spawns, map } from "./world.js";
+import { collide, slopeAt, spawns, map, LIMIT } from "./world.js";
 import { PROFILES } from "../characters/profiles.js";
 import { moveActor } from "../movement/skate.js";
 import {
@@ -138,7 +138,7 @@ export class Sim {
     this.script = script;
     this.practice = training;
     this.time = 0;
-    this.zone = MATCH.zoneStart;
+    this.zone = MATCH.zoneStart * this.size;
     this.over = false;
     this.winner = null;
     this.team = actors;
@@ -304,15 +304,22 @@ export class Sim {
       ? null
       : this.others(a).find((b) => dist(a, b) < COMBAT.lock) || null;
   }
+  // The ring's numbers are for an arena of 68 m; others scale them.
+  get size() {
+    return LIMIT / 68;
+  }
   // How far the ring reaches at a given second. It never closes on a crew.
   zoneAt(time) {
     if (this.script?.ring) return this.script.ring(time);
-    if (this.practice || this.script) return MATCH.zoneStart;
-    return max(
-      MATCH.zoneEnd,
-      MATCH.zoneStart -
-        (max(0, time - MATCH.zoneWait) * (MATCH.zoneStart - MATCH.zoneEnd)) /
-          MATCH.zoneTime,
+    if (this.practice || this.script) return MATCH.zoneStart * this.size;
+    return (
+      this.size *
+      max(
+        MATCH.zoneEnd,
+        MATCH.zoneStart -
+          (max(0, time - MATCH.zoneWait) * (MATCH.zoneStart - MATCH.zoneEnd)) /
+            MATCH.zoneTime,
+      )
     );
   }
   tick(dt) {

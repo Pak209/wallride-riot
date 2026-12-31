@@ -4,14 +4,15 @@
 
 - [ ] **Dial in movement.** Keep playtesting and note what feels off: speed, turning, jump height, wallrides, rails, camera. Every number is in `src/core/config.js`, so changes are quick.
 - [ ] Say if turning is now too sharp or still too slow, and if the camera speed feels right.
-- [ ] **Explore Kagari Ward.** It is the menu now: do you find everything without help, and is getting to a match quick enough? Is it the right size, are the roofs fun to get onto, and are 30 capsules too easy or too hard to find? Nobody has played it by hand.
+- [ ] **Explore Kagari Ward.** It is the menu now: do you find everything without help, and is getting to a match quick enough? It has nine districts now. Is it too far to a match, are the roofs fun to get onto, and are 60 capsules too easy or too hard to find? Nobody has played it by hand.
 - [ ] **Play a few Parts Wars.** Are Easy, Even and Hard what they say? Do you feel the difference between parts, and does losing one sting the right amount?
 - [ ] Try all three rushes. Too many, too few, or the right prizes?
 - [ ] Try a real gamepad. Only simulated pads have been tested.
 - [ ] Check prices and level speed after a few matches. Too fast, too slow, or right?
 
 - [ ] Play a match with a friend in another house. Only two browsers on one computer have been tested.
-- [ ] Try all four arenas and say which feels best to skate.
+- [ ] **Fight in the four new halls** (dome, car park, playhouse, underground). Are they too tight or too open?
+- [ ] Try all eight arenas and say which feels best to skate.
 - [ ] Play the training course, on keys and on a controller. Is any drill unclear or too fiddly? Does the camera's turn to Dez help or annoy?
 - [ ] Play the story and say where it gets too hard or too easy. Nobody has played it by hand.
 - [ ] Are the bigger arenas the right size now, or do fights take too long to find?

@@ -1,11 +1,26 @@
+// The outer districts are in wards.js; this file has the old town in the middle
+// and puts both together.
+//
 // Kagari Ward: the town the story starts from. Not an arena, so it is not in
 // MAPS: nobody fights here. Two avenues cross on the scramble in the middle and
 // a ring street runs round four quarters: Lantern Alley (+x, +z), Shrine Hill
 // (-x, +z), the Electric Block (-x, -z) and Bathhouse Row (+x, -z). The old
-// railway deck crosses the south. Each avenue ends at the gate of an arena.
+// railway deck crosses the south. The avenues go on through an arch into the
+// outer wards, and each ends there at the gate of an arena.
 //
 // Roofs step up from one to the next, and every alley is narrow enough to kick
 // from wall to wall: what is hidden up there is reached by riding.
+
+import {
+  OUTER,
+  VENUES,
+  OUTER_PLACES,
+  OUTER_CAPSULES,
+  OUTER_WALKS,
+  OUTER_WARDS,
+  buildOuter,
+} from "./wards.js";
+export { VENUES };
 
 // [x0, x1, z0, z1, top, style, front, shop]. `front` lists the faces with a shop
 // front: n +z, s -z, w +x, e -x. `shop` picks what is painted there.
@@ -38,6 +53,7 @@ export const BUILDINGS = [
   [11, 20, -49, -36, 6.6, "wood", "es", "bath"],
   [24, 32, -45, -36, 4.8, "wood", "s", "tea"],
   [36, 49, -49, -36, 9.2, "plaster", "ws", "laundry"],
+  ...OUTER,
 ];
 
 // Doors one can walk up to. `act` is what the game opens; `at` is where to
@@ -47,28 +63,28 @@ export const PLACES = [
     id: "shrine",
     act: "arena",
     name: "Cloud shrine gate",
-    at: [0, 57],
+    at: [0, 118],
     face: "s",
   },
   {
     id: "district",
     act: "arena",
     name: "Night district gate",
-    at: [0, -57],
+    at: [0, -118],
     face: "n",
   },
   {
     id: "harbor",
     act: "arena",
     name: "Iron harbor gate",
-    at: [57, 0],
+    at: [118, 0],
     face: "e",
   },
   {
     id: "drain",
     act: "arena",
     name: "Storm drain gate",
-    at: [-57, 0],
+    at: [-118, 0],
     face: "w",
   },
   {
@@ -169,6 +185,7 @@ export const PLACES = [
     at: [36.4, 46],
     face: "e",
   },
+  ...OUTER_PLACES,
 ];
 
 // Hidden capsules: x, z, grade 0 to 2, and a height for those that are not on
@@ -210,6 +227,7 @@ export const CAPSULES = [
   // The railway
   [36, -28.5, 0],
   [0, -29.7, 0, 0], // under the deck, in the middle of the avenue
+  ...OUTER_CAPSULES,
 ];
 
 // Where friends stand, and the streets the one who never stands still skates.
@@ -234,7 +252,9 @@ const { max } = Math;
 export default {
   id: "town",
   name: "Kagari Ward",
-  text: "Shops, friends and four gates",
+  text: "Shops, friends and places to fight",
+  limit: 136,
+  hole: 62, // half the side of the old town, whose ground is drawn finer
   wallTop: 7,
   spawns: [[0, -14], ...FRIENDS],
   stage: [40, -46, 3.14],
@@ -265,29 +285,31 @@ export default {
     wedge("x", 39.5, 51.5, -31, -26, 6, -1, "ramp");
     wedge("x", -51.5, -39.5, -31, -26, 6, 1, "ramp");
 
-    // Four gates, one for each arena, at the ends of the avenues.
-    for (const s of [-1, 1]) {
-      for (const e of [-1, 1]) {
-        block(
-          e * 6.4 - 0.4,
-          e * 6.4 + 0.4,
-          s * 57 - 0.4,
-          s * 57 + 0.4,
-          7.4,
-          "gate",
-        );
-        block(
-          s * 57 - 0.4,
-          s * 57 + 0.4,
-          e * 6.4 - 0.4,
-          e * 6.4 + 0.4,
-          7.4,
-          "gate",
-        );
+    // Arches where the avenues leave the old town, and the gates of the arenas
+    // at their ends.
+    for (const s of [-1, 1])
+      for (const d of [57, 118]) {
+        for (const e of [-1, 1]) {
+          block(
+            e * 6.4 - 0.4,
+            e * 6.4 + 0.4,
+            s * d - 0.4,
+            s * d + 0.4,
+            7.4,
+            "gate",
+          );
+          block(
+            s * d - 0.4,
+            s * d + 0.4,
+            e * 6.4 - 0.4,
+            e * 6.4 + 0.4,
+            7.4,
+            "gate",
+          );
+        }
+        block(-7.4, 7.4, s * d - 0.5, s * d + 0.5, 8.4, "lintel", 7.4);
+        block(s * d - 0.5, s * d + 0.5, -7.4, 7.4, 8.4, "lintel", 7.4);
       }
-      block(-7.4, 7.4, s * 57 - 0.5, s * 57 + 0.5, 8.4, "lintel", 7.4);
-      block(s * 57 - 0.5, s * 57 + 0.5, -7.4, 7.4, 8.4, "lintel", 7.4);
-    }
 
     // Billboards on the roofs are walls to ride up there.
     block(39, 48, 17, 17.5, 15, "screen", 10.5);
@@ -353,12 +375,37 @@ export default {
     cable(36.2, 6.3, -14, 39.8, 8.1, -14);
     // One launch pad, up onto the railway.
     pad(5.2, -20.5, 5.2, -28.5);
+    buildOuter({ block, wedge, rail, pad });
   },
   tags: [],
   loot: [],
   gates: [],
   props: [],
 };
+// Where people walk, on pavements: x0, x1, z0, z1, and how many of them.
+export const WALKS = [
+  [9.8, 50.2, 9.9, 50.2, 5],
+  [-50.2, -9.8, 8.8, 50.2, 5],
+  [-50.2, -9.8, -24.4, -9.9, 5],
+  [9.8, 50.2, -24.4, -9.9, 5],
+  [-50.2, -9.8, -50.2, -33, 5],
+  [9.8, 50.2, -50.2, -33, 5],
+  [22.4, 36.6, 21.8, 34, 3],
+  ...OUTER_WALKS,
+];
+// What each part of town is called. The first that holds a place names it.
+export const WARDS = [
+  { id: "railway", name: "the railway", at: [-52, 52, -31.5, -25.5] },
+  { id: "lantern", name: "Lantern Alley", at: [0, 61, 0, 61] },
+  { id: "hill", name: "Shrine Hill", at: [-61, 0, 0, 61] },
+  { id: "electric", name: "the Electric Block", at: [-61, 0, -61, 0] },
+  { id: "baths", name: "Bathhouse Row", at: [0, 61, -61, 0] },
+  ...OUTER_WARDS,
+];
+export const wardAt = (x, z) =>
+  WARDS.find(
+    ({ at: [x0, x1, z0, z1] }) => x >= x0 && x <= x1 && z >= z0 && z <= z1,
+  );
 // The highest thing there is over a capsule's place, or the height it names.
 export const capsuleAt = ([x, z, grade, y], ground) => ({
   x,
