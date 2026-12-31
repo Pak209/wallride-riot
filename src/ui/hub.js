@@ -1,14 +1,11 @@
-// The locker: loadout, skill trees and shop. It edits the save and tells the
+// The locker: loadout, workshop, skill trees and shop. It edits the save and tells the
 // game to repaint the skater; it knows nothing about the match itself.
 import * as S from "../progress/save.js";
 import { treeOf, pathsOf, taken, status, FORK } from "../progress/skills.js";
-import {
-  SKATES,
-  COSMETICS,
-  KINDS,
-  LOUD,
-  weaponKinds,
-} from "../progress/catalog.js";
+import { COSMETICS, KINDS, LOUD, weaponKinds } from "../progress/catalog.js";
+import { PARTS, SLOTS, STOCK, describe } from "../progress/parts.js";
+import { artOf } from "./part-art.js";
+import { chips } from "./war.js";
 import { WEAPON } from "../items/bag.js";
 import { TIERS } from "../core/config.js";
 import { hex } from "../effects/loot.js";
@@ -50,7 +47,6 @@ const ONE = {
   spark: "Colour of the burst when you land a hit",
   title: "Shown under your name in lobbies",
 };
-const HUE = { street: 0, jets: 330, springs: 90, coolers: 175, climbers: 260 };
 const strip = (c) =>
   c === "prism"
     ? "linear-gradient(90deg,#ff3b3b,#ffd23a,#2cffb0,#2ad4ff,#c04bff)"
@@ -146,6 +142,7 @@ export class Hub {
     const tabs = el("nav");
     for (const [t, label] of [
       ["loadout", "Loadout"],
+      ["workshop", "Workshop"],
       ["skills", "Skills" + (a.points ? " (" + a.points + ")" : "")],
       ["shop", "Shop"],
     ]) {
@@ -161,7 +158,9 @@ export class Hub {
     const body = el("div", "body " + this.tab);
     this.tab === "skills"
       ? this.skills(body)
-      : this.goods(body, this.tab === "shop");
+      : this.tab === "workshop"
+        ? this.bench(body)
+        : this.goods(body, this.tab === "shop");
     const foot = el("footer");
     this.detail(foot);
     this.root.replaceChildren(head, tabs, body, foot);
@@ -261,7 +260,7 @@ export class Hub {
       col.append(n);
     });
   }
-  card({ key, name, sub, art, icon, hue, tier, look, action, more, worn }) {
+  card({ key, name, sub, mod, art, icon, tier, look, action, more, worn }) {
     const c = el(
       "button",
       "card" + (worn ? " worn" : "") + (this.chosen?.key === key ? " sel" : ""),
@@ -269,14 +268,15 @@ export class Hub {
     c.dataset.key = key;
     if (tier != null) c.style.setProperty("--t", hex(TIERS[tier].color));
     const pic = el("i", "pic");
-    if (icon) pic.style.backgroundImage = `url(${icon})`;
+    if (icon) pic.style.backgroundImage = `url("${icon}")`;
     else pic.style.background = art;
     c.append(
       pic,
       el("b", "", name),
       el("span", "", worn ? "Equipped" : action.short),
     );
-    c.onclick = () => this.select({ key, name, text: sub, look, action, more });
+    c.onclick = () =>
+      this.select({ key, name, text: sub, mod, look, action, more });
     return c;
   }
   // Buying and wearing share one row of cards; the loadout shows owned things.
@@ -356,28 +356,28 @@ export class Hub {
         }),
       );
     }
-    g = row("Skates");
-    for (const k in SKATES) {
-      const has = s.skates.includes(k);
-      if (!shop && !has) continue;
-      const q = SKATES[k];
-      g.append(
-        this.card({
-          key: "skates:" + k,
-          name: q.name,
-          sub: q.text,
-          icon: icons.TURBO,
-          hue: HUE[k],
-          action: has
-            ? wear("skates", k, q.name)
-            : buy(q.price, "Buy", () => {
-                if (S.buySkates(s, k))
-                  (S.wear(s, this.id, "skates", k),
-                    this.commit(q.name + " bought and equipped"));
-              }),
-          worn: a.skates === k,
-        }),
-      );
+    if (shop) {
+      g = row("Skate parts");
+      for (const id in PARTS) {
+        const q = PARTS[id],
+          n = s.parts[id] || 0;
+        g.append(
+          this.card({
+            key: "buy:" + id,
+            name: q.name + (n ? " ×" + n : ""),
+            sub: describe(id),
+            mod: q.mod,
+            icon: artOf(q.slot, id),
+            tier: q.worth > 1 ? 3 : 1,
+            action: q.price
+              ? buy(q.price, "Buy", () => {
+                  if (S.buyPart(s, id))
+                    this.commit(q.name + " bought. Fit it in the workshop");
+                })
+              : { short: "Parts Wars", label: "Won in Parts Wars", off: " " },
+          }),
+        );
+      }
     }
     for (const kind in KINDS) {
       g = row(KINDS[kind]);
@@ -415,6 +415,59 @@ export class Hub {
       }
     }
   }
+  // What each skater has under the feet, slot by slot.
+  bench(body) {
+    const s = this.host.save,
+      { fit } = this.avatar,
+      sum = el("div", "sum");
+    sum.append(el("b", "", "On these skates"));
+    const all = chips(S.partMods(s, this.id));
+    if (!all.childNodes.length) all.append(el("i", "", "Balanced"));
+    sum.append(all);
+    body.append(sum);
+    for (const slot in SLOTS) {
+      const box = el("section"),
+        g = el("div", "cards");
+      box.append(el("h3", "", SLOTS[slot]), g);
+      for (const id of ["", ...Object.keys(PARTS)]) {
+        if (id && (PARTS[id].slot !== slot || !s.parts[id])) continue;
+        const q = id ? PARTS[id] : STOCK[slot],
+          on = (fit[slot] || "") === id,
+          free = !id || S.spare(s, id) > 0,
+          wearer = s.avatars.findIndex((a) => a.fit[slot] === id);
+        g.append(
+          this.card({
+            key: "part:" + slot + ":" + id,
+            name: q.name + (id && s.parts[id] > 1 ? " ×" + s.parts[id] : ""),
+            sub: id ? describe(id) : "Balanced. Nobody can take these from you",
+            mod: id ? q.mod : null,
+            icon: artOf(slot, id),
+            tier: id ? (q.worth > 1 ? 3 : 1) : 0,
+            worn: on,
+            action: {
+              short: !id
+                ? "Always yours"
+                : free
+                  ? S.spare(s, id) + " spare"
+                  : "On " + this.host.names[wearer].split(" ")[0],
+              label: on ? "Fitted" : "Fit",
+              off: on
+                ? " "
+                : free
+                  ? ""
+                  : this.host.names[wearer].split(" ")[0] +
+                    " skates on your only one",
+              run: () => {
+                if (S.fitPart(s, this.id, slot, id))
+                  this.commit(q.name + " fitted");
+              },
+            },
+          }),
+        );
+      }
+      body.append(box);
+    }
+  }
   // Second button on an owned look: make it bigger and brighter.
   louder(key, name) {
     const s = this.host.save,
@@ -441,14 +494,19 @@ export class Hub {
           this.note ||
             (this.tab === "skills"
               ? "Each level gives one skill point"
-              : this.tab === "shop"
-                ? "Earn volts by playing matches"
-                : "Choose what you bring to a match"),
+              : this.tab === "workshop"
+                ? "Win rare parts in Parts Wars"
+                : this.tab === "shop"
+                  ? "Earn volts by playing matches"
+                  : "Choose what you bring to a match"),
         ),
       );
       return;
     }
-    text.append(el("b", "", this.note || c.name), el("span", "", c.text));
+    text.append(
+      el("b", "", this.note || c.name),
+      c.mod ? chips(c.mod) : el("span", "", c.text),
+    );
     for (const [q, cls] of [
       [c.more, "go more"],
       [c.action, "go"],

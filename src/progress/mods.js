@@ -1,8 +1,11 @@
-// Numbers that skills and skates may change. The defaults change nothing, so
+// Numbers that skills and skate parts may change. The defaults change nothing, so
 // tests and bots without a build play exactly as the base game.
 export const BASE = {
   damage: 1,
   hp: 0,
+  top: 1,
+  grip: 1,
+  weight: 1, // how hard it is to knock somebody away
   accel: 1,
   boost: 1,
   boostCost: 1,
@@ -70,6 +73,9 @@ export function combine(list) {
 export const applyMods = (prof, m) => ({
   ...prof,
   hp: prof.hp + m.hp,
+  top: prof.top * m.top,
+  grip: prof.grip * m.grip,
+  weight: prof.weight * m.weight,
   accel: prof.accel * m.accel,
   boostCost: prof.boostCost * m.boostCost,
   wall: prof.wall * m.wall,

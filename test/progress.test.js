@@ -11,11 +11,11 @@ import {
 } from "../src/progress/skills.js";
 import {
   COSMETICS,
-  SKATES,
   WEAPON_PRICE,
   UPGRADE,
   LOUD,
 } from "../src/progress/catalog.js";
+import { PARTS } from "../src/progress/parts.js";
 import { BASE } from "../src/progress/mods.js";
 import { WEAPON } from "../src/items/bag.js";
 
@@ -61,7 +61,7 @@ test("every tree is affordable, valid and uses each modifier somewhere", () => {
     // All branches and one path in each must fit the last level.
     assert.ok(cost <= S.LEVEL_MAX && cost > 80, "tree costs " + cost);
   }
-  for (const k in SKATES) for (const m in SKATES[k].mod) used.add(m);
+  for (const k in PARTS) for (const m in PARTS[k].mod) used.add(m);
   assert.deepEqual(
     Object.keys(BASE).filter((k) => !used.has(k)),
     [],
@@ -76,7 +76,8 @@ test("the shop charges once, upgrades in order and refuses the broke", () => {
   for (let i = 0; i < 4; i++) assert.ok(S.buyWeapon(s, "KNUCKLES"));
   assert.ok(!S.buyWeapon(s, "KNUCKLES"), "legendary is the top");
   assert.equal(s.volts, 1e5 - 800 - UPGRADE.reduce((a, b) => a + b));
-  assert.ok(S.buySkates(s, "jets") && !S.buySkates(s, "jets"));
+  assert.ok(S.buyPart(s, "jets") && s.parts.jets === 2);
+  assert.ok(!S.buyPart(s, "storm"), "won, never sold");
   assert.ok(!S.buyCosmetic(s, "finish", "ink"), "skill only");
   assert.ok(!S.wear(s, 0, "finish", "gold"), "not owned");
   assert.ok(

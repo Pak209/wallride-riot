@@ -37,7 +37,8 @@
 | `src/core/score.js` | Points, lines, grades. Listens to simulation events |
 | `src/items/bag.js` | Weapons and power-ups data, tiers, the five-slot bag |
 | `src/progress/` | Skills, shop catalogue, saves, modifiers. Pure, tested without a browser |
-| `src/ui/hub.js` | Locker, skill tree and shop screens |
+| `src/ui/hub.js` | Locker, workshop, skill tree and shop screens |
+| `src/progress/parts.js`, `src/progress/wars.js` | Skate parts; rivals, bets and who gets what. `src/story/war.js` is the duel, `src/ui/war.js` the table, `src/ui/part-art.js` draws the parts |
 | `src/core/input.js` | Keyboard, mouse, gamepad to intent |
 | `src/movement/skate.js` | Ground, air, wall, rail, dodge |
 | `src/combat/` | Attack data and rules; `tell.js` when a heavy blow lands, for the ring that warns of it (`src/effects/tell.js`, numbers in `TELL`) |
@@ -72,6 +73,12 @@ The simulation emits events (`hit`, `wall`, `kick`...). `HANDLERS` in `game.js` 
 - A tape (`TAPES`) is plain data: where a showing starts (`from`), cues that work the controls by their names in `KEYS` (`src/ui/keys.js`), and what the guide must have done by the end (`did`, `need`); `or` names the tape to show where there is no room for this one, `cross` how a way of skating goes past in front of a player who stands still (metres in front of them, metres of run-up), a cue with `anyway` ends the showing well even if what it waits for does not come, and `kit` what the guide is handed for it (a power-up, less health). The guide plays it through the intent object, like a player. `Guide` first flies each start in a match of its own (the lab in `guide.js`) and shows only what worked there, so `Lesson.mark` marks only walls, tags and rails where the move can be shown (first the one laid out for the drill in `COURSE.sets`, with the place the player is put to see it from the side; the tag drill hangs the match's own copy of a tag there; then the nearest), and the hologram enemy is rezzed in where a fight can be. On open ground a start counts only if the guide stays on the level it began on and never goes over an edge; in a fight one from which nobody is knocked off a roof is taken first. Each start costs a whole trial match in one tick, up to 700 KB of short-lived objects: the one place in the course that allocates during play. It lasts a few ticks before a showing, and where there is no room the looks come up to `GUIDE.tries` gaps apart. It emits `rez` and `derez` (`n` is the skater's `holo`) and `press` and `release` (`data` is the control; `n` 1 for a tap, 2 for a hold).
 - `test/course.cjs`, run by `test/story.cjs`, plays the whole course in a browser by key presses and its first stage by a made-up controller, and holds the lit keys against the guide's presses after every frame.
 - `test/course.test.js` sweeps the district for all of that. Its last test plays bot matches in this code and in a copy from before the holograms and wants them equal to the last event; it runs when `RIOT_BASE` names such a copy: `B=$(mktemp -d) && git archive c92991d | tar -x -C $B && ln -s "$PWD/node_modules" $B/node_modules && RIOT_BASE=$B node --test test/course.test.js`.
+
+## Parts Wars
+
+- A part is one entry in `PARTS`: slot, worth, price and modifiers. Every part needs at least one strength and one weakness; `test/wars.test.js` checks it, and the screens write the text from the numbers. Rivals are `RIVALS`; everything about the duel is `WAR` in `src/core/config.js`.
+- The bet leaves the save when the war starts (`openWar`) and `closeWar` pays it out once. A save that is loaded with a bet on the table counts as a lost war.
+- `node tools/war-balance.mjs parts [duels] [part]` plays each part against street parts, `node tools/war-balance.mjs dares [duels] [level]` the three dares with a bot for the player. Street parts against street parts come out at about 63%, not 50%: only the player's side gets the catch-up power.
 
 ## How skaters move
 

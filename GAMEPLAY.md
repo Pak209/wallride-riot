@@ -77,11 +77,31 @@ Tricks build a line, shown under the score, multiplied by flow. It is banked aft
 
 - A match pays 1 volt per 100 points, 25 per knockout and 120 for a win, plus XP for the skater you used. Practice pays nothing.
 - Each level gives that skater one skill point. Skills open in order within a branch.
-- The shop sells weapons, weapon tiers, skates, finishes, trails and knockout bursts. Some cosmetics come only from skills.
+- The shop sells weapons, weapon tiers, common skate parts, finishes, trails and knockout bursts. Some cosmetics come only from skills.
 - Rivals carry weapons near your own weapon's tier and gain a little health and damage as you level.
 
 - After the third skill, each branch splits into two specialist paths. A skater follows one of the two; leaving it costs 300 volts and returns its points. Ride: Skywalker or Rail runner. Fight: Breaker or Counter. Gear: Arsenal or Chemist. Each skater's own branch has two as well. The top level is 100.
 - Looks: finishes, trails, knockout bursts, auras, hit colours and titles. Owned finishes, trails, bursts and auras can be made Deluxe, then Ultra. Looks never change play.
+
+## Parts Wars
+
+Skates have four slots: wheels, frame, motor and boots. Street parts fill them at first; everybody has those and nobody can lose them. The other twelve each trade a strength for a weakness. Fit them in the locker's Workshop. A part is a thing: one copy fits one skater.
+
+| Slot | In the shop | Only to be won |
+| --- | --- | --- |
+| Wheels | **Glass slicks** top speed +5%, grip −18%. **Gecko wheels** wall ride +25%, push +6%, top speed −2% | **Black tar** grip +30%, push +15%, top speed −3% |
+| Frame | **Bird bone** push +12%, boosted jump +5%, health −8. **Girder** health +6, footing +15%, push −15%, top speed −3% | **Tramline** rail speed +15%, rail and line power +30%, footing +10%, boosted jump −4% |
+| Motor | **Jet motor** boost speed +7%, boost cost +20%. **Cold motor** boost rests 0.8 s less, boost cost −8%, boost speed −3% | **Thunderhead** boost speed +12%, boost rests 0.4 s less, grip −10% |
+| Boots | **Coil boots** boosted jump +10%, footing −12%. **Anvil boots** air damage +20%, footing +12%, boosted jump −6% | **Cloudstep** one more air dash, air damage +10%, footing −15% |
+
+Footing is how hard you are to knock away.
+
+- **The table:** three rivals dare you: Easy, Even and Hard. Each bets a part off its own skates. They stay the same until a war is over, and get better with your level and every war you win.
+- **Your bet:** spare parts only, two at most. A rare part asks for a rare one or two common ones.
+- **The war:** one against one on the rival's ground, first to two rounds. Both start each round fresh. A round lasts 90 s; then whoever has the larger share of health left takes it. The ring closes from 15 s on.
+- **After it:** the winner has all the parts. Giving up or closing the game loses the bet. Score, volts and XP are paid as in any match.
+- A new save has two spare parts, Jet motor and Coil boots. Frames bought before have become parts: Jet, Spring, Cool and Climber frames are now Jet motor, Coil boots, Cold motor and Gecko wheels.
+- Parts work in matches, the story and online, unless a room is set to even. Bets are against bots only.
 
 ## Training course
 
