@@ -1957,5 +1957,5 @@ export class Street {
 }
 // For districts with things of their own: what they are modelled with, and how
 // `put` comes to know them. `make(m, ...how)` gets a Mold, as those above do.
-export { box, limb, wheel, round };
+export { box, rod, slab, loft, pipe, turned, limb, wheel, round };
 export const learn = (things) => Object.assign(THINGS, things);
