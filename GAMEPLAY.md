@@ -192,7 +192,7 @@ The game opens in the town, and there is no menu: whatever there is to do is a p
 | Lantern noodles                                                                                             | 25 volts: the marker leads to a capsule you have not found                |
 | Drinks machines                                                                                             | 10 volts: turbo wheels for 10 s                                           |
 
-- **Getting up:** skate at a wall with boost and hold jump. With the long wall ride every building's roof can be reached that way from the street; 15 of the 60 capsules need no won move. Roofs step up from one to the next, cables join them, and alleys are narrow enough to kick from wall to wall.
+- **Getting up:** skate at a wall with boost and hold jump. With the long wall ride every building's roof can be reached that way from the street; some of the 135 capsules need no won move. Roofs step up from one to the next, cables join them, and alleys are narrow enough to kick from wall to wall.
 - **Wards:** the old town lies in the middle; eight more surround it, joined by the avenues, a ring street and a ring road along the outer wall. A cable, bridge or pad leads up to most of what is high.
 - **Capsules:** 60, mostly on roofs, a few in odd corners. White pays 40 volts, blue 80, gold 160; three also hold a skate part (twice the volts if you cannot take it). Each opens once per save. All 60 pay 1500 volts and the Prism trail.
 - **Finding things:** each place has a sign over it. The radar shows what is within 42 m, with the next chapter and arenas nearer than 110 m at its rim; M (Select) opens the whole map, and the town goes on behind it.
