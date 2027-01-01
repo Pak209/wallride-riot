@@ -47,7 +47,7 @@ import {
   HEAD,
   blocker,
   collide,
-  rails,
+  near,
 } from "../core/world.js";
 import { canBoost, burn, fuelTick, refuel } from "./fuel.js";
 import { stuntTick, landStunts, dropStunt, breakChain } from "./stunts.js";
@@ -422,7 +422,8 @@ export function tryRail(a, sim, reach) {
   const sp = hypot(a.vx, a.vz);
   // Nobody lands on a rail head first: not before the trick is as good as done.
   if (sp < 4 || (a.stunt && a.stuntT > STUNT.slack)) return false;
-  for (const r of rails) {
+  // Whichever of the two reaches is meant below.
+  for (const r of near(a.x, a.z, max(reach, RAIL.groundSnap)).rails) {
     if (r.id === a.railId && a.railCool > 0) continue;
     const s = (a.x - r.ax) * r.dx + (a.y - r.ay) * r.dy + (a.z - r.az) * r.dz;
     if (s < 0 || s > r.len) continue;
@@ -527,7 +528,7 @@ function grindMove(a, I, dt, sim) {
       lx = last ? r.bx : r.ax,
       ly = last ? r.by : r.ay,
       lz = last ? r.bz : r.az;
-    for (const n of rails) {
+    for (const n of near(lx, lz, RAIL.link).rails) {
       if (n === r) continue;
       for (const end of [0, 1]) {
         const ex = end ? n.bx : n.ax,

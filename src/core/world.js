@@ -158,55 +158,79 @@ export function useMap(id) {
 }
 
 // ---------------------------------------------------------------- what is near
-// Every solid by the squares of the floor it touches or nearly does, so that a
-// question about one point does not go through the whole city.
+// Every solid and every rail by the squares of the floor it touches or nearly
+// does, so that a question about one point does not go through the whole city.
 const SQUARE = 8,
   PAD = 3; // metres round a square that still count as in it
 let cells = null,
   across = 0,
   counted = 0;
-const ALL = { boxes, wedges };
+const ALL = { boxes, wedges, rails },
+  marks = { boxes: [], wedges: [], rails: [] }; // the last look that found each
+let look = 0;
+const count = () => boxes.length + wedges.length + rails.length;
 function sort() {
   across = Math.ceil((LIMIT * 2) / SQUARE) + 2;
   cells = Array.from({ length: across * across }, () => null);
-  counted = boxes.length + wedges.length;
+  counted = count();
+  look = 0;
+  const put = (what, b, x0, x1, z0, z1) => {
+    const [i0, i1] = [at(x0 - PAD), at(x1 + PAD)],
+      [j0, j1] = [at(z0 - PAD), at(z1 + PAD)];
+    for (let j = j0; j <= j1; j++)
+      for (let i = i0; i <= i1; i++)
+        (cells[j * across + i] ||= { boxes: [], wedges: [], rails: [] })[
+          what
+        ].push(b);
+  };
   for (const what of ["boxes", "wedges"])
-    for (const b of ALL[what]) {
-      const at = (v) =>
-          clamp(Math.floor((v + LIMIT) / SQUARE) + 1, 0, across - 1),
-        [i0, i1] = [at(b.x - b.hx - PAD), at(b.x + b.hx + PAD)],
-        [j0, j1] = [at(b.z - b.hz - PAD), at(b.z + b.hz + PAD)];
-      for (let j = j0; j <= j1; j++)
-        for (let i = i0; i <= i1; i++)
-          (cells[j * across + i] ||= { boxes: [], wedges: [] })[what].push(b);
-    }
+    for (const b of ALL[what])
+      put(what, b, b.x - b.hx, b.x + b.hx, b.z - b.hz, b.z + b.hz);
+  for (const r of rails)
+    put(
+      "rails",
+      r,
+      min(r.ax, r.bx),
+      max(r.ax, r.bx),
+      min(r.az, r.bz),
+      max(r.az, r.bz),
+    );
+  for (const what in marks) marks[what] = new Uint32Array(ALL[what].length);
 }
-const NONE = { boxes: [], wedges: [] };
-// The solids at most `r` metres from a point, and a few more: in the order of
-// `boxes` and `wedges`.
+const at = (v) => clamp(Math.floor((v + LIMIT) / SQUARE) + 1, 0, across - 1);
+const NONE = { boxes: [], wedges: [], rails: [] };
+// The solids and rails at most `r` metres from a point, and a few more: in the
+// order of `boxes`, `wedges` and `rails`.
 export function near(x, z, r = 0) {
-  if (!cells || r > PAD || counted !== boxes.length + wedges.length) return ALL;
+  if (!cells || r > PAD || counted !== count()) return ALL;
   const i = Math.floor((x + LIMIT) / SQUARE) + 1,
     j = Math.floor((z + LIMIT) / SQUARE) + 1;
   if (!(i >= 0 && j >= 0 && i < across && j < across)) return ALL;
   return cells[j * across + i] || NONE;
 }
-// All that touch a stretch of the floor, each once.
-const seen = new Set();
-export function within(x0, x1, z0, z1, out = []) {
+// All `what` that touch a stretch of the floor and a few more, each once and in
+// the order of their list.
+const inTurn = (a, b) => a.id - b.id;
+export function within(x0, x1, z0, z1, out = [], what = "boxes") {
   out.length = 0;
-  if (!cells || counted !== boxes.length + wedges.length) {
-    for (const b of boxes) out.push(b);
+  if (!cells || counted !== count()) {
+    for (const b of ALL[what]) out.push(b);
     return out;
   }
-  const at = (v) => clamp(Math.floor((v + LIMIT) / SQUARE) + 1, 0, across - 1);
-  seen.clear();
-  for (let j = at(z0), j1 = at(z1); j <= j1; j++)
-    for (let i = at(x0), i1 = at(x1); i <= i1; i++) {
+  const mark = marks[what],
+    i0 = at(x0),
+    i1 = at(x1),
+    j0 = at(z0),
+    j1 = at(z1);
+  look++;
+  for (let j = j0; j <= j1; j++)
+    for (let i = i0; i <= i1; i++) {
       const c = cells[j * across + i];
       if (c)
-        for (const b of c.boxes) if (!seen.has(b)) (seen.add(b), out.push(b));
+        for (const b of c[what])
+          if (mark[b.id] !== look) ((mark[b.id] = look), out.push(b));
     }
+  if (i0 !== i1 || j0 !== j1) out.sort(inTurn);
   return out;
 }
 

@@ -13,7 +13,7 @@ import {
   wrap,
   against,
 } from "../core/math.js";
-import { boxes, slopeTop, groundAt, LIMIT, loot } from "../core/world.js";
+import { near, slopeTop, groundAt, LIMIT, loot } from "../core/world.js";
 import { strikeDrones } from "../core/rush.js";
 import { hit } from "../combat/combat.js";
 import {
@@ -154,7 +154,7 @@ export const spendGear = spend;
 export function solidAt(x, y, z) {
   if (max(abs(x), abs(z)) > LIMIT - 0.5 || slopeTop(x, z) > y + 0.2)
     return true;
-  for (const b of boxes)
+  for (const b of near(x, z).boxes)
     if (y < b.top && y > b.base && abs(x - b.x) < b.hx && abs(z - b.z) < b.hz)
       return true;
   return false;
@@ -266,7 +266,7 @@ function ringTick(a, sim, dt) {
   q.age += dt;
   let blocked =
     max(abs(q.x), abs(q.z)) > LIMIT - 0.5 || slopeTop(q.x, q.z) > q.y + 1.2;
-  for (const b of boxes)
+  for (const b of near(q.x, q.z).boxes)
     if (
       q.y + 1 < b.top &&
       q.y + 1 > b.base &&
