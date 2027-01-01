@@ -4,13 +4,15 @@ import * as T from "three";
 import { guarded, lights } from "../effects/safe.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
-import { bend, FACING, soften } from "./skin.js";
+import { clone } from "three/addons/utils/SkeletonUtils.js";
+import { bend, FACING, hang, soften } from "./skin.js";
 import { worn } from "../effects/veil.js";
 import { steps } from "./steps.js";
 import kiri from "../../models/kiri.glb";
 import bo from "../../models/bo.glb";
 import juno from "../../models/juno.glb";
 import vale from "../../models/vale.glb";
+import lighter from "../../models/skaters-far.json";
 // Standing height in metres, skate wheels to hair.
 export const MODELS = [
   { data: kiri, height: 2 },
@@ -102,6 +104,7 @@ function celShade(map, color, finish, loud, light) {
   };
   return m;
 }
+const spares = []; // each model in its resting pose, to copy
 export async function loadModel(id, color) {
   const def = MODELS[id];
   if (!def) return null;
@@ -113,6 +116,7 @@ export async function loadModel(id, color) {
   );
   const finish = { value: 0 },
     loud = { value: 0 };
+  spares[id] = clone(gltf.scene);
   gltf.scene.traverse((o) => {
     if (!o.isMesh) return;
     if (o.isSkinnedMesh) soften(o);
@@ -127,4 +131,55 @@ export async function loadModel(id, color) {
     o.frustumCulled = false; // bones move it outside the rest-pose bounds
   });
   return { model: gltf.scene, height: def.height, finish, loud };
+}
+
+// The same points with fewer triangles (tools/lighten-skaters.mjs), the whole
+// model first. Made once for each skater.
+const levels = [];
+function levelsOf(id, whole) {
+  if (levels[id]) return levels[id];
+  const far = lighter[["kiri", "bo", "juno", "vale"][id]];
+  levels[id] = [whole];
+  if (far.points !== whole.attributes.position.count) {
+    console.warn("skaters-far.json is older than the models");
+    return (levels[id] = [whole, whole, whole]);
+  }
+  for (const { count, data } of far.levels) {
+    const g = new T.BufferGeometry(),
+      index = new Uint16Array(count);
+    for (const k in whole.attributes) g.setAttribute(k, whole.attributes[k]);
+    MeshoptDecoder.decodeGltfBuffer(
+      new Uint8Array(index.buffer),
+      count,
+      2,
+      Uint8Array.from(atob(data), (c) => c.charCodeAt(0)),
+      "TRIANGLES",
+    );
+    g.setIndex(new T.BufferAttribute(index, 1));
+    levels[id].push(g);
+  }
+  return levels[id];
+}
+// One more of a skater whose model has been loaded, for other people in town. It
+// shares the points, the picture and the shader, and has its own bones and finish.
+// `level(n)` draws it whole (0) or lighter (1, 2).
+export function another(id, color, light) {
+  if (!spares[id]) return null;
+  const model = clone(spares[id]),
+    finish = { value: 0 },
+    loud = { value: 0 };
+  let skin;
+  model.traverse((o) => o.isSkinnedMesh && (skin = o));
+  hang(skin);
+  skin.material = celShade(skin.material.map, color, finish, loud, light);
+  skin.frustumCulled = false;
+  const all = levelsOf(id, skin.geometry);
+  return {
+    model,
+    skin,
+    height: MODELS[id].height,
+    finish,
+    loud,
+    level: (n) => (skin.geometry = all[n]),
+  };
 }

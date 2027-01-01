@@ -59,7 +59,7 @@ export function clearTaps(I) {
 }
 
 let fields = null;
-function schema() {
+export function schema() {
   if (fields) return fields;
   const s = new Sim(() => 0.5);
   s.start(

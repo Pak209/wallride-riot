@@ -1535,6 +1535,20 @@ export const TOWN = {
   bowl: 25, // volts for noodles: a hint to a capsule that is still hidden
   safe: 1.2, // seconds on solid ground before a place counts as one to return to
 };
+// ---------------------------------------------------------- other people
+// How other people's skaters are drawn in town (src/effects/others.js). A level
+// holds for so many of the nearest within so many metres; the rest take the last.
+// `every`: pictures from one new pose to the next. `hair`: it swings.
+export const OTHERS = {
+  levels: [
+    { most: 2, within: 9, mesh: 0, every: 1, hair: true },
+    { most: 6, within: 24, mesh: 1, every: 2, hair: false },
+    { most: 99, within: 1e9, mesh: 2, every: 3, hair: false },
+  ],
+  stay: 1.15, // times as far before one goes over to a lighter level
+  gone: 130, // metres from which nobody is drawn
+  rate: 10, // pictures a second that each game sends of its skater
+};
 // ---------------------------------------------------------------- touch
 // The controls on the glass of a phone held sideways, see src/core/touch.js.
 // Sizes are CSS pixels on a screen `high` pixels high and grow and shrink with

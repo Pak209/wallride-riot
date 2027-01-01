@@ -76,6 +76,7 @@ import { Lesson, STAGES, NAMES } from "./src/story/lesson.js";
 import { Radar } from "./src/ui/radar.js";
 import { CourseCard } from "./src/ui/course.js";
 import { keyName } from "./src/ui/keys.js";
+import { Bench } from "./src/ui/bench.js";
 import { clearEdges, edgeX, edgeY } from "./src/ui/edge.js";
 import { Host, Guest, cleanName } from "./src/net/room.js";
 import * as rtc from "./src/net/rtc.js";
@@ -1687,6 +1688,7 @@ function render(dt, alpha) {
   drawBars();
   drawEdge();
   drawCall(dt);
+  if (bench) bench.update(dt, clock, camera);
   renderer.render(scene, camera);
   drawHud();
   sound.ride(p, p.hp > 0 && state === "play");
@@ -2229,8 +2231,11 @@ let last = 0,
   // little in slow motion. Bodies move by this clock.
   passed = 0;
 const STEP = 1 / 60;
+let bench = null; // test builds: other people in town, see src/ui/bench.js
 function loop(now) {
-  const dt = min((now - last) / 1000, 0.1);
+  const began = bench && performance.now(),
+    gap = now - last,
+    dt = min(gap / 1000, 0.1);
   last = now;
   passed = dt;
   input.poll();
@@ -2275,6 +2280,7 @@ function loop(now) {
     talk.tick(dt);
     render(dt, 1);
   }
+  if (began) bench.count(gap, performance.now() - began);
   requestAnimationFrame(loop);
 }
 function pump(dt) {
@@ -3010,8 +3016,18 @@ Promise.all([modelsReady, cityReady]).then(() =>
 renderer.compile(scene, camera); // avoids a hitch on the first hit
 requestAnimationFrame(loop);
 // Test builds (build.cjs --debug) expose the live match.
-if (typeof DEBUG !== "undefined" && DEBUG)
+if (typeof DEBUG !== "undefined" && DEBUG) {
+  const others = +new URLSearchParams(location.search).get("others");
+  if (others > 0)
+    Promise.all([modelsReady, cityReady, itemsReady]).then(() => {
+      overlay("play");
+      bench = new Bench(min(others, 60), colors, renderer);
+      renderer.compile(scene, camera);
+    });
   window.riot = {
+    get bench() {
+      return bench;
+    },
     modelsReady: Promise.all([modelsReady, cityReady, itemsReady]),
     anims,
     holos,
@@ -3059,3 +3075,4 @@ if (typeof DEBUG !== "undefined" && DEBUG)
       return state;
     },
   };
+}

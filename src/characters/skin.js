@@ -371,8 +371,9 @@ function slopes(mesh, { n, ix, X, J, W }) {
 }
 
 // Gives a rigged mesh this skin, in its resting pose. Its materials need
-// `bend` on their vertex shaders.
-export function soften(mesh) {
+// `bend` on their vertex shaders. `hang` is enough for a copy of a mesh that has
+// it, for they share their points.
+export function hang(mesh) {
   const s = new Bones(mesh.skeleton, mesh);
   // Packing scaled and moved the mesh, and put the way back into the bones.
   const r = s.rest[0];
@@ -380,6 +381,30 @@ export function soften(mesh) {
   mesh.bindMatrix
     .compose(r.at, q.copy(r.back).invert(), p.set(1, 1, 1))
     .multiply(s.boneInverses[0]);
+  // The same sum for whoever asks where a point is.
+  mesh.applyBoneTransform = (i, v) => {
+    const { skinCenter, skinWeight, skinIndex } = mesh.geometry.attributes;
+    c.fromBufferAttribute(skinCenter, i);
+    v.applyMatrix4(mesh.bindMatrix).sub(c);
+    q.set(0, 0, 0, 0);
+    sum.set(0, 0, 0);
+    for (let k = 0; k < 4; k++) {
+      const w = skinWeight.getComponent(i, k);
+      if (!w) continue;
+      const b = skinIndex.getComponent(i, k),
+        t = s.from[b];
+      q.x += t.x * w;
+      q.y += t.y * w;
+      q.z += t.z * w;
+      q.w += t.w * w;
+      sum.addScaledVector(p.copy(c).applyQuaternion(t).add(s.shift[b]), w);
+    }
+    return v.applyQuaternion(q.normalize()).add(sum);
+  };
+  return s;
+}
+export function soften(mesh) {
+  const s = hang(mesh);
   const g = mesh.geometry,
     { position: P, skinIndex: J, skinWeight: W } = g.attributes,
     n = P.count,
@@ -401,24 +426,5 @@ export function soften(mesh) {
   g.setAttribute("skinCenter", M);
   g.setAttribute("skinAlong", new T.BufferAttribute(along, 4, true));
   g.setAttribute("skinAcross", new T.BufferAttribute(across, 4, true));
-  // The same sum for whoever asks where a point is.
-  mesh.applyBoneTransform = (i, v) => {
-    c.fromBufferAttribute(M, i);
-    v.applyMatrix4(mesh.bindMatrix).sub(c);
-    q.set(0, 0, 0, 0);
-    sum.set(0, 0, 0);
-    for (let k = 0; k < 4; k++) {
-      const w = W.getComponent(i, k);
-      if (!w) continue;
-      const b = J.getComponent(i, k),
-        t = s.from[b];
-      q.x += t.x * w;
-      q.y += t.y * w;
-      q.z += t.z * w;
-      q.w += t.w * w;
-      sum.addScaledVector(p.copy(c).applyQuaternion(t).add(s.shift[b]), w);
-    }
-    return v.applyQuaternion(q.normalize()).add(sum);
-  };
   return mesh;
 }
