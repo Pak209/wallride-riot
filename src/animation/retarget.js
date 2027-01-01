@@ -149,6 +149,11 @@ export class RetargetAnimator extends Animator {
   constructor(a, model, height) {
     super(a);
     this.model = model;
+    // Measured at rest: a body can arrive while its skater is on the move, and
+    // must not take over the way they are turned just then.
+    a.root.position.set(0, 0, 0);
+    a.root.quaternion.identity();
+    a.root.updateMatrixWorld(true);
     // The drawn body moves to the model; the old one only supplies motion.
     a.root.traverse((o) => o.isMesh && (o.visible = false));
     const stand = new T.Group();
