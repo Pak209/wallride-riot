@@ -8,9 +8,15 @@ import { RADIUS, things, rails } from "../src/core/world.js";
 import { MAPS } from "../src/maps/index.js";
 import { Sim } from "../src/core/sim.js";
 import { Town, SIDE } from "../src/story/town.js";
-import { THINGS, SHAPES, BILLBOARDS, eachThing } from "../src/maps/things.js";
+import {
+  THINGS,
+  SHAPES,
+  BILLBOARDS,
+  eachThing,
+  buildThings,
+} from "../src/maps/things.js";
 import { PLACES, LOOP, WALKS } from "../src/maps/town.js";
-import { LOOKS } from "../src/effects/things.js";
+import { LOOKS, SOLID_THINGS } from "../src/effects/things.js";
 import { hangings } from "../src/effects/turf.js";
 import { CREW_LIST } from "../src/story/crews.js";
 const { hypot, sin, cos, abs, min, max, floor, PI } = Math,
@@ -47,6 +53,9 @@ test("each thing has a shape and a look, and is drawn nowhere else", () => {
     for (const r of THINGS[kind])
       assert.ok((r[3] ?? 0) < many, kind + " at " + r);
   }
+  // Else the town puts a plain house where the solid is, over the picture.
+  const block = (...p) => assert.ok(SOLID_THINGS.includes(p[5]), p[5]);
+  buildThings({ block, rail() {}, thing() {} });
   const dir = new URL("../src/effects/", import.meta.url),
     names = new Set(Object.values(LOOKS).map((l) => l[0])),
     // The cars of the car parks and the boats of the harbour fill solids of their maps.

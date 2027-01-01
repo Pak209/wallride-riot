@@ -1,7 +1,7 @@
 // The looks of what stands about in the town. Where each thing is, which look it
 // has and how much of it is solid: src/maps/things.js. What it is made of:
 // street.js, and what each district adds to that.
-import { eachThing } from "../maps/things.js";
+import { eachThing, SHAPES } from "../maps/things.js";
 const { sin, cos, PI, abs } = Math;
 
 // Kind: the name `street.put` knows it by, and what it is made with for each look.
@@ -281,6 +281,12 @@ export const LOOKS = {
   ],
   planter: [],
 };
+// Solids that belong to a thing, which nobody else has to draw.
+export const SOLID_THINGS = [
+  ...Object.keys(SHAPES).filter((k) => SHAPES[k].block),
+  "picture",
+  "catwalk",
+];
 // The light a thing throws on the ground (`pool`) and has round its lamp
 // (`glow`): colour, size, and how far out over the street; for the glow also how
 // high it hangs and how flat it is.

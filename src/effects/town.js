@@ -60,7 +60,7 @@ import {
 } from "./wards.js";
 import { ribs } from "./themes.js";
 import { horizon } from "./horizon.js";
-import { drawThings } from "./things.js";
+import { drawThings, SOLID_THINGS } from "./things.js";
 import { Street } from "./street.js";
 import { Fittings, chance } from "./fittings.js";
 import { Ground } from "./ground.js";
@@ -1445,6 +1445,7 @@ const HERE = new Set([
   ...KINDS,
   ...ROAD,
   ...DISTRICTS.flatMap(({ id }) => LOOKS_OF[id].kinds),
+  ...SOLID_THINGS,
 ]);
 // The street level of a house. Its doors have to let a skater of 2.25 m in.
 const GROUND = 4.3;
