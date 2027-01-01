@@ -827,25 +827,8 @@ export default {
       } else if (k === "canopy") {
         stone.block(b, 0xe4efe8);
         stone.rim(b, 0x1f8f96, 0.4, 0.1);
-        for (const x of [-11.5, -4, 4, 11.5])
-          for (const z of [-3.4, 3.4])
-            stone.beam(
-              0x1f8f96,
-              [b.x + x, QUAY, b.z + z],
-              [b.x + x, 4.6, b.z + z],
-              0.22,
-            );
         for (let x = -10; x <= 10; x += 4) {
           shine.box(0xfff4dc, b.x + x, 4.56, b.z, 2, 0.06, 0.3);
-          street.put(
-            "port catch",
-            b.x + x,
-            QUAY,
-            b.z + 0.6,
-            0,
-            1,
-            [0x2f6fa8, 0xf0f0ec, 0x1f8f96][(abs(x / 2) % 3) | 0],
-          );
         }
         for (const s of "ns") write(FACE[s](b), 12.5, 4.8, 0.42, 13, 0.12);
         pools.add(0xffe8c0, b.x, QUAY + 0.05, b.z, 13, 1, 4.6);
@@ -973,14 +956,6 @@ export default {
               stone.on(f, c, u, 3.36, 1, 3.84, 0.28, 0.06);
               const [x, z] = spot(f, u, 1.6);
               pools.add(0xffc878, x, 0.05, z, 3, 1, 3);
-              if (i % 4 === 0)
-                street.put(
-                  i % 8 ? "crates" : "menu",
-                  ...[spot(f, u + 2.4, 0.75)].map(([x, z]) => [x, 0, z])[0],
-                  atan2(f[4], f[5]),
-                  1,
-                  ...(i % 8 ? [YELLOW, 0x1f7f96, RED] : []),
-                );
             } else {
               // Double doors with crossed planks.
               const c = [0x1f6a70, 0x2f5a84, 0x7a3a2a][n];

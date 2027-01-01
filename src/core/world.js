@@ -560,22 +560,43 @@ export function brush(p) {
 // begin and end a little before and after it.
 export function aside(x, z, sx, sz) {
   let lo = 0,
-    hi = 0;
+    hi = 0,
+    left = true,
+    right = true;
   for (let round = 0; round < 3; round++) {
     const before = hi - lo;
     for (const t of near(x, z).things) {
-      if (t.base > 1 || t.top < 0.3) continue;
-      const k = along(t, x, z),
-        dx = t.ax + (t.bx - t.ax) * k - x,
-        dz = t.az + (t.bz - t.az) * k - z,
-        side = dx * sx + dz * sz,
-        ahead = abs(dx * sz - dz * sx),
-        r = t.r + 0.3;
-      if (ahead > r + 0.5 || side - r > hi || side + r < lo) continue;
+      if (t.base > 1 || t.top < 0.3 || t.kind === "gap") continue;
+      // Its ends, seen along the way and to the side of it.
+      const r = t.r + 0.3,
+        far = r + 0.5,
+        ax = t.ax - x,
+        az = t.az - z,
+        bx = t.bx - x,
+        bz = t.bz - z,
+        a0 = ax * sz - az * sx,
+        b0 = bx * sz - bz * sx,
+        a1 = ax * sx + az * sz,
+        b1 = bx * sx + bz * sz;
+      if (min(a0, b0) > far || max(a0, b0) < -far) continue;
+      // The part of it that is near, from one side to the other.
+      const at = (q) =>
+          abs(b0 - a0) < 1e-6
+            ? q < 0
+              ? a1
+              : b1
+            : a1 + (b1 - a1) * min(1, max(0, (q * far - a0) / (b0 - a0))),
+        s0 = at(-1),
+        s1 = at(1),
+        from = min(s0, s1) - r,
+        to = max(s0, s1) + r;
+      if (from > hi || to < lo) continue;
       const wall = t.wx * sx + t.wz * sz;
       // Not between it and its wall.
-      if (wall < 0.5) lo = min(lo, side - r);
-      if (wall > -0.5) hi = max(hi, side + r);
+      if (wall > 0.5) left = false;
+      if (wall < -0.5) right = false;
+      lo = min(lo, from);
+      hi = max(hi, to);
     }
     if (hi - lo === before) break;
   }
@@ -586,8 +607,11 @@ export function aside(x, z, sx, sz) {
       p.z = z + sz * s;
       return s && !collide(p, -0.2).touch;
     },
-    [a, b] = -lo < hi || !hi ? [lo, hi] : [hi, lo];
-  return free(a) ? a : free(b) ? b : a || b;
+    one = (left && -lo < hi) || !right ? lo : hi,
+    other = one === lo ? hi : lo;
+  const off = free(one) || !free(other) ? one : other;
+  // Too far for a step: it is only brushed, at a corner.
+  return abs(off) < 3 ? off : 0;
 }
 // 0..1 share of the segment that is clear of solids. Used by the camera.
 let lo = 0,

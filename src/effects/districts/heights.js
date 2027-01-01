@@ -1400,16 +1400,6 @@ export default {
       ])
         if ((z0 - 186) % 38 < 11)
           street.put(name, b.x + o, y, z0 - 1.05, 0, [1, 1, 0.8], ...how);
-      if (i % 3 === 0)
-        street.put(
-          "bike",
-          b.x + 1.9,
-          y,
-          z0 - 0.6,
-          0.06,
-          1,
-          [0x3ab8e0, 0xff6a5a, 0xf4f0e0][i % 2],
-        );
       if (floors < 2) street.put("chiller", b.x + 2, y + h, b.z + 2, i);
       street.put("aerial", x0 + 1.1, y + h, z1 - 1.1, i);
       pools.add(0xffc27a, b.x, y + 0.06, z0 - 2, 5, 1, 4);

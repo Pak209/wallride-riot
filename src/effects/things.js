@@ -5,7 +5,7 @@ import { eachThing } from "../maps/things.js";
 const { sin, cos, PI, abs } = Math;
 
 // Kind: the name `street.put` knows it by, and what it is made with for each look.
-const LOOKS = {
+export const LOOKS = {
   cone: ["cone"],
   guard: ["guard"],
   roadsign: ["roadsign", [2], [5]],
@@ -277,6 +277,7 @@ const LOOKS = {
     [0.3, 3.5, 0xc8382c],
     [0.5, 5.3, 0x8f9dc0],
     [0.18, 4.4, 0xf1f4fa],
+    [0.22, 3, 0x1f8f96],
   ],
   planter: [],
 };

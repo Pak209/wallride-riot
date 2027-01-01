@@ -1698,21 +1698,9 @@ export default {
             solid.add(OXIDE, x, h / 2, z + e * d, 0.3, h, 0.3);
           }
         }
-        for (const x of [x0 + 2, (x0 + x1) / 2, x1 - 2]) {
-          street.put(
-            "lamp",
-            x,
-            PIPE.top,
-            z + e * 13.9,
-            e > 0 ? PI : 0,
-            1,
-            0xffd9a0,
-            0x6a3a34,
-            5,
-            "yard",
-          );
+        // The light of the lamps on its lip.
+        for (const x of [x0 + 2, (x0 + x1) / 2, x1 - 2])
           pools.add(0xffb870, x, 0.06, z - e * 4, 9, 1, 7);
-        }
       }
       for (let x = x0 + 4; x < x1; x += 6)
         for (const z of [-328, -320])

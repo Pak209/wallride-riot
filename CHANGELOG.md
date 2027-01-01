@@ -1,5 +1,11 @@
 # Changelog
 
+## A solid city
+
+- What stands in the streets of Kagari is solid now: guard rails, bicycles, scooters, scaffolds, benches, machines, bins, lamps, parasols, cars. Nobody is stopped by a small thing: a skater slides by and keeps most of their speed. Guard rails and empty bike racks can be ground on, scaffolds have a deck to stand on, and people on foot walk round things.
+- Beyond the last street the city goes on: towers in several rings, an elevated road, a port, a bay and mountains.
+- Timing: only in town, by skating into things. Arenas have none of them. No blow, guard, parry or speed changed.
+
 ## Kick Coils
 
 - The skates have a name: Kick Coils. Dez, the crews, the shop, the workshop and Parts Wars use it. Coil boots are now Spring boots, so the two are not mixed up. Saves and parts are unchanged.

@@ -1317,10 +1317,15 @@ export class Fittings {
     for (const [art, x, z, y, yaw, w] of BILLBOARDS) {
       if (y !== top || abs(x - b.x) > b.hx || abs(z - b.z) > b.hz) continue;
       this.billboard(art, x, y, z, yaw, w);
+      // The side it stands over, which goes without a railing.
       shown.push(
-        round(cos(yaw))
-          ? "s n"[round(cos(yaw)) + 1]
-          : "e w"[round(sin(yaw)) + 1],
+        abs(cos(yaw)) > 0.5
+          ? cos(yaw) > 0
+            ? "n"
+            : "s"
+          : sin(yaw) > 0
+            ? "w"
+            : "e",
       );
     }
     if (!wooden && style !== "canal" && chance(i, 12) < 0.6)
