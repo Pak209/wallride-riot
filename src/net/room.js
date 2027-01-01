@@ -23,7 +23,7 @@ import {
   INTENT_SIZE,
 } from "./wire.js";
 
-export const PROTOCOL = 12; // raise when packets or rules change
+export const PROTOCOL = 13; // raise when packets or rules change
 const OTHER = " has a different version of the game";
 export const parse = (m) => {
   try {
@@ -351,6 +351,7 @@ export class Guest {
     else if (m.t === "count") this.on.count?.(m.left);
     else if (m.t === "left") this.on.left?.(cleanName(m.name), m.back);
     else if (m.t === "start") {
+      for (const t of m.plan.team) t.look = Save.cleanLook(t.look);
       this.playing = true;
       this.seq = 0;
       this.pending.length = 0;

@@ -4,9 +4,17 @@ import * as S from "../progress/save.js";
 import { treeOf, pathsOf, taken, status, FORK } from "../progress/skills.js";
 import { STYLES, TIERS as STEPS, FEATS } from "../progress/styles.js";
 import { movesOf, moveOf } from "../progress/moves.js";
-import { COSMETICS, KINDS, LOUD, weaponKinds } from "../progress/catalog.js";
+import {
+  COSMETICS,
+  DYES,
+  FREE,
+  KINDS,
+  LOUD,
+  weaponKinds,
+} from "../progress/catalog.js";
 import { PARTS, SLOTS, STOCK, describe } from "../progress/parts.js";
 import { artOf } from "./part-art.js";
+import { wornArt } from "./gear-art.js";
 import { chips } from "./war.js";
 import { WEAPON } from "../items/bag.js";
 import { TIERS } from "../core/config.js";
@@ -43,6 +51,13 @@ const SWATCH = {
 };
 const ONE = {
   finish: "Changes your whole look",
+  hair: "Colours your hair",
+  top: "Colours your top",
+  legs: "Colours your trousers",
+  coils: "Colours your Kick Coils",
+  head: "Worn on your head",
+  face: "Worn on your face",
+  back: "Worn on your back",
   trail: "Light behind your Coils",
   ko: "Shown when you knock someone out",
   aura: "Drifts around you all match",
@@ -55,20 +70,49 @@ const strip = (c) =>
     : c
       ? `linear-gradient(90deg,${c.map(hex).join()})`
       : "linear-gradient(90deg,var(--c),#101726)";
+// What each skater's own hair, top, trousers and skates look like.
+const NATURAL = {
+  hair: [0x7a2f1c, 0x262326, 0x141b40, 0xe8eaf2],
+  top: [0xffbb19, 0xff1a9a, 0x1fb4f2, 0x1b1b22],
+  legs: [0x1d1c22, 0x26262c, 0x1d1e26, 0x5f22ae],
+  coils: [0xf0cf5e, 0xe01a72, 0xe8f4fa, 0x3a2a5c],
+};
+// Three steps of light, as on the skaters.
+const cloth = (c) =>
+  `linear-gradient(115deg,color-mix(in srgb,${hex(c)} 72%,#fff) 0 24%,${hex(c)} 25% 68%,color-mix(in srgb,${hex(c)} 62%,#0b1030) 69%)`;
+// The strip of buttons over a long page, and where each leads.
+const JUMPS = [
+  ["weapon", "Weapons"],
+  ["parts", "Parts"],
+  ["finish", "Finishes"],
+  ["hair", "Colours"],
+  ["head", "Worn"],
+  ["trail", "Effects"],
+];
 
 const points = (n) => n + (n === 1 ? " point" : " points");
-const pattern = (kind, id, q) =>
-  kind === "trail"
-    ? strip(q.colors)
-    : kind === "spark"
-      ? `radial-gradient(#fffbe8 14%,${q.color ? hex(q.color) : "var(--c)"} 16% 52%,#101726 54%)`
-      : kind === "aura"
-        ? q.colors
-          ? `radial-gradient(circle at 30% 30%,${hex(q.colors[0])} 8%,#0000 9%),radial-gradient(circle at 70% 45%,${hex(q.colors[1])} 11%,#0000 12%),radial-gradient(circle at 42% 78%,${hex(q.colors[0])} 9%,#0000 10%),#2a344f`
-          : "#1a2338"
-        : kind === "title"
-          ? "linear-gradient(135deg,#25304a,#101726)"
-          : SWATCH[kind + ":" + id];
+const pattern = (kind, id, q, who) =>
+  DYES.includes(kind)
+    ? cloth(q.color ?? NATURAL[kind][who])
+    : wornArt(kind, id)
+      ? `url("${wornArt(kind, id)}") center/contain no-repeat,#3b4a75`
+      : kind === "trail"
+        ? strip(q.colors)
+        : kind === "spark"
+          ? `radial-gradient(#fffbe8 14%,${q.color ? hex(q.color) : "var(--c)"} 16% 52%,#101726 54%)`
+          : kind === "aura"
+            ? q.colors
+              ? `radial-gradient(circle at 30% 30%,${hex(q.colors[0])} 8%,#0000 9%),radial-gradient(circle at 70% 45%,${hex(q.colors[1])} 11%,#0000 12%),radial-gradient(circle at 42% 78%,${hex(q.colors[0])} 9%,#0000 10%),#2a344f`
+              : "#1a2338"
+            : kind === "title"
+              ? "linear-gradient(135deg,#25304a,#101726)"
+              : SWATCH[kind + ":" + id] || "#1a2338";
+
+// A finish would hide the colour that is being tried.
+const tried = (kind, id) =>
+  DYES.includes(kind) && id !== FREE[kind]
+    ? { [kind]: id, finish: FREE.finish }
+    : { [kind]: id };
 
 export class Hub {
   // `host` gives: save, commit(), names, colors, faces, icons(), pick(id),
@@ -107,6 +151,7 @@ export class Hub {
       s = host.save,
       top = this.root.querySelector(".body")?.scrollTop || 0;
     this.root.style.setProperty("--c", hex(host.colors[this.id]));
+    this.root.dataset.tab = this.tab;
     const head = el("header");
     const who = el("div", "who");
     host.names.forEach((n, i) => {
@@ -353,13 +398,39 @@ export class Hub {
       this.select({ key, name, text: sub, mod, look, action, more });
     return c;
   }
+  // Puts something on, and says what came off for it.
+  put(kind, id) {
+    const a = this.avatar,
+      had = a.finish;
+    S.wear(this.host.save, this.id, kind, id);
+    return kind !== "finish" && a.finish !== had
+      ? ", " + COSMETICS.finish[had].name + " finish off"
+      : "";
+  }
+  jumps(body, shop) {
+    const bar = el("div", "jump");
+    for (const [key, name] of JUMPS) {
+      if (key === "parts" && !shop) continue;
+      const b = el("button", "", name);
+      b.dataset.jump = key;
+      b.onclick = () =>
+        (body.scrollTop +=
+          body.querySelector(`[data-row="${key}"]`).getBoundingClientRect()
+            .top - bar.getBoundingClientRect().bottom);
+      bar.append(b);
+    }
+    body.append(bar);
+  }
   // Buying and wearing share one row of cards; the loadout shows owned things.
   goods(body, shop) {
     const s = this.host.save,
       a = this.avatar,
       icons = this.host.icons(),
-      row = (title) => {
+      // The Boutique is the locker with every look for sale in it.
+      sells = shop || this.only,
+      row = (title, key) => {
         const d = el("section");
+        d.dataset.row = key;
         d.append(el("h3", "", title));
         const g = el("div", "cards");
         d.append(g);
@@ -371,8 +442,7 @@ export class Hub {
       label: a[kind] === id ? "Equipped" : "Equip",
       off: a[kind] === id ? " " : "",
       run: () => {
-        S.wear(s, this.id, kind, id);
-        this.commit(name + " equipped");
+        this.commit(name + " equipped" + this.put(kind, id));
       },
     });
     const buy = (price, word, run) => ({
@@ -382,7 +452,8 @@ export class Hub {
         s.volts < price ? "You need " + (price - s.volts) + " more volts" : "",
       run,
     });
-    let g = row(shop ? "Weapons and upgrades" : "Starting weapon");
+    this.jumps(body, shop);
+    let g = row(shop ? "Weapons and upgrades" : "Starting weapon", "weapon");
     for (const k of weaponKinds) {
       const has = k in s.weapons;
       if (!shop && !has) continue;
@@ -431,7 +502,7 @@ export class Hub {
       );
     }
     if (shop) {
-      g = row("Kick Coils parts");
+      g = row("Kick Coils parts", "parts");
       for (const id in PARTS) {
         const q = PARTS[id],
           n = s.parts[id] || 0;
@@ -454,12 +525,12 @@ export class Hub {
       }
     }
     for (const kind in KINDS) {
-      g = row(KINDS[kind]);
+      g = row(KINDS[kind], kind);
       for (const k in COSMETICS[kind]) {
         const q = COSMETICS[kind][k],
           key = kind + ":" + k,
           has = s.cosmetics.includes(key);
-        if (!shop && !has) continue;
+        if (!sells && !has) continue;
         g.append(
           this.card({
             key,
@@ -470,12 +541,15 @@ export class Hub {
                 : q.found && !has
                   ? "Lies on top of a spire in the town"
                   : ONE[kind] +
+                    (DYES.includes(kind) && a.finish !== FREE.finish
+                      ? ". Takes off " + COSMETICS.finish[a.finish].name
+                      : "") +
                     (S.loudness(s, key)
                       ? " · " + LOUD.names[S.loudness(s, key)]
                       : ""),
-            art: pattern(kind, k, q),
+            art: pattern(kind, k, q, this.id),
             more: has && this.louder(key, q.name),
-            look: { [kind]: k },
+            look: tried(kind, k),
             action: has
               ? wear(kind, k, q.name)
               : q.skill
@@ -484,8 +558,9 @@ export class Hub {
                   ? { short: "Spire", label: "On top of a spire", off: " " }
                   : buy(q.price, "Buy", () => {
                       if (S.buyCosmetic(s, kind, k))
-                        (S.wear(s, this.id, kind, k),
-                          this.commit(q.name + " bought and equipped"));
+                        this.commit(
+                          q.name + " bought and equipped" + this.put(kind, k),
+                        );
                     }),
             worn: a[kind] === k,
           }),

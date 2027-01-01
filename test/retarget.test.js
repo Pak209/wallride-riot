@@ -20,7 +20,14 @@ for (const [id, name] of names.entries()) {
     const a = Object.assign(sim.player, skater(id, 0xffffff), {
       id: sim.player.id,
     });
+    // The game runs on while a model loads: he is somewhere, and turned.
+    a.root.position.set(4, 3, -7);
+    a.root.rotation.y = 2.5;
     const anim = new RetargetAnimator(a, await load(name), 2);
+    assert.ok(
+      Math.abs(Math.sin(anim.model.rotation.y)) < 0.05,
+      "square to the front, wherever he was",
+    );
     // Checked by eye: only Kiri was rigged facing the way the body does.
     assert.equal(anim.reversed, id > 0, "reversed rig detected");
     assert.equal(meshFront(anim.model), 1, "body faces forward");

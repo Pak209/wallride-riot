@@ -1,5 +1,14 @@
 # Changelog
 
+## Looks
+
+- Hair, top, trousers and Kick Coils can each have their own colour: eight for each, for every skater. Skin, stripes and straps stay as they are. A finish covers the colours; putting on a colour takes the finish off.
+- Things to wear: five for the head, five for the face, five for the back. They fit each skater, follow the body, and a hologram goes without them. None of it changes how a skater plays.
+- The Boutique in town now sells every look. The locker turns the skater or comes closer for what is tried on, and on a phone the skater stands beside the cards instead of behind them.
+- Friends see each other's looks. Friends need the same version (protocol 13).
+- Fixed: a skater whose model finished loading while the picture behind the title was already moving could stand, skate and fight turned the wrong way, often back to front.
+- Timing: nothing changed.
+
 ## Kick Coils
 
 - The skates have a name: Kick Coils. Dez, the crews, the shop, the workshop and Parts Wars use it. Coil boots are now Spring boots, so the two are not mixed up. Saves and parts are unchanged.

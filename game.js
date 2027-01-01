@@ -40,7 +40,7 @@ import { Input } from "./src/core/input.js";
 import { ChaseCamera } from "./src/camera/camera.js";
 import { Animator } from "./src/animation/animator.js";
 import { RetargetAnimator } from "./src/animation/retarget.js";
-import { loadModel, FINISHES, glint } from "./src/characters/models.js";
+import { loadModel, glint } from "./src/characters/models.js";
 import { Effects } from "./src/effects/fx.js";
 import { Sound } from "./src/effects/audio.js";
 import { mergeJoints } from "./src/animation/merge.js";
@@ -199,17 +199,15 @@ const sim = new Sim(),
   fx = new Effects(scene, camera, colors),
   anims = roster.map((a) => new Animator(a));
 // Puts a look on a skater. Rivals without one wear their own colours.
-const finishes = [],
+const bodies = [],
   looks = [];
 const PLAIN = Save.lookFor(Save.newSave(), 0);
 function dress(i, look = PLAIN) {
   looks[i] = look;
-  if (finishes[i]) {
-    finishes[i].finish.value = max(0, FINISHES.indexOf(look.finish));
-    finishes[i].loud.value = look.loud.finish || 0;
-  }
-  // A hologram leaves a trail of its own light and wears no aura.
+  // A hologram leaves a trail of its own light and wears no aura, nor what it has on.
   const lit = HOLO.kinds[holos[i].kind];
+  bodies[i]?.put(look);
+  bodies[i]?.gear.hide(!!lit);
   fx.trails[i].paint(
     lit ? [lit.glow, lit.edge] : COSMETICS.trail[look.trail].colors,
     lit ? 1 : look.loud.trail,
@@ -231,7 +229,7 @@ const modelsReady = Promise.all(
       if (m) {
         anims[i] = new RetargetAnimator(a, m.model, m.height);
         forward(a.root);
-        finishes[i] = m;
+        bodies[i] = m;
         dress(i, looks[i]);
         warm();
       }
@@ -641,9 +639,17 @@ const hub = new Hub($("#hub"), {
     setSkater(i);
     stage();
   },
-  preview: (look) => dress(me, Save.lookFor(save, me, look)),
+  preview: (look) => {
+    dress(me, Save.lookFor(save, me, look));
+    shown = look;
+  },
   close: closeHub,
 });
+// What is being tried on in the locker, and how far the skater has turned and the
+// camera has come for it.
+let shown = {},
+  turned = 0,
+  close = 0;
 // Back to the screen from which the locker was opened.
 let hubFrom = null;
 function closeHub() {
@@ -654,6 +660,7 @@ function closeHub() {
 // Stands the chosen skater on a rooftop so the locker shows the real thing.
 function stage() {
   start(true, true);
+  shown = {};
   Object.assign(p, {
     x: map.stage[0],
     y: groundAt(map.stage[0], map.stage[1], 99),
@@ -679,6 +686,11 @@ function openHub(tab, only = false) {
 function renderHub(dt) {
   clock += dt;
   glint.value = clock;
+  const soon = 1 - Math.exp(-7 * dt),
+    to = shown.head || shown.face || shown.hair ? 1 : shown.coils ? -1 : 0;
+  turned += ((shown.back ? 2.3 : 0) - turned) * soon;
+  close += (to - close) * soon;
+  p.yaw = map.stage[2] + turned;
   p.root.visible = p.pad.visible = true;
   anims[p.id].update(dt, p.x, p.y, p.z, clock);
   contacts[p.id].update(anims[p.id], dt);
@@ -687,18 +699,32 @@ function renderHub(dt) {
   fx.shed(p.id, p.x, p.y, p.z, dt);
   fx.motes.update(dt, camera);
   loot.hold(p, true, clock, dt);
+  // Its weapon would be in front of what is tried on.
+  if (Object.keys(shown).some((k) => k !== "weapon"))
+    loot.held[p.id].visible = false;
   loot.held[p.id].rotation.set(0.2, 0.6, p.gear === "BOOMERANG" ? 0 : 0.35);
   loot.update(sim, clock, camera, false);
   if (city) city.update(sim, clock, true, camera.position);
   zone.visible = curtain.visible = lockRing.visible = false;
   // The panel covers the left, so the skater stands right of centre.
   const wide = camera.aspect > 1.3;
-  camera.position.set(p.x + 1.5, p.y + 1.45, p.z - 4.6);
+  const span = 1 - 0.5 * Math.abs(close),
+    high = 0.55 * close;
+  camera.position.set(
+    p.x + 1.5 * span,
+    p.y + 1.45 + high * 0.6,
+    p.z - 4.6 * span,
+  );
   camera.up.set(0, 1, 0);
-  camera.lookAt(p.x + (wide ? 1.75 : 0), p.y + 1.05, p.z);
+  camera.lookAt(p.x + (wide ? 1.75 * span : 0), p.y + 1.12 + high, p.z);
   camera.fov = 42;
+  // Nothing that stands between the two is drawn.
+  const { near } = camera;
+  camera.near = 4.84 * span - 1.45;
   camera.updateProjectionMatrix();
   renderer.render(scene, camera);
+  camera.near = near;
+  camera.updateProjectionMatrix();
 }
 let wheelAt = 0,
   bagText = "";

@@ -149,6 +149,11 @@ export class RetargetAnimator extends Animator {
   constructor(a, model, height) {
     super(a);
     this.model = model;
+    // All of this is measured on a skater who stands at the origin and faces +z. The
+    // game runs while a model loads, so by now he may be anywhere and turned.
+    a.root.position.set(0, 0, 0);
+    a.root.quaternion.identity();
+    a.root.updateMatrixWorld(true);
     // The drawn body moves to the model; the old one only supplies motion.
     a.root.traverse((o) => o.isMesh && (o.visible = false));
     const stand = new T.Group();
@@ -174,8 +179,6 @@ export class RetargetAnimator extends Animator {
       k = height / (box.max.y - box.min.y);
     model.scale.multiplyScalar(k);
     model.position.y -= box.min.y * k;
-    a.root.position.set(0, 0, 0);
-    a.root.quaternion.identity();
     a.root.updateMatrixWorld(true);
 
     const b = (this.bones = mapBones(model, this.reversed));
