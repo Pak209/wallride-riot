@@ -8,6 +8,7 @@ import { NET, DIFFICULTY } from "../core/config.js";
 import { newIntent } from "../core/sim.js";
 import { MAPS } from "../core/world.js";
 import * as Save from "../progress/save.js";
+import { movesOf, wonOf } from "../progress/moves.js";
 import {
   pack,
   unpack,
@@ -22,7 +23,7 @@ import {
   INTENT_SIZE,
 } from "./wire.js";
 
-export const PROTOCOL = 8; // raise when packets or rules change
+export const PROTOCOL = 9; // raise when packets or rules change
 const OTHER = " has a different version of the game";
 const parse = (m) => {
   try {
@@ -74,7 +75,12 @@ export class Host {
         const o = this.owner(id);
         if (!o) return null;
         const a = o.save.avatars[id];
-        return { name: o.name, level: a.level, title: a.title };
+        return {
+          name: o.name,
+          level: a.level,
+          title: a.title,
+          moves: wonOf(movesOf(o.save)),
+        };
       }),
     };
   }
@@ -175,8 +181,9 @@ export class Host {
         id,
         name: o ? o.name : "",
         bot: !o,
+        // Even numbers for all, but everybody brings the moves they have won.
         build: even
-          ? Save.buildFor(fresh, id)
+          ? { ...Save.buildFor(fresh, id), moves: movesOf((o || this).save) }
           : o
             ? Save.buildFor(o.save, id)
             : Save.rivalBuild(this.save, this.seat, this.sim.random),
@@ -289,7 +296,7 @@ TAP.delete("swap");
 const AHEAD = new Set(
   (
     "jump leap dash boost burst reverse slide dodge wall kick grind lip land " +
-    "bump guard swing contact pad trick equip drop use throw shoot catch auto"
+    "shut bump guard swing contact pad trick equip drop use throw shoot catch auto"
   ).split(" "),
 );
 export class Guest {

@@ -23,6 +23,7 @@ import { route, way } from "../src/core/nav.js";
 import { botIntent } from "../src/ai/ai.js";
 import { treeOf, pathsOf } from "../src/progress/skills.js";
 import { combine } from "../src/progress/mods.js";
+import { NONE } from "../src/progress/moves.js";
 import * as Save from "../src/progress/save.js";
 import { WEAPON } from "../src/items/bag.js";
 import { pathToFileURL } from "node:url";
@@ -475,6 +476,8 @@ export function playMatch(style, seed, report, save, arena) {
       id: k,
       build: {
         mods: combine([]),
+        // In one match of four nobody has won a move yet.
+        moves: seed % 4 === 2 ? NONE : undefined,
         loadout: {
           kind: kinds[(seed + i) % kinds.length],
           tier: full ? 4 : seed % 3,

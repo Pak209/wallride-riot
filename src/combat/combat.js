@@ -15,7 +15,7 @@ import {
   against,
 } from "../core/math.js";
 import { groundAt, canReach } from "../core/world.js";
-import { addFlow, leaveGround, speedOf } from "../movement/skate.js";
+import { addFlow, leaveGround, speedOf, dashesOf } from "../movement/skate.js";
 import { MOVES } from "./moves.js";
 import {
   WEAPON,
@@ -160,7 +160,7 @@ export function engageMove(a, dt) {
       a.y = h;
       a.vy = 0;
       a.mode = "ground";
-      a.dashes = a.prof.dashes;
+      a.dashes = dashesOf(a);
     }
   } else {
     const h = groundAt(a.x, a.z, a.y);
@@ -395,7 +395,7 @@ function ultimate(a, sim) {
   if (k === "turbo") a.turboT = max(a.turboT, 3);
   else if (k === "shell") a.shield = max(a.shield, 25);
   else if (k === "updraft") {
-    a.dashes = a.prof.dashes;
+    a.dashes = dashesOf(a);
     a.skyUsed = false;
     a.boostCool = 0;
   } else if (k === "encore") a.hp = min(a.maxHp, a.hp + 12);
@@ -580,7 +580,7 @@ function attackTick(a, I, dt, sim) {
         spendGear(a, sim);
       if (mv.plunge) {
         a.vy = 9.5;
-        a.dashes = a.prof.dashes;
+        a.dashes = dashesOf(a);
         a.step = 0;
         return endMove(a);
       }

@@ -42,6 +42,21 @@ export const MOVE = {
   slopePull: 13, // downhill gain, uphill cost
   stunFriction: 2.4,
 };
+// What a skater does who has not won the move yet: see progress/moves.js.
+export const START = {
+  push: 13,
+  boost: 17,
+  igniteKick: 3,
+  maxSpeed: 22,
+  wall: 1, // seconds on a wall, and
+  wallPull: 10, // how hard it is pulled down there,
+  climb: 6, // the fastest it goes up, and
+  steer: 0.4, // how well it steers: some 3 m up and no more
+  kick: 5, // off a wall: a plain hop
+  kickUp: 4.5,
+  rail: 13,
+  railBoost: 17,
+};
 export const AIR = {
   jump: 8.9,
   gravityUp: 22,
@@ -307,7 +322,9 @@ export const STORY = {
   step: 2.2, // metres up or down that still count as their level
   perch: 9, // metres the player has to move for the count to start again
   beside: 8, // how far from them it appears, if the roof is that long
-  gateStart: 22, // race chapters: seconds on the clock at first
+  // Race chapters: seconds on the clock at first. A chapter's goal may have a
+  // `start` and `bonus` of its own.
+  gateStart: 22,
   gateBonus: 7, // and for every gate
   gateCap: 26,
   starHealth: 0.5, // share of health left for the third star
@@ -394,6 +411,7 @@ export const COURSE = {
   retry: 0.25, // between two looks for room for the enemy
   loose: 0.8, // without room for this long, a worse place will do
   fetch: 1.2, // out of reach for this long, the enemy is fetched
+  tall: 4.4, // metres up a wall that only the long ride reaches
   level: 2.3, // metres up or down that are out of reach
   health: 0.35, // the player's never drops below this share
   hurt: 0.4, // and is set to this for the power-up
@@ -1503,6 +1521,7 @@ export const SIGNS = {
 export const TOWN = {
   reach: 3.2, // metres from a door, a machine or a friend at which it answers
   chapter: [7, 4.5], // the next chapter: metres before its gate, and beside it
+  tell: 20, // seconds before it is said again that a move is not won yet
   high: 2.5, // and so far above or below it at most
   grab: 1.7, // metres from the middle of a capsule at which it opens
   power: 14, // power a second: nobody runs out of it on the way up a wall

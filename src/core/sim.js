@@ -3,7 +3,7 @@ import { MATCH, DIFFICULTY, COMBAT, POWER, FOE, AUTO } from "./config.js";
 import { max, hypot, PI, dist, against, ghosts } from "./math.js";
 import { collide, slopeAt, spawns, map, LIMIT } from "./world.js";
 import { PROFILES } from "../characters/profiles.js";
-import { moveActor } from "../movement/skate.js";
+import { moveActor, dashesOf } from "../movement/skate.js";
 import { autoSkate } from "../movement/auto.js";
 import {
   combatTick,
@@ -21,6 +21,7 @@ import {
 } from "../weapons/weapons.js";
 import { bagTick, fillBag } from "../items/bag.js";
 import { BASE, applyMods } from "../progress/mods.js";
+import { ALL } from "../progress/moves.js";
 import { newTally, scoreEvent, scoreTick, settle, payWin } from "./score.js";
 import { botIntent, newBrain } from "../ai/ai.js";
 import { newRush, rushTick, rushEvent } from "./rush.js";
@@ -181,6 +182,7 @@ export class Sim {
     Object.assign(a, {
       prof,
       mods,
+      can: build.moves || ALL, // the big moves it has won
       bot,
       x: at.x,
       z: at.z,
@@ -296,6 +298,7 @@ export class Sim {
       brain: newBrain(),
       intent: newIntent(),
     });
+    a.dashes = dashesOf(a);
     for (const t of TIMERS) a[t] = 0;
     fillBag(a, build.loadout);
     a.vx = Math.sin(a.yaw) * a.speed * (still ? 0 : 1);

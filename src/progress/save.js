@@ -5,6 +5,7 @@ import { WEAPON } from "../items/bag.js";
 import { COSMETICS, WEAPON_PRICE, UPGRADE, LOUD } from "./catalog.js";
 import { allOf, isOpen, status } from "./skills.js";
 import { combine } from "./mods.js";
+import { movesOf, held } from "./moves.js";
 import { PARTS, SLOTS, WAS, COPIES, isPart } from "./parts.js";
 import { CHAPTERS } from "../story/chapters.js";
 import { LESSON, TOWN } from "../core/config.js";
@@ -41,7 +42,7 @@ const newAvatar = () => ({
   title: "rookie",
 });
 export const newSave = () => ({
-  version: 1,
+  version: 2, // 2: Level Zero's chapters are in the story
   volts: 200,
   weapons: { BAT: 0 }, // owned weapons and their tier
   parts: { ...STARTER }, // skate parts, by the number of copies
@@ -70,6 +71,9 @@ const whole = (v, lo, hi, d) =>
 const list = (v) =>
   Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+// Chapters put into the middle of the story later on. An older save that is past
+// them has them as done, without the gift, so that nobody is thrown back.
+const ADDED = ["floors", "attic"];
 // Rebuilds a save from whatever was stored, dropping anything it doesn't know.
 export function clean(raw) {
   const s = newSave();
@@ -78,8 +82,14 @@ export function clean(raw) {
   for (const k of ["matches", "wins", "best"]) s[k] = whole(raw[k], 0, 1e9, 0);
   s.lesson = whole(raw.lesson, 0, 7, 0);
   if (raw.story && typeof raw.story === "object")
-    for (const c of CHAPTERS) {
-      const n = own(raw.story, c.id) ? whole(raw.story[c.id], 0, 7, 0) : 0;
+    for (const [i, c] of CHAPTERS.entries()) {
+      let n = own(raw.story, c.id) ? whole(raw.story[c.id], 0, 7, 0) : 0;
+      if (!(n & 1) && !(raw.version >= 2) && ADDED.includes(c.id))
+        n = CHAPTERS.slice(i).some(
+          (q) => own(raw.story, q.id) && whole(raw.story[q.id], 0, 7, 0) & 1,
+        )
+          ? 1
+          : 0;
       if (!(n & 1)) break; // chapters open one after the other
       s.story[c.id] = n;
     }
@@ -215,7 +225,7 @@ export function store(storage, s) {
 
 export function learn(s, id, branch, i) {
   const a = s.avatars[id];
-  if (status(a, branch, i) !== "ready") return false;
+  if (status(a, branch, i, movesOf(s)) !== "ready") return false;
   const q = branch.skills[i];
   a.points -= q.cost;
   a.skills.push(branch.id + "." + q.id);
@@ -295,17 +305,20 @@ export const partMods = (s, id) =>
 // What a skater takes into the simulation.
 export function buildFor(s, id) {
   const a = s.avatars[id],
+    moves = movesOf(s),
     mods = Object.values(a.fit).map((k) => PARTS[k].mod);
   for (const b of allOf(id))
     for (const q of b.skills)
       if (q.mod && a.skills.includes(b.id + "." + q.id)) mods.push(q.mod);
   return {
-    mods: combine(mods),
+    mods: combine(mods.map((m) => held(m, moves))),
+    moves,
     loadout: { kind: a.weapon, tier: s.weapons[a.weapon] },
   };
 }
 // Rivals bring a weapon of about the player's standard, and some extra health
-// and damage as the player's skater levels up.
+// and damage as the player's skater levels up. They know the moves the player
+// knows.
 export function rivalBuild(s, id, random) {
   const a = s.avatars[id],
     kinds = Object.keys(WEAPON),
@@ -313,6 +326,7 @@ export function rivalBuild(s, id, random) {
     tier = Math.max(0, s.weapons[a.weapon] - (random() < 0.5 ? 1 : 0));
   return {
     mods: combine([{ hp: Math.round(12 * skill), damage: 1 + 0.06 * skill }]),
+    moves: movesOf(s),
     loadout: { kind: kinds[(random() * kinds.length) | 0], tier },
   };
 }

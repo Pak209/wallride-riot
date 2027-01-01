@@ -70,8 +70,8 @@ const beat = (s) => {
 };
 
 test("every chapter is complete and names things that exist", () => {
-  assert.equal(CHAPTERS.length, 12);
-  assert.equal(new Set(CHAPTERS.map((c) => c.id)).size, 12);
+  assert.equal(CHAPTERS.length, 14);
+  assert.equal(new Set(CHAPTERS.map((c) => c.id)).size, 14);
   for (const c of CHAPTERS) {
     assert.ok(MAPS.some((m) => m.id === c.arena) && CREWS[c.arena], c.id);
     assert.ok(c.waves.length && c.task && c.name, c.id);
@@ -98,7 +98,7 @@ test("every chapter is complete and names things that exist", () => {
 });
 test("foes get harder from chapter to chapter", () => {
   let last = witsFor(0);
-  for (let i = 1; i < 12; i++) {
+  for (let i = 1; i < CHAPTERS.length; i++) {
     const w = witsFor(rankOf(i));
     assert.ok(w.react < last.react && w.damage > last.damage);
     assert.ok(w.parry > last.parry && w.attackers >= last.attackers);

@@ -5,9 +5,10 @@
 // Winning pays in score, volts, XP and hype, which doubles all points.
 // The training course's guide (holo 2) is only shown: it takes no part.
 // Pure simulation, no DOM or Three.js.
-import { RUSH, POWER, MOVE, TIERS } from "./config.js";
+import { RUSH, POWER, TIERS } from "./config.js";
 import { sin, cos, abs, min, max, hypot, atan2, wrap, damp } from "./math.js";
 import { gates, loot, groundAt, clearance } from "./world.js";
+import { capOf } from "../movement/skate.js";
 import { take, ITEMS, WEAPON } from "../items/bag.js";
 import { pay } from "./score.js";
 
@@ -330,7 +331,7 @@ function surge(a) {
     return;
   }
   const sp = hypot(a.vx, a.vz),
-    n = min(MOVE.maxSpeed, sp + RUSH.surge);
+    n = min(capOf(a), sp + RUSH.surge);
   if (sp > 1) ((a.vx *= n / sp), (a.vz *= n / sp));
   else ((a.vx = sin(a.yaw) * n), (a.vz = cos(a.yaw) * n));
 }

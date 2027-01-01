@@ -1,14 +1,17 @@
+import { ALL } from "./moves.js";
 // Skill trees. Three shared branches plus one that belongs to each skater.
 // Part way down, every branch forks into two specialist paths. A skater can
 // follow one of the two; going back on that choice costs volts.
 // A skill either changes numbers (`mod`), or unlocks a cosmetic (`gives`).
-const s = (id, name, text, cost, mod, gives = null) => ({
+// `needs`: the move it improves, which has to be won first (moves.js).
+const s = (id, name, text, cost, mod, gives = null, needs = "") => ({
   id,
   name,
   text,
   cost,
   mod,
   gives,
+  needs,
 });
 export const BRANCHES = [
   {
@@ -21,8 +24,24 @@ export const BRANCHES = [
       s("tank", "Long boost", "Boost uses 25% less power", 1, {
         boostCost: 0.75,
       }),
-      s("spring", "High spring", "Boosted jump goes higher", 2, { leap: 1.09 }),
-      s("grip", "Wall runner", "Ride walls 35% longer", 2, { wall: 1.35 }),
+      s(
+        "spring",
+        "High spring",
+        "Boosted jump goes higher",
+        2,
+        { leap: 1.09 },
+        null,
+        "leap",
+      ),
+      s(
+        "grip",
+        "Wall runner",
+        "Ride walls 35% longer",
+        2,
+        { wall: 1.35 },
+        null,
+        "ride",
+      ),
       s(
         "comet",
         "Comet trail",
@@ -31,10 +50,24 @@ export const BRANCHES = [
         null,
         "trail:comet",
       ),
-      s("wind", "Second wind", "One more air dash", 3, { dashes: 1 }),
-      s("sky", "Sky jump", "Boosted jump in mid-air: Shift + Space", 4, {
-        skyLeap: true,
-      }),
+      s(
+        "wind",
+        "Second wind",
+        "One more air dash",
+        3,
+        { dashes: 1 },
+        null,
+        "second",
+      ),
+      s(
+        "sky",
+        "Sky jump",
+        "Boosted jump in mid-air: Shift + Space",
+        4,
+        { skyLeap: true },
+        null,
+        "leap",
+      ),
     ],
   },
   {
@@ -253,10 +286,13 @@ export const isOpen = (avatar, branch) =>
   !branch.root ||
   (has(avatar, branch.root, FORK - 1) && !taken(avatar, branch.other));
 // Skills in a branch open in order, so each branch is a path to its last one.
-export function status(avatar, branch, i) {
+// `can`: the moves that are won. "unwon" is next in line but for its move.
+export function status(avatar, branch, i, can = ALL) {
   if (has(avatar, branch, i)) return "owned";
   if (branch.root && taken(avatar, branch.other)) return "closed";
   if (!isOpen(avatar, branch) || (i && !has(avatar, branch, i - 1)))
     return "locked";
+  const { needs } = branch.skills[i];
+  if (needs && !can[needs]) return "unwon";
   return avatar.points >= branch.skills[i].cost ? "ready" : "short";
 }

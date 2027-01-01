@@ -107,7 +107,13 @@ const { chromium } = require("playwright"),
     assert.equal((await lit())[1], false, "Escape closes the map first");
     assert.equal(await state(), "play");
 
-    // Up the front of the bookshop, by keys alone, with nobody to fight.
+    // Up the front of the bookshop, by keys alone, with nobody to fight, for
+    // somebody who has won the moves.
+    await read(() => {
+      riot.player.can = Object.fromEntries(
+        Object.keys(riot.player.can).map((k) => [k, true]),
+      );
+    });
     await stand(5, 47, Math.PI / 2);
     const volts = await read(() => riot.save.volts);
     await keys.down("KeyW");

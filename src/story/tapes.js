@@ -29,7 +29,9 @@
 // `time` seconds, or GUIDE.time. `kit` is what the guide is handed for it:
 // `item`, a power-up for its bag, `weapon`, a second weapon for it, and `hp`,
 // the share of its health it has.
-import { MOVE, GUIDE, COURSE } from "../core/config.js";
+import { MOVE, START, GUIDE, COURSE } from "../core/config.js";
+import { pushOf } from "../movement/skate.js";
+import { baseAt } from "../core/world.js";
 import { touches } from "../core/goals.js";
 
 // What counts as having done a move. `a` is whoever is being watched, `c` what
@@ -43,7 +45,16 @@ export const DID = {
       a.intent.push || a.intent.aim != null ? a.speed * dt : 0, // metres
   },
   boost: {
-    each: (c, sim, dt, a) => (a.boosting && a.speed > MOVE.push ? dt : 0),
+    each: (c, sim, dt, a) => (a.boosting && a.speed > pushOf(a) ? dt : 0),
+  },
+  // The same at a speed that only the full boost has.
+  full: {
+    each: (c, sim, dt, a) => (a.boosting && a.speed > MOVE.boost - 3 ? dt : 0),
+  },
+  // Higher up a wall than a beginner can ride.
+  high: {
+    each: (c, sim, dt, a) =>
+      a.mode === "wall" && a.y > baseAt(a.x, a.z) + COURSE.tall ? 1 : 0,
   },
   // Down from speed by letting go or braking, not by running into a wall. A
   // speed brought along from before does not count (`early`, see Lesson).
@@ -308,6 +319,18 @@ export const TAPES = {
     ],
     did: "ride",
     need: 2,
+  },
+  // And one that lasts, up to the roof.
+  cling: {
+    from: "wall",
+    cues: [
+      { hold: ["move"] },
+      { when: "mark", hold: ["jump"], within: 3 },
+      { when: "ground", wait: 0.2, within: 3, drop: ["jump"] },
+      { wait: 0.3 },
+    ],
+    did: "high",
+    need: 1,
   },
   // The same ride, through the tag on that wall.
   tag: {

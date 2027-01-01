@@ -1,11 +1,13 @@
-// The story map: four crews, three chapters each.
-import { CHAPTERS, CREWS, starText } from "../story/chapters.js";
+// The story map: the crews, their chapters and the move each is master of.
+import { CHAPTERS, CREWS, starText, isBoss } from "../story/chapters.js";
 import { MAPS } from "../maps/index.js";
 import * as Save from "../progress/save.js";
 import { COSMETICS } from "../progress/catalog.js";
 import { nameOf } from "../items/bag.js";
+import { movesOf, prizeOf } from "../progress/moves.js";
 const COLOR = {
   district: "#ff5ad0",
+  parking: "#b9e04a",
   drain: "#ffb35c",
   shrine: "#ff9fc0",
   harbor: "#19e3f2",
@@ -54,7 +56,11 @@ export class StoryPage {
       foot = el("footer");
     head.append(
       el("b", "title", "Story"),
-      el("span", "sum", Save.allStars(save) + " of 36 stars"),
+      el(
+        "span",
+        "sum",
+        Save.allStars(save) + " of " + CHAPTERS.length * 3 + " stars",
+      ),
     );
     faces.forEach((src, i) => {
       const b = el("button", "face" + (i === this.o.who() ? " on" : ""));
@@ -81,10 +87,23 @@ export class StoryPage {
         el("h3", "", CREWS[id]),
         el("small", "", MAPS.find((m) => m.id === id).name),
       );
+      const move = CHAPTERS.filter((c) => c.arena === id)
+        .map(prizeOf)
+        .find(Boolean);
+      if (move) {
+        const won = movesOf(save)[move.id];
+        col.append(
+          el(
+            "span",
+            "move" + (won ? " on" : ""),
+            (won ? "Won: " : "To win: ") + move.name,
+          ),
+        );
+      }
       CHAPTERS.forEach((c, i) => {
         if (c.arena !== id) return;
         const open = Save.isOpenChapter(save, i),
-          boss = i % 3 === 2,
+          boss = isBoss(c),
           b = el(
             "button",
             "chapter" +

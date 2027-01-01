@@ -1,6 +1,7 @@
 // Levels, skills, shop and saves.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { CHAPTERS } from "../src/story/chapters.js";
 import * as S from "../src/progress/save.js";
 import {
   treeOf,
@@ -40,6 +41,7 @@ test("skills open in order, cost points and reach the build", () => {
   assert.equal(S.buildFor(s, 0).mods.accel, 1.12);
   assert.equal(S.buildFor(s, 1).mods.accel, 1);
   s.avatars[0].points = 99;
+  s.story.attic = s.story.sump = 1; // the moves that two of them improve
   for (let i = 1; i < ride.skills.length; i++)
     assert.ok(S.learn(s, 0, ride, i));
   assert.ok(s.cosmetics.includes("trail:comet"));
@@ -128,6 +130,7 @@ test("a branch forks into two paths and only one can be followed", () => {
     ride = treeOf(0)[0],
     [air, rail] = pathsOf(0, ride);
   a.level = a.points = 60;
+  for (const c of CHAPTERS) s.story[c.id] = 1; // every move is won
   assert.equal(status(a, air, 0), "locked");
   for (let i = 0; i < FORK; i++) assert.ok(S.learn(s, 0, ride, i));
   assert.ok(S.learn(s, 0, air, 0) && S.learn(s, 0, air, 1));

@@ -9,6 +9,7 @@ import { COMBAT } from "../src/core/config.js";
 import { CHAPTERS, rankOf } from "../src/story/chapters.js";
 import { Story } from "../src/story/story.js";
 import { combine } from "../src/progress/mods.js";
+import { movesOf } from "../src/progress/moves.js";
 const [tries = 24, only, ease = 0] = process.argv.slice(2),
   rng = (seed) => () =>
     (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
@@ -25,7 +26,9 @@ CHAPTERS.forEach((c, i) => {
   if (only && c.id !== only) return;
   if (["race", "turf"].includes(c.goal.kind)) return;
   useMap(c.arena);
-  const rank = rankOf(i);
+  const rank = rankOf(i),
+    story = Object.fromEntries(CHAPTERS.slice(0, i).map((q) => [q.id, 1])),
+    moves = process.env.ALL_MOVES ? undefined : movesOf({ story });
   let won = 0,
     time = 0,
     hp = 0,
@@ -33,7 +36,7 @@ CHAPTERS.forEach((c, i) => {
   for (let n = 0; n < +tries; n++) {
     const s = new Sim(rng(n * 77 + 3)),
       who = n % 4,
-      story = new Story(c, rank, +ease);
+      script = new Story(c, rank, +ease);
     s.start(
       [who, ...[0, 1, 2, 3].filter((k) => k !== who)].map((id) => ({
         id,
@@ -44,11 +47,12 @@ CHAPTERS.forEach((c, i) => {
           ]),
           loadout: { kind: "BAT", tier: Math.round(rank * 2) },
           wits: person(rank),
+          moves,
         },
       })),
       false,
       true,
-      story,
+      script,
     );
     while (!s.over && s.time < 400) {
       s.tick(1 / 60);
@@ -58,7 +62,7 @@ CHAPTERS.forEach((c, i) => {
       won++;
       time += s.time;
       hp += s.player.hp / s.player.maxHp;
-      stars += (story.stars >> 1) & 1;
+      stars += (script.stars >> 1) & 1;
     }
   }
   console.log(

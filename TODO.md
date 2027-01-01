@@ -45,7 +45,7 @@
 
 ## Next
 
-- [ ] Earned moves: air dash, wall launch, full speed and more are won from rival crews. The plan is in MOVES.md
+- [ ] Earned moves: three are won from crews. Still to do: the town (capsules, signs) and the other five crews, see MOVES.md
 
 ## Later
 

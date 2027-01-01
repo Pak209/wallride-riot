@@ -71,6 +71,7 @@ import { COOK, FRIEND_LINES, NOODLES, WELCOME } from "./src/story/townsfolk.js";
 import { foeBuild } from "./src/story/foes.js";
 import { WarPage, partPic, listed } from "./src/ui/war.js";
 import { openWar, closeWar, foeOf } from "./src/progress/wars.js";
+import { movesOf, moveOf, prizeOf, WINNABLE } from "./src/progress/moves.js";
 import { Lesson, STAGES, NAMES } from "./src/story/lesson.js";
 import { Radar } from "./src/ui/radar.js";
 import { CourseCard } from "./src/ui/course.js";
@@ -247,6 +248,8 @@ let p,
   slowRate = 1,
   notice = 0,
   endT = 0, // seconds until the report, once a match is over
+  mapSeen = false, // the whole map was opened, so its hint can go
+  shutTill = 0, // until then nobody is told again that a move is not won
   overAt = 0, // when that was, by `clock`
   hammered = 0, // when the mouse was last clicked at the end, in milliseconds
   deafTill = 0, // and until when that may count for nothing
@@ -710,6 +713,7 @@ function drawBag() {
   );
 }
 function settleUp() {
+  if (practice && script?.prize) return;
   if (practice && script && !earned) {
     earned = { volts: Save.passLesson(save) };
     return void Save.store(disk, save);
@@ -728,6 +732,7 @@ function settleUp() {
   if (script?.war) earned.war = closeWar(save, sim.won);
   else if (script) {
     earned.gift = Save.clearChapter(save, script.index, script.stars);
+    if (earned.gift) earned.move = prizeOf(script.chapter);
     Save.noteTry(save, script.chapter, sim.won);
   }
   earned.saved = Save.store(disk, save);
@@ -771,6 +776,7 @@ function drawReport() {
       "Level " + a.level,
     );
   if (r.gift) add(" gift", giftText(r.gift));
+  if (r.move) add(" is yours　 /　 " + r.move.text, r.move.name);
   if (!r.saved) add("This browser is blocking saves", "");
   $("#report").replaceChildren(
     r.war
@@ -1051,7 +1057,8 @@ const HANDLERS = {
     // Nothing is left standing over a showing: the name of a stage is gone
     // before the first one starts, also for whoever skips on.
     if (s.part) return void put("#msg", "");
-    say(STAGES[s.stage].name, COURSE.title);
+    say(script.prize ? s.name : STAGES[s.stage].name, COURSE.title);
+    if (script.prize) return void (tipT = 0);
     tip = s.stage
       ? STAGES[s.stage].say
       : NAMES.guide + " shows each move　 /　 The card lights the keys";
@@ -1078,10 +1085,10 @@ const HANDLERS = {
     fx.trails[p.id].reset(p.x, p.y, p.z);
     chase.reset(p.yaw);
   },
-  stage: ({ n }) => keepStage(n),
+  stage: ({ n }) => script.prize || keepStage(n),
   learned({ data: s }) {
     fx.ring(p.x, p.y + 1, p.z, 0x7dffb0, 5, 0.5);
-    if (s.part < s.parts - 1 || s.fight) say("Got it!", 0.9);
+    if (s.part < s.parts - 1 || s.fight || script.prize) say("Got it!", 0.9);
     else {
       say("Stage " + (s.stage + 1) + " clear", 1.1);
       keepStage(s.stage);
@@ -1384,6 +1391,13 @@ const HANDLERS = {
             ? "No power for the climb"
             : "";
     if (text) say(text, 0.7);
+  },
+  // A move that is not won yet was tried. Told now and then, not each time.
+  shut({ a, data }) {
+    if (a !== p || clock < shutTill || practice) return;
+    shutTill = clock + TOWN.tell;
+    const m = moveOf(data);
+    say(m.name + ": beat " + m.crew, 1.6);
   },
   leap({ a }) {
     fx.ring(a.x, a.y + 0.2, a.z, a.c, 4.2, 0.45);
@@ -2145,10 +2159,15 @@ function drawHud() {
                               ? p.auto
                                 ? lockHint()
                                 : touch.on
-                                  ? "Hold Jump at a wall to ride up it"
+                                  ? mapSeen
+                                    ? "Hold Jump at a wall to ride " +
+                                      (p.can.ride ? "up it" : "it")
+                                    : "Tap the round map to see the whole ward"
                                   : "Skate at a wall and hold " +
                                     key("jump") +
-                                    " to ride up it　 /　 " +
+                                    " to ride " +
+                                    (p.can.ride ? "up it" : "it") +
+                                    "　 /　 " +
                                     key("boost") +
                                     " for speed　 /　 " +
                                     key("map") +
@@ -2158,16 +2177,21 @@ function drawHud() {
                                         key("auto") +
                                         " to the marker"
                                       : "")
-                              : touch.on
-                                ? "Hold Dash, then slide on to Jump for a boosted jump"
-                                : key("boost") +
-                                  " boost　 /　 " +
-                                  key("boost") +
-                                  " + " +
-                                  key("jump") +
-                                  " boosted jump　 /　 Hold " +
+                              : !p.can.leap
+                                ? key("boost") +
+                                  " boost　 /　 Hold " +
                                   key("guard") +
-                                  " and turn to powerslide",
+                                  " and turn to powerslide"
+                                : touch.on
+                                  ? "Hold Dash, then slide on to Jump for a boosted jump"
+                                  : key("boost") +
+                                    " boost　 /　 " +
+                                    key("boost") +
+                                    " + " +
+                                    key("jump") +
+                                    " boosted jump　 /　 Hold " +
+                                    key("guard") +
+                                    " and turn to powerslide",
   );
 }
 // What the hint line says of a lock, and of the ride to it.
@@ -2218,7 +2242,8 @@ function loop(now) {
   // Select shows the course's move again. Anywhere else it pauses, like Start.
   if (input.tap.has("pad:again")) {
     input.tap.delete("pad:again");
-    if (state === "play" && script?.town) radar.wide = !radar.wide;
+    if (state === "play" && script?.town)
+      ((radar.wide = !radar.wide), (mapSeen = true));
     else if (state === "play" && script && practice) showAgain();
     else input.tap.add("pad:pause");
   }
@@ -2569,7 +2594,14 @@ function startWar(offer, stake) {
   for (const a of roster) a.who = "";
   p.build = Save.buildFor(save, p.id);
   dress(p.id, Save.lookFor(save, p.id));
-  rival.build = foeBuild(foe, rival.id, offer.rank, Math.random);
+  rival.build = foeBuild(
+    foe,
+    rival.id,
+    offer.rank,
+    Math.random,
+    0,
+    movesOf(save), // a duel between equals
+  );
   script = new War(offer);
   begin([p, rival], false, script);
   sim.drain(handle);
@@ -2607,7 +2639,18 @@ function startChapter(i) {
 // The training course, from stage `from` through the exam.
 function startLesson(from = 0) {
   setMap("district");
-  const course = new Lesson({ modern: input.modern, from });
+  const course = new Lesson({ modern: input.modern, from, can: movesOf(save) });
+  steer(course);
+  eyes.at = -1;
+  crew(course, true);
+  go("");
+  sim.drain(handle);
+}
+// The drill of a move that was just won, and then on with `after`.
+function startPrize(id, after) {
+  setMap("district");
+  const course = new Lesson({ modern: input.modern, prize: id });
+  course.after = after;
   steer(course);
   eyes.at = -1;
   crew(course, true);
@@ -2712,11 +2755,13 @@ function finished() {
 }
 // What the big button does when a chapter or the lesson is over.
 function afterwards() {
-  if (practice) return openTown("dojo");
+  if (practice) return script.after ? script.after() : openTown("dojo");
   if (script.war) return openWars();
   if (!sim.won) return startChapter(script.index);
-  if (script.index + 1 < CHAPTERS.length) return startChapter(script.index + 1);
-  openTown();
+  const next = script.index + 1,
+    on = () => (next < CHAPTERS.length ? startChapter(next) : openTown());
+  if (earned.move) return startPrize(earned.move.id, on);
+  on();
 }
 function drawEnding() {
   const won = sim.won;
@@ -2734,7 +2779,9 @@ function drawEnding() {
     return;
   }
   $("h1").innerHTML = practice
-    ? "Ready to<br><em>roll</em>"
+    ? script.prize
+      ? "It is<br><em>yours</em>"
+      : "Ready to<br><em>roll</em>"
     : won
       ? script.index + 1 === CHAPTERS.length
         ? "The city<br><em>is yours</em>"
@@ -2745,7 +2792,14 @@ function drawEnding() {
           ? "Turf lost"
           : "Too late";
   $("#menu > p").textContent = practice
-    ? courseLine()
+    ? script.prize
+      ? moveOf(script.prize).name +
+        "　 /　 " +
+        WINNABLE.filter((m) => movesOf(save)[m.id]).length +
+        " of " +
+        WINNABLE.length +
+        " moves won"
+      : courseLine()
     : script.chapter.name +
       "　 /　 " +
       floor(sim.time) +
@@ -2756,12 +2810,16 @@ function drawEnding() {
         ? "　 /　 They will go easier on you next time"
         : "");
   $("#play").textContent = practice
-    ? "Back to town"
+    ? script.prize
+      ? "Carry on　　 »"
+      : "Back to town"
     : !won
       ? "Try again"
-      : script.index + 1 < CHAPTERS.length
-        ? "Next chapter　　 »"
-        : "Back to town";
+      : earned.move
+        ? "Try your new move　　 »"
+        : script.index + 1 < CHAPTERS.length
+          ? "Next chapter　　 »"
+          : "Back to town";
 }
 const card = new CourseCard($("#coach"), {
   again: showAgain,

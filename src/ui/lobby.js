@@ -2,6 +2,7 @@
 // on; the rules are in src/net/room.js.
 import { MAPS } from "../core/world.js";
 import { COSMETICS } from "../progress/catalog.js";
+import { WINNABLE } from "../progress/moves.js";
 import { dropdown, openDropdown } from "./dropdown.js";
 import { hex } from "../effects/loot.js";
 const el = (tag, cls = "", text = "") => {
@@ -243,7 +244,14 @@ export class Lobby {
           "span",
           "small",
           s
-            ? "Level " + s.level + (title ? " · " + title.name : "")
+            ? "Level " +
+                s.level +
+                " · " +
+                (s.moves | 0) +
+                " of " +
+                WINNABLE.length +
+                " moves" +
+                (title ? " · " + title.name : "")
             : "Open place",
         ),
       );

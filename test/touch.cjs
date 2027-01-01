@@ -131,7 +131,7 @@ async function town(browser, errors) {
     }
   }
   const wide = () => document.querySelector("#radar").matches(".wide");
-  assert.match(await page.textContent("#hint"), /^Hold Jump at a wall/);
+  assert.match(await page.textContent("#hint"), /^Tap the round map/);
   await hand.tap(await middle("#radar"));
   await reach(wide, "the radar opens the map");
   await shot("map");

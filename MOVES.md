@@ -1,6 +1,6 @@
 # Earned moves: the plan
 
-Nothing of this is built. Decided with question cards on 30 December 2026:
+Steps 1 and 2 of the order of work below are built; steps 3 and 4 are not. Decided with question cards on 30 December 2026:
 
 - A new skater can skate, jump, fight, guard and ride a wall for about a second. The rest is earned.
 - Each rival crew is the master of one move. Win its race or fight on its ground, beat its boss, and the move is yours. The skill tree then improves it.
@@ -20,7 +20,14 @@ Nothing of this is built. Decided with question cards on 30 December 2026:
 | Boosted jump    | yes      | no                          |
 | Rail            | 17 m/s   | 13 m/s, no hop rail to rail |
 
-These are first guesses, to be tuned by playing.
+These are first guesses, to be tuned by playing. They are `START` in `src/core/config.js`.
+
+## What differs from the plan
+
+- **The short wall ride climbs less.** With jump held, nearly every ride reached the top of its wall within a second, so a shorter time alone took nothing away. A beginner now gets some 3 m up; the long ride goes up to the roof.
+- **Only moves that can be won are locked.** Full boost, Boosted jump and Long wall ride have their crews. The other five moves stay free for everybody until their crews are in the game: set `chapter` in `src/progress/moves.js` then.
+- **Saves hold no list of moves.** What is won follows from the chapters that are done, so the two cannot disagree. An old save past Level Zero counts its two chapters as done.
+- **Level Zero** has a race of 12 gates up the car park, and its boss, Attic. That makes 14 chapters.
 
 ## Eight crews, eight moves
 

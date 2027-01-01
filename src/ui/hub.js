@@ -2,6 +2,7 @@
 // game to repaint the skater; it knows nothing about the match itself.
 import * as S from "../progress/save.js";
 import { treeOf, pathsOf, taken, status, FORK } from "../progress/skills.js";
+import { movesOf, moveOf } from "../progress/moves.js";
 import { COSMETICS, KINDS, LOUD, weaponKinds } from "../progress/catalog.js";
 import { PARTS, SLOTS, STOCK, describe } from "../progress/parts.js";
 import { artOf } from "./part-art.js";
@@ -221,7 +222,8 @@ export class Hub {
   }
   nodes(col, b) {
     b.skills.forEach((q, i) => {
-      const st = status(this.avatar, b, i),
+      const st = status(this.avatar, b, i, movesOf(this.host.save)),
+        move = moveOf(q.needs),
         key = b.id + "." + q.id,
         n = el(
           "button",
@@ -238,6 +240,7 @@ export class Hub {
             ? "Learn " + b.root.skills[FORK - 1].name + " first"
             : "Learn the skill above it first",
         closed: b.root && "You follow " + b.other.name,
+        unwon: move && "Win " + move.name + " from " + move.crew + " first",
         short: "You have " + points(this.avatar.points),
         ready: "",
       };

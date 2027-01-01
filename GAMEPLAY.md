@@ -60,6 +60,21 @@ On a phone or tablet the game shows its own controls, for a screen held sideways
 
 Putting a weapon down (G) is in the bag on the pause screen. Codes for a room: Copy code copies; to paste, tap the field, tap it again and choose Paste. Sizes and timings are `TOUCH` in `src/core/config.js`.
 
+## Earned moves
+
+Three moves are won from rival crews in the story. Beat the boss and the move is yours, with a short drill to try it.
+
+| Move           | Won from           | Before                            | After                       |
+| -------------- | ------------------ | --------------------------------- | --------------------------- |
+| Full boost     | Night Shift, Rook  | push 13 m/s, boost 17 m/s         | push 15.5 m/s, boost 23 m/s |
+| Boosted jump   | Level Zero, Attic  | none                              | about 8 m up                |
+| Long wall ride | Low Tide, Old Sump | 1 s, some 3 m up, little steering | 1.6 s, up to the roof       |
+
+- Everything else a skater can do is free from the start.
+- Skills and parts that improve a move give nothing until it is won, and such a skill cannot be learnt before.
+- Crews know their own move and those of the crews before them. Rivals in open matches and Parts Wars know what you know.
+- Online everybody brings what they have won, also in rooms with even numbers. The lobby shows how many moves each player has.
+
 ## Movement
 
 Velocity is stored separately from heading. Grip pulls one toward the other, so turns redirect speed. Speed above the current target fades slowly, so tricks stay fast.
@@ -172,7 +187,7 @@ The game opens in the town, and there is no menu: whatever there is to do is a p
 | Lantern noodles                                                                                             | 25 volts: the marker leads to a capsule you have not found                |
 | Drinks machines                                                                                             | 10 volts: turbo wheels for 10 s                                           |
 
-- **Getting up:** skate at a wall with boost and hold jump. Every building's roof can be reached that way from the street. Roofs step up from one to the next, cables join them, and alleys are narrow enough to kick from wall to wall.
+- **Getting up:** skate at a wall with boost and hold jump. With the long wall ride every building's roof can be reached that way from the street; 15 of the 60 capsules need no won move. Roofs step up from one to the next, cables join them, and alleys are narrow enough to kick from wall to wall.
 - **Wards:** the old town lies in the middle; eight more surround it, joined by the avenues, a ring street and a ring road along the outer wall. A cable, bridge or pad leads up to most of what is high.
 - **Capsules:** 60, mostly on roofs, a few in odd corners. White pays 40 volts, blue 80, gold 160; three also hold a skate part (twice the volts if you cannot take it). Each opens once per save. All 60 pay 1500 volts and the Prism trail.
 - **Finding things:** each place has a sign over it. The radar shows what is within 42 m, with the next chapter and arenas nearer than 110 m at its rim; M (Select) opens the whole map, and the town goes on behind it.
@@ -182,18 +197,19 @@ The game opens in the town, and there is no menu: whatever there is to do is a p
 
 ## Story
 
-Twelve chapters, three in each of the four open-air arenas, opened one after the other. The third of each arena is a boss.
+Fourteen chapters for five crews, opened one after the other. The last of each crew is a boss.
 
 | Arena          | Crew        | Chapters                                                                                   |
 | -------------- | ----------- | ------------------------------------------------------------------------------------------ |
 | Night district | Night Shift | waves of rookies; a 13-gate parcel run against the clock, ending on the skyline; Neon Rook |
+| Kagari Parking | Level Zero  | a 12-gate race up the ramps to the top deck; Attic                                         |
 | Storm drain    | Low Tide    | smash five drones; break a line of blockers; Old Sump                                      |
 | Cloud shrine   | White Bell  | hold five tags; keep the crown for 32 s; Sister Kaze                                       |
 | Iron harbor    | Iron Crown  | three mixed waves; last 90 s; Magnus                                                       |
 
 - **Foes:** rookies; blockers, who guard until hit hard or from behind; slingers, who shoot and back off; flyers, who dive; brutes in plating; aces, who use everything. A crew never hurts its own, takes no pickups, leaves its own drones alone, and paints tags as one: a mate never takes a mate's tag, and their tags count together.
 - **Plating:** takes 40% off a blow and stops light hits from staggering. Heavies crack it twice as fast, a parry shatters it and stuns for 1.5 s. It grows back after 8 s without a hit. Until half of it is back it flakes off again without a stagger. Light hits it shrugs off do not add up to a burst-free.
-- **Harder each chapter:** reaction time 0.42 to 0.17 s, parries 2% to 20%, damage 45% to 66% of a player's, health 70% to 86%, windups 70% to full speed. From chapter 8 two foes press at once. Brutes always wind up slowly, so their blows can be read.
+- **Harder each chapter:** reaction time 0.42 to 0.17 s, parries 2% to 20%, damage 45% to 66% of a player's, health 70% to 86%, windups 70% to full speed. From chapter 10 two foes press at once. Brutes always wind up slowly, so their blows can be read.
 - **Bosses** have about twice the health and change at set points: Rook speeds up and calls rookies, Sump calls help then rages, Kaze takes a shell and a stick, Magnus changes weapon three times.
 - **Where they come from:** foes roll in within plain sight, 18 to 23 m away where there is room and 10 to 28 m otherwise, ahead of you if they can. Only a player who is boxed in may get one from further off or out of sight. Stay put where nobody can roll to from the street, and if no foe has got to you for 6 seconds one appears on your level. A foe out of view keeps its health bar at the edge of the screen. Nobody is replaced by a namesake of someone still standing.
 - **Tags** count only in Paint the mountain; in the other chapters they are out of play. The crew goes by the name of whoever holds the most, and its clock runs on when that changes.

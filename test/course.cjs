@@ -146,6 +146,10 @@ async function keys(browser) {
     click = async () => (await page.mouse.click(700, 400), run(2)),
     text = (q) => page.textContent(q);
   // A newcomer goes straight in.
+  // With the moves won that have a drill in the course.
+  await read(() =>
+    Object.assign(riot.save.story, { rook: 1, attic: 1, sump: 1 }),
+  );
   await read(() => riot.openCourse());
   await run(3);
   assert.equal(await read(() => riot.state), "play");
@@ -679,6 +683,10 @@ async function pad(browser) {
       await run(2);
     },
     state = () => read(() => riot.state);
+  // With the moves won that have a drill in the course.
+  await read(() =>
+    Object.assign(riot.save.story, { rook: 1, attic: 1, sump: 1 }),
+  );
   await read(() => (riot.save.lesson = 4));
   await read(() => riot.openCourse());
   await run(150);

@@ -1,9 +1,11 @@
-// The story: twelve chapters, three in each arena, the third a boss.
+// The story: a few chapters for each crew on its own ground, the last a boss.
+// Beating that boss wins the move the crew is master of: see progress/moves.js.
 // `say` lines are [speaker, text]. Speakers: "dez" (on the radio), "you", or
 // a foe of the chapter by name.
 const f = (kind, name, o = {}) => ({ kind, name, ...o });
 export const CREWS = {
   district: "Night Shift",
+  parking: "Level Zero",
   drain: "Low Tide",
   shrine: "White Bell",
   harbor: "Iron Crown",
@@ -28,7 +30,7 @@ export const CHAPTERS = [
       ],
       [
         "dez",
-        "Four crews hold this city. Beat all four and nobody tells us where to skate again.",
+        "Five crews hold this city. Beat all five and nobody tells us where to skate again.",
       ],
       ["Pim", "This is Night Shift ground. Turn around, new wheels."],
       ["you", "I just got here."],
@@ -97,10 +99,78 @@ export const CHAPTERS = [
       ["dez", "Rook never stops moving. Parry, and make them stop."],
     ],
     after: [
-      ["Neon Rook", "Fine. The roofs are yours. But the water is not."],
-      ["dez", "One down. Next stop is under the street."],
+      ["Neon Rook", "Fine. You are fast now. But fast is not high."],
+      ["dez", "One down. Next stop is a car park. Do not laugh."],
     ],
     gift: { volts: 400, cosmetic: "aura:static" },
+  },
+  {
+    id: "floors",
+    arena: "parking",
+    rank: 0.21,
+    name: "Three floors up",
+    // Up the ramps, across the bridge and round the top deck.
+    goal: { kind: "race", gates: 12, start: 14, bonus: 4 },
+    task: "Race through 12 gates to the top deck",
+    par: 28,
+    waves: [[f("flyer", "Spare")], [f("rookie", "Ticket")]],
+    before: [
+      [
+        "dez",
+        "Level Zero. They live in the car park, and they never take the ramp.",
+      ],
+      ["Spare", "You came on wheels? Up here we jump."],
+      ["dez", "Then take the ramps, and take them fast. The clock is theirs."],
+    ],
+    after: [
+      ["dez", "Top deck! Now they know your name up there."],
+      ["dez", "Their leader never comes down. So you go up again."],
+    ],
+    gift: { volts: 200 },
+  },
+  {
+    id: "attic",
+    arena: "parking",
+    rank: 0.24,
+    name: "Attic",
+    goal: { kind: "waves" },
+    task: "Beat Attic",
+    par: 130,
+    waves: [
+      [
+        f("flyer", "Attic", {
+          boss: true,
+          hp: 2.6,
+          gear: ["STICK"],
+          bodies: [3, 2, 0, 1],
+          traits: { route: 0.6, hop: 0.6, guard: 0.25 },
+          mods: { airDamage: 0.9 },
+          look: { finish: "frost", trail: "gilt", aura: "static" },
+          phases: [
+            {
+              say: "You are still on the ground?",
+              turbo: 8,
+              call: [f("rookie", "Ticket")],
+            },
+            {
+              say: "Everybody down here! Now!",
+              shell: 30,
+              call: [f("flyer", "Spare"), f("rookie", "Ticket")],
+            },
+          ],
+        }),
+      ],
+    ],
+    before: [
+      ["Attic", "Three floors, and you rolled up every one. How sweet."],
+      ["you", "I like the view on the way."],
+      ["dez", "Attic drops on you from above. Dodge the dive, then hit back."],
+    ],
+    after: [
+      ["Attic", "Hold your boost. Now jump, and do not let go. See? Higher."],
+      ["dez", "Two down. Now under the street."],
+    ],
+    gift: { volts: 400 },
   },
   {
     id: "couriers",
@@ -257,7 +327,7 @@ export const CHAPTERS = [
     ],
     after: [
       ["Sister Kaze", "You listened, at the end. Go. The gate is open."],
-      ["dez", "Three. Three! I am ordering a cake."],
+      ["dez", "Four. Four! I am ordering a cake."],
     ],
     gift: { volts: 650, cosmetic: "aura:petals" },
   },
@@ -353,10 +423,10 @@ export const CHAPTERS = [
       ],
     ],
     before: [
-      ["Magnus", "Rook. Sump. Kaze. You did my work for me."],
+      ["Magnus", "Rook. Attic. Sump. Kaze. You did my work for me."],
       [
         "Magnus",
-        "Three crews without a leader. I should pay you. Kneel, and I will.",
+        "Four crews without a leader. I should pay you. Kneel, and I will.",
       ],
       ["you", "I do not kneel. It is bad for the wheels."],
       ["dez", "Everything you have learned. All of it. Go!"],
@@ -372,7 +442,12 @@ export const CHAPTERS = [
     gift: { volts: 1500, cosmetic: "finish:gold" },
   },
 ];
-export const rankOf = (i) => i / (CHAPTERS.length - 1);
+// How hard it is, from 0 to 1. Chapters that were put in later say so themselves,
+// so that the others stay as hard as they were.
+const first = CHAPTERS.filter((c) => c.rank == null);
+export const rankOf = (i) =>
+  CHAPTERS[i].rank ?? first.indexOf(CHAPTERS[i]) / (first.length - 1);
+export const isBoss = (c) => c.waves.flat().some((f) => f.boss);
 export const starText = (c) => [
   "Finish the chapter",
   c.par

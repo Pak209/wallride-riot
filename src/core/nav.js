@@ -198,8 +198,10 @@ onMap((map) => {
   build();
   made.set(map.id, { cells, nodes, out, fields });
 });
-export function fieldTo(goal) {
-  let f = fields.get(goal.id);
+// `leaps`: for somebody who can do a boosted jump.
+export function fieldTo(goal, leaps = true) {
+  const key = leaps ? goal.id : -1 - goal.id;
+  let f = fields.get(key);
   if (f) return f;
   if (fields.size > 600) fields.clear();
   f = new Float32Array(nodes.length).fill(Infinity);
@@ -210,6 +212,7 @@ export function fieldTo(goal) {
     for (const n of buckets[c] || []) {
       if (floor(f[n.id]) < c) continue;
       for (const e of n.into) {
+        if (!leaps && e.kind === "boost") continue;
         const d = f[n.id] + e.cost;
         if (d < f[e.from.id]) {
           f[e.from.id] = d;
@@ -217,7 +220,7 @@ export function fieldTo(goal) {
         }
       }
     }
-  fields.set(goal.id, f);
+  fields.set(key, f);
   return f;
 }
 export function distanceTo(x, y, z, gx, gy, gz) {
@@ -251,7 +254,8 @@ export function route(a, gx, gy, gz, edges = false) {
   let n = edges ? under(a) : nodeAt(a.x, a.y, a.z);
   const goal = nodeAt(gx, gy, gz);
   if (!n || !goal) return false;
-  const f = fieldTo(goal);
+  const leaps = a.can?.leap !== false,
+    f = fieldTo(goal, leaps);
   if (f[n.id] === Infinity) return false;
   way.left = f[n.id] * CELL;
   way.leap = way.boost = false;
@@ -270,7 +274,7 @@ export function route(a, gx, gy, gz, edges = false) {
       edge = null,
       low = Infinity;
     for (const [m, e] of out[n.id])
-      if (f[m.id] + e.cost < low)
+      if ((leaps || e.kind !== "boost") && f[m.id] + e.cost < low)
         ((low = f[m.id] + e.cost), (next = m), (edge = e));
     if (!next) break;
     if (edge.kind === "leap") {

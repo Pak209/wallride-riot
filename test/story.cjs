@@ -11,7 +11,10 @@ const { chromium } = require("playwright"),
     const page = await browser.newPage({
       viewport: { width: 1100, height: 650 },
     });
-    const errors = [];
+    const errors = [],
+      shot = (name) =>
+        process.env.SHOTS &&
+        page.screenshot({ path: path.join(process.env.SHOTS, name + ".png") });
     page.on("pageerror", (e) => errors.push(e.message));
     await page.goto(
       "file://" + path.resolve(__dirname, "../Wallride-Riot-Debug.html"),
@@ -70,8 +73,8 @@ const { chromium } = require("playwright"),
     await page.keyboard.press("Escape");
     await read(() => riot.openStory()); // Dez's garage
     assert.equal(await state(), "story");
-    assert.equal(await page.locator("#chapters .chapter").count(), 12);
-    assert.equal(await page.locator("#chapters .chapter.locked").count(), 11);
+    assert.equal(await page.locator("#chapters .chapter").count(), 14);
+    assert.equal(await page.locator("#chapters .chapter.locked").count(), 13);
     await page.click("#chapters .chapter >> nth=4");
     assert.ok(await page.locator("#chapters .go").isDisabled(), "locked");
     await page.click("#chapters .chapter >> nth=0");
@@ -150,8 +153,8 @@ const { chromium } = require("playwright"),
     assert.ok(await read(() => riot.state === "play" && riot.script.town));
     await read(() => riot.openStory());
     assert.equal(await state(), "story");
-    assert.equal(await page.locator("#chapters .chapter.locked").count(), 10);
-    assert.ok((await page.textContent("#chapters .sum")).includes("of 36"));
+    assert.equal(await page.locator("#chapters .chapter.locked").count(), 12);
+    assert.ok((await page.textContent("#chapters .sum")).includes("of 42"));
     await page.keyboard.press("Escape");
     assert.ok(await read(() => riot.state === "play" && riot.script.town));
     await read(() => riot.start(false));
@@ -159,6 +162,53 @@ const { chromium } = require("playwright"),
     assert.equal(await read(() => riot.script), null);
     assert.equal(await read(() => riot.sim.team.filter((a) => a.hp).length), 4);
     assert.ok(await read(() => riot.sim.team.every((a) => !a.side)));
+    // Beating a boss wins the move of the crew, with a drill of its own.
+    await read(() => {
+      Object.assign(riot.save.story, { post: 1 });
+      riot.startChapter(2);
+    });
+    await page.keyboard.press("Escape");
+    assert.equal(await state(), "play");
+    assert.ok(!(await read(() => riot.player.can.boost)));
+    for (let i = 0; i < 150 && (await state()) === "play"; i++) {
+      await read(() => {
+        riot.player.inv = 99;
+        for (const a of riot.sim.team) if (a.side) a.hp = 0;
+      });
+      await page.waitForTimeout(100);
+    }
+    await reach(() => riot.state === "talk", "the boss's last words");
+    await page.keyboard.press("Escape");
+    assert.equal(await state(), "result");
+    assert.match(await page.textContent("#report"), /Full boost is yours/);
+    assert.match(await page.textContent("#play"), /^Try your new move/);
+    await shot("move-won");
+    await page.click("#play");
+    assert.equal(await state(), "play");
+    await reach(
+      () => document.querySelector("#coach b").textContent === "Full boost",
+      "the drill of the move",
+    );
+    assert.ok(await read(() => riot.player.can.boost && !riot.player.can.leap));
+    await page.waitForTimeout(1500);
+    await shot("move-drill");
+    await page.click("#coach .skip");
+    await reach(() => riot.state === "result", "the drill ends");
+    assert.match(await page.textContent("h1"), /yours/);
+    await shot("move-yours");
+    await page.click("#play");
+    assert.equal(await state(), "talk", "on to the next crew");
+    assert.equal(await read(() => riot.script.chapter.id), "floors");
+    await page.keyboard.press("Escape");
+    await reach(
+      () =>
+        document.querySelector("#clock").textContent.includes("Gate 0 of 12"),
+      "the race in the car park",
+    );
+    await shot("move-floors");
+    await read(() => riot.openStory());
+    assert.equal(await page.locator("#chapters .move.on").count(), 1);
+    await shot("move-map");
     assert.deepEqual(errors, []);
     console.log(
       "Browser: first question, course, story map, chapter, stars, saving passed",

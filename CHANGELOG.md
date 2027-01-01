@@ -1,5 +1,14 @@
 # Changelog
 
+## Moves are won from rival crews
+
+- A new skater pushes at 13 m/s and boosts at 17 (before 15.5 and 23), has no boosted jump, and gets about 3 m up a wall. Beating Rook wins the full boost, Attic the boosted jump, Old Sump the long wall ride. Each win is followed by a short drill of the move. The numbers after winning are the old ones.
+- A new crew, Level Zero, in the car park: a race up three floors and its boss, Attic. The story has 14 chapters now. Saves keep their place and have the moves of what they won.
+- Skills and parts for a move wait until it is won. Crews only use the moves they would have.
+- Online: everybody brings their own moves, and the lobby counts them. Hosts and guests need the same version (protocol 9).
+- On a phone the hint line says that a tap on the round map shows the whole ward.
+- Timing: no blow, guard, parry or dodge changed.
+
 ## Fewer buttons on the phone
 
 - Five main buttons with symbols in place of up to thirteen with words. Attack: tap for light, hold for heavy. Dash: tap to dodge, hold to boost. Special: tap for the signature, hold for the shockwave. Jump and Guard as before. No move is gone.

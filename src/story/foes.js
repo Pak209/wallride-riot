@@ -116,7 +116,8 @@ export function witsFor(rank) {
   };
 }
 // What `sim.place` needs to know about a foe that uses body `id`.
-export function foeBuild(foe, id, rank, random, ease = 0) {
+// `moves`: what its crew can do, if not everything.
+export function foeBuild(foe, id, rank, random, ease = 0, moves = undefined) {
   const k = KINDS[foe.kind],
     hp =
       PROFILES[id].hp *
@@ -138,6 +139,7 @@ export function foeBuild(foe, id, rank, random, ease = 0) {
       tier: Math.round(rank * 1.5),
     },
     side: 1,
+    moves,
     wits,
     traits: { ...k.traits, ...foe.traits },
     windup: mix(FOE.windup, rank) * (k.windup || 1),

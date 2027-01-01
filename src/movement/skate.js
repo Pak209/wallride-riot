@@ -2,6 +2,7 @@
 // skates point; grip pulls one toward the other. Players and bots share this.
 import {
   MOVE,
+  START,
   AIR,
   WALL,
   RAIL,
@@ -73,6 +74,12 @@ const gain = (a, n, dt) => {
     a.power + n * dt * (1 + a.flow * FLOW.power) * a.comeback,
   );
 };
+// What the skater has won (progress/moves.js) decides these.
+export const pushOf = (a) => (a.can.boost ? MOVE.push : START.push);
+export const capOf = (a) => (a.can.top ? MOVE.maxSpeed : START.maxSpeed);
+const wallTime = (a) => (a.can.ride ? WALL.time : START.wall) * a.prof.wall;
+export const dashesOf = (a) =>
+  a.can.dash ? (a.can.second ? a.prof.dashes : min(1, a.prof.dashes)) : 0;
 const topSpeed = (a) =>
   a.prof.top * (1 + a.flow * FLOW.speed) * (a.turboT > 0 ? ITEM.turbo : 1);
 // Boost is free and never rests while turbo wheels are running.
@@ -103,7 +110,7 @@ function drive(a, target, accel, dt) {
   let n = sp;
   if (sp < target) n = min(target, sp + accel * dt);
   else n = target + (sp - target) * exp(-MOVE.overspeedDrag * dt);
-  n = min(n, MOVE.maxSpeed);
+  n = min(n, capOf(a));
   if (sp < 0.5) return setHeading(a, n);
   a.vx *= n / sp;
   a.vz *= n / sp;
@@ -141,7 +148,7 @@ function airDash(a, I, sim) {
   a.jumpBuf = 0;
   const steer = aimed(I) ? wrap(I.aim - a.yaw) : I.steer * 1.05;
   a.yaw = wrap(a.yaw + steer);
-  const sp = clamp(hypot(a.vx, a.vz) + AIR.dash, AIR.dashMin, MOVE.maxSpeed);
+  const sp = clamp(hypot(a.vx, a.vz) + AIR.dash, AIR.dashMin, capOf(a));
   setHeading(a, sp);
   a.vy = max(a.vy * 0.4, AIR.dashLift);
   a.dashT = AIR.dashTime;
@@ -199,10 +206,10 @@ function attach(a, c, I, sim, corner) {
       a.vy = min(WALL.climbMax, a.vy + 1.2);
     }
     a.airWalls++;
-    a.wall = WALL.time * a.prof.wall * (same ? 0.5 : 1);
+    a.wall = wallTime(a) * (same ? 0.5 : 1);
     a.wallAge = 0;
     a.wallHold = I.jumpHeld;
-    a.dashes = a.prof.dashes;
+    a.dashes = dashesOf(a);
     if (a.mods.cloud) ((a.boostCool = 0), (a.skyUsed = false));
     addFlow(a, sim, a.airWalls > 1 ? "Wall chain x" + a.airWalls : "Wallride");
     sim.emit("wall", a);
@@ -222,6 +229,13 @@ function detach(a, push) {
 function kick(a, sim, I) {
   const headOn = abs(a.wt) < 5,
     up = max(0, a.vy);
+  if (!a.can.launch) {
+    detach(a, START.kick);
+    a.vy = START.kickUp;
+    a.kickT = 0.55;
+    sim.emit("kick", a);
+    return;
+  }
   detach(a, headOn ? WALL.kickHeadOn : WALL.kick);
   a.vy = WALL.kickUp + up * 0.3;
   a.kickT = 0.55;
@@ -247,15 +261,18 @@ function wallMove(a, I, dt, sim) {
   a.wallAge += dt;
   const boost = I.boost && canBoost(a);
   // Turning rotates momentum on the wall: steer into it to climb.
-  const th = -a.turn * WALL.steer * dt,
+  const th = -a.turn * (a.can.ride ? WALL.steer : START.steer) * dt,
     c = cos(th),
     s = sin(th);
   const wt = a.wt * c - a.vy * s;
   a.vy = a.vy * c + a.wt * s;
   a.wt = wt;
-  const life = clamp(a.wallAge / (WALL.time * a.prof.wall), 0, 1);
+  if (!a.can.ride) a.vy = min(a.vy, START.climb);
+  const life = clamp(a.wallAge / wallTime(a), 0, 1);
   const g =
-    lerp(WALL.gravityStart, WALL.gravityEnd, life * life) *
+    (a.can.ride
+      ? lerp(WALL.gravityStart, WALL.gravityEnd, life * life)
+      : START.wallPull) *
     (boost ? 0.6 : 1) *
     (I.push && a.vy < 6 ? 0.75 : 1);
   a.vy = max(a.vy - g * dt, -16);
@@ -428,9 +445,9 @@ export function tryRail(a, sim, reach) {
     a.sliding = false;
     a.rail = r;
     a.rs = s;
-    a.rv = dir * clamp(sp, 10, MOVE.maxSpeed);
+    a.rv = dir * clamp(sp, 10, capOf(a));
     a.vy = 0;
-    a.dashes = a.prof.dashes;
+    a.dashes = dashesOf(a);
     a.airWalls = 0;
     a.jumping = false;
     addFlow(
@@ -461,7 +478,12 @@ function grindMove(a, I, dt, sim) {
   const r = a.rail,
     d = sign(a.rv);
   const boost = I.boost && canBoost(a);
-  const goal = (boost ? RAIL.boost : RAIL.speed) * topSpeed(a) * a.mods.grind;
+  const goal =
+    (a.can.rail
+      ? (boost ? RAIL.boost : RAIL.speed) * a.mods.grind
+      : boost
+        ? START.railBoost
+        : START.rail) * topSpeed(a);
   if (abs(a.rv) < goal) a.rv += d * RAIL.accel * dt;
   a.rv -= r.dy * 14 * dt;
   a.rs += a.rv * dt;
@@ -481,8 +503,10 @@ function grindMove(a, I, dt, sim) {
       a.vz -= sin(want) * side * RAIL.side;
       a.yaw = atan2(a.vx, a.vz);
     }
-    a.transfer = RAIL.transferTime;
-    a.turboT = max(a.turboT, a.mods.railTurbo);
+    if (a.can.rail) {
+      a.transfer = RAIL.transferTime;
+      a.turboT = max(a.turboT, a.mods.railTurbo);
+    }
     jump(a, sim, RAIL.jump);
     return;
   }
@@ -524,7 +548,7 @@ function grindMove(a, I, dt, sim) {
 export function touchDown(a, sim, impact) {
   a.mode = "ground";
   a.land = clamp(impact / 40, 0.08, 0.32);
-  a.dashes = a.prof.dashes;
+  a.dashes = dashesOf(a);
   a.wallId = -1;
   a.airWalls = 0;
   a.jumping = false;
@@ -556,7 +580,12 @@ function groundMove(a, I, dt, sim, control) {
         a.yaw = I.aim;
         setHeading(a, sp);
       }
-      drive(a, sp + MOVE.igniteKick, 999, dt);
+      drive(
+        a,
+        sp + (a.can.boost ? MOVE.igniteKick : START.igniteKick),
+        999,
+        dt,
+      );
       sim.emit("boost", a);
     }
     if (
@@ -599,7 +628,7 @@ function groundMove(a, I, dt, sim, control) {
           setHeading(
             a,
             min(
-              MOVE.maxSpeed,
+              capOf(a),
               sp + min(MOVE.slideBurstMax, MOVE.slideBurst + a.slideT * 4),
             ),
           );
@@ -635,9 +664,9 @@ function groundMove(a, I, dt, sim, control) {
       } else {
         const target =
           (boost
-            ? MOVE.boost * a.mods.boost
+            ? (a.can.boost ? MOVE.boost : START.boost) * a.mods.boost
             : I.push
-              ? MOVE.push
+              ? pushOf(a)
               : MOVE.coast) * topSpeed(a);
         const low = sp < MOVE.lowSpeed ? MOVE.accelLow : 1;
         drive(a, target, MOVE.accel * low * p.accel * (boost ? 1.3 : 1), dt);
@@ -723,9 +752,19 @@ function airMove(a, I, dt, sim, control) {
     const ready = I.boost && canBoost(a) && !(a.boostCool > 0);
     if (a.leapT > 0 && a.jumping && I.jumpHeld && ready) {
       a.leapHeld += dt;
-      if (a.leapHeld >= LEAP.hold) leap(a, sim, "Boosted jump");
+      if (a.leapHeld >= LEAP.hold) {
+        if (a.can.leap) leap(a, sim, "Boosted jump");
+        else ((a.leapT = 0), sim.emit("shut", a, null, "leap"));
+      }
     }
-    if (a.jumpBuf && a.mods.skyLeap && ready && !a.skyUsed && a.coyote <= 0) {
+    if (
+      a.jumpBuf &&
+      a.can.leap &&
+      a.mods.skyLeap &&
+      ready &&
+      !a.skyUsed &&
+      a.coyote <= 0
+    ) {
       a.skyUsed = true;
       leap(a, sim, "Sky jump");
     }
@@ -768,7 +807,7 @@ function airMove(a, I, dt, sim, control) {
     const ahead = groundAt(a.x + a.vx * 0.03, a.z + a.vz * 0.03, h);
     if (ahead < h - 0.02) {
       const sp = hypot(a.vx, a.vz) || 1,
-        n = min(MOVE.maxSpeed, sp + impact * 0.22);
+        n = min(capOf(a), sp + impact * 0.22);
       a.vx *= n / sp;
       a.vz *= n / sp;
     }
@@ -793,7 +832,7 @@ function launch(a, sim) {
     a.padT = p.time * PAD.hold;
     a.coyote = a.jumpBuf = 0;
     a.jumping = false;
-    a.dashes = a.prof.dashes;
+    a.dashes = dashesOf(a);
     a.flip = 0.6;
     a.railCool = 0;
     a.power = min(POWER.max, a.power + PAD.power);
