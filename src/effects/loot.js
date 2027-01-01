@@ -144,8 +144,9 @@ export class Loot {
     this.reach[k] = center.length() + radius;
   }
   // Swaps the simple shapes for the real models once they have loaded.
-  adopt({ geo, far, map }) {
+  adopt({ geo, far, bare, map }) {
     this.material = itemMaterial(map);
+    this.bare = bare;
     for (const k of kinds) {
       if (!geo[k]) continue;
       this.geo[k] = this.items[k].geometry = geo[k];
@@ -325,8 +326,8 @@ export class Loot {
     if (o.kind !== kind) {
       o.kind = kind;
       o.drawn = 0;
-      o.geometry = this.geo[kind];
     }
+    o.geometry = (o.light && this.bare?.[kind]) || this.geo[kind];
     o.size = own ? max(0.001, way.size) : 1;
     // One that is picked up grows into the hand, but no blow waits for that.
     o.drawn = own || (mv && mv.gear) ? 1 : min(1, o.drawn + dt * 5);

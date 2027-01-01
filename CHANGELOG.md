@@ -1,5 +1,12 @@
 # Changelog
 
+## Clean paint
+
+- The ten weapons and power-ups have flat, clean colours like the streets, and a dark outline. Their paint came in hundreds of crumbs that ran into each other, with a ragged white rim on top.
+- The outline shows the grade: dark for common, then green, blue, purple and gold.
+- The menu pictures are drawn from the models themselves, so what the bag shows is what the skater holds.
+- Timing: nothing changed.
+
 ## Weapons are held
 
 - Handles were as thick as a wrist, so no hand could close on them. Bat, stick and slingshot have handles that fit, and the fingers of each skater close as far as their own hand allows.
