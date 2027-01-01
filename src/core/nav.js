@@ -6,14 +6,13 @@ import {
   LIMIT,
   ROOF,
   HEAD,
-  boxes,
-  wedges,
   wedgeTop,
   baseAt,
   groundAt,
   ceilingAt,
   pads,
   onMap,
+  near,
   spawns,
 } from "./world.js";
 const CELL = 2,
@@ -27,7 +26,8 @@ const centre = (i) => -LIMIT + CELL / 2 + i * CELL;
 const index = (v) => clamp(floor((v + LIMIT) / CELL), 0, N - 1);
 
 function blocked(x, z, y, r = 0.5) {
-  for (const b of boxes)
+  const by = near(x, z);
+  for (const b of by.boxes)
     if (
       y < b.top - 0.4 &&
       y + HEAD > b.base &&
@@ -35,7 +35,7 @@ function blocked(x, z, y, r = 0.5) {
       abs(z - b.z) < b.hz + r
     )
       return true;
-  for (const w of wedges)
+  for (const w of by.wedges)
     if (
       abs(x - w.x) < w.hx &&
       abs(z - w.z) < w.hz &&
@@ -102,10 +102,11 @@ function build() {
       const x = centre(i),
         z = centre(j),
         found = [baseAt(x, z)];
-      for (const w of wedges)
+      const by = near(x, z);
+      for (const w of by.wedges)
         if (abs(x - w.x) < w.hx && abs(z - w.z) < w.hz)
           found.push(wedgeTop(w, x, z));
-      for (const b of boxes)
+      for (const b of by.boxes)
         if (
           b.hx > 0.6 &&
           b.hz > 0.6 &&

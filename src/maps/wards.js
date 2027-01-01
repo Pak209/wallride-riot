@@ -351,12 +351,12 @@ export const OUTER_WALKS = [
   [60.6, 121.4, -51.4, -10.4, 5],
 ];
 export const OUTER_WARDS = [
-  { id: "silk", name: "Silk Lanes", at: [51, 136, 51, 136] },
-  { id: "park", name: "Hanami Park", at: [-51, 51, 61, 136] },
-  { id: "candy", name: "Candy Hill", at: [-136, -51, 51, 136] },
-  { id: "stadium", name: "the Stadium Quarter", at: [-136, -61, -51, 51] },
-  { id: "neon", name: "Neon Core", at: [-136, -51, -136, -51] },
-  { id: "yards", name: "the Concrete Yards", at: [-51, 51, -136, -61] },
-  { id: "docks", name: "Rust Docks", at: [51, 136, -136, -51] },
-  { id: "canal", name: "the Canal Market", at: [61, 136, -51, 51] },
+  { id: "silk", name: "Silk Lanes", at: [51, 130, 51, 130] },
+  { id: "park", name: "Hanami Park", at: [-51, 51, 61, 130] },
+  { id: "candy", name: "Candy Hill", at: [-130, -51, 51, 130] },
+  { id: "stadium", name: "the Stadium Quarter", at: [-130, -61, -51, 51] },
+  { id: "neon", name: "Neon Core", at: [-130, -51, -130, -51] },
+  { id: "yards", name: "the Concrete Yards", at: [-51, 51, -130, -61] },
+  { id: "docks", name: "Rust Docks", at: [51, 130, -130, -51] },
+  { id: "canal", name: "the Canal Market", at: [61, 130, -51, 51] },
 ];

@@ -56,7 +56,7 @@ test("nothing in town is buried, and there is a way everywhere and back", () => 
     // The route finder rides no walls. The roofs of houses are climbed below,
     // so it may set out from those too.
     assert.ok(
-      distanceTo(s0.x, s0.y, s0.z, q.x, q.y, q.z) < 300 ||
+      distanceTo(s0.x, s0.y, s0.z, q.x, q.y, q.z) < 700 ||
         ROOFS.some(([x0, x1, z0, z1, top]) => {
           const x = (x0 + x1) / 2,
             z = (z0 + z1) / 2;
@@ -77,7 +77,7 @@ test("nothing in town is buried, and there is a way everywhere and back", () => 
         }),
       at + " reached",
     );
-    assert.ok(distanceTo(q.x, q.y, q.z, s0.x, s0.y, s0.z) < 300, at + " left");
+    assert.ok(distanceTo(q.x, q.y, q.z, s0.x, s0.y, s0.z) < 700, at + " left");
   }
   const f = fieldTo(nodeAt(s0.x, s0.y, s0.z)),
     lost = nodes.filter((n) => f[n.id] === Infinity);
@@ -136,7 +136,7 @@ test("people walk on free ground, and every place has a name", () => {
   for (const q of [...PLACES.map((p) => p.at), ...CAPSULES])
     assert.ok(wardAt(q[0], q[1]), "a ward for " + q);
   for (const w of WARDS)
-    if (w.id !== "railway")
+    if (!["railway", "boulevard"].includes(w.id))
       assert.ok(
         CAPSULES.filter((c) => wardAt(c[0], c[1]) === w).length >= 3,
         "something to find in " + w.name,

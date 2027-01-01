@@ -20,7 +20,10 @@ import {
   OUTER_WARDS,
   buildOuter,
 } from "./wards.js";
-export { VENUES };
+import { DISTRICTS } from "./districts/index.js";
+import { buildSkyloop } from "./skyloop.js";
+export { VENUES, DISTRICTS };
+const all = (what) => DISTRICTS.flatMap((d) => d[what]);
 
 // [x0, x1, z0, z1, top, style, front, shop]. `front` lists the faces with a shop
 // front: n +z, s -z, w +x, e -x. `shop` picks what is painted there.
@@ -54,7 +57,10 @@ export const BUILDINGS = [
   [24, 32, -45, -36, 4.8, "wood", "s", "tea"],
   [36, 49, -49, -36, 9.2, "plaster", "ws", "laundry"],
   ...OUTER,
+  ...all("buildings"),
 ];
+// Drawn like houses, but too high to climb.
+export const TOWERS = all("towers");
 
 // Doors one can walk up to. `act` is what the game opens; `at` is where to
 // stand, `face` the way the door looks.
@@ -193,6 +199,7 @@ export const PLACES = [
     face: "e",
   },
   ...OUTER_PLACES,
+  ...all("places"),
 ];
 
 // The drinks machines stand in pairs, their backs against the wall: `at` is in
@@ -243,6 +250,7 @@ export const CAPSULES = [
   [36, -28.5, 0],
   [0, -29.7, 0, 0], // under the deck, in the middle of the avenue
   ...OUTER_CAPSULES,
+  ...all("capsules"),
 ];
 
 // Where friends stand, and the streets the one who never stands still skates.
@@ -268,13 +276,14 @@ export default {
   id: "town",
   name: "Kagari Ward",
   text: "Shops, friends and places to fight",
-  limit: 136,
+  limit: 360,
+  plan: 136, // half the side of the picture of the old wards' ground
   hole: 62, // half the side of the old town, whose ground is drawn finer
   wallTop: 7,
   spawns: [[0, -14], ...FRIENDS],
   stage: [40, -46, 3.14],
   build({ block, wedge, rail, pad }) {
-    for (const [x0, x1, z0, z1, top] of BUILDINGS)
+    for (const [x0, x1, z0, z1, top] of [...BUILDINGS, ...TOWERS])
       block(x0, x1, z0, z1, top, "house");
 
     // Shrine Hill: a stone terrace with the hall on it, and stairs up from the
@@ -396,6 +405,8 @@ export default {
     // One launch pad, up onto the railway.
     pad(5.2, -20.5, 5.2, -28.5);
     buildOuter({ block, wedge, rail, pad });
+    buildSkyloop({ block, wedge, rail, pad });
+    for (const d of DISTRICTS) d.build({ block, wedge, rail, pad });
   },
   tags: [],
   loot: [],
@@ -412,6 +423,7 @@ export const WALKS = [
   [9.8, 50.2, -50.2, -33, 5],
   [22.4, 36.6, 21.8, 34, 3],
   ...OUTER_WALKS,
+  ...all("walks"),
 ];
 // What each part of town is called. The first that holds a place names it.
 export const WARDS = [
@@ -421,6 +433,8 @@ export const WARDS = [
   { id: "electric", name: "the Electric Block", at: [-61, 0, -61, 0] },
   { id: "baths", name: "Bathhouse Row", at: [0, 61, -61, 0] },
   ...OUTER_WARDS,
+  ...DISTRICTS.map(({ id, name, at }) => ({ id, name, at })),
+  { id: "boulevard", name: "the boulevard", at: [-360, 360, -360, 360] },
 ];
 export const wardAt = (x, z) =>
   WARDS.find(

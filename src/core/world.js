@@ -134,7 +134,9 @@ export function useMap(id) {
   PERIMETER_TOP = map.wallTop;
   terrain = map.terrain || null;
   boxes.length = wedges.length = rails.length = pads.length = 0;
+  cells = null; // launch pads ask for the ground while it is being laid
   map.build({ block, wedge, rail, pad });
+  sort();
   refill(
     tags,
     map.tags.map(([x, y, z, kind], id) => ({ id, x, y, z, kind })),
@@ -155,6 +157,59 @@ export function useMap(id) {
   return map;
 }
 
+// ---------------------------------------------------------------- what is near
+// Every solid by the squares of the floor it touches or nearly does, so that a
+// question about one point does not go through the whole city.
+const SQUARE = 8,
+  PAD = 3; // metres round a square that still count as in it
+let cells = null,
+  across = 0,
+  counted = 0;
+const ALL = { boxes, wedges };
+function sort() {
+  across = Math.ceil((LIMIT * 2) / SQUARE) + 2;
+  cells = Array.from({ length: across * across }, () => null);
+  counted = boxes.length + wedges.length;
+  for (const what of ["boxes", "wedges"])
+    for (const b of ALL[what]) {
+      const at = (v) =>
+          clamp(Math.floor((v + LIMIT) / SQUARE) + 1, 0, across - 1),
+        [i0, i1] = [at(b.x - b.hx - PAD), at(b.x + b.hx + PAD)],
+        [j0, j1] = [at(b.z - b.hz - PAD), at(b.z + b.hz + PAD)];
+      for (let j = j0; j <= j1; j++)
+        for (let i = i0; i <= i1; i++)
+          (cells[j * across + i] ||= { boxes: [], wedges: [] })[what].push(b);
+    }
+}
+const NONE = { boxes: [], wedges: [] };
+// The solids at most `r` metres from a point, and a few more: in the order of
+// `boxes` and `wedges`.
+export function near(x, z, r = 0) {
+  if (!cells || r > PAD || counted !== boxes.length + wedges.length) return ALL;
+  const i = Math.floor((x + LIMIT) / SQUARE) + 1,
+    j = Math.floor((z + LIMIT) / SQUARE) + 1;
+  if (!(i >= 0 && j >= 0 && i < across && j < across)) return ALL;
+  return cells[j * across + i] || NONE;
+}
+// All that touch a stretch of the floor, each once.
+const seen = new Set();
+export function within(x0, x1, z0, z1, out = []) {
+  out.length = 0;
+  if (!cells || counted !== boxes.length + wedges.length) {
+    for (const b of boxes) out.push(b);
+    return out;
+  }
+  const at = (v) => clamp(Math.floor((v + LIMIT) / SQUARE) + 1, 0, across - 1);
+  seen.clear();
+  for (let j = at(z0), j1 = at(z1); j <= j1; j++)
+    for (let i = at(x0), i1 = at(x1); i <= i1; i++) {
+      const c = cells[j * across + i];
+      if (c)
+        for (const b of c.boxes) if (!seen.has(b)) (seen.add(b), out.push(b));
+    }
+  return out;
+}
+
 // ---------------------------------------------------------------- ground
 export function baseAt(x, z) {
   const t = clamp(
@@ -173,7 +228,7 @@ export function baseAt(x, z) {
 export function floorAt(x, z, y) {
   let h = baseAt(x, z),
     on = null;
-  for (const w of wedges) {
+  for (const w of near(x, z).wedges) {
     if (
       abs(x - w.x) > w.hx + (w.axis === "z" ? 0.1 : 0) ||
       abs(z - w.z) > w.hz + (w.axis === "x" ? 0.1 : 0)
@@ -182,7 +237,7 @@ export function floorAt(x, z, y) {
     const top = wedgeTop(w, x, z);
     if (top > h && y >= top - 0.6) ((h = top), (on = w));
   }
-  for (const b of boxes)
+  for (const b of near(x, z).boxes)
     if (
       b.top > h &&
       y >= b.top - 0.45 &&
@@ -195,7 +250,7 @@ export function floorAt(x, z, y) {
 export const heightOn = (on, x, z) => (on ? topOf(on, x, z) : baseAt(x, z));
 export function slopeTop(x, z) {
   let h = baseAt(x, z);
-  for (const w of wedges)
+  for (const w of near(x, z).wedges)
     if (abs(x - w.x) <= w.hx && abs(z - w.z) <= w.hz)
       h = max(h, wedgeTop(w, x, z));
   return h;
@@ -203,7 +258,7 @@ export function slopeTop(x, z) {
 // Banks and ramps under a skater whose feet are at height y.
 export function slopeAt(x, z, y) {
   let h = baseAt(x, z);
-  for (const w of wedges) {
+  for (const w of near(x, z).wedges) {
     if (
       abs(x - w.x) > w.hx + (w.axis === "z" ? 0.1 : 0) ||
       abs(z - w.z) > w.hz + (w.axis === "x" ? 0.1 : 0)
@@ -217,7 +272,7 @@ export function slopeAt(x, z, y) {
 // The same, with roofs and decks.
 export function groundAt(x, z, y) {
   let h = slopeAt(x, z, y);
-  for (const b of boxes)
+  for (const b of near(x, z).boxes)
     if (
       b.top > h &&
       y >= b.top - 0.45 &&
@@ -230,7 +285,7 @@ export function groundAt(x, z, y) {
 // Underside of whatever hangs over a skater at height y.
 export function ceilingAt(x, z, y) {
   let c = ROOF;
-  for (const b of boxes)
+  for (const b of near(x, z).boxes)
     if (
       b.base &&
       b.base < c &&
@@ -248,7 +303,7 @@ const beside = (b, y) =>
   y < b.top - 0.4 && y + HEAD > b.base + (b.base && GRAZE);
 // The solid other than `skip` that a skater at p has run into, if any.
 export function blocker(p, skip) {
-  for (const b of boxes)
+  for (const b of near(p.x, p.z).boxes)
     if (
       b !== skip &&
       beside(b, p.y) &&
@@ -283,7 +338,8 @@ function note(gap, nx, nz, top, id, b) {
 export function collide(p, margin = 0) {
   contact.hit = contact.touch = false;
   best = margin;
-  for (const b of boxes) {
+  const by = near(p.x, p.z, margin + RADIUS * 2);
+  for (const b of by.boxes) {
     if (!beside(b, p.y)) continue;
     const dx = p.x - b.x,
       dz = p.z - b.z;
@@ -302,7 +358,7 @@ export function collide(p, margin = 0) {
       if (gz < 0) p.z = b.z + s * (b.hz + RADIUS);
     }
   }
-  for (const w of wedges) {
+  for (const w of by.wedges) {
     const alongX = w.axis === "x";
     if (alongX ? abs(p.x - w.x) > w.hx : abs(p.z - w.z) > w.hz) continue;
     const top = wedgeTop(w, p.x, p.z);
@@ -355,6 +411,7 @@ function slab(o, d, mn, mx) {
 // Can a blow pass between two bodies, or is something solid in the way?
 export const canReach = (a, b) =>
   clearance(a.x, a.y + 1.1, a.z, b.x, b.y + 1.1, b.z, 0) >= 1;
+const WAY = [];
 // Posts narrower than `thin` both ways do not count. Whoever asks for many ways
 // at once gives the first `n` of a `list` of the boxes near by, and looks at
 // slopes in fewer steps.
@@ -367,7 +424,13 @@ export function clearance(
   bz,
   pad = 0.35,
   thin = 0,
-  list = boxes,
+  list = within(
+    min(ax, bx) - pad,
+    max(ax, bx) + pad,
+    min(az, bz) - pad,
+    max(az, bz) + pad,
+    WAY,
+  ),
   n = list.length,
   steps = 14,
 ) {

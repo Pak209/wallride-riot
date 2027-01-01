@@ -85,7 +85,7 @@ const { chromium } = require("playwright"),
     await keys.press("Escape");
     assert.equal(await state(), "play");
     assert.ok(await read(() => riot.script.town && riot.save.town.seen === 1));
-    assert.match(await page.textContent("#clock"), /Capsules 0 of 60/);
+    assert.match(await page.textContent("#clock"), /Capsules 0 of \d+/);
     await page.waitForTimeout(400);
     await shot("town-street");
     // The radar, and the whole map on a key, while the town goes on.
@@ -129,7 +129,7 @@ const { chromium } = require("playwright"),
     assert.ok(await read(() => riot.player.y > 7), "up on the roof");
     assert.equal(await read(() => riot.save.volts), volts + 80);
     await page.waitForTimeout(100);
-    assert.match(await page.textContent("#clock"), /Capsules 1 of 60/);
+    assert.match(await page.textContent("#clock"), /Capsules 1 of \d+/);
     await shot("town-roof");
 
     // Shops open the locker at their own page and lead back to their door.

@@ -2,8 +2,16 @@
 // the shrine, the railway, people on the pavements and the hidden capsules.
 // Nothing here affects play; the layout is in src/maps/town.js.
 import * as T from "three";
-import { boxes, wedges, map, LIMIT, collide, groundAt } from "../core/world.js";
-import { BUILDINGS, PLACES, MACHINES, CAPSULES, WALKS } from "../maps/town.js";
+import { boxes, wedges, rails, map, LIMIT, collide, groundAt } from "../core/world.js";
+import {
+  BUILDINGS,
+  TOWERS,
+  DISTRICTS,
+  PLACES,
+  MACHINES,
+  CAPSULES,
+  WALKS,
+} from "../maps/town.js";
 import {
   INK,
   CREAM,
@@ -52,6 +60,9 @@ import {
 } from "./wards.js";
 import { skyline, ribs } from "./themes.js";
 import { Street } from "./street.js";
+import { Ground } from "./ground.js";
+import { ROAD, streets as roads, skyloop } from "./skyloop.js";
+import { LOOKS as LOOKS_OF } from "./districts/index.js";
 import { Facades, afar } from "./facade.js";
 import { house } from "./houses.js";
 import { sheer } from "./veil.js";
@@ -1371,6 +1382,8 @@ const HERE = new Set([
   "van",
   "vend",
   ...KINDS,
+  ...ROAD,
+  ...DISTRICTS.flatMap(({ id }) => LOOKS_OF[id].kinds),
 ]);
 // The street level of a house. Its doors have to let a skater of 2.25 m in.
 const GROUND = 4.3;
@@ -1473,70 +1486,225 @@ function scenery(kit) {
   };
 
   // ------------------------------------------------------------- buildings
-  BUILDINGS.forEach(([x0, x1, z0, z1, top, style, open, key], i) => {
-    const b = {
-        x: (x0 + x1) / 2,
-        z: (z0 + z1) / 2,
-        hx: (x1 - x0) / 2,
-        hz: (z1 - z0) / 2,
-        top,
-      },
-      H = min(GROUND, top - 0.5),
-      K = H / 3.6,
-      floors = top - H < 2.4 ? (top - H) / 3.2 : max(1, round((top - H) / 3.1)),
-      [, , , light, sign] = SHOPS[key],
-      index = KEYS.indexOf(key),
-      // Houses of the outer wards are built the same down to the street.
-      outer = !(style in STYLES),
-      hue = tintOf(style, i),
-      plain = (w, h) => [0, 0, max(1, round(w)) / 8, h / 6.4];
-    // What is behind the windows: nothing comes out further than this.
-    solid.add(
-      0x1a1726,
-      b.x,
-      top / 2,
-      b.z,
-      b.hx * 2 - 2,
-      top - 0.04,
-      b.hz * 2 - 2,
-    );
-    const middle = (side) => {
-      const len = FACE[side](b)[6],
-        w = min(len, 8);
-      return min(len - w / 2, max(w / 2, doorAt(b, side) ?? len / 2));
-    };
-    house(parts, b, { style, i, open, hue, shop: index, mid: middle });
-    shop.home = over[style].home = [b.x, b.z];
-    for (const side of "nswe") {
-      const f = FACE[side](b),
-        len = f[6],
-        isOpen = open.includes(side),
-        k = outer ? shade(hue, SHADE[side]) : grey(SHADE[side]);
-      // The street level.
-      if (isOpen) {
-        const w = min(len, 8),
-          mid = middle(side),
-          c = cell(index),
-          [px, py, pw, ph] = cell(KEYS.length),
-          [sx, sy, sw, sh] = cell(KEYS.length + 1);
-        sheet(
-          shop,
-          f,
-          mid - w / 2,
-          mid + w / 2,
-          0,
-          H,
-          0.02,
-          c,
-          grey(SHADE[side]),
-        );
-        for (const [a, e] of [
-          [0, mid - w / 2],
-          [mid + w / 2, len],
-        ])
-          if (e - a > 0.05 && outer)
-            sheet(over[style], f, a, e, 0, H, 0.02, plain(e - a, H), k);
-          else if (e - a > 0.05)
+  [...BUILDINGS, ...TOWERS].forEach(
+    ([x0, x1, z0, z1, top, style, open, key], i) => {
+      const b = {
+          x: (x0 + x1) / 2,
+          z: (z0 + z1) / 2,
+          hx: (x1 - x0) / 2,
+          hz: (z1 - z0) / 2,
+          top,
+        },
+        H = min(GROUND, top - 0.5),
+        K = H / 3.6,
+        floors =
+          top - H < 2.4 ? (top - H) / 3.2 : max(1, round((top - H) / 3.1)),
+        [, , , light, sign] = SHOPS[key],
+        index = KEYS.indexOf(key),
+        // Houses of the outer wards are built the same down to the street.
+        outer = !(style in STYLES),
+        hue = tintOf(style, i),
+        plain = (w, h) => [0, 0, max(1, round(w)) / 8, h / 6.4];
+      // What is behind the windows: nothing comes out further than this.
+      solid.add(
+        0x1a1726,
+        b.x,
+        top / 2,
+        b.z,
+        b.hx * 2 - 2,
+        top - 0.04,
+        b.hz * 2 - 2,
+      );
+      const middle = (side) => {
+        const len = FACE[side](b)[6],
+          w = min(len, 8);
+        return min(len - w / 2, max(w / 2, doorAt(b, side) ?? len / 2));
+      };
+      house(parts, b, { style, i, open, hue, shop: index, mid: middle });
+      shop.home = over[style].home = [b.x, b.z];
+      for (const side of "nswe") {
+        const f = FACE[side](b),
+          len = f[6],
+          isOpen = open.includes(side),
+          k = outer ? shade(hue, SHADE[side]) : grey(SHADE[side]);
+        // The street level.
+        if (isOpen) {
+          const w = min(len, 8),
+            mid = middle(side),
+            c = cell(index),
+            [px, py, pw, ph] = cell(KEYS.length),
+            [sx, sy, sw, sh] = cell(KEYS.length + 1);
+          sheet(
+            shop,
+            f,
+            mid - w / 2,
+            mid + w / 2,
+            0,
+            H,
+            0.02,
+            c,
+            grey(SHADE[side]),
+          );
+          for (const [a, e] of [
+            [0, mid - w / 2],
+            [mid + w / 2, len],
+          ])
+            if (e - a > 0.05 && outer)
+              sheet(over[style], f, a, e, 0, H, 0.02, plain(e - a, H), k);
+            else if (e - a > 0.05)
+              sheet(
+                shop,
+                f,
+                a,
+                e,
+                0,
+                H,
+                0.02,
+                e - a > 2.5
+                  ? [sx, sy, sw, sh]
+                  : [px, py, (pw * (e - a)) / 8, ph],
+                k,
+              );
+          // Its board stands out of the wall, near and far.
+          const by = (H * 3.24) / GROUND,
+            [nx, ny, nw, nh] = c;
+          nameplates.add(
+            at3(f, mid - w / 2 + 0.1, 0.25, by),
+            at3(f, mid + w / 2 - 0.1, 0.25, by),
+            at3(f, mid + w / 2 - 0.1, 0.25, H - 0.06),
+            at3(f, mid - w / 2 + 0.1, 0.25, H - 0.06),
+            nx + nw * 0.982,
+            ny + nh * 0.978,
+            0xffffff,
+            1,
+            nx + nw * 0.018,
+            ny + nh * 0.752,
+          );
+          // Light falls out of the windows onto the wet street.
+          sheet(spill, f, mid - w / 2, mid + w / 2, 0, 0, 0, undefined, light);
+          const n = spill.p.length;
+          const far = [
+              spot(f, mid + w / 2 + 1, 5.4),
+              spot(f, mid - w / 2 - 1, 5.4),
+            ],
+            put = (at, [x, z], y = 0.045) => {
+              spill.p[at] = x;
+              spill.p[at + 1] = y;
+              spill.p[at + 2] = z;
+            };
+          // Corners a, b, c, a, c, d: the last two lie out in the street.
+          for (const [v, p] of [
+            [0, spot(f, mid - w / 2, 0.05)],
+            [1, spot(f, mid + w / 2, 0.05)],
+            [2, far[0]],
+            [3, spot(f, mid - w / 2, 0.05)],
+            [4, far[0]],
+            [5, far[1]],
+          ])
+            put(n - 18 + v * 3, p);
+          // An awning, striped or plain, and lanterns or a lit edge under it.
+          const stripes = i % 2 === 0,
+            parts = 8;
+          for (let a = 0; a < parts; a++)
+            stick(
+              solid,
+              f,
+              stripes && a % 2 ? CREAM : new T.Color(sign).getHex(),
+              mid - w / 2 + 0.3 + ((a + 0.5) * (w - 0.6)) / parts,
+              2.5 * K,
+              0.42,
+              (w - 0.6) / parts,
+              0.09,
+              0.86,
+            );
+          stick(
+            solid,
+            f,
+            new T.Color(sign).getHex(),
+            mid,
+            2.4 * K,
+            0.84,
+            w - 0.6,
+            0.2,
+            0.05,
+          );
+          if (style === "wood" || style === "edo")
+            for (let u = mid - w / 2 + 0.8; u < mid + w / 2 - 0.4; u += 1.5) {
+              const [x, z] = spot(f, u, 0.74);
+              lantern(x, 2.02 * K, z, i % 3 ? 0xff4a2c : 0xffb84a, 0.3);
+            }
+          else
+            stick(
+              neon,
+              f,
+              new T.Color(light).getHex(),
+              mid,
+              2.36 * K,
+              0.74,
+              w - 0.8,
+              0.06,
+              0.1,
+            );
+          // What stands in front, right against the wall.
+          for (const [u, what] of [
+            [mid - 3.35, i % 5],
+            [mid + 3.3, (i + 2) % 5],
+          ]) {
+            if (u < 0.7 || u > len - 0.7) continue;
+            const [x, z] = spot(f, u, what === 1 ? 0.5 : 0.72),
+              yaw = atan2(f[4], f[5]);
+            if (what === 0)
+              street.put(
+                "pot",
+                x,
+                0,
+                z,
+                u,
+                1,
+                [0xb8603a, 0x3a5a78, 0x8a92a0][i % 3],
+                [0x3f8a4c, 0x5fae62, 0x7ac070],
+              );
+            else if (what === 1)
+              street.put(
+                "crates",
+                x,
+                0,
+                z,
+                yaw,
+                1,
+                0xd8a03a,
+                0x3a7ac8,
+                0xc8483a,
+              );
+            else if (what === 2) street.put("menu", x, 0, z, yaw + 0.25);
+            else if (what === 3)
+              street.put(
+                "standing",
+                x,
+                0,
+                z,
+                yaw + 0.5,
+                1,
+                new T.Color(sign).getHex(),
+              );
+            else
+              street.put(
+                "capsules",
+                ...at3(f, u, 0.36),
+                yaw,
+                0.92,
+                HUES[i % 8],
+              );
+          }
+        } else if (outer)
+          sheet(over[style], f, 0, len, 0, H, 0.02, plain(len, H), k, 0.75);
+        else {
+          for (let a = 0; a < len; a += 8) {
+            const e = min(len, a + 8),
+              pick = (i * 3 + "nswe".indexOf(side) + a / 8) % 5,
+              [px, py, pw, ph] = cell(
+                KEYS.length + (pick === 4 ? 0 : 2 + pick),
+              );
             sheet(
               shop,
               f,
@@ -1545,264 +1713,133 @@ function scenery(kit) {
               0,
               H,
               0.02,
-              e - a > 2.5 ? [sx, sy, sw, sh] : [px, py, (pw * (e - a)) / 8, ph],
-              k,
+              [px, py, (pw * (e - a)) / 8, ph],
+              grey(SHADE[side] * 0.9),
             );
-        // Its board stands out of the wall, near and far.
-        const by = (H * 3.24) / GROUND,
-          [nx, ny, nw, nh] = c;
-        nameplates.add(
-          at3(f, mid - w / 2 + 0.1, 0.25, by),
-          at3(f, mid + w / 2 - 0.1, 0.25, by),
-          at3(f, mid + w / 2 - 0.1, 0.25, H - 0.06),
-          at3(f, mid - w / 2 + 0.1, 0.25, H - 0.06),
-          nx + nw * 0.982,
-          ny + nh * 0.978,
-          0xffffff,
-          1,
-          nx + nw * 0.018,
-          ny + nh * 0.752,
-        );
-        // Light falls out of the windows onto the wet street.
-        sheet(spill, f, mid - w / 2, mid + w / 2, 0, 0, 0, undefined, light);
-        const n = spill.p.length;
-        const far = [
-            spot(f, mid + w / 2 + 1, 5.4),
-            spot(f, mid - w / 2 - 1, 5.4),
-          ],
-          put = (at, [x, z], y = 0.045) => {
-            spill.p[at] = x;
-            spill.p[at + 1] = y;
-            spill.p[at + 2] = z;
-          };
-        // Corners a, b, c, a, c, d: the last two lie out in the street.
-        for (const [v, p] of [
-          [0, spot(f, mid - w / 2, 0.05)],
-          [1, spot(f, mid + w / 2, 0.05)],
-          [2, far[0]],
-          [3, spot(f, mid - w / 2, 0.05)],
-          [4, far[0]],
-          [5, far[1]],
-        ])
-          put(n - 18 + v * 3, p);
-        // An awning, striped or plain, and lanterns or a lit edge under it.
-        const stripes = i % 2 === 0,
-          parts = 8;
-        for (let a = 0; a < parts; a++)
-          stick(
-            solid,
-            f,
-            stripes && a % 2 ? CREAM : new T.Color(sign).getHex(),
-            mid - w / 2 + 0.3 + ((a + 0.5) * (w - 0.6)) / parts,
-            2.5 * K,
-            0.42,
-            (w - 0.6) / parts,
-            0.09,
-            0.86,
-          );
-        stick(
-          solid,
+          }
+        }
+        // The floors above.
+        sheet(
+          over[style],
           f,
-          new T.Color(sign).getHex(),
-          mid,
-          2.4 * K,
-          0.84,
-          w - 0.6,
-          0.2,
-          0.05,
+          0,
+          len,
+          H,
+          top,
+          0.02,
+          [0, 0, max(1, round(len / 8)), floors / 2],
+          k,
+          0.86,
         );
-        if (style === "wood" || style === "edo")
-          for (let u = mid - w / 2 + 0.8; u < mid + w / 2 - 0.4; u += 1.5) {
-            const [x, z] = spot(f, u, 0.74);
-            lantern(x, 2.02 * K, z, i % 3 ? 0xff4a2c : 0xffb84a, 0.3);
+        stick(solid, f, 0x1a1726, len / 2, H, 0.05, len, 0.16, 0.1);
+        // Sides without a shop: units with a fan, pipes, meters.
+        if (!isOpen) {
+          for (let u = 1.8; u < len - 1.6; u += 3.6) {
+            if (rnd() < 0.3) continue;
+            const y = H + 0.9 + (rnd() < 0.5 && top > 8 ? 3.1 : 0);
+            if (y > top - 0.8) continue;
+            street.put("cooler", ...at3(f, u, 0.02, y), atan2(f[4], f[5]));
           }
-        else
-          stick(
-            neon,
-            f,
-            new T.Color(light).getHex(),
-            mid,
-            2.36 * K,
-            0.74,
-            w - 0.8,
-            0.06,
-            0.1,
-          );
-        // What stands in front, right against the wall.
-        for (const [u, what] of [
-          [mid - 3.35, i % 5],
-          [mid + 3.3, (i + 2) % 5],
-        ]) {
-          if (u < 0.7 || u > len - 0.7) continue;
-          const [x, z] = spot(f, u, what === 1 ? 0.5 : 0.72),
-            yaw = atan2(f[4], f[5]);
-          if (what === 0)
+          stick(solid, f, 0x6d7488, 0.5, top / 2, 0.09, 0.13, top - 0.2, 0.13);
+          if (!outer || style === "rust" || style === "brutal")
             street.put(
-              "pot",
-              x,
-              0,
-              z,
-              u,
-              1,
-              [0xb8603a, 0x3a5a78, 0x8a92a0][i % 3],
-              [0x3f8a4c, 0x5fae62, 0x7ac070],
+              "meters",
+              ...at3(f, len - 1, 0.02, 1.9),
+              atan2(f[4], f[5]),
             );
-          else if (what === 1)
-            street.put("crates", x, 0, z, yaw, 1, 0xd8a03a, 0x3a7ac8, 0xc8483a);
-          else if (what === 2) street.put("menu", x, 0, z, yaw + 0.25);
-          else if (what === 3)
-            street.put(
-              "standing",
-              x,
-              0,
-              z,
-              yaw + 0.5,
-              1,
-              new T.Color(sign).getHex(),
-            );
-          else
-            street.put("capsules", ...at3(f, u, 0.36), yaw, 0.92, HUES[i % 8]);
         }
-      } else if (outer)
-        sheet(over[style], f, 0, len, 0, H, 0.02, plain(len, H), k, 0.75);
-      else {
-        for (let a = 0; a < len; a += 8) {
-          const e = min(len, a + 8),
-            pick = (i * 3 + "nswe".indexOf(side) + a / 8) % 5,
-            [px, py, pw, ph] = cell(KEYS.length + (pick === 4 ? 0 : 2 + pick));
-          sheet(
-            shop,
-            f,
-            a,
-            e,
-            0,
-            H,
-            0.02,
-            [px, py, (pw * (e - a)) / 8, ph],
-            grey(SHADE[side] * 0.9),
-          );
-        }
-      }
-      // The floors above.
-      sheet(
-        over[style],
-        f,
-        0,
-        len,
-        H,
-        top,
-        0.02,
-        [0, 0, max(1, round(len / 8)), floors / 2],
-        k,
-        0.86,
-      );
-      stick(solid, f, 0x1a1726, len / 2, H, 0.05, len, 0.16, 0.1);
-      // Sides without a shop: units with a fan, pipes, meters.
-      if (!isOpen) {
-        for (let u = 1.8; u < len - 1.6; u += 3.6) {
-          if (rnd() < 0.3) continue;
-          const y = H + 0.9 + (rnd() < 0.5 && top > 8 ? 3.1 : 0);
-          if (y > top - 0.8) continue;
-          street.put("cooler", ...at3(f, u, 0.02, y), atan2(f[4], f[5]));
-        }
-        stick(solid, f, 0x6d7488, 0.5, top / 2, 0.09, 0.13, top - 0.2, 0.13);
-        if (!outer || style === "rust" || style === "brutal")
-          street.put(
-            "meters",
-            ...at3(f, len - 1, 0.02, 1.9),
-            atan2(f[4], f[5]),
-          );
-      }
-      // Signs stand out from the wall above head height.
-      if (isOpen && top > 5.8) {
-        const w = 0.92,
-          h = min(3.7, top - 4.1),
-          tall = top > 7 ? 2 : 1;
-        for (let q = 0; q < tall; q++) {
-          const u = q ? len - 0.55 : 0.55,
-            word = q ? UPSTAIRS[(i + "nswe".indexOf(side)) % 6] : SIGN[key],
-            a = spot(f, u, 0.12),
-            c = spot(f, u, 0.12 + w),
-            y0 = 3.9,
-            to = (i + q) % 7 === 3 ? flicker : signs;
-          for (const e of [-1, 1]) {
-            // Which end is on the left for whoever looks at this side.
-            const nx = f[2] * e,
-              nz = f[3] * e,
-              [l, m] = (f[4] * nz - f[5] * nx > 0 ? [a, c] : [c, a]).map(
-                ([x, z]) => [x + nx * 0.075, z + nz * 0.075],
+        // Signs stand out from the wall above head height.
+        if (isOpen && top > 5.8) {
+          const w = 0.92,
+            h = min(3.7, top - 4.1),
+            tall = top > 7 ? 2 : 1;
+          for (let q = 0; q < tall; q++) {
+            const u = q ? len - 0.55 : 0.55,
+              word = q ? UPSTAIRS[(i + "nswe".indexOf(side)) % 6] : SIGN[key],
+              a = spot(f, u, 0.12),
+              c = spot(f, u, 0.12 + w),
+              y0 = 3.9,
+              to = (i + q) % 7 === 3 ? flicker : signs;
+            for (const e of [-1, 1]) {
+              // Which end is on the left for whoever looks at this side.
+              const nx = f[2] * e,
+                nz = f[3] * e,
+                [l, m] = (f[4] * nz - f[5] * nx > 0 ? [a, c] : [c, a]).map(
+                  ([x, z]) => [x + nx * 0.075, z + nz * 0.075],
+                );
+              to.add(
+                [l[0], y0, l[1]],
+                [m[0], y0, m[1]],
+                [m[0], y0 + h, m[1]],
+                [l[0], y0 + h, l[1]],
+                (word + 1) / 32,
+                1,
+                0xffffff,
+                1,
+                word / 32,
+                0,
               );
-            to.add(
-              [l[0], y0, l[1]],
-              [m[0], y0, m[1]],
-              [m[0], y0 + h, m[1]],
-              [l[0], y0 + h, l[1]],
-              (word + 1) / 32,
-              1,
-              0xffffff,
-              1,
-              word / 32,
-              0,
+            }
+            stick(
+              solid,
+              f,
+              INK,
+              u,
+              y0 + h / 2,
+              0.12 + w / 2,
+              0.13,
+              h + 0.1,
+              w + 0.06,
             );
+            const [hx, hz] = spot(f, u, 0.7);
+            halos.add(HUES[word % 8], hx, y0 + h / 2, hz, 3.4, h + 3, 1);
           }
-          stick(
-            solid,
-            f,
-            INK,
-            u,
-            y0 + h / 2,
-            0.12 + w / 2,
-            0.13,
-            h + 0.1,
-            w + 0.06,
-          );
-          const [hx, hz] = spot(f, u, 0.7);
-          halos.add(HUES[word % 8], hx, y0 + h / 2, hz, 3.4, h + 3, 1);
         }
       }
-    }
-    // Roofs: a parapet that is only a line, so that nobody trips, and clutter
-    // against the edges.
-    lid(
-      b,
-      roofOf(style, i) ?? [0x5d6480, 0x6a5a68, 0x56707a, 0x6b6478][i % 4],
-      outer,
-    );
-    if (style === "wood" || style === "edo") eaves(b, 0x2f3a4c, 0x46566e, 0.42);
-    else if (style === "canal") eaves(b, 0x2f6a72, 0x5a9aa0, 0.36);
-    else if (style === "brutal" || style === "rust")
-      eaves(
+      // Roofs: a parapet that is only a line, so that nobody trips, and clutter
+      // against the edges.
+      lid(
         b,
-        style === "rust" ? 0x5a3a2c : 0x8a8880,
-        style === "rust" ? 0x7a4a34 : 0xb4b2a8,
-        0.16,
+        roofOf(style, i) ?? [0x5d6480, 0x6a5a68, 0x56707a, 0x6b6478][i % 4],
+        outer,
       );
-    else {
-      const c =
-        style === "white"
-          ? 0x6ac0ff
-          : style === "candy"
-            ? 0xffffff
-            : HUES[(i * 3) % 8];
-      for (const s of [-1, 1]) {
-        neon.add(c, b.x + s * b.hx, top - 0.05, b.z, 0.1, 0.1, b.hz * 2);
-        neon.add(c, b.x, top - 0.05, b.z + s * b.hz, b.hx * 2, 0.1, 0.1);
+      if (style === "wood" || style === "edo")
+        eaves(b, 0x2f3a4c, 0x46566e, 0.42);
+      else if (style === "canal") eaves(b, 0x2f6a72, 0x5a9aa0, 0.36);
+      else if (style === "brutal" || style === "rust")
+        eaves(
+          b,
+          style === "rust" ? 0x5a3a2c : 0x8a8880,
+          style === "rust" ? 0x7a4a34 : 0xb4b2a8,
+          0.16,
+        );
+      else {
+        const c =
+          style === "white"
+            ? 0x6ac0ff
+            : style === "candy"
+              ? 0xffffff
+              : HUES[(i * 3) % 8];
+        for (const s of [-1, 1]) {
+          neon.add(c, b.x + s * b.hx, top - 0.05, b.z, 0.1, 0.1, b.hz * 2);
+          neon.add(c, b.x, top - 0.05, b.z + s * b.hz, b.hx * 2, 0.1, 0.1);
+        }
       }
-    }
-    const cx = b.x + (i % 2 ? 1 : -1) * (b.hx - 1.1),
-      cz = b.z + (i % 3 ? 1 : -1) * (b.hz - 1.1),
-      free = (x, z) =>
-        !boxes.some(
-          (o) =>
-            o.top > top + 0.1 &&
-            abs(x - o.x) < o.hx + 0.9 &&
-            abs(z - o.z) < o.hz + 0.9,
-        ) && !CAPSULES.some((c) => hypot(c[0] - x, c[1] - z) < 2);
-    if (free(cx, cz))
-      street.put(i % 3 ? "chiller" : "tank", cx, top, cz, (i % 4) * (PI / 2));
-    const ax = b.x - (i % 2 ? 1 : -1) * (b.hx - 0.6);
-    if (free(ax, cz)) street.put("aerial", ax, top, cz, i);
-  });
+      const cx = b.x + (i % 2 ? 1 : -1) * (b.hx - 1.1),
+        cz = b.z + (i % 3 ? 1 : -1) * (b.hz - 1.1),
+        free = (x, z) =>
+          !boxes.some(
+            (o) =>
+              o.top > top + 0.1 &&
+              abs(x - o.x) < o.hx + 0.9 &&
+              abs(z - o.z) < o.hz + 0.9,
+          ) && !CAPSULES.some((c) => hypot(c[0] - x, c[1] - z) < 2);
+      if (free(cx, cz))
+        street.put(i % 3 ? "chiller" : "tank", cx, top, cz, (i % 4) * (PI / 2));
+      const ax = b.x - (i % 2 ? 1 : -1) * (b.hx - 0.6);
+      if (free(ax, cz)) street.put("aerial", ax, top, cz, i);
+    },
+  );
 
   // ------------------------------------------------- shrine, pagoda, railway
   const TILE = 0x2f4a52,
@@ -2380,7 +2417,7 @@ function scenery(kit) {
         street.put(what, x, 0, z, yaw, what === "tree" ? 0.82 : 1, ...how);
       }
 
-  const outer = wards(kit, {
+  const tools = {
     street,
     over,
     lid: (b, tint) => lid(b, tint, true),
@@ -2390,7 +2427,31 @@ function scenery(kit) {
     lantern,
     pole,
     wire,
-  });
+    signs,
+    shop,
+    roofs,
+    spill,
+    facades: parts,
+  };
+  const outer = wards(kit, tools);
+  skyloop(kit, tools);
+  const pen = new Ground();
+  roads(pen);
+  const moving = DISTRICTS.map((layout) => {
+    const look = LOOKS_OF[layout.id],
+      [x0, x1, z0, z1] = layout.at,
+      mine = (b) => b.x > x0 && b.x < x1 && b.z > z0 && b.z < z1;
+    look.ground(pen);
+    return look.dress(kit, tools, {
+      layout,
+      boxes: boxes.filter(mine),
+      wedges: wedges.filter(mine),
+      rails: rails.filter((r) =>
+        mine({ x: (r.ax + r.bx) / 2, z: (r.az + r.bz) / 2 }),
+      ),
+    });
+  }).filter(Boolean);
+  pen.mesh(scene);
 
   // ------------------------------------------------------------------ meshes
   const ground = new T.Mesh(
@@ -2553,6 +2614,7 @@ function scenery(kit) {
     marks.update(clock, sim?.script?.town ? sim.script : null, eye);
     capsules.update(clock, sim?.script?.town ? sim.script : null);
     outer(clock);
+    for (const f of moving) f(clock, eye);
     if (eye) {
       near(eye);
       walls(eye);

@@ -14,6 +14,7 @@ import {
   groundAt,
   BANK,
   LIMIT,
+  near as nearTo,
   PERIMETER_TOP,
   wedgeTop,
 } from "../core/world.js";
@@ -120,7 +121,8 @@ const slim = (b) =>
 function prop(x, y, z) {
   const g = VEIL.near;
   if (max(abs(x), abs(z)) > LIMIT) return false;
-  return ![...boxes, ...wedges].some(
+  const by = nearTo(x, z, g);
+  return ![...by.boxes, ...by.wedges].some(
     (b) =>
       abs(x - b.x) < b.hx + g &&
       abs(z - b.z) < b.hz + g &&
@@ -169,7 +171,7 @@ export function buildCity(root, map) {
   root.fog = new T.Fog(...theme.sky.fog);
   // Larger than the map by far, also when that is large itself.
   const heaven = new T.Group();
-  heaven.scale.setScalar(max(1, LIMIT / 68));
+  heaven.scale.setScalar(min(2.4, max(1, LIMIT / 68)));
   scene.add(heaven);
   sky(heaven, theme.sky);
   const [skyC, groundC, amount, sunC, sun] = theme.light,
@@ -677,7 +679,8 @@ export function buildCity(root, map) {
       }),
       disc,
     );
-  const plan = theme.floor();
+  const plan = theme.floor(),
+    half = map.plan || LIMIT;
   plan.flipY = false;
   const floor = new T.Mesh(ground(map), new T.MeshBasicMaterial({ map: plan }));
   // Match the canvas: +z runs down the picture.
@@ -688,7 +691,7 @@ export function buildCity(root, map) {
   for (let i = 0; i < uv.count; i++) {
     const x = pos.getX(i),
       z = pos.getZ(i);
-    uv.setXY(i, x / (LIMIT * 2) + 0.5, z / (LIMIT * 2) + 0.5);
+    uv.setXY(i, x / (half * 2) + 0.5, z / (half * 2) + 0.5);
     if (map.terrain) {
       const fall =
         (baseAt(x + 0.4, z) - baseAt(x - 0.4, z)) * 0.28 +
@@ -803,6 +806,7 @@ export function buildCity(root, map) {
 
   // `practice`: show the next gate of the run. `turf`: show the tags.
   function update(sim, clock, practice, eye, turf = !practice) {
+    if (LIMIT > 200 && eye) heaven.position.set(eye.x, 0, eye.z);
     if (animate) animate(clock, sim, eye);
     padGlow.opacity = 0.16 + 0.08 * sin(clock * 6);
     for (const v of tagViews) {
@@ -844,7 +848,8 @@ function ground(map) {
   if (map.hole) {
     // A frame: the theme draws the ground in the middle itself.
     const p = [],
-      e = [-LIMIT, -map.hole, map.hole, LIMIT];
+      far = map.plan || LIMIT,
+      e = [-far, -map.hole, map.hole, far];
     for (let j = 0; j < 3; j++)
       for (let i = 0; i < 3; i++) {
         if (i === 1 && j === 1) continue;
