@@ -1103,7 +1103,7 @@ const KEEPERS = {
 const OUT = { n: [0, 1], s: [0, -1], w: [1, 0], e: [-1, 0] };
 const STROLL = 0.44, // how far a leg swings, in radians
   PACES = 4.3, // radians of a stride to the metre, so that no shoe slides
-  FAR = 85; // metres from the lens beyond which nobody is drawn
+  FAR = 64; // metres from the lens beyond which nobody is drawn
 class People {
   constructor(scene) {
     this.list = [];

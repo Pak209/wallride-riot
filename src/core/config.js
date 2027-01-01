@@ -1591,6 +1591,7 @@ export const SIGNS = {
   near: 5, // from here on they fade: the line below says what it is
 };
 export const TOWN = {
+  sight: 110, // metres from the lens beyond which no other skater is drawn
   reach: 3.2, // metres from a door, a machine or a friend at which it answers
   chapter: [7, 4.5], // the next chapter: metres before its gate, and beside it
   tell: 20, // seconds before it is said again that a move is not won yet

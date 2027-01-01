@@ -1875,10 +1875,10 @@ const THINGS = {
 // ------------------------------------------------------------------ the batch
 const FAR = " far",
   SQUARE = 24, // metres to the side of what is looked at as one
-  NEAR = 42, // metres from the lens to where a thing gets its simple shape
+  NEAR = 30, // metres from the lens to where a thing gets its simple shape
   // and beyond which small things are left out: times their radius, and at most
-  LAST = 45,
-  MOST = 190,
+  LAST = 38,
+  MOST = 160,
   // and pieces of a thing that are less than this across are not in that shape
   FINE = 0.34,
   BOX = new T.Box3();

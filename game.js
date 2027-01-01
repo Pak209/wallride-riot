@@ -1652,9 +1652,22 @@ function render(dt, alpha) {
       if (f) ((a.rx += f.x), (a.ry += f.y), (a.rz += f.z));
     }
   }
+  // In town the others skate streets away or behind the lens: there nobody
+  // draws them. Arenas are small, and their shadows must not go missing.
+  const ahead = Math.hypot(p.rx - camera.position.x, p.rz - camera.position.z),
+    outOfSight = (a) => {
+      if (!script?.town || a === p) return false;
+      const x = a.rx - camera.position.x,
+        z = a.rz - camera.position.z;
+      return (
+        Math.hypot(x, z) > TOWN.sight ||
+        x * (p.rx - camera.position.x) + z * (p.rz - camera.position.z) <
+          -4 * ahead
+      );
+    };
   for (const a of inTurn(sim.team)) {
     const holo = holos[a.id];
-    const seen = a.hp > 0 || a.ko > 0;
+    const seen = (a.hp > 0 || a.ko > 0) && !outOfSight(a);
     a.root.visible = a.pad.visible = seen;
     const safe = a.hp > 0 && a.inv > 0 && !a.dodgeT && !a.move && !sim.over;
     if (seen) {
