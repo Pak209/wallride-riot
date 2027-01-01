@@ -2,7 +2,15 @@
 // the shrine, the railway, people on the pavements and the hidden capsules.
 // Nothing here affects play; the layout is in src/maps/town.js.
 import * as T from "three";
-import { boxes, wedges, rails, map, LIMIT, collide, groundAt } from "../core/world.js";
+import {
+  boxes,
+  wedges,
+  rails,
+  map,
+  LIMIT,
+  collide,
+  groundAt,
+} from "../core/world.js";
 import {
   BUILDINGS,
   TOWERS,
@@ -28,7 +36,6 @@ import {
   floorPlan,
   Quads,
   Cubes,
-  CELL,
   glow,
 } from "./paint.js";
 import {
@@ -1224,6 +1231,11 @@ class People {
         p.yaw += atan2(sin(yaw - p.yaw), cos(yaw - p.yaw)) * min(1, dt * 7);
         yaw = p.yaw;
       }
+      // Further off than anybody is drawn, they only walk on.
+      if (eye && hypot(x - eye.x, z - eye.z) > FAR + 2) {
+        p.fear = p.off = 0;
+        return;
+      }
       // Out of the way, square to where they are going.
       const sx = cos(yaw),
         sz = -sin(yaw),
@@ -1297,7 +1309,8 @@ class People {
 }
 
 // ----------------------------------------------------------------- capsules
-const SHELL = [0xf4f0ff, 0x19e3f2, 0xffbb19];
+const SHELL = [0xf4f0ff, 0x19e3f2, 0xffbb19],
+  GLINT = 150; // metres from the lens beyond which none is drawn
 class Capsules {
   constructor(scene) {
     const half = (top) =>
@@ -1328,10 +1341,9 @@ class Capsules {
       CAPSULES.length,
     );
     this.all = [this.low, this.high, this.core, this.ring];
-    CAPSULES.forEach(([, , grade], i) => {
-      const c = new T.Color(SHELL[grade]);
-      for (const m of [this.low, this.core, this.ring]) m.setColorAt(i, c);
-    });
+    this.hues = SHELL.map((c) => new T.Color(c));
+    for (const m of [this.low, this.core, this.ring])
+      m.setColorAt(0, this.hues[0]);
     for (const m of this.all) {
       m.frustumCulled = false;
       scene.add(m);
@@ -1340,25 +1352,70 @@ class Capsules {
     this.q = new T.Quaternion();
     this.up = new T.Vector3(0.2, 1, 0).normalize();
     this.v = new T.Vector3();
-    this.s = new T.Vector3();
+    this.s = new T.Vector3(1, 1, 1);
   }
-  update(clock, script) {
+  update(clock, script, eye) {
     const list = script?.capsules;
-    for (const m of this.all) m.visible = !!list;
-    if (!list) return;
-    list.forEach((c, i) => {
-      const k = script.found.has(c.i) ? 0 : 1,
-        y = c.y + 0.75 + sin(clock * 2 + i) * 0.09;
-      this.q.setFromAxisAngle(this.up, clock * 1.3 + i);
-      this.m.compose(this.v.set(c.x, y, c.z), this.q, this.s.setScalar(k));
+    for (const m of this.all) m.visible = !!list && !!eye;
+    if (!list || !eye) return;
+    let n = 0;
+    for (const c of list) {
+      // Only those that are still there, near enough to be made out.
+      if (script.found.has(c.i) || hypot(c.x - eye.x, c.z - eye.z) > GLINT)
+        continue;
+      const i = n++,
+        y = c.y + 0.75 + sin(clock * 2 + c.i) * 0.09;
+      this.q.setFromAxisAngle(this.up, clock * 1.3 + c.i);
+      this.m.compose(this.v.set(c.x, y, c.z), this.q, this.s);
       this.low.setMatrixAt(i, this.m);
       this.high.setMatrixAt(i, this.m);
       this.core.setMatrixAt(i, this.m);
-      this.m.makeScale(k, k, k).setPosition(c.x, c.y + 0.06, c.z);
+      this.m.makeTranslation(c.x, c.y + 0.06, c.z);
       this.ring.setMatrixAt(i, this.m);
-    });
-    for (const m of this.all) m.instanceMatrix.needsUpdate = true;
+      for (const m of [this.low, this.core, this.ring])
+        m.setColorAt(i, this.hues[c.grade]);
+    }
+    for (const m of this.all) {
+      m.count = n;
+      m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    }
   }
+}
+
+// ------------------------------------------------------------------ the ground
+// The shapes of a Ground in one flat mesh, one painted over the other in the order
+// they were laid. Each lies a hair above those before it, which shows the order,
+// but thousands of hairs are a step, and far off too thin for the chip to tell.
+function paved(pen, scene) {
+  const all = [];
+  for (const { p, c } of pen.cells.values())
+    for (let i = 0; i < p.length; i += 9)
+      all.push({ y: p[i + 1], i, p, c, n: all.length });
+  all.sort((a, b) => a.y - b.y || a.n - b.n);
+  const place = new Float32Array(all.length * 9),
+    color = new Float32Array(all.length * 9);
+  all.forEach(({ i, p, c }, k) => {
+    for (let q = 0; q < 9; q++) {
+      place[k * 9 + q] = q % 3 === 1 ? 0.004 : p[i + q];
+      color[k * 9 + q] = c[i + q];
+    }
+  });
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.BufferAttribute(place, 3));
+  g.setAttribute("color", new T.BufferAttribute(color, 3));
+  const m = new T.Mesh(
+    g,
+    new T.MeshBasicMaterial({
+      vertexColors: true,
+      side: T.DoubleSide,
+      depthFunc: T.AlwaysDepth,
+    }),
+  );
+  m.renderOrder = -1;
+  scene.add(m);
+  pen.cells.clear();
+  pen.n = 0;
 }
 
 // ------------------------------------------------------------------ scenery
@@ -1388,7 +1445,7 @@ const HERE = new Set([
 // The street level of a house. Its doors have to let a skater of 2.25 m in.
 const GROUND = 4.3;
 function scenery(kit) {
-  const { scene, solid, neon, pools } = kit;
+  const { scene, solid, neon, pools, sights } = kit;
   skyline(kit, {
     near: 0x9aa6d8,
     far: 0x5a68a8,
@@ -2451,7 +2508,8 @@ function scenery(kit) {
       ),
     });
   }).filter(Boolean);
-  pen.mesh(scene);
+  paved(pen, scene);
+  pen.mesh(scene); // its words
 
   // ------------------------------------------------------------------ meshes
   const ground = new T.Mesh(
@@ -2463,20 +2521,23 @@ function scenery(kit) {
   ground.material.map.flipY = false;
   scene.add(ground);
   const store = flat(fronts());
-  nameplates.mesh(scene, store);
-  shop.mesh(scene, afar(store.clone()));
+  // Fog hides all there is on a wall from 330 metres on.
+  const draw = (quads, material, reach = 340) =>
+    sights.push(quads.squares(scene, material, reach));
+  draw(nameplates, store, 240);
+  draw(shop, afar(store.clone()));
   const walls = parts.mesh(scene, goods(), 0x2a3a78, 0xff9a6a);
   for (const k in over)
     if (over[k].p.length)
-      over[k].mesh(scene, afar(flat((k in STYLES ? upper : moreUpper)(k))));
+      draw(over[k], afar(flat((k in STYLES ? upper : moreUpper)(k))));
   const plan = roofPlan("#8a8a98");
-  roofs.mesh(scene, flat(plan));
-  pale.mesh(scene, flat(roofPlan("#dcdce4")));
+  draw(roofs, flat(plan));
+  draw(pale, flat(roofPlan("#dcdce4")));
   const words = hanging();
-  signs.mesh(scene, flat(words, { fog: false }));
+  draw(signs, flat(words, { fog: false }));
   const blink = flat(words, { fog: false });
-  if (flicker.p.length) flicker.mesh(scene, blink);
-  big.mesh(scene, flat(boards(), { fog: false }));
+  draw(flicker, blink);
+  draw(big, flat(boards(), { fog: false }), 680);
   const fall = paint(
     8,
     64,
@@ -2490,26 +2551,28 @@ function scenery(kit) {
     },
     false,
   );
-  spill.mesh(
-    scene,
+  draw(
+    spill,
     glow({
       map: fall,
       opacity: 0.34,
       polygonOffset: true,
       polygonOffsetFactor: -2,
     }),
+    160,
   );
   const paper = sheer(new T.MeshBasicMaterial({ fog: false })),
-    // Paper over hoops: a barrel with ribs.
-    globe = new T.LatheGeometry(
-      [...Array(15)].map((_, k) => {
-        const t = k / 14,
-          r = 0.5 * Math.pow(sin(PI * (0.1 + t * 0.8)), 0.6);
-        return new T.Vector2(r * (k % 2 ? 1 : 0.93), t - 0.5);
-      }),
-      12,
-    );
-  for (const c of lamps.cells(CELL)) c.mesh(scene, paper, globe);
+    // Paper over hoops: a barrel with ribs, and one without for far off.
+    globe = (n, sides) =>
+      new T.LatheGeometry(
+        [...Array(n + 1)].map((_, k) => {
+          const t = k / n,
+            r = 0.5 * Math.pow(sin(PI * (0.1 + t * 0.8)), 0.6);
+          return new T.Vector2(r * (k % 2 || n < 9 ? 1 : 0.93), t - 0.5);
+        }),
+        sides,
+      );
+  sights.push(lamps.around(scene, paper, 150, globe(14, 12), globe(4, 6), 26));
   const leaf = sheer(
       new T.MeshStandardMaterial({
         flatShading: true,
@@ -2518,8 +2581,11 @@ function scenery(kit) {
       }),
     ),
     tuft = new T.IcosahedronGeometry(0.5, 1);
-  for (const c of leaves.cells(CELL)) c.mesh(scene, leaf, tuft);
-  const near = street.mesh(scene);
+  sights.push(
+    leaves.around(scene, leaf, 190, tuft, new T.IcosahedronGeometry(0.5), 30),
+    street.mesh(scene),
+    walls,
+  );
   // Halos turn to the lens by themselves: points, one size for each.
   const at = [],
     tint = [],
@@ -2612,13 +2678,9 @@ function scenery(kit) {
     const p = sim?.player;
     people.update(clock, p, eye);
     marks.update(clock, sim?.script?.town ? sim.script : null, eye);
-    capsules.update(clock, sim?.script?.town ? sim.script : null);
+    capsules.update(clock, sim?.script?.town ? sim.script : null, eye);
     outer(clock);
     for (const f of moving) f(clock, eye);
-    if (eye) {
-      near(eye);
-      walls(eye);
-    }
     for (const [i, [x, y, z, a]] of seeds.entries())
       where.setXYZ(
         i,

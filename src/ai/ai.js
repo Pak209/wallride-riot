@@ -16,7 +16,7 @@ import {
   against,
 } from "../core/math.js";
 import {
-  boxes,
+  near,
   rails,
   wedges,
   groundAt,
@@ -427,7 +427,7 @@ export function botIntent(a, I, sim, dt) {
       const px = a.x + s * 5,
         pz = a.z + c * 5;
       let wall = max(abs(px), abs(pz)) > LIMIT;
-      for (const q of boxes)
+      for (const q of near(px, pz, 1.2).boxes)
         if (
           abs(px - q.x) < q.hx + 1.2 &&
           abs(pz - q.z) < q.hz + 1.2 &&
@@ -548,8 +548,8 @@ export function botIntent(a, I, sim, dt) {
     b.inv <= 0
   ) {
     n.wait = sim.time + (1.1 - lv.aggression * 0.6) * (0.7 + R() * 0.8);
-    const near = countNear(a, sim, 5);
-    if (near > 1 && a.power >= COMBAT.spinCost + 20 && R() < 0.5) I.spin = true;
+    const many = countNear(a, sim, 5);
+    if (many > 1 && a.power >= COMBAT.spinCost + 20 && R() < 0.5) I.spin = true;
     else if (a.power > 75 && R() < 0.35) I.signature = true;
     else if (a.gear && WEAPON[a.gear].heavy && R() < 0.55) I.gear = true;
     else if (R() < p.heavy)

@@ -15,6 +15,7 @@ import {
   WARDS,
   PLACES,
   CAPSULES,
+  DISTRICTS,
   wardAt,
 } from "../src/maps/town.js";
 import * as Save from "../src/progress/save.js";
@@ -187,13 +188,19 @@ function climb(b, [nx, nz], run) {
   }
   return { rode, y: p.y };
 }
-test("every building can be climbed by riding its walls, with no fight on", () => {
+// Where the street is too narrow for a long run-up, from closer by.
+const runUp = (b, f) => climb(b, f, 5) || climb(b, f, 3.5) || climb(b, f, 2);
+// Goes up every side of these, or with `once` only until one leads to the roof.
+// Returns how many walls were ridden.
+function climbAll(roofs, once) {
   let walls = 0;
-  for (const b of ROOFS) {
-    // Where the street is too narrow for a long run-up, from closer by.
-    const tries = FACES.map(
-      (f) => climb(b, f, 5) || climb(b, f, 3.5) || climb(b, f, 2),
-    ).filter(Boolean);
+  for (const b of roofs) {
+    const tries = [];
+    for (const f of FACES) {
+      const t = runUp(b, f);
+      if (t) tries.push(t);
+      if (once && t?.rode && t.y >= b[4] - 0.2) break;
+    }
     assert.ok(tries.length, "a run-up to " + b);
     for (const t of tries) if (t.rode) walls++;
     assert.ok(
@@ -203,8 +210,17 @@ test("every building can be climbed by riding its walls, with no fight on", () =
     const top = max(...tries.map((t) => t.y));
     assert.ok(top >= b[4] - 0.2, `the roof of ${b} at ${b[4]}, got to ${top}`);
   }
+  return walls;
+}
+const NEW = new Set(DISTRICTS.flatMap((d) => d.buildings));
+test("every building of the old wards can be climbed by riding its walls, with no fight on", () => {
+  const walls = climbAll(ROOFS.filter((b) => !NEW.has(b)));
   assert.ok(walls > 40, walls + " walls ridden");
 });
+for (const d of DISTRICTS)
+  test(`every building of ${d.name} can be climbed`, () => {
+    climbAll(d.buildings, true);
+  });
 test("a ride along a wall and a kick across the alley work in town", () => {
   const [s, , p] = visit(),
     seen = new Set();

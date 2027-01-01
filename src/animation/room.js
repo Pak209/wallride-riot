@@ -2,13 +2,12 @@
 // off a wall and know nothing of a head that leans over, of a shoulder that is
 // thrown at it or of a bat. This looks once in every picture for the walls close
 // by, and then says of any place in the body how far it has to go to be out of
-// them. Far from walls, which is most of the time, it costs one look at the list
-// of solids and nothing else. Nothing here allocates once it is made.
+// them. Far from walls, which is most of the time, it costs one look at what is
+// solid near by and nothing else. Nothing here allocates once it is made.
 import * as T from "three";
 import { ANIM, WALL } from "../core/config.js";
 import {
-  boxes,
-  wedges,
+  within,
   wedgeTop,
   LIMIT,
   RADIUS,
@@ -27,7 +26,9 @@ const MOST = 6, // walls at a time
   Q = new T.Quaternion(),
   WAY = new T.Vector3(),
   ALONG = new T.Vector3(),
-  RISE = new T.Vector3();
+  RISE = new T.Vector3(),
+  SOLIDS = [],
+  RAMPS = [];
 
 export class Room {
   constructor() {
@@ -77,7 +78,7 @@ export class Room {
     const { x, y, z } = p,
       near = N.near + N.ahead * sqrt(v.x * v.x + v.z * v.z);
     this.n = 0;
-    for (const b of boxes) {
+    for (const b of within(x - near, x + near, z - near, z + near, SOLIDS)) {
       const gx = abs(x - b.x) - b.hx,
         gz = abs(z - b.z) - b.hz;
       if (gx > near || gz > near || y > b.top - STEP || y + TALL < b.base)
@@ -96,7 +97,8 @@ export class Room {
         this.add(dx, 0, dx * b.x + b.hx, gx, b.z, b.hz, b.base, b.top, v.z);
       else this.add(0, dz, dz * b.z + b.hz, gz, b.x, b.hx, b.base, b.top, v.x);
     }
-    for (const w of wedges) {
+    within(x - near, x + near, z - near, z + near, RAMPS, "wedges");
+    for (const w of RAMPS) {
       const dx = x - w.x,
         dz = z - w.z,
         on = w.axis === "x",
