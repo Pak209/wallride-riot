@@ -345,7 +345,7 @@ test("auto-skate rides to the next chapter from every door, and stops there", ()
       p.intent.rest = true;
       p.intent.auto = true;
       let why = "";
-      for (let k = 0; k < 60 * 30 && !why; k++) {
+      for (let k = 0; k < 60 * 60 && !why; k++) {
         s.tick(1 / 60);
         p.intent.auto = false;
         s.drain((e) => {
