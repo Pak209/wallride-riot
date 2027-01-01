@@ -380,33 +380,27 @@ export const moreUpper = (style) =>
       }
       streaks(24, "#5a7090");
     } else if (style === "cyber") {
-      box("#0c1124", 0, 0, W, H);
-      for (let y = 6; y < H; y += 22)
-        for (let x = 6; x < W; x += 30) {
-          const r = rnd();
-          box(
-            r < 0.16
-              ? "#7ff4ff"
-              : r < 0.26
-                ? "#ff4fae"
-                : r < 0.34
-                  ? "#ffd98a"
-                  : r < 0.6
-                    ? "#1b2750"
-                    : "#131a36",
+      // As it is modelled near by: a wide pane in every bay, a cage round it, a
+      // tube of light along each floor.
+      box("#141b34", 0, 0, W, H);
+      for (let f = 0; f < 2; f++) {
+        const y = f * F;
+        for (let i = 0; i < 4; i++) {
+          const x = i * 192 + 26,
+            r = rnd();
+          light(
             x,
-            y,
-            24,
-            15,
+            y + 48,
+            150,
+            206,
+            r < 0.62,
+            r < 0.34 ? "#ffcf8a" : r < 0.52 ? "#7fd8f0" : "#f08ac8",
+            "#2a3864",
           );
+          box("#141b34", x + 72, y + 48, 6, 206);
+          box("#0d1226", x + 8, y + 176, 60, 52);
         }
-      for (let i = 0; i < 4; i++) {
-        box("#0a0e1c", i * 192 - 12, 0, 24, H);
-        box(i % 2 ? "#ff2f9d" : "#19e3f2", i * 192 - 3, 0, 6, H);
-      }
-      for (const y of [0, F]) {
-        box("#0a0e1c", 0, y, W, 22);
-        box("#5a3aff", 0, y + 8, W, 5);
+        box(f ? "#ff2f9d" : "#19e3f2", 0, y + 16, W, 8);
       }
     } else if (style === "brutal") {
       // Raw concrete: the marks of the boards, deep windows, tie holes.
