@@ -123,11 +123,12 @@ const ROWS = [
     s: [7, B, "cafe"],
   },
 ];
-const TALL = [
-  { q: [46, C, "electric"], r: [34, G, "holo"] },
-  { f: [52, G, "holo"], r: [38, C, "records"] },
-  { h: [44, C, "ramen"], s: [56, C, "holo"] },
-  { j: [40, G, "electric"], q: [50, C, "records"] },
+// The towers beyond: height, and the plot each stands on.
+export const TALL = [
+  { q: 46, r: 30 },
+  { f: 54, r: 38 },
+  { h: 44, s: 58 },
+  { j: 36, q: 50 },
 ];
 const rows = (all) =>
   all.flatMap((list, n) =>
@@ -155,7 +156,7 @@ export default {
   at: [-350, -146, -350, -146],
   ground: "#2f4a66",
   buildings: rows(ROWS),
-  towers: rows(TALL),
+  towers: [],
   places: [
     machine("vend1", -24, 32.15, "s"),
     machine("vend2", 24, -32.15, "n"),
@@ -176,8 +177,8 @@ export default {
     cap(90, -91, 1),
   ],
   walks: [
-    at(-19.2, 19.2, -19.2, 19.2).concat(5),
-    ...QUARTERS.map((q) => [...turn(...q, [8.7, 54, 8.7, 54]), 4]),
+    at(-19.2, 19.2, -19.2, 19.2).concat(4),
+    ...QUARTERS.map((q) => [...turn(...q, [8.7, 54, 8.7, 54]), 3]),
     at(-49.2, -29.2, 62.6, 98).concat(2),
     at(28.6, 49.4, -98, -62.4).concat(2),
   ],
@@ -201,6 +202,11 @@ export default {
       deck(-r, r, -r, -8, top);
       deck(-r, -8, -8, 8, top);
       deck(8, r, -8, 8, top);
+    }
+    // Machines all round its foot.
+    for (const s of [-1, 1]) {
+      box(-7.4, 7.4, s > 0 ? 8 : -9, s > 0 ? 9 : -8, 2.65, "machines");
+      box(s > 0 ? 8 : -9, s > 0 ? 9 : -8, -7.4, 7.4, 2.65, "machines");
     }
     for (const a of [-1, 1])
       for (const b of [-1, 1]) {
@@ -261,6 +267,10 @@ export default {
     QUARTERS.forEach((q, n) =>
       block(...turn(...q, [38, 48, 38, 48]), SLIM[n], "slim"),
     );
+    QUARTERS.forEach((q, n) => {
+      for (const k in TALL[n])
+        block(...turn(...q, PLOTS[k][0]), TALL[n][k], "slim");
+    });
     // Cables from the low roofs, under the Halo, to the blocks beyond.
     const cable = (q, [u0, y0, v0, u1, y1, v1]) =>
       line(q[0] * u0, y0, q[1] * v0, q[0] * u1, y1, q[1] * v1, "cable");

@@ -160,12 +160,23 @@ export function along(street, [x0, z0, x1, z1], step, yaw, things, off = []) {
 
 // What lies flat on the roofs of a district, so that one can skate over it: panes
 // with light below, hatches, and stripes along the edges.
-export function roofs(kit, rows, pane, stripe, solids) {
+// `plate`: what colour the roof is laid with, if not its own.
+export function roofs(kit, rows, pane, stripe, solids, plate) {
   rows.forEach(([x0, x1, z0, z1, top], i) => {
     const w = x1 - x0,
       d = z1 - z0,
       long = w > d,
       n = max(1, floor((long ? w : d) / 6));
+    if (plate)
+      kit.solid.add(
+        plate[i % plate.length],
+        (x0 + x1) / 2,
+        top + 0.008,
+        (z0 + z1) / 2,
+        w - 0.2,
+        0.016,
+        d - 0.2,
+      );
     for (let k = 0; k < n; k++) {
       const t = (k + 0.5) / n,
         x = long ? x0 + w * t : (x0 + x1) / 2 + (i % 2 ? 1 : -1) * w * 0.12,
@@ -480,7 +491,7 @@ learn({
     m.add(
       tower(
         [
-          [4.95, 2.2],
+          [4.95, 0.7],
           [4.95, 15.9],
           [4.8, 16],
         ],
@@ -488,8 +499,7 @@ learn({
       ),
       color,
     );
-    m.add(loft([around(4.95, 2.2), around(3.2, 0.2), around(3.2, 0)]), DARK);
-    for (const p of around(4.5, 1.1, 8, 6)) m.add(rod(0.3, 2.2, 7), STEEL, p);
+    hoop(m, 4.86, 0.4, 0.8, DARK);
     for (let y = 4; y < 15.5; y += 1.9) hoop(m, 4.86, y, 0.12, 0x6a5c5a);
     hoop(m, 4.88, 12.4, 2, stripe);
     hoop(m, 4.9, 15.8, 0.3, DARK);
@@ -1023,7 +1033,7 @@ export default {
     "portal",
   ],
   ground(pen) {
-    const WARM = "#5b4a52",
+    const WARM = "#6a4f50",
       PALE = "#7b665f",
       DIRT = "#6a4a40",
       LINE = "#f0a830";
@@ -1055,6 +1065,23 @@ export default {
         [106, 126, -250, -236],
       ])
         p.rect(PALE, d[0] - 1.7, d[1] + 1.7, d[2] - 1.7, d[3] + 1.7);
+    });
+    // Large slabs, poured at different times, with open joints between them.
+    layer(pen, (p) => {
+      for (let i = 0; i < 20; i++)
+        for (let j = 0; j < 17; j++) {
+          const x = -128 + i * 12 + (i > 9 ? 17 : 0),
+            z = -346 + j * 11.6,
+            k = (i * 7 + j * 5 + ((i * j) % 3)) % 6;
+          if (x + 11.5 > 129 || (x < 9 && x + 11.5 > -9) || k > 2) continue;
+          p.rect(
+            ["#77585a", "#5d4650", "#7f6058"][k],
+            x,
+            x + 11.5,
+            z,
+            z + 11.1,
+          );
+        }
     });
     // Two lines of rails on sleepers, across the whole works.
     for (const [z, parts] of [
@@ -1111,8 +1138,26 @@ export default {
           );
     });
     pen.word("FURNACE", 66, -176, 3.4, "#f0a830", PI);
-    pen.word("SLOW?", 0.1, -170, 2.4, "#cfd4ea", PI);
-    pen.word("STUDIOS", -64, -204, 2.4, "#f4dcb0", PI);
+    pen.word("STUDIOS", -64, -204, 2.4, "#f4dcb0", 0);
+    // Iron on its way from the cast house to the moulds, under glass.
+    layer(pen, (p) => {
+      for (const [x0, z0, x1, z1] of [
+        [44, -256, 44, -270],
+        [44, -270, 100, -270],
+        [56, -211, 56, -204],
+        [14, -204, 56, -204],
+      ])
+        p.line("#3a2a30", 1.5, x0, z0, x1, z1);
+    });
+    layer(pen, (p) => {
+      for (const [x0, z0, x1, z1] of [
+        [44, -256, 44, -270],
+        [44, -270, 100, -270],
+        [56, -211, 56, -204],
+        [14, -204, 56, -204],
+      ])
+        p.line("#ff9a3a", 0.8, x0, z0, x1, z1);
+    });
   },
   dress(kit, parts, mine) {
     const { scene, solid, neon, pools } = kit,
@@ -1150,6 +1195,11 @@ export default {
           b.hz * 2 + grow,
         );
 
+    // The channels of iron light the ground beside them.
+    for (let x = 18; x < 100; x += 9) {
+      if (x > 44) pools.add(0xd86a30, x, 0.06, -270, 7, 1, 4);
+      if (x < 56) pools.add(0xd86a30, x, 0.06, -204, 7, 1, 4);
+    }
     // ------------------------------------------------------------- the blocks
     let w = 0,
       s = 0,
