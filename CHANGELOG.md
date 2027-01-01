@@ -1,5 +1,15 @@
 # Changelog
 
+## The intro and eight crews
+
+- A new game begins with the last parcel of the night: an ambush, a chase to the garage, and your first Kick Coils. The pause screen can skip it, and the Story page plays it again.
+- Three more crews, with two chapters each: Last Train in the Underground, Recess in the Playhouse, Floodlight in the Dome. The story has 20 chapters.
+- Rail speed, the air dash, the highest speed and the second dash are won from crews, no longer by level. Saves from before keep what they had. Each has a drill after the win.
+- The second dash gives every skater two dashes. Before, it did nothing for Kiri, Bo and Vale without a part or skill.
+- Each crew has a sign, a card at its first chapter, banners in its wards, and its ground on the map.
+- Fixed: a skater could be drawn back to front if the model finished loading while they were turned on the title screen. Bo was hit in testing.
+- Timing: no blow, guard, parry or speed changed. `PROTOCOL` is 13: both sides of an online match need this version.
+
 ## Kick Coils
 
 - The skates have a name: Kick Coils. Dez, the crews, the shop, the workshop and Parts Wars use it. Coil boots are now Spring boots, so the two are not mixed up. Saves and parts are unchanged.

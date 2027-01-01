@@ -1,6 +1,6 @@
 # Earned moves: the plan
 
-Steps 1 and 2 of the order of work below are built; steps 3 and 4 are not. Decided with question cards on 30 December 2026:
+The order of work below is built, apart from sorting the capsules by move (step 3). Decided with question cards on 30 December 2026:
 
 - A new skater can skate, jump, fight, guard and ride a wall for about a second. The rest is earned.
 - Each rival crew is the master of one move. Win its race or fight on its ground, beat its boss, and the move is yours. The skill tree then improves it.
@@ -25,10 +25,11 @@ These are first guesses, to be tuned by playing. They are `START` in `src/core/c
 ## What differs from the plan
 
 - **The short wall ride climbs less.** With jump held, nearly every ride reached the top of its wall within a second, so a shorter time alone took nothing away. A beginner now gets some 3 m up; the long ride goes up to the roof.
-- **The moves without a crew come with levels.** Wall launch at level 2, Rail speed and hops 3, Air dash 4, Highest speed 6, Second dash 8: the level of one's best skater counts. When a crew for one is in the game, give it a `chapter` in `src/progress/moves.js` in place of its `level`.
+- **Wall launch comes with level 2.** It is too much a part of fights to wait for the fifth crew, so White Bell has no move to give.
+- **Moves that came with a level are kept.** Rail speed 3, Air dash 4, Highest speed 6 and Second dash 8 were given by level until their crews were there; `kept` in a save holds them.
 - **Lift is the way round a lock.** Three different tricks landed in a row, and the next wall is ridden as with the long wall ride, at no fuel. It makes every roof a matter of skill or of progress. Numbers: `STUNT.lift` and `liftTime`.
 - **Saves hold no list of moves.** What is won follows from the chapters that are done, so the two cannot disagree. An old save past Level Zero counts its two chapters as done.
-- **Level Zero** has a race of 12 gates up the car park, and its boss, Attic. That makes 14 chapters.
+- **Level Zero** has a race of 12 gates up the car park, and its boss, Attic. Last Train, Recess and Floodlight have two each as well, so there are 20 chapters.
 
 ## Eight crews, eight moves
 

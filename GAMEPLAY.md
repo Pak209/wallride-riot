@@ -90,15 +90,20 @@ Lock, Auto, Swap and Pause take no part. The training course draws the way over 
 
 ## Earned moves
 
-A new skater can skate, jump, fight, guard, do tricks and ride a wall for about a second. Three moves are won from rival crews in the story. Beat the boss and the move is yours, with a short drill to try it.
+A new skater can skate, jump, fight, guard, do tricks and ride a wall for about a second. Seven moves are won from rival crews in the story. Beat the boss and the move is yours, with a short drill to try it.
 
-| Move           | Won from           | Before                            | After                       |
-| -------------- | ------------------ | --------------------------------- | --------------------------- |
-| Full boost     | Night Shift, Rook  | push 13 m/s, boost 17 m/s         | push 15.5 m/s, boost 23 m/s |
-| Boosted jump   | Level Zero, Attic  | none                              | about 8 m up                |
-| Long wall ride | Low Tide, Old Sump | 1 s, some 3 m up, little steering | 1.6 s, up to the roof       |
+| Move                | Won from                   | Before                            | After                              |
+| ------------------- | -------------------------- | --------------------------------- | ---------------------------------- |
+| Full boost          | Night Shift, Rook          | push 13 m/s, boost 17 m/s         | push 15.5 m/s, boost 23 m/s        |
+| Boosted jump        | Level Zero, Attic          | none                              | about 8 m up                       |
+| Long wall ride      | Low Tide, Old Sump         | 1 s, some 3 m up, little steering | 1.6 s, up to the roof              |
+| Rail speed and hops | Last Train, Conductor Vane | 13 m/s, no hop                    | 17 m/s, hops from rail to rail     |
+| Air dash            | Recess, Hopscotch          | none                              | one in each jump                   |
+| Highest speed       | Floodlight, Encore         | 22 m/s                            | 36 m/s                             |
+| Second dash         | Iron Crown, Magnus         | one in each jump                  | two in each jump, for every skater |
 
-- Five more come with the level of your best skater: **Wall launch** at level 2, **Rail speed and hops** 3, **Air dash** 4, **Highest speed** 6 and **Second dash** 8.
+- **Wall launch** comes at level 2 of your best skater; White Bell has no move to give.
+- A save from before keeps the moves it had by level.
 - A press for a move you lack says how to get it.
 - Skills and parts that improve a move give nothing until it is won, and such a skill cannot be learnt before.
 - Crews know their own move and those of the crews before them. Rivals in open matches and Parts Wars know what you know.
@@ -219,7 +224,7 @@ Footing is how hard you are to knock away.
 
 ## Training course
 
-A new player starts with a short fight, the first chapter, in which Dez says what to press ("Let them come"), or goes to town first. The full course is at the Training hall. It runs in the Night district, in six stages: Rolling, Street lines, Attack, Defence, Power and gear, and the Exam; 22 drills and three exam fights in all.
+A new player starts with the intro and then the first chapter, in which Dez says what to press ("Let them come"), or goes to town first. The full course is at the Training hall. It runs in the Night district, in six stages: Rolling, Street lines, Attack, Defence, Power and gear, and the Exam; 22 drills and three exam fights in all.
 
 A hologram guide, Dez, shows each move first, with the same controls a player has: in front of you for skating, at the marked wall, tag or rail, and on a hologram enemy for fighting. The card on the left lights each key or button as he presses it, named for whatever is held, and says whether to watch or whether it is your turn. While he shows a move the camera turns to him. It is yours at the first touch, and turns back once you have let go: after half a second while you are to watch, at his next showing when it is your turn. A small twitch of the mouse does not count. The wall or rail of a drill is lit in blue. H shows the move again (Select on a controller), and says so if there is no room for it where you stand. Air dash, Weapon and Parry are asked for twice; the card counts them. Dez passes through you and can neither hurt you nor be hurt, and doing the move yourself counts at any moment, also while he is still showing it.
 
@@ -254,23 +259,30 @@ The game opens in the town, and there is no menu: whatever there is to do is a p
 
 ## Story
 
-Fourteen chapters for five crews, opened one after the other. The last of each crew is a boss.
+**Intro:** you deliver one last parcel on plain skates, three of the Night Shift stop you, you get away to Dez's garage, and Dez straps the first Kick Coils on you. It takes about a minute, cannot be lost, and can be skipped from the pause screen. Who went to town first gets it at the first chapter. The Intro button on the Story page plays it again.
 
-| Arena          | Crew        | Chapters                                                                                   |
-| -------------- | ----------- | ------------------------------------------------------------------------------------------ |
-| Night district | Night Shift | waves of rookies; a 13-gate parcel run against the clock, ending on the skyline; Neon Rook |
-| Kagari Parking | Level Zero  | a 12-gate race up the ramps to the top deck; Attic                                         |
-| Storm drain    | Low Tide    | smash five drones; break a line of blockers; Old Sump                                      |
-| Cloud shrine   | White Bell  | hold five tags; keep the crown for 32 s; Sister Kaze                                       |
-| Iron harbor    | Iron Crown  | three mixed waves; last 90 s; Magnus                                                       |
+Twenty chapters for eight crews, opened one after the other. The last of each crew is a boss. Before its first chapter a card shows a crew's sign, ground, boss and move.
+
+**Turf:** in town each crew holds wards of its own. Its banners hang there, the large map shows the ground in its colour, and you are told whose it is as you come in. Once its boss is beaten the banners are crossed out.
+
+| Arena              | Crew        | Chapters                                                                                   |
+| ------------------ | ----------- | ------------------------------------------------------------------------------------------ |
+| Night district     | Night Shift | waves of rookies; a 13-gate parcel run against the clock, ending on the skyline; Neon Rook |
+| Kagari Parking     | Level Zero  | a 12-gate race up the ramps to the top deck; Attic                                         |
+| Storm drain        | Low Tide    | smash five drones; break a line of blockers; Old Sump                                      |
+| Kagari Underground | Last Train  | a 12-gate race along the line; Conductor Vane                                              |
+| Cloud shrine       | White Bell  | hold five tags; keep the crown for 32 s; Sister Kaze                                       |
+| Kagari Playhouse   | Recess      | hold five tags for 12 s; Hopscotch                                                         |
+| Kagari Dome        | Floodlight  | three mixed waves; Encore                                                                  |
+| Iron harbor        | Iron Crown  | three mixed waves; last 90 s; Magnus                                                       |
 
 - **Foes:** rookies; blockers, who guard until hit hard or from behind; slingers, who shoot and back off; flyers, who dive; brutes in plating; aces, who use everything. A crew never hurts its own, takes no pickups, leaves its own drones alone, and paints tags as one: a mate never takes a mate's tag, and their tags count together.
 - **They read jabs:** from the second chapter on, after four light blows in a row with nothing else between, foes guard against light blows from the front for about 3 s, and say so. A heavy, a launcher, a style move, a weapon or a blow from behind gets through and ends it. Rivals in open matches do not do this.
 - **Plating:** takes 40% off a blow and stops light hits from staggering. Heavies crack it twice as fast, a parry shatters it and stuns for 1.5 s. It grows back after 8 s without a hit. Until half of it is back it flakes off again without a stagger. Light hits it shrugs off do not add up to a burst-free.
-- **Harder each chapter:** reaction time 0.42 to 0.17 s, parries 2% to 20%, damage 45% to 66% of a player's, health 70% to 86%, windups 70% to full speed. From chapter 10 two foes press at once. Brutes always wind up slowly, so their blows can be read.
+- **Harder each chapter:** reaction time 0.42 to 0.17 s, parries 2% to 20%, damage 45% to 66% of a player's, health 70% to 86%, windups 70% to full speed. From chapter 12 two foes press at once. Brutes always wind up slowly, so their blows can be read.
 - **Bosses** have about twice the health and change at set points: Rook speeds up and calls rookies, Sump calls help then rages, Kaze takes a shell and a stick, Magnus changes weapon three times.
 - **Where they come from:** foes roll in within plain sight, 18 to 23 m away where there is room and 10 to 28 m otherwise, ahead of you if they can. Only a player who is boxed in may get one from further off or out of sight. Stay put where nobody can roll to from the street, and if no foe has got to you for 6 seconds one appears on your level. A foe out of view keeps its health bar at the edge of the screen. Nobody is replaced by a namesake of someone still standing.
-- **Tags** count only in Paint the mountain; in the other chapters they are out of play. The crew goes by the name of whoever holds the most, and its clock runs on when that changes.
+- **Tags** count only in Paint the mountain and You are it; in the other chapters they are out of play. The crew goes by the name of whoever holds the most, and its clock runs on when that changes.
 - **Help:** each knockout gives back 18 HP, each new wave 50. After a failed try the crew does 10% less damage and has 6% less health, up to three times; the count is kept until you win the chapter. A lost chapter pays for what you did, with no place prize and no closing bonus for health or time.
 - **Stars:** one for finishing, one for the par time (or four knockouts in Last boat), one for ending on half health or more. The first finish of a chapter pays a gift: volts, and a weapon or a look.
 
