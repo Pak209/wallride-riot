@@ -8,10 +8,74 @@ import bytes from "../../models/items.glb";
 import lighter from "../../models/items-far.json";
 import { steps } from "../characters/steps.js";
 import { worn } from "./veil.js";
+import { WING } from "../animation/hands.js";
+import { max, sin, cos, smooth } from "../core/math.js";
 
 const V = new T.Vector3();
+// Handles were modelled as thick as a wrist. Here they are made to fit a hand:
+// from each height up (metres, the hand is at 0) how much is left of the
+// thickness, in between it runs on evenly. `z`: the middle of the shaft.
+const SLIM = {
+  BAT: {
+    z: 0,
+    at: [
+      [-0.13, 0.72],
+      [-0.1, 0.62],
+      [0.3, 0.62],
+      [0.55, 1],
+    ],
+  },
+  STICK: {
+    z: 0.007,
+    at: [
+      [0.1, 0.62],
+      [0.2, 0.8],
+      [1.05, 0.8],
+      [1.2, 1],
+    ],
+  },
+  BOOMERANG: {},
+  SLINGSHOT: {
+    z: 0,
+    at: [
+      [0.06, 0.5],
+      [0.2, 1],
+    ],
+  },
+};
+// A boomerang is held by the end of a wing. Both are narrowed there, so that it
+// stays the same on either side.
+function wings(pos) {
+  const c = cos(WING),
+    s = sin(WING);
+  for (let i = 0; i < pos.length; i += 3) {
+    const side = pos[i] < 0 ? -1 : 1,
+      x = pos[i] * side,
+      u = x * c + pos[i + 1] * s,
+      t = smooth((u - 0.3) / 0.3),
+      w = (pos[i + 1] * c - x * s) * (1 - 0.5 * t);
+    pos[i] = (u * c - w * s) * side;
+    pos[i + 1] = u * s + w * c;
+    pos[i + 2] *= 1 - 0.3 * t;
+  }
+}
+function slim(pos, { z, at }) {
+  for (let i = 0; i < pos.length; i += 3) {
+    const y = pos[i + 1],
+      n = at.findIndex((p) => p[0] > y),
+      [b, a] = [at.at(n), at[max(0, n - 1)]],
+      k =
+        n < 0
+          ? 1
+          : b === a
+            ? b[1]
+            : a[1] + ((b[1] - a[1]) * (y - a[0])) / (b[0] - a[0]);
+    pos[i] *= k;
+    pos[i + 2] = z + (pos[i + 2] - z) * k;
+  }
+}
 // Stored positions are packed integers scaled by the node, so unpack them once.
-function unpack(mesh) {
+function unpack(mesh, fit) {
   const from = mesh.geometry,
     n = from.attributes.position.count,
     pos = new Float32Array(n * 3),
@@ -26,6 +90,7 @@ function unpack(mesh) {
       .normalize()
       .toArray(nor, i * 3);
   }
+  if (fit) fit.at ? slim(pos, fit) : wings(pos);
   const g = new T.BufferGeometry();
   g.setAttribute("position", new T.BufferAttribute(pos, 3));
   g.setAttribute("normal", new T.BufferAttribute(nor, 3));
@@ -56,7 +121,7 @@ export async function loadItems() {
     if (!o.isMesh) return;
     map = o.material.map;
     const name = o.name || o.parent.name;
-    geo[name] = unpack(o);
+    geo[name] = unpack(o, SLIM[name]);
     far[name] = lighten(geo[name], lighter[name]);
   });
   map.anisotropy = 4;

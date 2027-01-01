@@ -1,5 +1,12 @@
 # Changelog
 
+## Weapons are held
+
+- Handles were as thick as a wrist, so no hand could close on them. Bat, stick and slingshot have handles that fit, and the fingers of each skater close as far as their own hand allows.
+- The left hand closes on the handle too when a weapon is held in both.
+- The boomerang is held by the end of a wing. It went through the palm before. Knuckles are sized to the fist that wears them.
+- Timing: nothing changed. Reach, blows and both boomerang passes are as they were.
+
 ## A solid city
 
 - What stands in the streets of Kagari is solid now: guard rails, bicycles, scooters, scaffolds, benches, machines, bins, lamps, parasols, cars. Nobody is stopped by a small thing: a skater slides by and keeps most of their speed. Guard rails and empty bike racks can be ground on, scaffolds have a deck to stand on, and people on foot walk round things.

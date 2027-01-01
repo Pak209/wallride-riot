@@ -5,7 +5,7 @@
 // automatically.
 import * as T from "three";
 import { Animator } from "./animator.js";
-import { HAND, HOLD, PARTS, handFor, held } from "./hands.js";
+import { HAND, HOLD, PARTS, closed, handFor, held, pastOf } from "./hands.js";
 import { Strands } from "./sway.js";
 import { quick } from "./turns.js";
 import { exp } from "../core/math.js";
@@ -236,6 +236,16 @@ export class RetargetAnimator extends Animator {
         .multiply(f.hand.getWorldScale(new T.Vector3()))
         .applyQuaternion(f.hang);
       f.side = g.userData.palm || 0;
+      f.holds = {};
+      if (f.fingers.length < 3) return;
+      const pad = this.pad(f),
+        [j0, j1, j2] = f.fingers.map(at),
+        long = [j0.distanceTo(j1), j1.distanceTo(j2), j1.distanceTo(j2) * 0.8];
+      for (const k in HOLD)
+        if (HOLD[k].round) {
+          const own = (f.holds[k] = [...HAND[HOLD[k].hand]]);
+          closed(HOLD[k].round, pad, long).forEach((x, j) => (own[j] = x));
+        }
     });
     // From here on every bone is asked for its turn in every frame.
     a.root.traverse((o) => o.isMesh || quick(o));
@@ -456,8 +466,29 @@ export class RetargetAnimator extends Animator {
     );
     grip.quaternion.copy(f.hang).invert();
     grip.userData.palm = -f.out; // the way the palm faces along x
+    grip.userData.span = f.span = this.span(f);
     l.hand.add(grip);
     return grip;
+  }
+  // How wide the hand is across its knuckles.
+  span(f) {
+    let lo = 1,
+      hi = -1;
+    f.hand.getWorldPosition(v2);
+    this.model.traverse((o) => {
+      if (!o.isSkinnedMesh) return;
+      const { skinIndex: bone, skinWeight: w } = o.geometry.attributes,
+        mine = o.skeleton.bones.indexOf(f.fingers[0]);
+      for (let i = 0; i < bone.count; i++)
+        for (let k = 0; k < 4; k++)
+          if (w.getComponent(i, k) > 0.5 && bone.getComponent(i, k) === mine) {
+            o.getVertexPosition(i, v1).applyMatrix4(o.matrixWorld).sub(v2);
+            v1.applyQuaternion(q1.copy(f.handBack)).applyQuaternion(f.hang);
+            lo = Math.min(lo, v1.z);
+            hi = Math.max(hi, v1.z);
+          }
+    });
+    return hi > lo ? hi - lo : 0.1;
   }
   // From the middle of the knuckles to the skin of the palm.
   pad(f) {
@@ -500,7 +531,9 @@ export class RetargetAnimator extends Animator {
     this.a.chest.getWorldQuaternion(q2);
     this.arms.forEach((f, i) => {
       const want =
-          this.body.arms[i].flat > 0.3 ? HAND.open : handFor(a, i === 1),
+          this.body.arms[i].flat > 0.3
+            ? HAND.open
+            : handFor(a, i === 1, f.holds, this.body.arms[i].tied),
         n = f.now;
       for (let j = 0; j < PARTS; j++) n[j] += (want[j] - n[j]) * k;
       if (f.twist) {
@@ -559,7 +592,7 @@ export class RetargetAnimator extends Animator {
       g.lean[0] = h.tilt + f.now[3];
       g.at
         .copy(f.held)
-        .add(v1.set(f.side * h.r, -(h.past || 0), 0))
+        .add(v1.set(f.side * h.r, -pastOf(h, f.span), 0))
         .applyQuaternion(q1.setFromAxisAngle(Z, -f.out * f.now[4]))
         .applyQuaternion(q1.setFromAxisAngle(X, f.now[3]));
     }

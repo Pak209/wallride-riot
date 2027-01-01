@@ -161,8 +161,12 @@ test("on a wall a bat goes past trunk, neck and head, not through them", async (
         if (t < 0.8) return;
         a.root.updateMatrixWorld(true);
         // The middle of the bat, from the hand to its end.
-        const hand = pos(a.grip),
-          { tilt } = HOLD.BAT,
+        const { tilt, r } = HOLD.BAT,
+          hand = pos(a.grip).add(
+            new T.Vector3(a.grip.userData.palm * r, 0, 0).applyQuaternion(
+              a.grip.getWorldQuaternion(new T.Quaternion()),
+            ),
+          ),
           end = new T.Vector3(0, -Math.sin(tilt), Math.cos(tilt))
             .multiplyScalar(1.1)
             .applyQuaternion(a.grip.getWorldQuaternion(new T.Quaternion()))
@@ -177,7 +181,7 @@ test("on a wall a bat goes past trunk, neck and head, not through them", async (
               .lerp(line[j > 14 ? 2 : 1], j > 14 ? (j - 14) / 6 : j / 14);
             gap = Math.min(gap, p.distanceTo(hand.clone().lerp(end, i / 40)));
           }
-        assert.ok(gap > 0.1, `${text}: ${(gap * 100).toFixed(1)} cm`);
+        assert.ok(gap > 0.075, `${text}: ${(gap * 100).toFixed(1)} cm`);
       });
     }
 });

@@ -22,7 +22,7 @@ import { Shells, pop } from "./shell.js";
 import { lights } from "./safe.js";
 import { faint } from "./veil.js";
 import { USE_TIME } from "../animation/poses.js";
-import { HOLD, held } from "../animation/hands.js";
+import { HOLD, held, pastOf, sizeOf } from "../animation/hands.js";
 const M = new T.Matrix4(),
   P = new T.Vector3(),
   Q = new T.Quaternion(),
@@ -403,13 +403,19 @@ export class Loot {
       o.position.addScaledVector(
         V.set(
           grip.userData.palm * real.r,
-          -(real.past || 0),
+          -pastOf(real, grip.userData.span),
           0,
         ).applyQuaternion(o.quaternion),
         1,
       );
-      if (real.size) o.scale.multiplyScalar(real.size);
+      o.scale.multiplyScalar(sizeOf(real, grip.userData.span));
       o.rotateX(PI / 2 + real.tilt + (o.drawn - 1) * 1.2);
+      if (real.by) {
+        o.rotateY(real.turn[0]);
+        o.rotateZ(real.turn[1]);
+        V.set(-real.by[0], -real.by[1], 0).multiply(o.scale);
+        o.position.add(V.applyQuaternion(o.quaternion));
+      }
       o.updateMatrixWorld();
       return;
     }

@@ -130,7 +130,7 @@ function pose(id, name) {
 // `look` is a point: "body" (all of it, whatever the pose), "chest", "hips",
 // "legs", "feet", "head", "neck", "hands", "right" or "left" (a hand), "knee" or "elbow"
 // (the right one). `turn` in degrees, 0 from the front and 90 from the skater's
-// left; `tilt` from above. `mode`: "heat" shows stretch, "clay" the bare shape,
+// left; `tilt` from above. "holdR" and "holdL" look at a hand from its own palm. `mode`: "heat" shows stretch, "clay" the bare shape,
 // "bones" what follows which bone.
 const FAR = {
   neck: 0.95,
@@ -138,6 +138,8 @@ const FAR = {
   elbow: 1.3,
   right: 1.25,
   left: 1.25,
+  holdR: 0.75,
+  holdL: 0.75,
   hands: 2.6,
   chest: 2.3,
   hips: 2.5,
@@ -184,6 +186,7 @@ function draw(id, name, turn, look = "body", size = 420, mode = "", tilt = 7) {
     skin.world(v);
   } else if (look === "knee") put(b.sides[0].knee);
   else if (look === "elbow") put(b.sides[0].elbow);
+  else if (look.startsWith("hold")) put(a.root);
   else if (look === "right") put(b.sides[0].hand);
   else if (look === "left") put(b.sides[1].hand);
   else if (look === "hands") half(b.sides[0].hand, b.sides[1].hand);
@@ -200,6 +203,23 @@ function draw(id, name, turn, look = "body", size = 420, mode = "", tilt = 7) {
     v.y + Math.sin(e) * far,
     v.z + Math.cos(t) * Math.cos(e) * far,
   );
+  if (look === "holdR" || look === "holdL") {
+    // Seen from the hand itself, thumb up: 0 from the palm, 90 from the
+    // fingertips, 180 from the back of the hand.
+    const g = look === "holdR" ? a.grip : a.gripL,
+      q = g.getWorldQuaternion(new T.Quaternion());
+    camera.up.set(0, 0, 1).applyQuaternion(q);
+    g.getWorldPosition(v);
+    camera.position
+      .set(
+        g.userData.palm * Math.cos(t) * Math.cos(e),
+        -Math.sin(t) * Math.cos(e),
+        Math.sin(e),
+      )
+      .multiplyScalar(far)
+      .applyQuaternion(q)
+      .add(v);
+  } else camera.up.set(0, 1, 0);
   camera.lookAt(v);
   sun.position.copy(camera.position).add(w.set(1, 3, 1));
   renderer.setSize(size, size, false);

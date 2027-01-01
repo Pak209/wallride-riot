@@ -226,6 +226,7 @@ is `STYLE` there. `test/four.test.js` fails when they grow alike again.
 - **On a rail** the planted skates stand on its line, one behind the other, whatever is struck there.
 - **Landings** are known .2 s ahead to within a few hundredths, roofs above him included (`m.soon`).
 - **A carried weapon** goes round the front when it has to point elsewhere. It gets behind him only over the right shoulder: when it is put away or taken out, and across both shoulders on a right-hand wall. A hand whose weapon is gone turns home.
+- **How a weapon is held** is `HOLD` in `hands.js`; `closed` works out the fingers from the handle's radius and the skater's own hand. Handles are made thinner in `effects/item-models.js` (`SLIM`), so a new radius belongs in both. To look at it: `node tools/skin-lab.cjs OUT 0,1,2,3 bat holdR:0,holdR:90,holdR:180`, seen from the palm.
 - **What is in his hand** is `held(a)` in `hands.js`, not `a.gear`: the rules swap a weapon at once, but it is seen on its way to the back or the hip and out again for up to .3 s (`fetch` in `carry.js`, times in `ANIM.carry.way`). A blow or a guard always finds the weapon of the rules there, at full size.
 - **The arm that carries** works with the stride by itself: `work` in `way()` says what the arm gets more when the hand is furthest ahead, `ANIM.carry` how much of it and how late the end of the weapon is, and `ANIM.carry.bend` how much more of it there is in a hard bend.
 - **In the air** the weight keeps to its path. `P` and `high` do not lift a body there: legs tucked up are what you see. `r`, `l`
