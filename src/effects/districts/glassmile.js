@@ -22,6 +22,7 @@ import layout, {
   BOARDS,
   PARKED,
 } from "../../maps/districts/glassmile.js";
+import { flat } from "./kabuki.js";
 const { sin, cos, PI, max, min, round, atan2, abs } = Math;
 const WHITE = 0xf1f4fa,
   PALE = 0xc9d3e6,
@@ -1924,6 +1925,6 @@ export default {
     "gm-stair",
     "gm-bank",
   ],
-  ground,
+  ground: flat(ground),
   dress,
 };

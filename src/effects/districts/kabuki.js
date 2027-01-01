@@ -667,6 +667,71 @@ learn({
 });
 
 // -------------------------------------------------------------------- ground
+// The pen lifts every shape a hair over the last one. With thousands of slabs that
+// would come up to the knees, so here a shape only goes over those it covers.
+const covers = (p, q) => {
+  // Two shapes without hollows are apart when a side of one has all of the other
+  // beyond it.
+  for (const [a, b] of [
+    [p, q],
+    [q, p],
+  ])
+    for (let i = 0; i < a.length; i++) {
+      const [x, z] = a[i],
+        [u, v] = a[(i + 1) % a.length],
+        side = ([s, t]) => (u - x) * (t - z) - (v - z) * (s - x),
+        own = Math.sign(a.reduce((n, c) => n + side(c), 0));
+      if (own && b.every((c) => side(c) * own < 1e-3)) return false;
+    }
+  return true;
+};
+export const flat = (draw) => (pen) => {
+  const base = pen.n,
+    put = pen.shape,
+    squares = new Map();
+  let top = base,
+    last = -1,
+    call = 0;
+  pen.shape = function (color, ...corners) {
+    // Parts of one line or ring come with the same number, and may touch.
+    if (this.n !== last) call++;
+    last = this.n;
+    const [xs, zs] = [0, 1].map((k) => corners.map((c) => c[k])),
+      me = {
+        x0: min(...xs),
+        x1: max(...xs),
+        z0: min(...zs),
+        z1: max(...zs),
+        level: base,
+        call,
+        corners,
+      };
+    for (let x = Math.floor(me.x0 / 16); x <= me.x1 / 16; x++)
+      for (let z = Math.floor(me.z0 / 16); z <= me.z1 / 16; z++) {
+        const key = x + "," + z;
+        if (!squares.has(key)) squares.set(key, []);
+        for (const o of squares.get(key))
+          if (
+            o.level >= me.level &&
+            o.call !== call &&
+            o.x0 < me.x1 - 0.001 &&
+            o.x1 > me.x0 + 0.001 &&
+            o.z0 < me.z1 - 0.001 &&
+            o.z1 > me.z0 + 0.001 &&
+            covers(o.corners, corners)
+          )
+            me.level = o.level + 1;
+        squares.get(key).push(me);
+      }
+    this.n = me.level;
+    put.call(this, color, ...corners);
+    top = max(top, this.n);
+    this.n = last + 1;
+  };
+  draw(pen);
+  delete pen.shape;
+  pen.n = top;
+};
 function ground(pen) {
   const LANE = "#4b3c58";
   pen.rect("#33283f", -346, -147, 148, 346);
@@ -708,26 +773,42 @@ function ground(pen) {
   lane(-279, -274, 262, 311);
   // The street itself: bands of warm stone, a carpet of pattern down the middle.
   pen.rect("#6b3a50", -247, -147, 229.4, 242.6);
-  for (let x = -246, k = 0; x < -148; x += 4, k++) {
-    pen.rect(k % 2 ? "#7e4356" : "#5d3349", x, x + 3.7, 229.8, 242.2);
-    pen.shape(
-      k % 2 ? "#e0884a" : "#c04a50",
-      [x + 1.85, 233.2],
-      [x + 3.5, 236],
-      [x + 1.85, 238.8],
-      [x + 0.2, 236],
-    );
-    pen.shape(
-      "#33283f",
-      [x + 1.85, 234.4],
-      [x + 2.8, 236],
-      [x + 1.85, 237.6],
-      [x + 0.9, 236],
-    );
+  for (let x = -246, k = 0; x < -148; x += 2, k++) {
+    // Two rows of slabs on each side, set off against each other.
+    for (let q = 0; q < 4; q++) {
+      const z = [229.8, 232, 238, 240.2][q];
+      pen.rect(
+        ["#7e4356", "#74405a", "#864a58", "#6a3a54"][
+          (k * 3 + q * 2 + (k >> 2)) % 4
+        ],
+        x + 0.04 + (q % 2) * 0.6,
+        x + 1.94 + (q % 2) * 0.6,
+        z + 0.04,
+        z + 2.16,
+      );
+    }
+    // Between them a carpet of scales, like waves drawn by a child.
+    pen.rect(k % 2 ? "#4b2c48" : "#53304c", x, x + 2, 234.3, 237.9);
+    for (const o of [-0.9, 0.9]) {
+      const [cx, cz] = [x + 1, 236.1 + o];
+      pen.disc((k + (o > 0)) % 2 ? "#e0884a" : "#c04a50", cx, cz, 0.84, 18);
+      pen.disc("#4b2c48", cx, cz, 0.6, 16);
+      pen.disc("#ffd08a", cx, cz, 0.34, 12);
+    }
   }
+  for (const z of [234.25, 237.95]) pen.line("#c98a4a", 0.12, -246, z, -147, z);
   for (const z of [229.6, 242.4]) pen.line("#ffc46a", 0.22, -247, z, -147, z);
   // The square before the theatre: a great lantern in rings of stone.
   pen.rect("#5d3349", -248, -228, 217.6, 254);
+  for (let x = -247, k = 0; x < -211; x += 2.4, k++)
+    for (let q = 0; q < 5; q++)
+      pen.rect(
+        ["#6a3a54", "#74405a", "#623650"][(k + q * 2) % 3],
+        x + 0.04,
+        min(-211.2, x + 2.36),
+        217.4 + q * 2.4,
+        219.76 + q * 2.4,
+      );
   pen.disc("#e8c48a", -238, 236, 9.6, 60);
   pen.disc("#a8323c", -238, 236, 9.2, 60);
   for (let k = -3; k <= 3; k++)
@@ -751,6 +832,9 @@ function ground(pen) {
   // The quay, the water, and the far side.
   pen.paving("#7d7488", "#675f74", -304.6, -296.2, 148, 346, 1.6);
   pen.paving("#7d7488", "#675f74", -321.8, -313.2, 148, 262, 1.6);
+  pen.paving("#7d7488", "#675f74", -345.6, -322, 244.6, 261.6, 1.6);
+  for (let k = 0; k < 4; k++)
+    pen.disc("#c9bfae", -323.5, 260 - k * 2.6, 0.95, 12);
   const [a, b] = CANAL;
   pen.rect("#b8b0b4", a - 0.7, b + 0.7, 148, 346);
   pen.rect("#123a5a", a, b, 148, 346);
@@ -1900,6 +1984,6 @@ export default {
     "kb-bank",
     "kb-ledge",
   ],
-  ground,
+  ground: flat(ground),
   dress,
 };
