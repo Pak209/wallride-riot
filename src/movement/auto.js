@@ -166,7 +166,7 @@ export function autoSkate(a, I, sim, dt) {
     a.autoWall = boost && wy > a.y + 1;
     // The way goes up the face of a building: a boosted jump at its foot.
     if (boost && wy > a.y + 1) {
-      if (a.power <= AUTO.power && !(a.turboT > 0))
+      if (a.fuel <= AUTO.fuel && !(a.turboT > 0))
         return (end(a, sim, "power"), I);
       if (a.boostCool > 0) {
         // Not again so soon: roll out and wait for it.

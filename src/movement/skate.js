@@ -12,6 +12,8 @@ import {
   PAD,
   LEAP,
   ITEM,
+  FUEL,
+  STUNT,
 } from "../core/config.js";
 import {
   sin,
@@ -47,6 +49,9 @@ import {
   collide,
   rails,
 } from "../core/world.js";
+import { canBoost, burn, fuelTick, refuel } from "./fuel.js";
+import { stuntTick, landStunts, dropStunt, breakChain } from "./stunts.js";
+export { canBoost } from "./fuel.js";
 
 export const speedOf = (a) =>
   a.mode === "grind"
@@ -82,9 +87,6 @@ export const dashesOf = (a) =>
   a.can.dash ? (a.can.second ? a.prof.dashes : min(1, a.prof.dashes)) : 0;
 const topSpeed = (a) =>
   a.prof.top * (1 + a.flow * FLOW.speed) * (a.turboT > 0 ? ITEM.turbo : 1);
-// Boost is free and never rests while turbo wheels are running.
-export const canBoost = (a) =>
-  a.turboT > 0 || (a.power > 1 && !(a.boostCool > 0));
 
 // Bends momentum toward the skates. Turning redirects speed instead of deleting
 // it; only momentum opposing the skates is really lost.
@@ -131,7 +133,7 @@ export function jump(a, sim, vy = AIR.jump) {
 }
 // The boosted jump throws a skater most of the way up a building.
 function leap(a, sim, trick) {
-  a.power = max(0, a.power - LEAP.cost);
+  if (!a.turboT) burn(a, FUEL.leap * a.prof.boostCost, sim);
   a.boostCool = max(0.4, LEAP.cooldown - a.mods.leapCool);
   a.vy = LEAP.speed * a.mods.leap;
   a.leapT = 0;
@@ -153,6 +155,7 @@ function airDash(a, I, sim) {
   a.vy = max(a.vy * 0.4, AIR.dashLift);
   a.dashT = AIR.dashTime;
   a.jumping = false;
+  dropStunt(a);
   addFlow(a, sim, "Air dash");
   sim.emit("dash", a);
 }
@@ -196,6 +199,7 @@ function attach(a, c, I, sim, corner) {
   a.wt = along;
   a.mode = "wall";
   a.sliding = false;
+  dropStunt(a);
   a.wnx = c.nx;
   a.wnz = c.nz;
   a.wallTop = c.top;
@@ -416,7 +420,8 @@ function wallMove(a, I, dt, sim) {
 // ---------------------------------------------------------------- rails
 export function tryRail(a, sim, reach) {
   const sp = hypot(a.vx, a.vz);
-  if (sp < 4) return false;
+  // Nobody lands on a rail head first: not before the trick is as good as done.
+  if (sp < 4 || (a.stunt && a.stuntT > STUNT.slack)) return false;
   for (const r of rails) {
     if (r.id === a.railId && a.railCool > 0) continue;
     const s = (a.x - r.ax) * r.dx + (a.y - r.ay) * r.dy + (a.z - r.az) * r.dz;
@@ -443,6 +448,8 @@ export function tryRail(a, sim, reach) {
     if (left < 0.8) continue;
     a.mode = "grind";
     a.sliding = false;
+    // A rail is a clean landing.
+    landStunts(a, sim, addFlow);
     a.rail = r;
     a.rs = s;
     a.rv = dir * clamp(sp, 10, capOf(a));
@@ -558,8 +565,18 @@ export function touchDown(a, sim, impact) {
   a.skyUsed = false;
   if (impact > AIR.softFall && !a.tumble)
     a.power = min(POWER.max, a.power + a.mods.landPower);
+  const clean = a.tumble || a.stun || landStunts(a, sim, addFlow);
   sim.emit("land", a, null, impact);
   if (a.tumble) sim.knockDown(a);
+  else if (!clean) {
+    sim.knockDown(a);
+    a.down = a.downMax = STUNT.fall;
+    a.vx *= STUNT.keep / 0.45;
+    a.vz *= STUNT.keep / 0.45;
+    a.flow = a.flowT = 0;
+    a.lastTrick = "";
+    sim.emit("wipeout", a);
+  }
 }
 // How much of a ramp's climb rate the launch gets, by speed over the ground.
 export const rampPop = (sp) =>
@@ -735,18 +752,25 @@ function groundMove(a, I, dt, sim, control) {
     a.vz *= n / sp;
   }
   a.coyote = AIR.coyote;
-  if (control && a.jumpBuf) {
+  if (control && (a.jumpBuf || (I.trick && !a.move))) {
     const up = max(0, a.rise) * 0.6;
-    jump(a, sim, AIR.jump + up);
+    jump(a, sim, (a.jumpBuf ? AIR.jump : STUNT.hop) + up);
+    if (I.trick) a.jumping = false; // as high as it goes, whatever is held
   }
 }
 function airMove(a, I, dt, sim, control) {
   a.boosting = false;
   a.rise = 0;
+  if (!control) dropStunt(a);
   if (control) {
+    stuntTick(a, dt, sim, addFlow);
     applyGrip(
       a,
-      a.dashT > 0 || a.padT > 0 ? 0 : aimed(I) ? AIR.aimGrip : AIR.grip,
+      a.dashT > 0 || a.padT > 0 || a.stunt
+        ? 0
+        : aimed(I)
+          ? AIR.aimGrip
+          : AIR.grip,
       dt,
     );
     const ready = I.boost && canBoost(a) && !(a.boostCool > 0);
@@ -836,6 +860,7 @@ function launch(a, sim) {
     a.flip = 0.6;
     a.railCool = 0;
     a.power = min(POWER.max, a.power + PAD.power);
+    refuel(a, FUEL.pad);
     addFlow(a, sim, "Launch");
     sim.emit("pad", a);
     return;
@@ -847,6 +872,13 @@ export function moveActor(a, I, dt, sim) {
     oy = a.y;
   if (I.jump) a.jumpBuf = AIR.buffer;
   const control = !a.stun && !a.down;
+  // A trick from a wall or a rail starts with the jump off it; on the ground
+  // see groundMove.
+  if (I.trick && control) {
+    a.stuntNext = I.trick;
+    a.stuntBuf = STUNT.buffer;
+    if (a.mode === "wall" || a.mode === "grind") a.jumpBuf = AIR.buffer;
+  }
   if (
     I.dodge &&
     !a.fade &&
@@ -865,7 +897,12 @@ export function moveActor(a, I, dt, sim) {
     );
   a.turn = damp(a.turn, steer, MOVE.steerResponse, dt);
   const sp = hypot(a.vx, a.vz);
-  if (control && !a.engage && (a.mode === "ground" || a.mode === "air")) {
+  if (
+    control &&
+    !a.engage &&
+    !a.stunt &&
+    (a.mode === "ground" || a.mode === "air")
+  ) {
     const rate =
       a.mode === "air"
         ? AIR.steer
@@ -974,23 +1011,21 @@ export function moveActor(a, I, dt, sim) {
     )
       tryRail(a, sim, a.transfer > 0 ? RAIL.transferSnap : RAIL.snap);
   }
-  if (
+  const lit =
     I.boost &&
     control &&
     speedOf(a) > 5 &&
-    !a.turboT &&
     canBoost(a) &&
     a.mode !== "air" &&
-    !I.brake
-  )
-    a.power = max(0, a.power - POWER.boost * a.prof.boostCost * dt);
+    !I.brake;
+  fuelTick(a, lit, dt, sim);
   gain(a, POWER.trickle + (a.energyT > 0 ? ITEM.energyGain : 0), dt);
   if (a.mode === "ground" && !a.sliding) {
     a.flowT -= dt;
     if (a.flowT <= 0 && a.flow) {
       a.flow--;
       a.flowT = FLOW.time * 0.4;
-      if (!a.flow) a.lastTrick = "";
+      if (!a.flow) ((a.lastTrick = ""), breakChain(a));
     }
   }
   a.mx = (a.x - ox) / dt;

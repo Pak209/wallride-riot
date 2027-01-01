@@ -5,6 +5,7 @@ import { TOWN, POWER } from "../core/config.js";
 import { hypot, abs, min, max, atan2, wrap, exp } from "../core/math.js";
 import { groundAt, collide, map } from "../core/world.js";
 import { route, way } from "../core/nav.js";
+import { refuel } from "../movement/fuel.js";
 import { PLACES, CAPSULES, LOOP, capsuleAt, wardAt } from "../maps/town.js";
 export const SIDE = 9; // all who skate here: they cannot hurt each other
 // Where the next chapter waits: on this side of a gate, off its middle.
@@ -20,6 +21,7 @@ export class Town {
   // chapter waits and what it is called.
   constructor({ found = [], at = null, story = null } = {}) {
     this.town = true;
+    this.calm = true; // nobody fights here: tricks have their button at all times
     this.live = true;
     this.turf = false;
     this.found = new Set(found);
@@ -90,7 +92,7 @@ export class Town {
   // Friends stand about, and the last one skates his rounds.
   intent(a, I, sim, dt) {
     for (const k in I) if (typeof I[k] === "boolean") I[k] = false;
-    I.steer = I.look = I.slot = 0;
+    I.steer = I.look = I.slot = I.trick = 0;
     I.aim = null;
     const p = sim.player,
       d = hypot(p.x - a.x, p.z - a.z),
@@ -118,6 +120,7 @@ export class Town {
   tick(sim, dt) {
     const p = sim.player;
     p.power = min(POWER.max, p.power + TOWN.power * dt);
+    refuel(p, TOWN.fuel * dt);
     this.still = p.mode === "ground" && !p.down ? this.still + dt : 0;
     if (this.still > TOWN.safe) this.keep(p);
     // Whoever comes into another part of town, and stays, is told its name.

@@ -205,6 +205,7 @@ class Trail {
         a.mode === "grind" ||
         a.dashT > 0 ||
         a.flip > 0 ||
+        a.stunt > 0 ||
         a.turboT > 0 ||
         a.speed > 18.5 ||
         a.kickT > 0);

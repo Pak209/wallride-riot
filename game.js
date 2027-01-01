@@ -28,7 +28,10 @@ import {
   WAR,
   TOWN,
   SIGNS,
+  FUEL,
+  JAM,
 } from "./src/core/config.js";
+import { tankOf } from "./src/movement/fuel.js";
 import { Input } from "./src/core/input.js";
 import { ChaseCamera } from "./src/camera/camera.js";
 import { Animator } from "./src/animation/animator.js";
@@ -66,6 +69,7 @@ import { CHAPTERS, rankOf } from "./src/story/chapters.js";
 import { KINDS } from "./src/story/foes.js";
 import { Story, casting } from "./src/story/story.js";
 import { War } from "./src/story/war.js";
+import { Jam, CREW } from "./src/story/jam.js";
 import { Town, outside, SIDE } from "./src/story/town.js";
 import { COOK, FRIEND_LINES, NOODLES, WELCOME } from "./src/story/townsfolk.js";
 import { foeBuild } from "./src/story/foes.js";
@@ -363,11 +367,11 @@ function overlay(m) {
   $("#menu").classList.toggle("over", m === "result");
   const scripted = !!script,
     out = !!script?.town, // on the street: there is nothing to go back to
-    done = m === "result" && scripted && !script.war; // the big button leads home
+    done = m === "result" && scripted && !script.war && !script.jam; // the big button leads home
   $("#play").hidden = $("details").hidden = m === "title";
   $("#home").hidden =
     out || (done && (practice || (sim.won && !CHAPTERS[script.index + 1])));
-  $("#map").hidden = !scripted || out || script.war || practice;
+  $("#map").hidden = !scripted || out || script.war || script.jam || practice;
   $("#skip").hidden = !(scripted && practice && m === "pause");
   if (PAGES.includes(m)) return;
   $("#bag").hidden = m !== "pause";
@@ -406,13 +410,15 @@ function overlay(m) {
           " hit combo / " +
           Math.floor(sim.time) +
           " sec"
-        : script?.war
-          ? "First to " + WAR.need + " rounds　 /　 " + script.progress()
-          : script?.town
-            ? "Kagari Ward　 /　 " + script.progress()
-            : script && practice
-              ? card.clock + "　 /　 " + script.step.name
-              : "Last skater standing　 /　 or hold five tags";
+        : script?.jam
+          ? "Trick Jam　 /　 " + script.progress(sim)
+          : script?.war
+            ? "First to " + WAR.need + " rounds　 /　 " + script.progress()
+            : script?.town
+              ? "Kagari Ward　 /　 " + script.progress()
+              : script && practice
+                ? card.clock + "　 /　 " + script.step.name
+                : "Last skater standing　 /　 or hold five tags";
   $("#play").textContent =
     m === "pause" ? "Resume" : room ? "Back to the room" : "Rematch";
   if (scripted && m === "result") drawEnding();
@@ -527,8 +533,7 @@ onkeydown = (e) => {
     return home();
   if (e.repeat)
     return state === "play" && !e.metaKey ? e.preventDefault() : undefined;
-  if ((e.code === "Escape" || e.code === "KeyB") && state === "pause")
-    return overlay("play");
+  if (e.code === "Escape" && state === "pause") return overlay("play");
   if (state === "lobby") return;
   if (e.code === "Escape" && state === "hub") return closeHub();
   if (state !== "play" || e.metaKey) return;
@@ -539,7 +544,7 @@ onkeydown = (e) => {
     (e.code === "KeyM" || (radar.wide && e.code === "Escape"))
   )
     return void (radar.wide = !radar.wide);
-  if (e.code === "Escape" || e.code === "KeyB") return overlay("pause");
+  if (e.code === "Escape") return overlay("pause");
   if (e.code === "Enter" && script && practice) return void script.skip(sim);
   if (e.code === "KeyH" && script && practice) return showAgain();
   input.down(e.code);
@@ -722,15 +727,16 @@ function settleUp() {
   if (practice || earned) return;
   // A lost chapter pays for what was done in it, not for turning up.
   earned = Save.reward(save, p.id, {
-    score: p.score,
+    score: p.score * (script?.jam ? JAM.pay : 1),
     kos: p.kos,
-    place: script ? 0 : placeOf(sim, p),
+    place: script?.jam ? script.place : script ? 0 : placeOf(sim, p),
     won: sim.won,
     purse: p.tally.purse,
     xp: p.tally.xp,
-    base: !script || sim.won,
+    base: !script || !!script.jam || sim.won,
   });
   if (script?.war) earned.war = closeWar(save, sim.won);
+  else if (script?.jam) earned.jam = Save.noteJam(save, arena, p.score);
   else if (script) {
     earned.gift = Save.clearChapter(save, script.index, script.stars);
     if (earned.gift) earned.move = prizeOf(script.chapter);
@@ -756,7 +762,7 @@ function drawReport() {
   row("Performance", t.bonus.toLocaleString("en-US"));
   row(
     "Total",
-    p.score.toLocaleString("en-US") + (r.record ? " / New best" : ""),
+    p.score.toLocaleString("en-US") + (r.record || r.jam ? " / New best" : ""),
   );
   row("Best line", t.bestLine.toLocaleString("en-US"));
   if (t.purse) row("Volts picked up", t.purse.toLocaleString("en-US"));
@@ -782,7 +788,7 @@ function drawReport() {
   $("#report").replaceChildren(
     r.war
       ? prize(r.war)
-      : script
+      : script && !script.jam
         ? stars(script.stars)
         : line("div", grade(p.score), "grade"),
     table,
@@ -1244,6 +1250,42 @@ const HANDLERS = {
       );
     if (notice <= 0.25 || !a.hitT) say(data, 0.55);
   },
+  stunt({ a }) {
+    if (near(a))
+      sound.hiss(1400, 0.22, a === p ? 0.14 : 0.06, "bandpass", 3600);
+  },
+  // Tricks landed: `data` is how long the chain is, `n` the health it gave.
+  nailed({ a, data, n }) {
+    fx.ring(
+      a.x,
+      a.y + 0.1,
+      a.z,
+      data > 2 ? 0xffc029 : 0x19e3f2,
+      1.6 + data * 0.4,
+      0.35,
+    );
+    if (data > 1)
+      fx.burst(a.x, a.y + 0.2, a.z, 0x7dffb0, 4 + data * 3, 5, 0, 3, 0);
+    if (a !== p) return;
+    sound.tone(420 + data * 90, 840 + data * 180, 0.14, 0.11, "triangle");
+    chase.hit(0.12);
+    say(
+      (data > 1 ? "Chain x" + data : "Landed") +
+        "　 +fuel" +
+        (n >= 1 ? "　 +" + Math.round(n) + " HP" : ""),
+      0.9,
+    );
+  },
+  wipeout({ a }) {
+    dust(a, 18);
+    if (a !== p) return;
+    say("Wipeout", 1);
+    sound.tone(200, 50, 0.3, 0.3, "triangle");
+    (chase.hit(0.6), input.rumble(0.8, 0.5, 220));
+  },
+  dry({ a }) {
+    if (a === p) sound.tone(260, 70, 0.28, 0.12, "sawtooth");
+  },
   pad({ a }) {
     fx.ring(a.x, a.y + 0.3, a.z, 0x19e3f2, 3, 0.4);
     fx.burst(a.x, a.y + 0.2, a.z, 0x9ff6ff, 16, 7, 0, 8, 0);
@@ -1389,7 +1431,7 @@ const HANDLERS = {
         : data === "stuck"
           ? "No way through"
           : data === "power"
-            ? "No power for the climb"
+            ? "No fuel for the climb"
             : "";
     if (text) say(text, 0.7);
   },
@@ -2001,7 +2043,8 @@ function drawBars() {
 function drawHud() {
   if (!$("#life meter")) {
     $("#life").innerHTML =
-      "<span></span><meter></meter><div class=shell></div>";
+      "<span></span><meter></meter><div class=shell></div><div class=gas><u></u></div><small></small>";
+    texts.delete("#life small");
     texts.delete("#life span");
   }
   put("#life span", names[p.id] + "　" + ceil(p.hp) + " HP");
@@ -2014,6 +2057,24 @@ function drawHud() {
         ? "scaleX(" + min(1, p.shield / 60).toFixed(2) + ")"
         : "scaleX(0)";
   if (shell.style.transform !== sw) shell.style.transform = sw;
+  const tank = tankOf(p),
+    full = p.turboT > 0 ? 1 : p.fuel / tank,
+    state =
+      p.turboT > 0 ? "turbo" : p.dry ? "dry" : full < FUEL.low ? "low" : "",
+    gas = $("#life .gas"),
+    gw = "scaleX(" + full.toFixed(3) + ")";
+  if (gas.firstChild.style.transform !== gw)
+    gas.firstChild.style.transform = gw;
+  if (gas.className !== ("gas " + state).trim())
+    gas.className = ("gas " + state).trim();
+  // A bigger tank is a longer bar.
+  const wide = min(100, (100 * tank) / (FUEL.tank * 1.5)).toFixed(0) + "%";
+  if (gas.style.width !== wide) gas.style.width = wide;
+  put(
+    "#life small",
+    p.dry ? "Rocket empty" : p.chain > 1 ? "Trick chain x" + p.chain : "Rocket",
+  );
+  touch.fuel(full, state);
   drawBagBar();
   drawScript();
   radar.draw(script?.town ? script : null, p, chase.yaw, sim.team);
@@ -2075,6 +2136,7 @@ function drawHud() {
       (p.rageT > 0 ? "　Power tape " + ceil(p.rageT) : ""),
   );
   touch.offer("swap", !!p.near);
+  touch.offer("trick", !!p.hp && (p.mode !== "ground" || !!script?.calm));
   if (touch.on) {
     const town = !!script?.town,
       s = p.bag[p.hand],
@@ -2082,8 +2144,8 @@ function drawHud() {
     touch.door(door ? (door.friend ? "talk" : "enter") : "");
     touch.offer("auto", town && !!script.spot);
     // Nobody fights in town.
-    touch.offer("lock", !town);
-    touch.offer("special", !town);
+    touch.offer("lock", !town && !script?.calm);
+    touch.offer("special", !script?.calm);
     touch.offer("gear", !town && (p.shot.live || !!(s && p.hand < 3)));
     touch.weapon(s ? ICONS[s.kind] : "");
     touch.dim("gear", !p.shot.live && !p.gear);
@@ -2152,7 +2214,9 @@ function drawHud() {
                           " air dash　 /　 " +
                           (touch.on ? "Hold " : "") +
                           key("heavy") +
-                          " dive kick　 /　 Touch a wall to ride"
+                          " dive kick　 /　 " +
+                          key("trick") +
+                          " and a direction: trick"
                         : p.lock
                           ? lockHint()
                           : script && practice && !script.live
@@ -2481,6 +2545,7 @@ function swapWith(friend) {
 }
 const VERBS = {
   arena: "Open match: ",
+  jam: "Trick Jam: ",
   vend: "A can for " + TOWN.drink + " volts",
   noodle: "Eat at ",
 };
@@ -2490,6 +2555,7 @@ const said = {}; // how often each friend has been talked to
 const pages = {
   story: () => openStory(),
   wars: () => openWars(),
+  jam: () => openJam(),
   course: () => openCourse(),
   friends: () => openLobby(),
   shop: () => openHub("shop", true),
@@ -2624,6 +2690,55 @@ function startWar(offer, stake) {
     () => go("Round 1"),
   );
 }
+// ------------------------------------------------------------- Trick Jam
+// Hanami's skate garden: where to, then four skaters against the clock.
+function openJam(i = null) {
+  const all = MAPS.filter((m) => m.id !== TOWN_ID);
+  i ??= max(
+    0,
+    all.findIndex((m) => m.id === arena),
+  );
+  const m = all[i % all.length],
+    best = save.jam[m.id];
+  converse(
+    voices([
+      [
+        "dez",
+        "Trick Jam at the " +
+          m.name +
+          ". Most points in " +
+          JAM.time +
+          " seconds wins. " +
+          (best
+            ? "Your best there: " + best.toLocaleString("en-US") + "."
+            : "Chain different tricks and land them all."),
+      ],
+    ]),
+    () => home(),
+    [
+      ["Start the jam　 »", () => startJam(m.id)],
+      ["Another place", () => openJam(i + 1)],
+    ],
+  );
+}
+function startJam(id) {
+  setArena(id);
+  setMap(id);
+  p = roster[me];
+  for (const a of roster) {
+    a.who = "";
+    a.build = {
+      ...(a === p
+        ? Save.buildFor(save, a.id)
+        : Save.rivalBuild(save, p.id, Math.random)),
+      side: CREW,
+    };
+    dress(a.id, a === p ? Save.lookFor(save, a.id) : PLAIN);
+  }
+  script = new Jam();
+  begin([p, ...roster.filter((a) => a !== p)], false, script);
+  go("Trick Jam!");
+}
 function crew(story, training) {
   p = roster[me];
   for (const a of roster) {
@@ -2752,7 +2867,14 @@ function pressed() {
 }
 // The match is over and the dust has settled.
 function finished() {
-  if (script && !practice && !script.war && sim.won && !script.closed) {
+  if (
+    script &&
+    !practice &&
+    !script.war &&
+    !script.jam &&
+    sim.won &&
+    !script.closed
+  ) {
     script.closed = true;
     const c = script.chapter;
     return converse(voices(c.after, c), () => overlay("result"));
@@ -2763,6 +2885,7 @@ function finished() {
 function afterwards() {
   if (practice) return script.after ? script.after() : openTown("dojo");
   if (script.war) return openWars();
+  if (script.jam) return startJam(arena);
   if (!sim.won) return startChapter(script.index);
   const next = script.index + 1,
     on = () => (next < CHAPTERS.length ? startChapter(next) : openTown());
@@ -2771,6 +2894,19 @@ function afterwards() {
 }
 function drawEnding() {
   const won = sim.won;
+  if (script.jam) {
+    $("h1").innerHTML = won
+      ? "Jam<br><em>won</em>"
+      : ["", "", "Second", "Third", "Last"][script.place] +
+        "<br><em>place</em>";
+    $("#menu > p").textContent =
+      "Trick Jam　 /　 Longest chain x" +
+      script.best +
+      "　 /　 Best line " +
+      p.tally.bestLine.toLocaleString("en-US");
+    $("#play").textContent = "Once more　　 »";
+    return;
+  }
   if (script.war) {
     $("h1").innerHTML = won ? "Part<br><em>won</em>" : "Part<br><em>lost</em>";
     $("#menu > p").textContent =
@@ -2841,7 +2977,7 @@ function scriptText() {
       save.volts.toLocaleString("en-US") +
       " volts"
     );
-  const clocked = script.war || script.clock;
+  const clocked = script.war || script.jam || script.clock;
   const t = ceil(script.clock),
     left = floor(t / 60) + ":" + String(t % 60).padStart(2, "0"),
     text = script.progress(sim);

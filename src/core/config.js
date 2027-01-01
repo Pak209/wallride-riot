@@ -44,6 +44,7 @@ export const MOVE = {
 };
 // What a skater does who has not won the move yet: see progress/moves.js.
 export const START = {
+  tank: 42, // rocket fuel
   push: 13,
   boost: 17,
   igniteKick: 3,
@@ -89,7 +90,6 @@ export const LEAP = {
   window: 0.3,
   speed: 18.5,
   cooldown: 2.5,
-  cost: 12,
 };
 export const WALL = {
   min: 7,
@@ -140,8 +140,53 @@ export const POWER = {
   wall: 11,
   grind: 9,
   slide: 7,
-  boost: 12,
   comeback: 1.5,
+};
+// Rocket fuel: what boost and the boosted jump burn, apart from power. A small
+// tank that refills by itself once the rocket is off. Burnt dry it stays off
+// until some is back. Skills and motors make the tank bigger.
+export const FUEL = {
+  tank: 60,
+  burn: 20, // a second of boost
+  refill: 11, // a second, and
+  rest: 0.7, // seconds after the last flame before that begins
+  dry: 15, // an empty tank must be this full again before it lights
+  leap: 15, // for a boosted jump
+  wall: 6, // a second on walls, rails and in a slide, even while it burns
+  grind: 6,
+  slide: 8,
+  pad: 15,
+  low: 0.25, // share of the tank from which the meter warns
+};
+// Tricks in the air (movement/stunts.js): the stick picks one, in quarters and
+// the corners between them. `flip`, `turn` and `roll` are how often the body
+// goes round, forward, to its left and over its left side.
+export const STUNTS = [
+  null,
+  { name: "Skate grab", time: 0.42, points: 50 },
+  { name: "Front flip", time: 0.56, flip: 1, points: 90 },
+  { name: "Backflip", time: 0.56, flip: -1, points: 90 },
+  { name: "360 spin", time: 0.48, turn: 1, points: 80 },
+  { name: "360 spin", time: 0.48, turn: -1, points: 80 },
+  { name: "Corkscrew", time: 0.74, flip: 1, turn: 1, points: 150 },
+  { name: "Corkscrew", time: 0.74, flip: 1, turn: -1, points: 150 },
+  { name: "Side flip", time: 0.64, roll: 1, points: 110 },
+  { name: "Side flip", time: 0.64, roll: -1, points: 110 },
+];
+export const STUNT = {
+  buffer: 0.22, // seconds a press waits for the one before it to end
+  hop: 8.9, // pressed on the ground it jumps by itself, this fast
+  slack: 0.14, // seconds from its end at which a landing is still clean
+  fall: 0.75, // seconds on the ground after a landing in the middle of one
+  keep: 0.45, // share of the speed kept then
+  align: 9, // how quickly the skater turns to where they fly
+  // A clean landing pays for every trick of the jump, more the longer the chain
+  // of different ones is. The chain lasts while flow does.
+  chain: 6,
+  fuel: 9, // for each trick
+  fuelChain: 3, // and for each link of the chain before it
+  heal: 0.4, // health for each trick and link: none for the first
+  hurt: 5, // seconds after a hit before tricks heal again
 };
 export const FLOW = { max: 5, time: 3.2, speed: 0.035, power: 0.15 };
 // The ring that warns of a heavy blow. Metres; its timing is COMBAT.perfect and
@@ -234,7 +279,7 @@ export const AUTO = {
   miss: 1, // metres past the far side that are too far: it slows down first
   berth: 0.6, // metres it keeps from a launch pad that is not on its way
   step: 1.6, // metres of climb from which it squares up to the wall first
-  power: 18, // power it wants before a boosted jump
+  fuel: 12, // rocket fuel it wants before a boosted jump
   hop: 0.5, // seconds it keeps the jump down, for the whole height
   rise: 0.2, // seconds it keeps the boost down for a boosted jump
   patience: 6, // seconds without getting nearer before it gives up
@@ -758,15 +803,30 @@ export const WATCH = {
   sign: 3.3, // and above a mark the distance to it: clear of the guide there
 };
 export const DIFFICULTY = {
-  easy: { react: 0.36, parry: 0.1, aggression: 0.5, attackers: 1, damage: 0.7 },
+  easy: {
+    id: "easy",
+    react: 0.36,
+    parry: 0.1,
+    aggression: 0.5,
+    attackers: 1,
+    damage: 0.7,
+  },
   normal: {
+    id: "normal",
     react: 0.22,
     parry: 0.22,
     aggression: 0.75,
     attackers: 1,
     damage: 0.85,
   },
-  hard: { react: 0.13, parry: 0.42, aggression: 1, attackers: 2, damage: 1 },
+  hard: {
+    id: "hard",
+    react: 0.13,
+    parry: 0.42,
+    aggression: 1,
+    attackers: 2,
+    damage: 1,
+  },
 };
 
 // ---------------------------------------------------------------- items
@@ -800,6 +860,16 @@ export const ITEM = {
   shield: 30,
   rageTime: 6,
   rage: 1.3,
+};
+// Trick Jam: see src/story/jam.js.
+export const JAM = {
+  time: 90, // seconds
+  last: 4, // and for those in the air so many more to come down
+  // What a rival's tricks are worth there, next to the player's, and what the
+  // score pays afterwards, next to a match's.
+  rivals: { easy: 0.5, normal: 0.75, hard: 1 },
+  pay: 0.4,
+  hop: [0.1, 0.35], // how often rivals hop into a trick: always, and by nerve
 };
 export const SCORE = {
   hit: 10, // per point of damage
@@ -839,6 +909,7 @@ export const TRICKS = {
   "Boosted jump": 70,
   "Sky jump": 120,
   Tag: 0,
+  ...Object.fromEntries(STUNTS.filter(Boolean).map((q) => [q.name, q.points])),
 };
 // Online play. Times in seconds unless noted.
 export const NET = {
@@ -1524,7 +1595,8 @@ export const TOWN = {
   tell: 20, // seconds before it is said again that a move is not won yet
   high: 2.5, // and so far above or below it at most
   grab: 1.7, // metres from the middle of a capsule at which it opens
-  power: 14, // power a second: nobody runs out of it on the way up a wall
+  power: 14, // power a second: nobody runs out of it
+  fuel: 6, // rocket fuel a second on top of the usual: a longer tour, not an endless one
   arrive: 0.7, // seconds in another part of town before its name comes up
   friend: 9, // metres at which a friend turns to look at the player
   volts: [40, 80, 160], // in a capsule, by grade
@@ -1569,6 +1641,7 @@ export const TOUCH = {
     lock: [38, 228, 44],
     auto: [38, 228, 44], // in lock's place, in town
     swap: [190, 162, 48], // only while there is something to swap
+    trick: [232, 32, 56], // in the air, and where nobody fights
     pause: [26, -26, 44],
   },
   hold: 0.17, // seconds until a held button is more than a tap: see GLASS

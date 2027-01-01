@@ -837,7 +837,7 @@ export function stand(I, guard) {
   I.idle = true;
   I.brake = guard;
   I.aim = null;
-  I.steer = I.look = I.slot = 0;
+  I.steer = I.look = I.slot = I.trick = 0;
   I.push = I.rest = I.boost = I.jump = I.jumpHeld = false;
   I.light = I.heavy = I.heavyHeld = I.dodge = I.parry = I.spin = false;
   I.signature = I.gear = I.reverse = I.lock = false;

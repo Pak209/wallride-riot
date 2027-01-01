@@ -5,7 +5,14 @@
 //   npm run playtest -- --matches 10 --style masher --seed 5 --map drain
 // Without --map, matches take turns on every arena.
 import { Sim, newIntent } from "../src/core/sim.js";
-import { DIFFICULTY, MATCH, COMBAT, POWER, RUSH } from "../src/core/config.js";
+import {
+  DIFFICULTY,
+  MATCH,
+  COMBAT,
+  POWER,
+  FUEL,
+  RUSH,
+} from "../src/core/config.js";
 import {
   boxes,
   wedges,
@@ -21,6 +28,7 @@ import {
 import { rushGoal, ringCount, KINDS } from "../src/core/rush.js";
 import { route, way } from "../src/core/nav.js";
 import { botIntent } from "../src/ai/ai.js";
+import { tankOf } from "../src/movement/fuel.js";
 import { treeOf, pathsOf } from "../src/progress/skills.js";
 import { combine } from "../src/progress/mods.js";
 import { NONE } from "../src/progress/moves.js";
@@ -57,6 +65,7 @@ export const STYLES = {
           I[k] = --hold[k] > 0;
         } else I[k] = r() < 0.03;
       });
+      if (r() < 0.03) I.trick = 1 + ((r() * 9) | 0);
       if (r() < 0.01) I.slot = 1 + ((r() * 5) | 0);
     };
   },
@@ -159,7 +168,14 @@ export class Referee {
   watch(team) {
     this.team = team;
     for (const a of team) {
-      const w = (a.watch = { hp: 0, power: 0, shield: 0, lost: 0, points: 0 });
+      const w = (a.watch = {
+        hp: 0,
+        power: 0,
+        fuel: 0,
+        shield: 0,
+        lost: 0,
+        points: 0,
+      });
       w.deaths = w.outs = w.kos = w.odd = w.under = w.still = 0;
       const name = () => (a.prof ? a.prof.name : a.id);
       const track = (key, top) =>
@@ -176,7 +192,7 @@ export class Referee {
             if (key === "hp" && !was && v > 0)
               this.flag("knocked-out skater revived", `${name()} to ${v}`);
             if (key === "hp" && was > 0 && v === 0) w.deaths++;
-            if (key === "power" || v >= was) return;
+            if (key === "power" || key === "fuel" || v >= was) return;
             const zone =
               key === "hp" &&
               hypot(a.x, a.z) > this.sim.zone &&
@@ -188,6 +204,8 @@ export class Referee {
         });
       track("hp", (a) => a.maxHp);
       track("power", () => POWER.max);
+      // Fitted or not, no tank holds twice the full one and a bit.
+      track("fuel", (a) => (a.prof ? tankOf(a) : 2 * FUEL.tank));
       track("shield", () => 1e3);
     }
     const emit = this.sim.emit.bind(this.sim);

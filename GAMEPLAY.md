@@ -25,7 +25,8 @@ All numbers are in `src/core/config.js`; per-skater multipliers are in `src/char
 | Use weapon, recall ring                               | E                                                                                                          | RB                                                                 |
 | Pick weapon (again to put away) / next                | 1 2 3 / wheel                                                                                              | - / D-pad left                                                     |
 | Use power-up                                          | 4 5                                                                                                        | D-pad right                                                        |
-| Swap with the ground / drop / bag                     | V / G / B                                                                                                  | D-pad down / - / Start                                             |
+| Trick in the air (on the ground: hop into one)        | B and a direction                                                                                          | LT and a direction, in the air                                     |
+| Swap with the ground / drop / bag                     | V / G / Esc                                                                                                | D-pad down / - / Start                                             |
 | Lock on / pause                                       | Tab / Esc                                                                                                  | Right stick click / Start (or Select, outside the training course) |
 | Auto-skate to the locked foe                          | T                                                                                                          | Hold the right stick down                                          |
 | Training course: show the move again / skip the drill | H / Enter                                                                                                  | Select / Start, then Y                                             |
@@ -50,6 +51,7 @@ On a phone or tablet the game shows its own controls, for a screen held sideways
 | Wallride, wall kick                                  | Hold Jump near a wall, let go to kick off                                                      |
 | Signature, shockwave                                 | Tap Special, hold it for the shockwave                                                         |
 | Use weapon, recall ring                              | The button with its picture, there while a weapon is in the hand                               |
+| Trick                                                | Trick, with the left thumb for which one; the button is there in the air, and always in a jam  |
 | Pick a weapon, use a power-up                        | Tap its slot at the top right                                                                  |
 | Swap with the ground                                 | Swap, there only while something lies in reach                                                 |
 | Auto-skate                                           | Hold Lock: to the foe locked on or nearest. In town the arrow in its place: to the marker      |
@@ -89,7 +91,10 @@ Velocity is stored separately from heading. Grip pulls one toward the other, so 
 - **Flow (x1 to x5):** each different trick raises top speed and power gain. Repeating the same trick does not. It fades on flat ground.
 - **Forgiveness:** 0.13 s coyote time, 0.16 s jump buffer, variable jump height.
 
-- **Boosted jump:** about 8 m, enough for most roofs. Costs 12 power, then boost rests for 2.5 s.
+- **Rocket fuel:** boost and the boosted jump burn it; the blue bar under your health, and the ring round Dash on a phone. A new skater has 2.1 s of boost, 3 s once Night Shift is beaten, and the skill Bigger tank (+50%) and motors add more. It comes back by itself 0.7 s after boosting, and at once from wall rides, grinds, slides, pads and tricks. Run it dry and the rocket is off until a quarter is back. Power is for specials, dodges and the shockwave only.
+- **Tricks:** in the air press Trick with a direction. None is a skate grab, forward a front flip, back a backflip, left and right a 360 spin, and the corners are corkscrews (forward) and side flips (back). All but the corkscrew fit into a plain hop. An attack or a dash breaks one off safely; land in the middle of one and you fall and lose the line.
+- **Chains:** different tricks without touching the ground, or from one jump to the next while your flow lasts, count as a chain. Landing one pays fuel for each trick, and from the third trick on health as well, except within 5 s of being hit.
+- **Boosted jump:** about 8 m, enough for most roofs. Burns 15 rocket fuel, then boost rests for 2.5 s.
 
 ## Auto-skate
 
@@ -123,7 +128,7 @@ Its numbers are `AUTO` in `src/core/config.js`.
 | Epic      | x1.4   | x1.6              |
 | Legendary | x1.6   | x2                |
 
-- **Power-ups:** First aid (30 HP), Energy can (60 power and a refill), Turbo wheels (faster, free boost), Shell (soaks 30), Power tape (30% more damage).
+- **Power-ups:** First aid (30 HP), Energy can (60 power, a full rocket tank and a refill), Turbo wheels (faster, free boost), Shell (soaks 30), Power tape (30% more damage).
 - **Bag:** slot 1 is your own weapon, 2 and 3 hold found weapons, 4 and 5 hold power-ups. A better copy replaces a worse one by itself. When full, hold V to swap.
 - **Where:** beams mark loot. Street spots are mostly Common; the tower crown is Rare or better.
 
@@ -145,12 +150,12 @@ Tricks build a line, shown under the score, multiplied by flow. It is banked aft
 
 Skates have four slots: wheels, frame, motor and boots. Street parts fill them at first; everybody has those and nobody can lose them. The other twelve each trade a strength for a weakness. Fit them in the locker's Workshop. A part is a thing: one copy fits one skater.
 
-| Slot   | In the shop                                                                                                            | Only to be won                                                                         |
-| ------ | ---------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Wheels | **Glass slicks** top speed +5%, grip −18%. **Gecko wheels** wall ride +25%, push +6%, top speed −2%                    | **Black tar** grip +30%, push +15%, top speed −3%                                      |
-| Frame  | **Bird bone** push +12%, boosted jump +5%, health −8. **Girder** health +6, footing +15%, push −15%, top speed −3%     | **Tramline** rail speed +15%, rail and line power +30%, footing +10%, boosted jump −4% |
-| Motor  | **Jet motor** boost speed +7%, boost cost +20%. **Cold motor** boost rests 0.8 s less, boost cost −8%, boost speed −3% | **Thunderhead** boost speed +12%, boost rests 0.4 s less, grip −10%                    |
-| Boots  | **Coil boots** boosted jump +10%, footing −12%. **Anvil boots** air damage +20%, footing +12%, boosted jump −6%        | **Cloudstep** one more air dash, air damage +10%, footing −15%                         |
+| Slot   | In the shop                                                                                                                                | Only to be won                                                                         |
+| ------ | ------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
+| Wheels | **Glass slicks** top speed +5%, grip −18%. **Gecko wheels** wall ride +25%, push +6%, top speed −2%                                        | **Black tar** grip +30%, push +15%, top speed −3%                                      |
+| Frame  | **Bird bone** push +12%, boosted jump +5%, health −8. **Girder** health +6, footing +15%, push −15%, top speed −3%                         | **Tramline** rail speed +15%, rail and line power +30%, footing +10%, boosted jump −4% |
+| Motor  | **Jet motor** boost speed +7%, tank +20%, fuel burnt +30%. **Cold motor** boost rests 0.8 s less, tank refills 35% faster, boost speed −3% | **Thunderhead** boost speed +12%, tank +25%, boost rests 0.4 s less, grip −10%         |
+| Boots  | **Coil boots** boosted jump +10%, footing −12%. **Anvil boots** air damage +20%, footing +12%, boosted jump −6%                            | **Cloudstep** one more air dash, air damage +10%, footing −15%                         |
 
 Footing is how hard you are to knock away.
 

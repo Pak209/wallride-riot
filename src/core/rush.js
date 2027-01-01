@@ -5,10 +5,11 @@
 // Winning pays in score, volts, XP and hype, which doubles all points.
 // The training course's guide (holo 2) is only shown: it takes no part.
 // Pure simulation, no DOM or Three.js.
-import { RUSH, POWER, TIERS } from "./config.js";
+import { RUSH, POWER, TIERS, FUEL } from "./config.js";
 import { sin, cos, abs, min, max, hypot, atan2, wrap, damp } from "./math.js";
 import { gates, loot, groundAt, clearance } from "./world.js";
 import { capOf } from "../movement/skate.js";
+import { refuel } from "../movement/fuel.js";
 import { take, ITEMS, WEAPON } from "../items/bag.js";
 import { pay } from "./score.js";
 
@@ -183,6 +184,7 @@ function win(sim, a, label, prize) {
   a.tally.xp += prize.xp;
   a.tally.rushes++;
   a.power = POWER.max;
+  refuel(a, FUEL.tank * 9);
   sim.emit("rushWon", a, null, label, prize.volts);
   pay(sim, a, "goal", label, prize.score);
 }
@@ -310,6 +312,7 @@ function raceRings(sim, r) {
     a.turboT = max(a.turboT, RUSH.ringTurbo);
     a.power = min(POWER.max, a.power + RUSH.ringPower);
     a.boostCool = 0;
+    refuel(a, FUEL.pad);
     surge(a);
     a.tally.xp += RUSH.ringXp;
     sim.emit("ring", a, null, a.ring, n);

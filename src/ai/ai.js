@@ -26,8 +26,10 @@ import {
 } from "../core/world.js";
 import { route, way } from "../core/nav.js";
 import { rushGoal } from "../core/rush.js";
-import { COMBAT, BAG, TIERS } from "../core/config.js";
+import { COMBAT, BAG, TIERS, STUNTS, JAM } from "../core/config.js";
 import { WEAPON, isWeapon } from "../items/bag.js";
+import { tankOf } from "../movement/fuel.js";
+import { airLeft } from "../movement/stunts.js";
 import { clearance } from "../core/world.js";
 export const PERSONALITY = {
   rusher: {
@@ -122,7 +124,7 @@ function clear(I) {
     I.drop =
     I.swap =
       false;
-  I.slot = 0;
+  I.slot = I.trick = 0;
 }
 function pickTarget(a, sim) {
   let best = null,
@@ -183,20 +185,33 @@ const wants = (a, g) => {
   if (!a.bag[1] || !a.bag[2]) return true;
   return a.bag[1].tier < g.tier && a.bag[1].kind === g.type;
 };
+// A trick, if there is time for it before the ground and nobody close to punish
+// it. Now and then one of them misjudges that.
+export function showOff(a, I, sim, d, keen) {
+  if (a.mode !== "air" || a.stunt || a.stuntBuf > 0 || a.move || a.stun) return;
+  if (a.airT < 0.05 || d < 9 || sim.random() > 0.004 + keen * 0.03) return;
+  const id = 1 + ((sim.random() * (STUNTS.length - 1)) | 0);
+  if (airLeft(a) > STUNTS[id].time - 0.06 + sim.random() * 0.3) I.trick = id;
+}
 export function botIntent(a, I, sim, dt) {
   clear(I);
   const n = a.brain,
     p = a.traits || PERSONALITY[a.prof.ai],
     lv = a.wits || sim.level,
     R = sim.random;
+  // How full the tank is. A burn is finished once begun, not stuttered.
+  const gas =
+    a.turboT > 0 ? 1 : a.dry ? 0 : a.fuel / tankOf(a) + (a.boosting ? 0.2 : 0);
   n.t -= dt;
   n.modeT -= dt;
   if (I.jumpHeld && (n.holdT -= dt) <= 0) I.jumpHeld = false;
   if (I.heavyHeld && (n.chargeT -= dt) <= 0) I.heavyHeld = false;
-  const think = n.t <= 0;
+  const think = n.t <= 0,
+    jam = sim.script?.jam;
   if (think) {
     n.t = lv.react * (0.8 + R() * 0.4);
-    n.target = pickTarget(a, sim);
+    // In a jam there is nobody to fight, only somebody to outdo.
+    n.target = jam ? sim.team.find((o) => o !== a) : pickTarget(a, sim);
   }
   const b = n.target;
   if (!b || !b.hp) return;
@@ -216,19 +231,23 @@ export function botIntent(a, I, sim, dt) {
     )
       pressing++;
   const allowed =
-    p.kite || (b.bot && b !== sim.player) || pressing < lv.attackers;
+    !jam && (p.kite || (b.bot && b !== sim.player) || pressing < lv.attackers);
   // Tags only matter where the rules of the match count them.
   const turf = !sim.script || sim.script.turf;
   if (think && n.modeT <= 0) {
     n.run = null;
     const x = R();
     n.side = R() < 0.5 ? -1 : 1;
-    if (a.hp < p.retreat && x < 0.55 && d < 9)
+    if (jam) ((n.mode = "route"), (n.modeT = 6));
+    else if (a.hp < p.retreat && x < 0.55 && d < 9)
       ((n.mode = "route"), (n.modeT = 1.8));
     else if (!allowed) ((n.mode = "circle"), (n.modeT = 0.9));
     else if (!a.side && x < (a.gear ? 0.2 : 0.4) && d > 5)
       ((n.mode = "gear"), (n.modeT = 6), (n.drop = null));
-    else if (d > 7 && x < p.route * 0.4 + (a.power < 40 ? 0.35 : 0))
+    else if (
+      d > 7 &&
+      x < p.route * 0.4 + (a.power < 40 || gas < 0.3 ? 0.35 : 0)
+    )
       ((n.mode = "route"), (n.modeT = 4));
     else if (turf && d > 7 && x < p.route * 0.4 + 0.2)
       ((n.mode = "tag"), (n.modeT = 6));
@@ -257,7 +276,7 @@ export function botIntent(a, I, sim, dt) {
   goal.z = b.z;
   if (r > zone) {
     goal.x = goal.y = goal.z = 0;
-    I.boost = r > zone + 2 && a.power > 10;
+    I.boost = r > zone + 2 && gas > 0.1;
   } else if (n.mode === "rush" && rush) {
     goal.x = rush.x;
     goal.y =
@@ -265,7 +284,7 @@ export function botIntent(a, I, sim, dt) {
         ? sim.rush.holder.y
         : groundAt(rush.x, rush.z, rush.y + 0.5);
     goal.z = rush.z;
-    I.boost = rush.d > 6 && a.power > 25;
+    I.boost = rush.d > 6 && gas > 0.2;
     const kind = sim.rush.kind;
     if (kind === 1 && rush.d < 5 && think && !sim.rush.wait) I.light = true;
     // Rings hang at head height or higher.
@@ -278,7 +297,7 @@ export function botIntent(a, I, sim, dt) {
       goal.x = b.x + sin(t) * p.kite * 1.4;
       goal.z = b.z + cos(t) * p.kite * 1.4;
     }
-    I.boost = d < p.kite * 0.6 && a.power > 30;
+    I.boost = d < p.kite * 0.6 && gas > 0.25;
   } else if (n.mode === "circle") {
     const t = angle(b, a) + n.side * 0.8;
     goal.x = b.x + sin(t) * 8.5;
@@ -300,7 +319,7 @@ export function botIntent(a, I, sim, dt) {
     const g = n.drop;
     if (g) ((goal.x = g.x), (goal.y = g.y), (goal.z = g.z));
     else n.modeT = 0;
-    I.boost = a.power > 40 && d > 5;
+    I.boost = gas > 0.4 && d > 5;
   } else if (n.mode === "route") {
     // Commit to one line: reach its start, then follow it to the end.
     if (!n.run) {
@@ -322,7 +341,7 @@ export function botIntent(a, I, sim, dt) {
       goal.z = n.onRun ? q.ez : q.z;
       if (n.onRun && hypot(q.ex - a.x, q.ez - a.z) < 3) n.modeT = 0;
     }
-    I.boost = a.power > 30;
+    I.boost = gas > 0.3;
   } else if (n.mode === "tag") {
     const ours = (t) => t.owner && !against(a, t.owner);
     if (!n.tag || ours(n.tag)) {
@@ -351,7 +370,7 @@ export function botIntent(a, I, sim, dt) {
           ((I.jump = I.jumpHeld = true), (n.holdT = 0.6));
       }
     }
-    I.boost = a.power > 40;
+    I.boost = gas > 0.4;
   } else {
     // Lead a moving target instead of chasing where it was.
     const lead = clamp(d / max(8, a.speed + 6), 0, 0.7);
@@ -362,7 +381,7 @@ export function botIntent(a, I, sim, dt) {
       goal.x += sin(t) * p.flank * 4;
       goal.z += cos(t) * p.flank * 4;
     }
-    I.boost = d > 6 && a.power > 25 && lv.aggression > 0.4;
+    I.boost = d > 6 && gas > 0.25 && lv.aggression > 0.4;
   }
   // Close and level: go straight. Otherwise follow the route map.
   const riding = n.mode === "route" && n.onRun;
@@ -390,7 +409,7 @@ export function botIntent(a, I, sim, dt) {
     if (
       n.boost &&
       a.boostCool <= 0 &&
-      a.power > 18 &&
+      gas * tankOf(a) > 12 &&
       a.speed > 4 &&
       abs(wrap(want - a.yaw)) < 0.6
     ) {
@@ -459,6 +478,17 @@ export function botIntent(a, I, sim, dt) {
     I.jump = true;
   if (a.mode === "grind" && d < 6 && think && R() < 0.5)
     I.jump = I.jumpHeld = true;
+
+  showOff(a, I, sim, jam ? 99 : d, jam ? 1 : p.route);
+  if (
+    jam &&
+    think &&
+    a.mode === "ground" &&
+    a.speed > 8 &&
+    !I.jumpHeld &&
+    R() < JAM.hop[0] + JAM.hop[1] * lv.aggression
+  )
+    I.trick = 1 + ((R() * 5) | 0); // one that a plain jump has time for
 
   // Defence reacts to the attacker's windup, at human-like delay.
   // It may come from anybody, not only from the rival being chased.

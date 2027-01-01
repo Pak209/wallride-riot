@@ -21,8 +21,8 @@ export const BRANCHES = [
       s("wheels", "Quick wheels", "Reach top speed 12% faster", 1, {
         accel: 1.12,
       }),
-      s("tank", "Long boost", "Boost uses 25% less power", 1, {
-        boostCost: 0.75,
+      s("tank", "Bigger tank", "Holds 50% more rocket fuel", 1, {
+        tank: 1.5,
       }),
       s(
         "spring",
@@ -163,9 +163,15 @@ const PATHS = {
     ]),
     path("ride-rail", "Rail runner", "Turn speed into power", [
       s("grease", "Greased", "Grind 15% faster", 2, { grind: 1.15 }),
-      s("spark", "Live wire", "Rails and walls give 40% more power", 2, {
-        linePower: 1.4,
-      }),
+      s(
+        "spark",
+        "Live wire",
+        "Rails and walls give 40% more power and fuel",
+        2,
+        {
+          linePower: 1.4,
+        },
+      ),
       s("ram", "Freight train", "Speed adds 50% more to your hits", 3, {
         speedHit: 1.5,
       }),

@@ -1,5 +1,15 @@
 # Changelog
 
+## Rocket fuel, tricks and the Trick Jam
+
+- Boost has a tank of its own, shown under your health and round the Dash button. Small at first (2.1 s of boost), 3 s with the full boost won from Night Shift, more with skills and motors. Before, boost ran on power for about 8 s. Wall rides, grinds, slides, pads and tricks fill it; run dry, the rocket rests until a quarter is back.
+- Nine tricks in the air: press B, LT or the Trick button and point the stick. Landing different ones in a row pays fuel, and from three on health. Landing in the middle of one is a fall. Rivals do them too.
+- A new mode, the Trick Jam, at the skate garden in Hanami Park: four skaters, 90 seconds, nobody can be hurt, most points win. Any of the eight arenas; your best score in each is kept. Offline only for now.
+- B on the keyboard no longer pauses; Escape does.
+- Story: crews do tricks but get no health from them, and five chapters give 15 to 20 s more for the speed star, as chases take longer on a small tank.
+- Online: hosts and guests need the same version (protocol 10).
+- Timing: no blow, guard, parry or dodge changed. A trick takes 0.42 to 0.74 s and can be broken off by an attack or a dash at any time.
+
 ## Moves are won from rival crews
 
 - A new skater pushes at 13 m/s and boosts at 17 (before 15.5 and 23), has no boosted jump, and gets about 3 m up a wall. Beating Rook wins the full boost, Attic the boosted jump, Old Sump the long wall ride. Each win is followed by a short drill of the move. The numbers after winning are the old ones.

@@ -4,6 +4,7 @@ import { max, hypot, PI, dist, against, ghosts } from "./math.js";
 import { collide, slopeAt, spawns, map, LIMIT } from "./world.js";
 import { PROFILES } from "../characters/profiles.js";
 import { moveActor, dashesOf } from "../movement/skate.js";
+import { tankOf } from "../movement/fuel.js";
 import { autoSkate } from "../movement/auto.js";
 import {
   combatTick,
@@ -47,6 +48,7 @@ export const newIntent = () => ({
   reverse: false,
   lock: false,
   auto: false, // switches auto-skate on or off
+  trick: 0, // which one, by its place in STUNTS
   idle: false,
   rest: false, // no direction held: roll out to a stop
   slot: 0, // 1 to 5: pick a weapon or use an item
@@ -96,6 +98,9 @@ const TIMERS = [
   "plateT",
   "autoT", // auto-skate holds the jump down
   "autoUp", // and the boost
+  "burntT", // the rocket was on
+  "stuntBuf",
+  "sore", // hit a moment ago: tricks do not heal
 ];
 export class Sim {
   constructor(random = Math.random) {
@@ -196,6 +201,7 @@ export class Sim {
       hp: prof.hp,
       maxHp: prof.hp,
       power: POWER.start,
+      dry: false, // the tank ran empty and has to fill up a little
       comeback: 1,
       speed: 9,
       phase: a.id,
@@ -275,6 +281,17 @@ export class Sim {
       near: null,
       shield: 0,
       leapHeld: 0,
+      // The trick that is on, how long it still takes, how many there were, the
+      // one that waits, the last two, how many different ones in a row, and how
+      // many of them have not been paid for yet.
+      stunt: 0,
+      stuntT: 0,
+      stuntN: 0,
+      stuntNext: 0,
+      did1: 0,
+      did2: 0,
+      chain: 0,
+      owed: 0,
       skyUsed: false,
       score: 0,
       tally: newTally(),
@@ -299,6 +316,7 @@ export class Sim {
       intent: newIntent(),
     });
     a.dashes = dashesOf(a);
+    a.fuel = tankOf(a);
     for (const t of TIMERS) a[t] = 0;
     fillBag(a, build.loadout);
     a.vx = Math.sin(a.yaw) * a.speed * (still ? 0 : 1);

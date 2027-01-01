@@ -1,7 +1,7 @@
 // Points. Listens to the events the simulation already emits, so no rule has
 // to know about scoring. Tricks build a line that is multiplied by flow and
 // banked on a calm landing; being knocked down loses it. Hits pay at once.
-import { SCORE, TRICKS, REWARD_HYPE } from "./config.js";
+import { SCORE, TRICKS, REWARD_HYPE, JAM } from "./config.js";
 import { max } from "./math.js";
 
 export const newTally = () => ({
@@ -38,13 +38,16 @@ export function pay(sim, a, kind, label, n) {
   a.score = total(a.tally);
   sim.emit("points", a, null, label, n);
 }
-function trick(a, name) {
+// Rivals in a Trick Jam are marked down where the difficulty says so.
+const worth = (sim, a) =>
+  a.bot && sim.script?.jam ? (JAM.rivals[sim.level.id] ?? 1) : 1;
+function trick(sim, a, name) {
   const t = a.tally,
     key = name.startsWith("Wall chain") ? "Wall chain" : name,
     base = key in TRICKS ? TRICKS[key] : 50, // signature moves
     n = t.seen.get(key) || 0;
   t.seen.set(key, n + 1);
-  t.line += base / (1 + n * 0.5);
+  t.line += (base * worth(sim, a)) / (1 + n * 0.5);
   t.mult = max(t.mult, a.flow);
 }
 export function bank(sim, a) {
@@ -72,7 +75,7 @@ function endChain(sim, a) {
 }
 export function scoreEvent(sim, type, a, b, data, n) {
   if (!a || !a.tally) return;
-  if (type === "trick") trick(a, data);
+  if (type === "trick") trick(sim, a, data);
   else if (type === "hit" || type === "ko") {
     a.tally.chain = a.combo;
     pay(
@@ -115,7 +118,8 @@ export function scoreEvent(sim, type, a, b, data, n) {
       b ? "Tag stolen" : "Tag",
       SCORE.tag + (b ? SCORE.steal : 0),
     );
-  } else if (type === "pickup") a.tally.loot++;
+  } else if (type === "wipeout") bail(sim, a);
+  else if (type === "pickup") a.tally.loot++;
   else if (type === "land" && a.airT > SCORE.bigAir) {
     a.tally.line += a.airT * SCORE.air;
     a.tally.mult = max(a.tally.mult, a.flow);
@@ -123,8 +127,8 @@ export function scoreEvent(sim, type, a, b, data, n) {
 }
 export function scoreTick(sim, a, dt) {
   const t = a.tally;
-  if (a.mode === "grind") t.line += SCORE.grind * dt;
-  else if (a.mode === "wall") t.line += SCORE.wall * dt;
+  if (a.mode === "grind") t.line += SCORE.grind * worth(sim, a) * dt;
+  else if (a.mode === "wall") t.line += SCORE.wall * worth(sim, a) * dt;
   if (a.mode === "air") t.air += dt;
   t.top = max(t.top, a.speed);
   if (t.chain && !a.comboT) endChain(sim, a);

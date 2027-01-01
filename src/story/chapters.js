@@ -72,7 +72,7 @@ export const CHAPTERS = [
     name: "Neon Rook",
     goal: { kind: "waves" },
     task: "Beat Neon Rook",
-    par: 110,
+    par: 130,
     waves: [
       [
         f("ace", "Neon Rook", {
@@ -178,7 +178,7 @@ export const CHAPTERS = [
     name: "Courier down",
     goal: { kind: "drones", need: 5, time: 150 },
     task: "Smash 5 courier drones",
-    par: 85,
+    par: 100,
     waves: [[f("slinger", "Newt"), f("rookie", "Silt")]],
     before: [
       [
@@ -197,7 +197,7 @@ export const CHAPTERS = [
     name: "Wet concrete",
     goal: { kind: "waves" },
     task: "Break the Low Tide line",
-    par: 130,
+    par: 150,
     waves: [
       [f("blocker", "Moss"), f("rookie", "Silt")],
       [f("blocker", "Moss"), f("slinger", "Newt")],
@@ -277,7 +277,7 @@ export const CHAPTERS = [
     name: "Hold the bell",
     goal: { kind: "crown", hold: 32, time: 170 },
     task: "Keep the crown for 32 seconds in all",
-    par: 95,
+    par: 115,
     waves: [[f("flyer", "Wren"), f("blocker", "Stone"), f("ace", "Lark")]],
     before: [
       ["Lark", "The crown stays on the mountain. Those are the rules."],
@@ -337,7 +337,7 @@ export const CHAPTERS = [
     name: "Night cargo",
     goal: { kind: "waves" },
     task: "Clear the Iron Crown docks",
-    par: 170,
+    par: 190,
     waves: [
       [f("brute", "Anvil"), f("slinger", "Rivet")],
       [f("blocker", "Hatch"), f("flyer", "Gull"), f("slinger", "Rivet")],

@@ -19,7 +19,7 @@ import {
   add,
 } from "./clip.js";
 import { Body, STILL } from "./body.js";
-import { AIR } from "../core/config.js";
+import { AIR, STUNTS } from "../core/config.js";
 import { clearance } from "../core/world.js";
 import { PI, sin, cos, min, max, clamp, smooth, wrap } from "../core/math.js";
 const DEG = PI / 180,
@@ -717,7 +717,39 @@ const STRETCH = [1, 0].map((left) => {
   TURNED = BALLS.map(turning(0)),
   BACKED = BALLS.map(turning(LONG)),
   THROWN = sides(pose({ ra: [24, 108, 14, 0], la: [-16, 116, 12, 0] })),
-  ALL = SHARE.map(() => 1);
+  ALL = SHARE.map(() => 1),
+  // For the tricks that the player picks: drawn in tight to spin, and opened
+  // wide as a star to go over sideways.
+  TIGHT = sides(
+    pose({
+      ...UP,
+      hips: [6, 0, 0],
+      chest: [10, 0, 0],
+      head: [-4, 0, 0],
+      look: 0,
+      ra: [58, -24, 116, -30],
+      la: [50, -18, 120, -30],
+      r: [-0.1, 0.05, 0.3],
+      l: [0.04, 0.03, 0.08],
+      rPitch: 34,
+      lPitch: 22,
+    }),
+  ),
+  STAR = sides(
+    pose({
+      ...UP,
+      hips: [0, 0, 0],
+      chest: [-4, 0, 0],
+      head: [-10, 0, 0],
+      look: 0,
+      ra: [6, 128, 10, 0],
+      la: [6, 128, 10, 0],
+      r: [0.04, 0.5, 0.16],
+      l: [0.04, 0.5, 0.16],
+      rPitch: 26,
+      lPitch: 26,
+    }),
+  );
 
 // What a flight has to remember, for each skater. Not in `m`: an object that is
 // given new fields on the way makes the engine box every number it stores.
@@ -756,7 +788,7 @@ export function fly(o, m) {
         f.over = min(f.over, 0.62);
     if (f.over < 0.5) f.over = 0;
   }
-  if (a.move || a.stun > 0 || a.dashT > 0) f.over = 0;
+  if (a.move || a.stun > 0 || a.dashT > 0 || a.stunt) f.over = 0;
   SHARE.fill(0.4 + 0.6 * hop);
   SHARE[0] = 1;
   put(o, P.meet[k]);
@@ -824,7 +856,34 @@ export function fly(o, m) {
     if (two > 0) put(o, HOP[k], hop * jump * two);
   }
   leaving(o, m, t, left, P);
+  if (a.stunt) return stunt(o, m, k, P);
   if (f.over) over(o, m, k, f.backed, t / min(f.over, max(0.1, all - 0.03)), t);
+}
+// A trick of the player's (movement/stunts.js): goes round by itself in the time
+// it has, slowly at both ends and quickly while the body is small.
+function stunt(o, m, k, P) {
+  const a = m.a,
+    q = STUNTS[a.stunt],
+    t = q.time - a.stuntT + m.ahead - m.back,
+    u = clamp(t / q.time, 0, 1),
+    p = u - (0.55 * sin(2 * PI * u)) / (2 * PI),
+    small = smooth(u / 0.24) * (1 - smooth((u - 0.68) / 0.32)),
+    id = BALLS[a.id] ? a.id : 3;
+  SHARE.set(ALL);
+  if (q.flip) put(o, q.turn ? TIGHT[k] : BALLS[id][k], small);
+  else if (q.turn) put(o, TIGHT[k], small);
+  else if (q.roll) put(o, STAR[k], small);
+  else put(o, P.hold[1][k], small);
+  o[C.flip] += 2 * PI * (q.flip || 0) * p;
+  o[C.turn] += 2 * PI * (q.turn || 0) * p;
+  o[C.cart] -= 2 * PI * (q.roll || 0) * p;
+  // Arms thrown out stop the spin.
+  put(
+    o,
+    THROWN[k],
+    smooth((u - 0.66) / 0.16) * (1 - smooth((u - 0.86) / 0.14)),
+  );
+  if (q.flip || q.roll) o[C.look] *= smooth(0.5 + 0.8 * cos(2 * PI * p));
 }
 // One arm down while the other goes up, a leg ahead while the other goes back:
 // what one does to the body the other takes back.

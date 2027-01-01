@@ -47,7 +47,7 @@ With Cloudflare Durable Objects, prices of 30 December 2026: free up to about 55
 
 ## Order of work
 
-1. Draw 20 moving skaters in town on a real phone: does it stay smooth? The test is built (see the end of DEVELOPMENT.md); on a Mac with an M4 even 40 in full detail stay at 60 pictures a second. The phone's numbers are still missing.
+1. Draw 20 moving skaters in town on a real phone: does it stay smooth? The test is built (see the end of DEVELOPMENT.md); on a Mac with an M4 even 40 in full detail stay at 60 pictures a second. On Pak's iPhone: 59 pictures a second with 20 others, the same as with nobody.
 2. Town rooms: see each other, greet, challenge, play. Tested on the home network, then on a server.
 3. Colours, prints and pieces for volts and as prizes.
 4. Accounts, then the shop for money on iPhone and web.

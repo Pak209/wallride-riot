@@ -23,7 +23,7 @@ import {
   INTENT_SIZE,
 } from "./wire.js";
 
-export const PROTOCOL = 9; // raise when packets or rules change
+export const PROTOCOL = 10; // raise when packets or rules change
 const OTHER = " has a different version of the game";
 const parse = (m) => {
   try {

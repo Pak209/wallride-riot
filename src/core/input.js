@@ -1,6 +1,7 @@
 // Keyboard, mouse and gamepad become one intent object, sampled per tick.
 import { MOVE, CAMERA, AUTO } from "./config.js";
 import { abs, atan2, hypot, wrap, sign } from "./math.js";
+import { stuntFor } from "../movement/stunts.js";
 const PAD = {
   0: "jump",
   1: "dodge",
@@ -8,6 +9,7 @@ const PAD = {
   3: "heavy",
   4: "parry",
   5: "gear",
+  6: "brake",
   8: "again", // shows the course's move again; elsewhere it pauses
   9: "pause",
   10: "signature",
@@ -17,6 +19,7 @@ const PAD = {
   14: "next",
   15: "quick",
   17: "auto", // on the glass only
+  18: "trick", // and so is this: a controller has LT for it in the air
 };
 // The keys that say which way to skate.
 const WAYS = [
@@ -159,10 +162,13 @@ export class Input {
     I.steer =
       (h("KeyA") || h("ArrowLeft") ? 1 : 0) -
       (h("KeyD") || h("ArrowRight") ? 1 : 0);
+    let x0 = -I.steer, // where the stick points, as the player sees it
+      y0 = 0;
     I.aim = null;
     I.rest = false;
     I.push = h("KeyW") || h("ArrowUp");
     I.brake = h("KeyS") || h("ArrowDown");
+    y0 = (I.push ? 1 : 0) - (I.brake ? 1 : 0);
     if (this.modern) {
       const back = I.brake ? 1 : 0,
         ahead = I.push ? 1 : 0;
@@ -240,6 +246,8 @@ export class Input {
         this.stuck = null;
       if (m > 0.22 && this.stuck == null) {
         I.aim = wrap(camYaw - atan2(x, -y));
+        x0 = x;
+        y0 = -y;
         I.push = m > 0.6;
         I.rest = false;
       }
@@ -262,6 +270,9 @@ export class Input {
           ? 0
           : Math.max(-1, Math.min(1, wrap(I.aim - from) * 1.6));
     }
+    // LT guards and brakes, which nobody does in the air.
+    const pull = !this.touch?.on && a.mode === "air" && p("pad:brake");
+    I.trick = p("KeyB") || p("pad:trick") || pull ? stuntFor(x0, y0) : 0;
     t.clear();
   }
   rumble(strong, weak, ms) {

@@ -81,6 +81,33 @@
 #touch b[data-b="attack"].door svg {
   filter: none;
 }
+#touch b[data-b="dash"]:before {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  background: conic-gradient(
+    var(--gas, #19e3f2) calc(var(--fuel, 1) * 360deg),
+    #0d132599 0
+  );
+  -webkit-mask: radial-gradient(closest-side, #0000 calc(100% - 5px), #000 0);
+  mask: radial-gradient(closest-side, #0000 calc(100% - 5px), #000 0);
+}
+/* The ring says it all; the bar would lie under the speed. */
+.touch #life .gas,
+.touch #life small {
+  display: none;
+}
+#touch b[data-fuel="low"] {
+  --gas: #ffc029;
+}
+#touch b[data-fuel="dry"] {
+  --gas: #ff3b28;
+}
+#touch b[data-b="trick"] {
+  background-color: #7a3cffd9;
+  box-shadow: inset 0 0 0 2px #fff1cfb3;
+}
 #touch b[data-b="pause"] {
   background: none;
   box-shadow: none;

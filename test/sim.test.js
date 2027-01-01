@@ -1039,17 +1039,18 @@ test("power is spent and refused as the rules say", async () => {
   }
   // Boost drains, stops when empty, and the bar trickles back.
   const { p, s } = game({ at: [0, -5] });
-  p.power = 6;
+  p.fuel = 6;
   let low = 9;
   for (let i = 0; i < 60; i++) {
     p.x = p.z = 0;
     s.run(1, { push: true, boost: true });
-    low = Math.min(low, p.power);
+    low = Math.min(low, p.fuel);
   }
   assert.ok(low >= 0 && low < 2, "drained to " + low);
-  const at = p.power;
-  s.run(60, { idle: true });
-  assert.ok(p.power > at + 1, "recovers");
+  assert.ok(p.dry || p.fuel < 15);
+  const at = p.fuel;
+  s.run(120, { idle: true });
+  assert.ok(p.fuel > at + 5, "recovers");
 });
 test("the playtest agent finds no problems", async () => {
   const { run } = await import("../tools/playtest.mjs");

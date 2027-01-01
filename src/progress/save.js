@@ -9,6 +9,7 @@ import { movesOf, held } from "./moves.js";
 import { PARTS, SLOTS, WAS, COPIES, isPart } from "./parts.js";
 import { CHAPTERS } from "../story/chapters.js";
 import { LESSON, TOWN } from "../core/config.js";
+import { MAPS } from "../maps/index.js";
 import { CAPSULES } from "../maps/town.js";
 export const KEY = "wallride-riot-save";
 export const LEVEL_MAX = 100;
@@ -61,6 +62,7 @@ export const newSave = () => ({
   matches: 0,
   wins: 0,
   best: 0,
+  jam: {}, // best score in a Trick Jam, by arena
   lesson: 0, // the training course: see stagesDone
   story: {}, // stars of each finished chapter, as bits: 1 done, 2 quick, 4 healthy
   tries: {}, // failed tries in a row, by chapter: the crew eases off
@@ -81,6 +83,11 @@ export function clean(raw) {
   s.volts = whole(raw.volts, 0, 1e9, s.volts);
   for (const k of ["matches", "wins", "best"]) s[k] = whole(raw[k], 0, 1e9, 0);
   s.lesson = whole(raw.lesson, 0, 7, 0);
+  if (raw.jam && typeof raw.jam === "object")
+    for (const m of MAPS) {
+      const n = own(raw.jam, m.id) ? whole(raw.jam[m.id], 0, 1e9, 0) : 0;
+      if (n) s.jam[m.id] = n;
+    }
   if (raw.story && typeof raw.story === "object")
     for (const [i, c] of CHAPTERS.entries()) {
       let n = own(raw.story, c.id) ? whole(raw.story[c.id], 0, 7, 0) : 0;
@@ -332,6 +339,12 @@ export function rivalBuild(s, id, random) {
 }
 // Pays out a finished match. Returns what to show on the results screen.
 // `purse` and `xp` are what a skater picked up during rushes.
+// True if this was the best one there so far.
+export function noteJam(s, arena, score) {
+  if (!(score > (s.jam[arena] || 0))) return false;
+  s.jam[arena] = score;
+  return true;
+}
 export function reward(
   s,
   id,

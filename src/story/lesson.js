@@ -32,6 +32,7 @@ import {
 } from "../core/world.js";
 import { touches } from "../core/goals.js";
 import { botIntent } from "../ai/ai.js";
+import { tankOf } from "../movement/fuel.js";
 import { newSlot, sync } from "../items/bag.js";
 import { foeBuild } from "./foes.js";
 import { DID, TAPES, strip } from "./tapes.js";
@@ -67,7 +68,8 @@ export const STAGES = [
       },
       {
         name: "Boost",
-        text: (k) => `Hold ${k("boost")} while you skate. It spends power (MP)`,
+        text: (k) =>
+          `Hold ${k("boost")} while you skate. It burns rocket fuel, which comes back by itself`,
         need: 1.6,
         did: "boost",
         show: "boost",
@@ -482,6 +484,7 @@ export class Lesson {
     if (s.stage === EXAM && !s.part) {
       p.hp = p.maxHp;
       p.power = POWER.max;
+      p.fuel = tankOf(p);
     }
     if (!s.pair) leave(sim, e);
     if (s.foe) ((d.hp = 0), this.bring(sim, true));
@@ -502,6 +505,7 @@ export class Lesson {
     p.intent = intent;
     sync(p);
     p.power = POWER.max;
+    p.fuel = tankOf(p);
     p.speed = 0;
     sim.emit("warp", p);
   }
@@ -754,7 +758,11 @@ export class Lesson {
       each = DID[s.did].each;
     // Nobody fails the course.
     p.hp = max(p.hp, p.maxHp * COURSE.health);
-    if (s.power) p.power = max(p.power, POWER.max * COURSE.power);
+    if (s.power) {
+      p.power = max(p.power, POWER.max * COURSE.power);
+      p.fuel = max(p.fuel, tankOf(p) * COURSE.power);
+      p.dry = false;
+    }
     if (s.stage === EXAM) this.exam.time += dt;
     if (this.done) {
       if ((this.rest -= dt) > 0) return;

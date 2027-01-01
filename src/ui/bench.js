@@ -30,7 +30,7 @@ const rides = () => {
     tick: no,
     intent(a, I, sim, dt) {
       for (const k in I) if (typeof I[k] === "boolean") I[k] = false;
-      I.steer = I.look = I.slot = 0;
+      I.steer = I.look = I.slot = I.trick = 0;
       let g = to.get(a);
       if (!g || hypot(g.x - a.x, g.z - a.z) < 4 || (g.left -= dt) < 0) {
         const t = sim.random() * 6.283,

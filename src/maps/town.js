@@ -185,6 +185,13 @@ export const PLACES = [
     at: [35.95, 46],
     face: "e",
   },
+  {
+    id: "jam",
+    act: "jam",
+    name: "Skate garden",
+    at: [-33, 112],
+    face: "e",
+  },
   ...OUTER_PLACES,
 ];
 

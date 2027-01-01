@@ -146,7 +146,7 @@ async function town(browser, errors) {
     await page.$$eval("#touch b:not([hidden])", (l) =>
       l.map((e) => e.dataset.b).sort(),
     ),
-    ["attack", "auto", "dash", "guard", "jump", "pause"],
+    ["attack", "auto", "dash", "guard", "jump", "pause", "trick"],
   );
   // Auto takes the skater to the next chapter; the big button starts it.
   await read(() => {

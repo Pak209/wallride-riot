@@ -3,6 +3,7 @@
 ## Dan
 
 - [ ] **Dial in movement.** Keep playtesting and note what feels off: speed, turning, jump height, wallrides, rails, camera. Every number is in `src/core/config.js`, so changes are quick.
+- [ ] **Play a Trick Jam** (skate garden in Hanami Park) and say if the small tank at the start feels like strategy or like a brake, and if chains pay enough.
 - [ ] Say if turning is now too sharp or still too slow, and if the camera speed feels right.
 - [ ] **Explore Kagari Ward.** It is the menu now: do you find everything without help, and is getting to a match quick enough? It has nine districts now. Is it too far to a match, are the roofs fun to get onto, and are 60 capsules too easy or too hard to find? Nobody has played it by hand.
 - [ ] **Play a few Parts Wars.** Are Easy, Even and Hard what they say? Do you feel the difference between parts, and does losing one sting the right amount?

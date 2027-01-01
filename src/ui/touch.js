@@ -17,6 +17,8 @@ const SIGNS = {
   special: '<path d="M13.500 3 5.500 13.500h5.500L10 21l8.500-11H13z"/>',
   lock: '<circle cx="12" cy="12" r="6"/><path d="M12 2.500v5M12 16.500v5M2.500 12h5M16.500 12h5"/>',
   auto: '<path d="M12 3.500 18.500 20 12 16.200 5.500 20z"/>',
+  trick:
+    '<path d="M19.500 12a7.500 7.500 0 1 1-2.400-5.500M19.500 3v4.500H15M12 9l1 2.100 2.300.300-1.700 1.600.400 2.300-2-1.100-2 1.100.400-2.300-1.700-1.600 2.300-.300z"/>',
   swap: '<path d="M4 8.500h14l-3.500-4M20 15.500H6l3.500 4"/>',
   pause: '<path d="M9 6v12M15 6v12"/>',
   enter: '<path d="M11 4h8v16h-8M4 12h10M10.500 8l4 4-4 4"/>',
@@ -24,6 +26,7 @@ const SIGNS = {
 };
 const NAMES = { attack: "Attack", jump: "Jump", dash: "Dash", guard: "Guard" };
 Object.assign(NAMES, { special: "Special", gear: "Weapon", lock: "Lock" });
+NAMES.trick = "Trick";
 const sign = (id) => `<svg viewBox="0 0 24 24">${SIGNS[id]}</svg>`;
 const root = document.documentElement,
   FIELD = "input,textarea";
@@ -197,6 +200,13 @@ export class TouchLayer extends TouchPad {
   // Nothing comes of it just now.
   dim(id, on) {
     this.keys[id].classList.toggle("dim", on);
+  }
+  // How full the tank is, as a ring round the button that burns it.
+  fuel(share, state) {
+    const k = this.keys.dash,
+      at = share.toFixed(2);
+    if (this.gas !== at) k.style.setProperty("--fuel", (this.gas = at));
+    if (k.dataset.fuel !== state) k.dataset.fuel = state;
   }
   // The weapon in the hand is the picture on its button.
   weapon(url) {

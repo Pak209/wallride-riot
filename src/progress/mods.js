@@ -9,6 +9,8 @@ export const BASE = {
   accel: 1,
   boost: 1,
   boostCost: 1,
+  tank: 1, // rocket fuel
+  refill: 1,
   leap: 1,
   leapCool: 0,
   dashes: 0,

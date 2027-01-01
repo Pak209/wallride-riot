@@ -1,4 +1,4 @@
-import { COMBAT, POWER, FOE } from "../core/config.js";
+import { COMBAT, POWER, FOE, STUNT } from "../core/config.js";
 import {
   sin,
   cos,
@@ -16,6 +16,7 @@ import {
 } from "../core/math.js";
 import { groundAt, canReach } from "../core/world.js";
 import { addFlow, leaveGround, speedOf, dashesOf } from "../movement/skate.js";
+import { dropStunt, breakChain } from "../movement/stunts.js";
 import { MOVES } from "./moves.js";
 import {
   WEAPON,
@@ -256,6 +257,7 @@ export function hit(a, b, mv, sim, opt) {
     dmg = max(1, Math.round(dmg * FOE.soak));
   }
   hurt(b, dmg, sim);
+  b.sore = STUNT.hurt;
   const dir =
     mv.arc >= 3 || opt
       ? opt
@@ -296,6 +298,8 @@ export function hit(a, b, mv, sim, opt) {
     b.engaged = false;
     b.engage = 0;
     b.lastHit = a;
+    dropStunt(b);
+    breakChain(b);
     const tired = Math.pow(0.88, b.string - 1);
     const push =
       ((mv.kb >= COMBAT.tumble

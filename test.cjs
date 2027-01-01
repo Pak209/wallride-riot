@@ -211,7 +211,7 @@ async function dropdowns(page) {
     await page.keyboard.press("1");
     await reach(() => riot.player.hand === -1, "weapon put away");
     // The bag opens from the keyboard.
-    await page.keyboard.press("b");
+    await page.keyboard.press("Escape");
     assert.equal(await read(() => riot.state), "pause");
     assert.equal(await page.locator("#bag > div").count(), 5);
     await page.click("#home");

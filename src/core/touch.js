@@ -17,7 +17,8 @@ export const BUTTONS = {
   lock: 11,
   spin: 12,
   swap: 13,
-  auto: 17, // no controller has this one: there it is the held right stick
+  auto: 17, // no controller has these two: there it is the held right stick
+  trick: 18, // and LT in the air
 };
 // What each button on the glass does: when tapped, and when held if that is
 // something else. One more needs a line here, a place in TOUCH.buttons, a
@@ -32,6 +33,7 @@ export const GLASS = {
   lock: ["lock"], // Input itself tells a held one: auto-skate
   auto: ["auto"],
   swap: ["swap"],
+  trick: ["trick"],
   pause: ["pause"],
 };
 const PARRY = 4;
@@ -41,7 +43,7 @@ export class TouchPad {
       connected: true,
       mapping: "standard",
       axes: [0, 0, 0, 0],
-      buttons: Array.from({ length: 18 }, () => ({ pressed: false, value: 0 })),
+      buttons: Array.from({ length: 19 }, () => ({ pressed: false, value: 0 })),
     };
     this.fingers = new Map();
     this.spots = {}; // where each button is: { x, y, r }
