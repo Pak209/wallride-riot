@@ -5,6 +5,7 @@ import * as T from "three";
 import { boxes, wedges, groundAt, collide } from "../core/world.js";
 import { PLACES, VENUES } from "../maps/town.js";
 import { PARKED } from "../maps/wards.js";
+import { THINGS } from "../maps/things.js";
 import {
   INK,
   GOLD,
@@ -998,90 +999,13 @@ export function streetside({ street, fit }, pen) {
       const [c, e] = to(5.6, abs(u) + 14);
       if (u > 0 && clearAt(c, e, 0.3)) put("manhole", c, e, u, 0);
     }
-    // ------------------------------------------------------- at the kerbs
-    // Inner and outer edge of the ring street, inner edge of the ring road.
-    const KERB = [
-      "guard",
-      "roadsign",
-      "guard",
-      "rack",
-      "guard",
-      "bins",
-      "roadsign",
-      "guard",
-      "trough",
-      "cabinet",
-    ];
-    let n = q * 3;
-    for (const [v, from, step, face] of [
-      [50.55, 11, 5.3, 0],
-      [61.1, 11, 6.1, PI],
-      [120.75, 11, 8.3, 0],
-    ])
-      for (const s of [-1, 1])
-        for (let u = from; u < (v > 100 ? 118 : 49); u += step) {
-          const [x, z] = to(s * u, v),
-            what = KERB[n++ % KERB.length],
-            wide = what === "guard" || what === "rack",
-            r = what === "roadsign" ? 0.12 : 0.3;
-          if (!fit.free(x, z, r)) continue;
-          if (
-            wide &&
-            [-1.4, 1.4].some((d) => !fit.free(...to(s * u + d, v), 0.1))
-          )
-            continue;
-          // Its back to the houses.
-          const turn = yaw + PI / 2 + face;
-          if (what === "roadsign")
-            put(what, x, z, yaw + (s > 0 ? PI : 0), n % 5);
-          else if (what === "trough")
-            put(what, x, z, turn, 0x8a92a0, [HOT, 0xffc23a, 0xffffff]);
-          else if (what === "rack") {
-            put(what, x, z, turn);
-            for (const d of [-0.75, 0.75])
-              put(
-                "bike",
-                ...to(s * u + d, v),
-                turn + PI / 2 + 0.05,
-                [CYAN, HOT, 0xffc23a, 0x7dff9a][(n + (d > 0)) % 4],
-              );
-          } else put(what, x, z, turn);
-        }
-    // A blue board over the kerb before each crossing of ring and avenue.
-    for (const s of [-1, 1]) {
-      const [x, z] = to(s * 9.6, 49.2);
-      if (fit.free(x, z, 0.1)) put("roadsign", x, z, yaw + PI / 2 + PI, 5);
-      // Mirrors look round the corners of the quarters.
-      const [a, b] = to(s * 51.2, 51.2 - 0.6);
-      if (s > 0 && fit.free(a, b, 0.1)) put("mirror", a, b, yaw + PI * 0.75);
-    }
-    // Menders in two of the four corners, out of everybody's way.
-    if (q % 2) {
-      const [x, z] = to(128.4, 128.4),
-        t = yaw + PI * 1.25;
-      put("beacon", x, z, t);
-      for (const d of [-1, 1]) {
-        put(
-          "works",
-          x + cos(t) * d * 2.5 + sin(t) * 0.6,
-          z - sin(t) * d * 2.5 + cos(t) * 0.6,
-          t + d * 0.3,
-        );
-        put(
-          "cone",
-          x + cos(t) * d * 4.4 + sin(t),
-          z - sin(t) * d * 4.4 + cos(t),
-        );
-      }
-      put("drum", x - sin(t) * 1.2, z - cos(t) * 1.2, 1, 0xd8a02a);
-    }
   }
 }
 const clearAt = (x, z, r) =>
   !collide({ x, y: 0, z }, r).touch && groundAt(x, z, 0.4) < 0.05;
 
 // `parts`: what town.js shares: over (walls by style), roofs, lamps, halos,
-// leaves, wires, lantern(), eaves(), lid(), pole(), wire().
+// leaves, wires, lantern(), eaves(), lid(), wire().
 export function wards(kit, parts) {
   const { scene, solid, neon, pools } = kit,
     { over, lid, eaves, halos, lantern, pole, wire, street, fit } = parts,
@@ -1408,15 +1332,6 @@ export function wards(kit, parts) {
       eaves(b, 0x2f4a52, 0x4a6a70, 0.7);
       for (const x of [-1, 1])
         for (const z of [-1, 1]) {
-          solid.add(
-            0xc8382c,
-            b.x + x * (b.hx - 0.3),
-            2.7,
-            b.z + z * (b.hz - 0.3),
-            0.3,
-            3.5,
-            0.3,
-          );
           lantern(b.x + x * b.hx, 3.9, b.z + z * b.hz, 0xffb84a, 0.2);
         }
       pools.add(0xffb060, b.x, 1.05, b.z, 3, 1, 3);
@@ -1660,8 +1575,6 @@ export function wards(kit, parts) {
       dx = sz * 0.707 * 4,
       dz = -sx * 0.707 * 4,
       hue = hueOf(id);
-    for (const e of [-1, 1])
-      solid.add(0x3a4258, x + dx * e, 3.2, z + dz * e, 0.22, 6.4, 0.22);
     const n = [-sx * 0.05, -sz * 0.05],
       a = [x - dx, z - dz],
       c = [x + dx, z + dz],
@@ -1687,113 +1600,7 @@ export function wards(kit, parts) {
     halos.add(hue, x, 5.7, z, 9, 5, 1);
   }
 
-  // ------------------------------------------------------- things that stand
-  const tree = (x, z, tones, y = 0, k = 1) =>
-    street.put("tree", x, y, z, x * 3 + z, k, round(x + z) & 1, ...tones);
-  const PINK = [0xffb7d2, 0xffa0c4, 0xffd0e2],
-    GREEN = [0x4f9a58, 0x5fae62, 0x3f8450],
-    MAPLE = [0xe8642a, 0xf0903a, 0xc8402a];
-  const lamp = (
-    x,
-    z,
-    light = 0xffe2b0,
-    post = 0x4a5268,
-    h = 5.2,
-    kind = "park",
-  ) => {
-    // An arm reaches in over the middle of its yard.
-    const yaw =
-      kind === "yard" ? (x < 30 || (x > 60 && x < 90) ? PI / 2 : -PI / 2) : 0;
-    street.put("lamp", x, 0, z, yaw, 1, light, post, h, kind);
-    pools.add(light, x + sin(yaw) * 1.8, 0.05, z, 5.4, 1, 5.4);
-    halos.add(light, x + sin(yaw) * 1.8, h + 0.3, z, 4.4, 4.4, 1);
-  };
-  const bench = (x, z, along) =>
-    street.put("bench", x, 0, z, along ? 0 : PI / 2);
-  // Hanami Park.
-  for (const [x, z, t] of [
-    [-49.4, 64, PINK],
-    [-49.6, 84, PINK],
-    [-50, 95, PINK],
-    [-12, 66, PINK],
-    [-12, 72, PINK],
-    [-12, 80, PINK],
-    [-12, 88, PINK],
-    [-12, 97, PINK],
-    [-12, 108, PINK],
-    [-12, 116, PINK],
-    [12, 78, PINK],
-    [12, 85, PINK],
-    [12, 98, PINK],
-    [12, 110, PINK],
-    [12, 118, PINK],
-    [26, 64, GREEN],
-    [34, 66, MAPLE],
-    [42, 63, GREEN],
-    [48, 68, MAPLE],
-    [46, 80, MAPLE],
-    [20, 80, GREEN],
-    [18, 114, MAPLE],
-    [25, 111, GREEN],
-    [30, 117, MAPLE],
-    [-20, 82, GREEN],
-    [-22, 99, GREEN],
-    [-46, 100, GREEN],
-    [-22, 65, GREEN],
-    [46, 100, GREEN],
-    [22, 104, PINK],
-  ])
-    tree(x, z, t, 0, 0.95 + rnd() * 0.35);
-  for (const [x, z] of [
-    [-15, 78],
-    [-15, 100],
-    [-33, 72.6],
-    [15, 76],
-    [15, 102],
-    [36, 76],
-    [36, 108.4],
-    [-24, 102],
-  ])
-    lamp(x, z);
-  for (const [x, z, a] of [
-    [-20, 77.4, 1],
-    [-28, 77, 1],
-    [24, 75.8, 1],
-    [34, 75.8, 1],
-    [51.4, 90, 0],
-    [-15.4, 90, 0],
-  ])
-    bench(x, z, a);
-  // Swings, a sandbox and a horse on a spring.
-  street.put("swings", -32, 0, 70.6);
-  // Candy Hill.
-  const lolly = (x, z, c) => {
-    street.put("lolly", x, 0, z, atan2(-91 - x, 94 - z), 1, c);
-    pools.add(c, x, 0.05, z, 3.4, 1, 3.4);
-    halos.add(c, x, 5.4, z, 6, 6, 1);
-  };
-  [
-    [-80, 77],
-    [-98, 77],
-    [-107, 78],
-    [-74.6, 80],
-    [-74.6, 100],
-    [-106, 100],
-    [-90, 110],
-    [-106.4, 88],
-    [-76, 109],
-    [-104, 109.6],
-  ].forEach(([x, z], i) => clear(x, z) && lolly(x, z, sweet[i % 5]));
-  // Sugar canes, and a cone as high as a house on the corner.
-  for (const [x, z] of [
-    [-60.6, 76],
-    [-60.6, 92],
-    [-60.6, 108],
-    [-90, 60.6],
-    [-106, 60.6],
-    [-75, 60.6],
-  ])
-    street.put("cane", x, 0, z, x + z, 1, 0xff3a6a);
+  // A cone as high as a house on the corner of Candy Hill.
   cones.add(0xe8a85a, -81.6, 13, 95, 1.7, 3.4, 1.7);
   for (const [y, r, c] of [
     [15.2, 3.4, 0xffb0cc],
@@ -1842,7 +1649,6 @@ export function wards(kit, parts) {
     [-104.6, -13],
     [-77.4, -13],
   ]) {
-    solid.add(0xc4d0dc, x, 8, z, 0.4, 16, 0.4);
     solid.add(0x8a98a8, x, 16.4, z, 3.6, 1.8, 0.3);
     for (let i = 0; i < 8; i++)
       neon.add(
@@ -1858,14 +1664,10 @@ export function wards(kit, parts) {
   }
   for (const z of [-39, -22]) {
     pools.add(0xdff0ff, -91, 0.05, z, 9, 1, 7);
-    for (const s of [-1, 1]) {
-      street.put("hoop", -91, 0, z + s * 6.6, s > 0 ? PI : 0);
-    }
   }
   for (let i = 0; i < 9; i++) {
     const x = -113 + i * 5;
     if (abs(x + 93) < 7) continue;
-    solid.add(0xc4d0dc, x, 3.6, 11, 0.1, 7.2, 0.1);
     solid.add([0x19b7ff, 0xff7a2a, 0xffffff][i % 3], x, 5.6, 11.5, 0.05, 3, 1);
   }
   // Neon Core: lines of light in the air, and boards that lean out.
@@ -1880,77 +1682,11 @@ export function wards(kit, parts) {
     pools.add(0x19e3f2, x, 0.06, z, 5, 1, 5);
     halos.add(CYAN, x, 3, z, 5, 6, 1);
   }
-  // The yards: planters, a tree in each, floodlights.
-  for (const [x, z] of [
-    [-12, -78],
-    [-12, -92],
-    [-12, -106],
-    [12, -78],
-    [12, -102],
-    [36, -106],
-    [27, -75],
-  ]) {
-    solid.add(0x86857e, x, 0.42, z, 2.6, 0.84, 2.6);
-    solid.add(0x4a3a2c, x, 0.83, z, 2.2, 0.06, 2.2);
-    solid.add(0xa8a79e, x, 0.8, z, 2.8, 0.12, 2.8);
-    tree(x, z, GREEN, 0.8, 0.8);
-  }
-  for (const [x, z] of [
-    [21, -79],
-    [42, -79],
-    [21, -102],
-    [42, -102],
-  ])
-    lamp(x, z, 0xffd890, 0x5a5a56, 7, "yard");
-  // The docks: barrels, bollards, lamps.
-  for (const [x, z] of [
-    [80, -70],
-    [101, -78],
-    [79, -92],
-    [105, -92],
-    [80, -104],
-    [103, -103],
-    [91, -115],
-  ])
-    clear(x, z) && lamp(x, z, 0xffa85a, 0x5a4a40, 7, "yard");
-  for (const [x, z] of [
-    [79.4, -64],
-    [80.6, -64.6],
-    [102.8, -70],
-    [78, -103],
-    [105, -106],
-    [106, -80],
-    [90, -95],
-  ])
-    if (clear(x, z, 0.4))
-      street.put("drum", x, 0, z, x, 1, pick([0x2f6f9a, 0xc8502a, 0xd8a02a]));
-  // The canal: boats, lamps, parasols.
-  for (const [x, c] of [
-    [68, 0xb8402f],
-    [92, 0x2f7f86],
-    [114, 0xc8932e],
-  ]) {
-    street.put("boat", x, 0.05, 31, 0, 1, c);
+  // Lanterns on the boats of the canal.
+  for (const [x] of THINGS.boat)
     for (const s of [-1, 1])
       lantern(x - 0.3 + s * 2.1, 2.2, 31, 0xffb84a, 0.24);
-  }
-  for (let x = 64; x < 120; x += 9) {
-    if (abs(x - 78) < 3 || abs(x - 104) < 3) continue;
-    for (const z of [27, 35.2])
-      lamp(x + (z > 30 ? 4 : 0), z, 0xffd8a0, 0x2f4a50, 4.4, "canal");
-  }
-  for (const [x, z] of [
-    [70, 25],
-    [88, 24],
-    [98, 25],
-    [114, 24],
-    [66, -32],
-    [70, -30],
-    [112, -31],
-  ]) {
-    street.put("parasol", x, 0, z, x, 1, pick([0xd8483a, 0x2f8f8a, 0xe8a02a]));
-  }
-  // Silk Lanes: lanterns over the lanes, stone lanterns, bamboo.
+  // Silk Lanes: lanterns over the lanes, and bamboo.
   for (const [x0, z0, x1, z1] of [
     [73, 64, 77, 64],
     [73, 69, 77, 69],
@@ -1988,17 +1724,6 @@ export function wards(kit, parts) {
     }
     pools.add(0xff8a4a, (x0 + x1) / 2, 0.05, (z0 + z1) / 2, 4, 1, 4);
   }
-  for (const [x, z] of [
-    [91, 93],
-    [95, 78],
-    [88, 77],
-    [94, 101],
-    [108, 105],
-  ])
-    if (clear(x, z)) {
-      street.put("stone", x, 0, z);
-      pools.add(0xffa050, x, 0.05, z, 2.6, 1, 2.6);
-    }
   for (let i = 0; i < 60; i++) {
     const [x, z] = pick([
       [95.6, 86],
@@ -2055,7 +1780,7 @@ export function wards(kit, parts) {
       [50, -60.7],
     ],
   ])
-    line.forEach((q, i) => (pole(...q), i && wire(line[i - 1], q)));
+    line.forEach((q, i) => i && wire(line[i - 1], q));
 
   // Water lilies.
   const pads = new Cubes();

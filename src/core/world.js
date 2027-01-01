@@ -78,6 +78,89 @@ function rail(ax, ay, az, bx, by, bz, kind) {
     dz: (bz - az) / len,
   });
 }
+// ---------------------------------------------------------------- small things
+// Lamp posts, benches, bicycles: bars with round ends that stand on a floor.
+// They turn a skater aside instead of stopping one (`brush`), nobody stands on
+// them, and neither routes, nor the camera, nor a blow take notice of them.
+export const things = [];
+function thing(ax, az, bx, bz, r, top, kind, base = 0) {
+  things.push({
+    id: things.length,
+    ax,
+    az,
+    bx,
+    bz,
+    r,
+    base,
+    top,
+    kind,
+    // Out of the wall behind it, if nobody fits between the two.
+    wx: 0,
+    wz: 0,
+  });
+}
+// Where nobody fits between two of them the gap is closed, so that a skater
+// slides past both and not into the corner. What stands against a wall knows
+// the way out from it.
+const span = [0, 0, 0, 0];
+function closest(a, b) {
+  // One of the four ends is always part of the shortest way between two bars
+  // that do not cross.
+  let least = Infinity;
+  const ask = (x, z, t, turned) => {
+    const k = along(t, x, z),
+      qx = t.ax + (t.bx - t.ax) * k,
+      qz = t.az + (t.bz - t.az) * k,
+      d = hypot(qx - x, qz - z);
+    if (d >= least) return;
+    least = d;
+    if (turned) ((span[0] = qx), (span[1] = qz), (span[2] = x), (span[3] = z));
+    else ((span[0] = x), (span[1] = z), (span[2] = qx), (span[3] = qz));
+  };
+  ask(a.ax, a.az, b, false);
+  ask(a.bx, a.bz, b, false);
+  ask(b.ax, b.az, a, true);
+  ask(b.bx, b.bz, a, true);
+  return least;
+}
+// Where along a bar, 0 to 1, a point is nearest to it.
+const along = (t, x, z) => {
+  const dx = t.bx - t.ax,
+    dz = t.bz - t.az,
+    l = dx * dx + dz * dz;
+  return l ? clamp(((x - t.ax) * dx + (z - t.az) * dz) / l, 0, 1) : 0;
+};
+function settle() {
+  const close = RADIUS * 2 + 0.1,
+    gaps = [];
+  for (const a of things)
+    for (const b of near((a.ax + a.bx) / 2, (a.az + a.bz) / 2).things) {
+      if (b.id <= a.id || abs(a.base - b.base) > 0.5) continue;
+      const gap = closest(a, b) - a.r - b.r;
+      if (gap > 0.02 && gap < close)
+        gaps.push([
+          ...span,
+          min(a.r, b.r),
+          min(a.top, b.top),
+          "gap",
+          max(a.base, b.base),
+        ]);
+    }
+  for (const g of gaps) thing(...g);
+  sort();
+  const p = { x: 0, y: 0, z: 0 };
+  for (const t of things)
+    for (const k of [0, 1, 0.5]) {
+      p.x = t.ax + (t.bx - t.ax) * k;
+      p.z = t.az + (t.bz - t.az) * k;
+      p.y = t.base + 0.1;
+      const c = collide(p, t.r + RADIUS + 0.1);
+      if (!c.hit || c.top < t.base + 1) continue;
+      t.wx = c.nx;
+      t.wz = c.nz;
+      break;
+    }
+}
 // ---------------------------------------------------------------- launch pads
 const GU = AIR.gravityUp,
   GD = AIR.gravityDown;
@@ -134,9 +217,11 @@ export function useMap(id) {
   PERIMETER_TOP = map.wallTop;
   terrain = map.terrain || null;
   boxes.length = wedges.length = rails.length = pads.length = 0;
+  things.length = 0;
   cells = null; // launch pads ask for the ground while it is being laid
-  map.build({ block, wedge, rail, pad });
+  map.build({ block, wedge, rail, pad, thing });
   sort();
+  if (things.length) settle();
   refill(
     tags,
     map.tags.map(([x, y, z, kind], id) => ({ id, x, y, z, kind })),
@@ -165,10 +250,11 @@ const SQUARE = 8,
 let cells = null,
   across = 0,
   counted = 0;
-const ALL = { boxes, wedges, rails },
-  marks = { boxes: [], wedges: [], rails: [] }; // the last look that found each
+const ALL = { boxes, wedges, rails, things },
+  none = () => ({ boxes: [], wedges: [], rails: [], things: [] }),
+  marks = none(); // the last look that found each
 let look = 0;
-const count = () => boxes.length + wedges.length + rails.length;
+const count = () => boxes.length + wedges.length + rails.length + things.length;
 function sort() {
   across = Math.ceil((LIMIT * 2) / SQUARE) + 2;
   cells = Array.from({ length: across * across }, () => null);
@@ -179,26 +265,25 @@ function sort() {
       [j0, j1] = [at(z0 - PAD), at(z1 + PAD)];
     for (let j = j0; j <= j1; j++)
       for (let i = i0; i <= i1; i++)
-        (cells[j * across + i] ||= { boxes: [], wedges: [], rails: [] })[
-          what
-        ].push(b);
+        (cells[j * across + i] ||= none())[what].push(b);
   };
   for (const what of ["boxes", "wedges"])
     for (const b of ALL[what])
       put(what, b, b.x - b.hx, b.x + b.hx, b.z - b.hz, b.z + b.hz);
-  for (const r of rails)
-    put(
-      "rails",
-      r,
-      min(r.ax, r.bx),
-      max(r.ax, r.bx),
-      min(r.az, r.bz),
-      max(r.az, r.bz),
-    );
+  for (const what of ["rails", "things"])
+    for (const r of ALL[what])
+      put(
+        what,
+        r,
+        min(r.ax, r.bx),
+        max(r.ax, r.bx),
+        min(r.az, r.bz),
+        max(r.az, r.bz),
+      );
   for (const what in marks) marks[what] = new Uint32Array(ALL[what].length);
 }
 const at = (v) => clamp(Math.floor((v + LIMIT) / SQUARE) + 1, 0, across - 1);
-const NONE = { boxes: [], wedges: [], rails: [] };
+const NONE = none();
 // The solids and rails at most `r` metres from a point, and a few more: in the
 // order of `boxes`, `wedges` and `rails`.
 export function near(x, z, r = 0) {
@@ -415,6 +500,94 @@ export function collide(p, margin = 0) {
     p.z = clamp(p.z, -LIMIT, LIMIT);
   }
   return contact;
+}
+// The small thing a skater at p is deepest in, or null: how deep, and the way
+// out of it. (wx, wz) leads away from a wall that leaves no room to pass
+// between the two; the way out never goes into that wall.
+const touch = { thing: null, depth: 0, nx: 0, nz: 0, wx: 0, wz: 0 },
+  probe = { x: 0, y: 0, z: 0 };
+export function brush(p) {
+  if (!things.length) return null;
+  const c = touch;
+  c.thing = null;
+  c.depth = c.wx = c.wz = 0;
+  let qx = 0,
+    qz = 0;
+  for (const t of near(p.x, p.z).things) {
+    if (p.y > t.top - 0.35 || p.y + HEAD < t.base) continue;
+    const k = along(t, p.x, p.z),
+      x = t.ax + (t.bx - t.ax) * k,
+      z = t.az + (t.bz - t.az) * k,
+      depth = t.r + RADIUS - hypot(p.x - x, p.z - z);
+    if (depth <= c.depth) continue;
+    c.thing = t;
+    c.depth = depth;
+    qx = x;
+    qz = z;
+  }
+  const t = c.thing;
+  if (!t) return null;
+  c.nx = p.x - qx;
+  c.nz = p.z - qz;
+  const d = hypot(c.nx, c.nz),
+    l = hypot(t.bx - t.ax, t.bz - t.az);
+  if (d > 1e-4) ((c.nx /= d), (c.nz /= d));
+  // Right in the middle: out across the bar.
+  else ((c.nx = l ? (t.bz - t.az) / l : 1), (c.nz = l ? (t.ax - t.bx) / l : 0));
+  probe.x = p.x;
+  probe.y = p.y;
+  probe.z = p.z;
+  const room = RADIUS * 2 + 0.1,
+    w = collide(probe, room);
+  if (!w.hit) return c;
+  // `best` is how far the skater's side is from it.
+  const gap = best + RADIUS + (qx - p.x) * w.nx + (qz - p.z) * w.nz - t.r;
+  if (gap > room) return c;
+  c.wx = w.nx;
+  c.wz = w.nz;
+  const back = c.nx * w.nx + c.nz * w.nz;
+  if (back < 0) {
+    c.nx -= back * w.nx;
+    c.nz -= back * w.nz;
+    const n = hypot(c.nx, c.nz);
+    if (n > 0.05) ((c.nx /= n), (c.nz /= n));
+    else ((c.nx = w.nx), (c.nz = w.nz));
+  }
+  return c;
+}
+// How far to the side (sx, sz) somebody on foot at (x, z), whose way leads past
+// some small thing, has to step to get by: 0 if nothing is in the way. They
+// begin and end a little before and after it.
+export function aside(x, z, sx, sz) {
+  let lo = 0,
+    hi = 0;
+  for (let round = 0; round < 3; round++) {
+    const before = hi - lo;
+    for (const t of near(x, z).things) {
+      if (t.base > 1 || t.top < 0.3) continue;
+      const k = along(t, x, z),
+        dx = t.ax + (t.bx - t.ax) * k - x,
+        dz = t.az + (t.bz - t.az) * k - z,
+        side = dx * sx + dz * sz,
+        ahead = abs(dx * sz - dz * sx),
+        r = t.r + 0.3;
+      if (ahead > r + 0.5 || side - r > hi || side + r < lo) continue;
+      const wall = t.wx * sx + t.wz * sz;
+      // Not between it and its wall.
+      if (wall < 0.5) lo = min(lo, side - r);
+      if (wall > -0.5) hi = max(hi, side + r);
+    }
+    if (hi - lo === before) break;
+  }
+  if (!lo && !hi) return 0;
+  const p = { x: 0, y: 0, z: 0 },
+    free = (s) => {
+      p.x = x + sx * s;
+      p.z = z + sz * s;
+      return s && !collide(p, -0.2).touch;
+    },
+    [a, b] = -lo < hi || !hi ? [lo, hi] : [hi, lo];
+  return free(a) ? a : free(b) ? b : a || b;
 }
 // 0..1 share of the segment that is clear of solids. Used by the camera.
 let lo = 0,

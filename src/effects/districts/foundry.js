@@ -10,7 +10,6 @@ import {
   FURNACE,
   STACKS,
 } from "../../maps/districts/foundry.js";
-import { collide, groundAt } from "../../core/world.js";
 import {
   Street,
   learn,
@@ -142,22 +141,6 @@ export function incline(kit, skin, w, o) {
   }
   return { at, lo, long, len, tilt, turn };
 }
-// Puts things along a line, each at a distance from the next, wherever nothing
-// solid and no way in is near. `things`: [name, room, size, ...how].
-export function along(street, [x0, z0, x1, z1], step, yaw, things, off = []) {
-  const len = hypot(x1 - x0, z1 - z0);
-  for (let u = step / 2, i = 0; u < len; u += step, i++) {
-    const [name, room, size, ...how] = things[i % things.length],
-      x = x0 + ((x1 - x0) * u) / len,
-      z = z0 + ((z1 - z0) * u) / len;
-    if (!name) continue;
-    if (collide({ x, y: 0, z }, room).hit || groundAt(x, z, 0.4) > 0.1)
-      continue;
-    if (off.some((q) => hypot(q[0] - x, q[1] - z) < 3.4)) continue;
-    street.put(name, x, 0, z, yaw, size, ...how);
-  }
-}
-
 // What lies flat on the roofs of a district, so that one can skate over it: panes
 // with light below, hatches, and stripes along the edges.
 // `plate`: what colour the roof is laid with, if not its own.
@@ -1812,134 +1795,7 @@ export default {
       tube(DARK, [94, 19, z - 0.3], [94, 19, z + 0.3], 1.05);
 
     // ------------------------------------------------- what stands about
-    const off = [...layout.places.map((q) => q.at), ...layout.capsules],
-      green = [0x4a7a4a, 0x6a9a52, 0x86a85a],
-      lamp = ["lamp", 0.8, 1, 0xffcf96, 0x5a3c3a, 6, "yard"],
-      heavy = [
-        ["drum", 0.8, 1, 0xb8452e],
-        ["reel", 1.3, 1, 0x3a3440],
-        ["drum", 0.8, 1, 0x3f7f80],
-        ["crates", 1, 1, 0xa8703a, 0x7a5a40, 0xc08a4a],
-        ["cabinet", 1, 1],
-        ["cone", 0.6, 1],
-        ["ladle", 2.2, 1],
-        ["drum", 0.8, 1, 0xd89a2a],
-      ],
-      nice = [
-        ["pot", 0.8, 1.2, 0xb8603a, green],
-        ["bench", 1.1, 1],
-        ["bike", 1, 1, 0xe2542f],
-        ["tree", 1, 0.85, 0, ...green],
-        ["standing", 0.8, 1, 0xff9a3a],
-        ["bins", 1, 1],
-        ["trough", 1.2, 1, 0x8a6a5a, [0xff8a3a, 0xffd04a, 0xf4f0e0]],
-      ];
-    for (const [line, step, yaw, things] of [
-      // The avenue.
-      [[10.3, -152, 10.3, -346], 17, -PI / 2, [lamp]],
-      [[-10.3, -160, -10.3, -346], 17, PI / 2, [lamp]],
-      [[11.2, -156, 11.2, -300], 6.1, -PI / 2, [...nice, ...heavy]],
-      [[-11.2, -154, -11.2, -344], 5.7, PI / 2, nice],
-      // The street that ends at the furnace, and the one across.
-      [[61.2, -150, 61.2, -198], 6, PI / 2, heavy],
-      [
-        [71.6, -152, 71.6, -196],
-        9,
-        -PI / 2,
-        [lamp, ["reel", 1.3, 1, 0xa8703a]],
-      ],
-      [[36, -205, 47, -205], 5, 0, heavy],
-      [
-        [75, -195, 106, -195],
-        7,
-        PI,
-        [lamp, ["drum", 0.8, 1, 0xb8452e], ["cabinet", 1, 1]],
-      ],
-      [[35.2, -208, 35.2, -268], 5.2, PI / 2, heavy],
-      [[46.6, -214, 46.6, -250], 9, -PI / 2, [["ladle", 2, 1], lamp]],
-      [
-        [86.4, -216, 86.4, -268],
-        8,
-        -PI / 2,
-        [lamp, ["ladle", 2, 1], ["cone", 0.6, 1]],
-      ],
-      [[100, -212, 126, -212], 6, 0, heavy],
-      [
-        [127.6, -152, 127.6, -345],
-        12,
-        -PI / 2,
-        [lamp, ["drum", 0.8, 1, 0x3f7f80], ["reel", 1.3, 1, 0x3a3440]],
-      ],
-      // By the tracks, and round the half pipe.
-      [
-        [14, -279.6, 86, -279.6],
-        9,
-        0,
-        [lamp, ["cone", 0.6, 1], ["drum", 0.8, 1, 0xd89a2a]],
-      ],
-      [
-        [18, -300.8, 82, -300.8],
-        6.3,
-        0,
-        [
-          ["crates", 1, 1, 0xa8703a, 0x7a5a40, 0xc08a4a],
-          ["reel", 1.3, 1, 0x3a3440],
-          null,
-          ["bins", 1, 1],
-        ].map((q) => q || [0]),
-      ],
-      [
-        [-14, -289.4, -126, -289.4],
-        12,
-        PI,
-        [lamp, ["cone", 0.6, 1], ["reel", 1.3, 1, 0xa8703a]],
-      ],
-      [
-        [-14, -191, -126, -191],
-        11,
-        PI,
-        [
-          lamp,
-          ["drum", 0.8, 1, 0xb8452e],
-          ["crates", 1, 1, 0xa8703a, 0x7a5a40, 0xc08a4a],
-        ],
-      ],
-      // The studios: a yard to sit in.
-      [[-53, -198, -53, -256], 5, -PI / 2, nice],
-      [[-74.4, -198, -74.4, -256], 5.4, PI / 2, [lamp, ...nice]],
-      [
-        [-31.6, -200, -31.6, -254],
-        7,
-        0,
-        [
-          ["pot", 0.8, 1.2, 0x3f7f80, green],
-          ["bike", 0.9, 1, 0x3fb8b0],
-          ["scooter", 1, 1, 0xffc23a],
-        ],
-      ],
-      [[-60.5, -304, -60.5, -344], 6, PI / 2, [lamp, ...heavy]],
-      [[-96.3, -200, -96.3, -222], 5, -PI / 2, heavy],
-      [[-128, -184, -128, -344], 11, PI / 2, [lamp, ...heavy]],
-    ])
-      along(street, line, step, yaw, things, off);
-    for (const [x, z, yaw, form, color] of [
-      [-70, -152.5, 0.1, 0, 0xc8442c],
-      [-61, -171, PI / 2, 3, 0xe8b02a],
-      [39.6, -198, 0, 1, 0x3f7f80],
-      [104, -260, 0.2, 2, 0xd8dce2],
-      [-88, -243, 0, 0, 0x7a4a9a],
-      [-86, -296, 0.1, 4, 0xe8b02a],
-    ])
-      collide({ x, y: 0, z }, 1.6).hit ||
-        street.put("car", x, 0, z, yaw, 1.15, form, color);
-    // Parasols in the yard of the studios, and its lights.
-    for (const [x, z, k] of [
-      [-56, -212, 0xe2542f],
-      [-71.5, -224, 0x3f9a94],
-      [-56.5, -247, 0xf0b040],
-    ])
-      collide({ x, y: 0, z }, 1.4).hit ||
-        street.put("parasol", x, 0, z, x, 1, k);
+    // The lights of the yards.
     for (const [x, z] of [
       [-63, -204],
       [-63, -218],
@@ -1958,31 +1814,13 @@ export default {
       [100, -310],
     ])
       pools.add(0xffa860, x, 0.065, z, 7, 1, 7);
-    // Pipes up the sides of the works.
-    for (const [x, z, yaw, k] of [
-      [30.9, -224.9, PI / 2, RUST],
-      [33.1, -160, PI / 2, TEAL],
-      [34.1, -215, PI / 2, RUST],
-      [34.1, -257, PI / 2, TEAL],
-      [-29, -258.3, PI, RUST],
-      [-112, -199.8, 0, TEAL],
-      [-120, -199.8, 0, RUST],
-      [37.9, -184, -PI / 2, RUST],
-      [-97.9, -207, PI / 2, TEAL],
-      [-43, -318.9, 0, RUST],
-      [-30.1, -334, -PI / 2, TEAL],
-    ])
-      street.put("valves", x, 0, z, yaw, 1, k);
     // Wires from pole to pole along the street across.
     const poles = [
       [36.5, -193.2],
       [60, -193.2],
       [88.5, -193.2],
     ];
-    poles.forEach((q, i) => {
-      street.put("pole", q[0], 0, q[1], PI);
-      if (i) wire(poles[i - 1], q);
-    });
+    poles.forEach((q, i) => i && wire(poles[i - 1], q));
 
     // ------------------------------------------------------------------ meshes
     far.mesh(scene);

@@ -32,10 +32,7 @@ import { wallOf, trimOf } from "../houses.js";
 const { PI, sin, cos, abs, min, max, hypot, atan2, floor } = Math,
   V = (p) => new T.Vector3(...p);
 
-const PINK = [0xffb7d2, 0xffa0c4, 0xffd0e2],
-  ROSE = [0xf48ab4, 0xff9ec6, 0xffc2da],
-  MOSS = [0x6a9a58, 0x86b466, 0x548548],
-  MAPLE = [0xe8642a, 0xf0903a, 0xc8402a],
+const MOSS = [0x6a9a58, 0x86b466, 0x548548],
   STONES = [0x8f948f, 0x7f8788, 0x9ea096, 0x737c80, 0xa9a89a, 0x868a7c],
   CAP = 0xc9c6b6,
   TILES = [0x3d5a78, 0x4d6a70, 0x9a5240, 0x4a5068, 0x5c7350],
@@ -1436,169 +1433,7 @@ export default {
 
     // ------------------------------------------------- what stands about
     const open = (x, z, y = 0, r = 0.5) =>
-        !collide({ x, y, z }, r).touch &&
-        abs(groundAt(x, z, y + 0.4) - y) < 0.1,
-      tree = (x, z, y, tones, k = 1) =>
-        open(x, z, y) &&
-        street.put(
-          "tree",
-          x,
-          y,
-          z,
-          x * 3 + z,
-          k,
-          Math.round(x + z) & 1,
-          ...tones,
-        ),
-      cedar = (x, z, y, k = 1) =>
-        open(x, z, y) &&
-        street.put(
-          "hCedar",
-          x,
-          y,
-          z,
-          x + z,
-          [k, k * (0.95 + rnd() * 0.3), k],
-          ...[
-            [0x3f8a66, 0x2f6e58],
-            [0x4f9460, 0x3a7850],
-          ][(x + z) & 1],
-        ),
-      lamp = (x, z, y) => {
-        street.put("lamp", x, y, z, 0, 1, 0xffe2b0, 0x3a4a48, 4.8, "park");
-        pools.add(0xffd090, x, y + 0.06, z, 5, 1, 5);
-        halos.add(0xffd090, x, y + 5.1, z, 4.2, 4.2, 1);
-      };
-    // Cherry trees along the lips and the steps; dark cedars behind the temple.
-    for (const [x, z, y, k] of [
-      [187, 209, 4, 1.15],
-      [187.5, 222, 4, 1],
-      [247.4, 189, 4, 1.2],
-      [262.6, 190, 4, 1.15],
-      [262.6, 209, 4, 1.1],
-      [312, 200, 4, 1.15],
-      [330, 196, 4, 1],
-      [344, 196, 4, 1.1],
-      [344, 212, 4, 1.1],
-      [247.4, 228, 8, 1.2],
-      [262.8, 251, 8, 0.9],
-      [246, 246, 8, 1.1],
-      [277, 235, 8, 1.15],
-      [296, 228.5, 8, 1],
-      [330, 244, 8, 1.1],
-      [344, 232, 8, 1.1],
-      [344, 250, 8, 1],
-      [209, 266, 12, 1.1],
-      [223.5, 268, 12, 1],
-      [247.4, 266, 12, 1.2],
-      [262.6, 267, 12, 1.2],
-      [262.6, 284, 12, 1],
-      [296, 268, 12, 1.1],
-      [248, 284, 12, 1],
-      [222, 318, 16, 1.5],
-      [224, 336, 16, 1.1],
-      [245.5, 308, 16, 1.2],
-      [265, 308, 16, 1.2],
-      [276, 322, 16, 1.25],
-      [296, 322, 16, 1],
-      [215, 304, 16, 1],
-    ])
-      tree(x, z, y, (x + z) % 2 ? PINK : ROSE, k);
-    for (const [x, z, k] of [
-      [266, 152, 1.1],
-      [274, 158, 1],
-      [265.6, 166, 1.1],
-      [173, 200, 1],
-      [180, 199.6, 0.9],
-      [344.4, 160, 1],
-      [344.4, 176, 1.1],
-      [166.8, 342, 1],
-      [330, 168, 0.9],
-    ])
-      tree(x, z, 0, [MOSS, PINK, MAPLE][((x + z) % 3) | 0], k);
-    for (let i = 0; i < 64; i++) {
-      // Round the temple, and the grove round the old one.
-      const [x, z, y] =
-        i < 14
-          ? [214 + (i % 2) * 3 + rnd(), 322 + i * 1.7, 16]
-          : i < 32
-            ? [272 + ((i * 5) % 27), 326 + ((i * 7) % 19), 16]
-            : [303 + ((i * 13) % 42), 302 + ((i * 17) % 43), 12];
-      if (y === 12 && hypot(x - CEDAR[0], z - CEDAR[1]) < 10) continue;
-      if (hypot(x - 276, z - 322) < 4) continue;
-      cedar(x, z, y, 1 + rnd() * 0.5);
-    }
-    for (const [x, z, y] of [
-      [186, 340, 4],
-      [186, 322, 4],
-      [193, 334, 4],
-      [198, 341, 8],
-      [208, 342, 12],
-      [208.5, 320, 12],
-      [343, 276, 12],
-      [343, 290, 12],
-      [334, 292, 12],
-      [343, 262, 8],
-      [330, 218, 4],
-      [174, 334, 0],
-      [180, 338, 0],
-      [172, 343, 0],
-      [155, 340, 0],
-      [160, 343, 0],
-      [150, 342, 0],
-    ])
-      cedar(x, z, y, 1.05 + rnd() * 0.3);
-    for (const [x, z, y] of [
-      [200, 190.5, 4],
-      [232, 190.5, 4],
-      [278, 190.5, 4],
-      [308, 209, 4],
-      [204, 209, 4],
-      [226, 209, 4],
-      [212, 228.5, 8],
-      [236, 228.5, 8],
-      [290, 228.5, 8],
-      [330.6, 236, 8],
-      [300, 250, 8],
-      [220, 246, 8],
-      [224, 266, 12],
-      [276, 266, 12],
-      [310, 286, 12],
-      [230, 284, 12],
-      [330, 300, 12],
-      [312, 312, 12],
-      [165.6, 205, 0],
-      [165.6, 241, 0],
-      [165.6, 272, 0],
-      [165.6, 304, 0],
-      [169, 196, 0],
-      [201, 164.6, 0],
-      [233, 164.6, 0],
-      [294, 168, 0],
-      [263, 175, 0],
-    ])
-      if (open(x, z, y)) lamp(x, z, y);
-    // Lanterns up both sides of the steps.
-    for (let z = 150; z < 300; z += 9.5) {
-      const y = ((z - 148) * 4) / 38;
-      for (const s of [-1, 1]) {
-        street.put("hLamp", 255 + s * 4.45, y, z);
-        if (z % 19 < 9.5)
-          pools.add(0xffa860, 255 + s * 3.6, y + 0.12, z, 2.6, 1, 2.6);
-      }
-    }
-    for (const [x, z, y] of [
-      [247, 304.5, 16],
-      [263, 304.5, 16],
-      [247.5, 314, 16],
-      [262.5, 314, 16],
-      [318, 314, 12],
-      [330, 314, 12],
-      [231, 322, 16],
-    ]) {
-      street.put("stone", x, y, z);
-      pools.add(0xffa050, x, y + 0.06, z, 2.8, 1, 2.8);
-    }
+      !collide({ x, y, z }, r).touch && abs(groundAt(x, z, y + 0.4) - y) < 0.1;
     const near = HALL.z - 9.6;
     for (let k = -3; k <= 3; k++)
       if (k) lantern(HALL.x + k * 3, HALL.floor + 3.4, near, 0xffb04a, 0.36);
@@ -1626,7 +1461,6 @@ export default {
     // The playground.
     street.put("hTower", 305, 8, 238, 0);
     street.put("hDome", 313, 8, 234);
-    street.put("swings", 322, 8, 234.4, 0, 0.72);
     for (const b of boxes)
       if (b.kind === "hSand") {
         solid.add(0x9a6a44, b.x, 8.2, b.z, b.hx * 2, 0.44, b.hz * 2);
@@ -1642,43 +1476,7 @@ export default {
         solid.add(0xff5a6e, b.x - 1, 8.75, b.z + 0.6, 0.5, 0.5, 0.5);
         solid.add(0x3ab8e0, b.x + 1.2, 8.7, b.z - 1, 0.4, 0.4, 0.4);
       }
-    for (const [x, z, y, yaw] of [
-      [300, 248, 8, 0],
-      [310, 248, 8, PI],
-      [298.6, 232, 8, PI / 2],
-      [216, 312, 16, PI / 2],
-      [241, 310, 16, -PI / 2],
-      [270, 305, 16, PI / 2],
-      [208, 228, 8, PI],
-      [194, 191.5, 4, PI],
-      [285, 266.5, 12, PI],
-      [326, 332, 12, PI],
-      [176, 204, 0, PI / 2],
-    ])
-      if (open(x, z, y)) street.put("bench", x, y, z, yaw);
-    // Mirrors and signs at the bends, pots at the doors, bushes on the lips.
-    for (const [x, z, y, yaw] of [
-      [329.4, 207, 4, -2.2],
-      [261.4, 246, 8, 2.2],
-      [325.6, 290, 12, -2.3],
-      [263, 177, 0, 2.3],
-      [165.2, 194.6, 0, 2.4],
-      [184.6, 164.4, 0, -PI / 2],
-    ])
-      if (open(x, z, y, 0.1)) street.put("hMirror", x, y, z, yaw);
-    for (const [x, z, y, yaw, form] of [
-      [265.4, 149, 0, PI, 0],
-      [165.4, 149, 0, PI, 0],
-      [330.6, 149, 0, PI, 1],
-      [330.8, 258, 8, 0, 1],
-      [286, 289.2, 12, PI, 1],
-      [326, 250, 8, 0, 0],
-      [248.6, 148.6, 0, PI, 2],
-      [185, 149.4, 0, PI, 2],
-      [310, 225.6, 8, PI, 2],
-      [169.2, 252.6, 0, PI, 0],
-    ])
-      if (open(x, z, y, 0.05)) street.put("hSign", x, y, z, yaw, 1, form);
+    // Bushes on the lips.
     for (let i = 0; i < 70; i++) {
       const [z, y] = [
           [187.4, 4],
@@ -1701,61 +1499,10 @@ export default {
         ][i % 2],
       );
     }
-    for (const [x, z] of [
-      [164, 168],
-      [164, 214],
-      [164, 217],
-      [170.2, 183],
-      [170.2, 275],
-      [201, 149.4],
-      [217, 149.4],
-      [233, 149.4],
-      [294, 149.4],
-      [310, 149.4],
-      [200.6, 168],
-      [216.6, 170],
-      [232.6, 176],
-      [149.2, 164],
-      [149.2, 210],
-      [149.2, 257],
-    ])
-      if (open(x, z, 0, 0.1))
-        street.put(
-          "pot",
-          x,
-          0,
-          z,
-          x,
-          0.9,
-          (x + z) % 2 ? 0xb8603a : 0x3a5a78,
-          [0x3f8a4c, 0x5fae62, 0x7ac070],
-        );
-    for (const [x, z, yaw, form, color] of [
-      [166, 226, PI / 2, 3, 0xf0ece0],
-      [165.9, 262, PI / 2, 1, 0x4f9a72],
-      [166, 318, PI / 2, 0, 0xc8442c],
-      [286, 165.4, 0, 3, 0xe8b02a],
-      [316, 165.4, 0, 1, 0x2a6ab8],
-    ])
-      street.put("car", x, 0, z, yaw, 1.1, form, color);
-    street.put("post", 184.6, 0, 148.8, PI);
-    street.put("scooter", 202, 0, 165.2, PI / 2, 1, 0x3aa8a0);
-    street.put("bike", 234, 0, 168, PI / 2, 1, 0xff8a3a);
-
-    // Poles and slack wires up the hill from terrace to terrace.
+    // Slack wires from pole to pole up the hill from terrace to terrace.
     const wires = [],
       line = (list) =>
         list.forEach(([x, z, y, yaw = 0], i) => {
-          street.put("pole", x, y, z, yaw);
-          pools.add(
-            0xffc27a,
-            x + sin(yaw) * 1.5,
-            y + 0.06,
-            z + cos(yaw) * 1.5,
-            3.4,
-            1,
-            3.4,
-          );
           if (!i) return;
           const [a, b, c] = list[i - 1];
           for (const o of [-0.9, -0.45, 0.45, 0.9])

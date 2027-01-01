@@ -35,17 +35,14 @@ import layout, {
   ARCHES,
   CANAL,
 } from "../../maps/districts/kabuki.js";
-const { sin, cos, PI, max, min, round, hypot, atan2, abs } = Math;
+const { sin, cos, PI, max, min, round, hypot, abs } = Math;
 const RED = 0xd23a2c,
   DARK = 0x3a1f2c,
   PLASTER = 0xf3e4cc,
   TILE = 0x2c5566,
   RIB = 0x4a7c8c,
   PAPER = 0xffd79a,
-  LANTERNS = [0xff4a2c, 0xffb84a, 0xff4a2c, 0xff6a9a],
-  MAPLE = [0xe8642a, 0xf0903a, 0xc8402a],
-  PINK = [0xffb7d2, 0xffa0c4, 0xffd0e2],
-  MOSS = [0x4a8a50, 0x5c9c5c, 0x3c7446];
+  LANTERNS = [0xff4a2c, 0xffb84a, 0xff4a2c, 0xff6a9a];
 
 // ------------------------------------------------------------------ pictures
 // Signs that hang down, four bills of the theatre and the name of the street. All
@@ -1337,29 +1334,10 @@ function dress(kit, parts, { boxes, wedges }) {
     neon.add(GOLD, b.x, 4.4, z - 0.1, 0.5, 0.5, 0.5);
     solid.add(0x5a3422, b.x, 1.7, z - 0.1, 2, 1, 0.8);
     for (const s of [-1, 1]) {
-      street.put("kb-fox", b.x + s * 4.6, 0, 319.6, PI);
       lantern(b.x + s * 3, 4.5, z, 0xffd08a, 0.34);
-      street.put("stone", b.x + s * 7.2, 0, 316.4);
     }
     halos.add(0xffb060, b.x, 4, z - 1, 18, 12, 1);
     pools.add(0xffb060, b.x, 1.24, 325.2, 7, 1, 3);
-    for (const [x, z, t, k] of [
-      [-339, 304, MAPLE, 1.45],
-      [-321.6, 303, PINK, 0.9],
-      [-341.6, 313, MAPLE, 0.9],
-      [-321, 316, MOSS, 1],
-      [-321.4, 340, PINK, 1.15],
-      [-322.6, 332, MAPLE, 0.8],
-    ])
-      street.put("tree", x, 0, z, x + z, k, abs(round(z)) & 1, ...t);
-    for (const [x, z] of [
-      [-325.6, 313.2],
-      [-328, 300],
-      [-335.4, 300],
-    ]) {
-      street.put("stone", x, 0, z);
-      pools.add(0xffa050, x, 0.05, z, 2.6, 1, 2.6);
-    }
     for (let i = 0; i < 52; i++) {
       const along = i < 30,
         x = along ? -343.4 + rnd() * 1.2 : -319.2 + rnd() * 0.8,
@@ -1837,30 +1815,6 @@ function dress(kit, parts, { boxes, wedges }) {
     for (const z of zs) string(x - 2.6, z, x + 2.6, z + 1.4, 5, 4, 0.3, 0.5);
   for (const z of [158, 184, 300]) string(-277, z, -272, z, 5, 4, 0.3, 0.5);
 
-  // ------------------------------------------------------------ the waterside
-  for (let z = 154, k = 0; z < 344; z += 9.5, k++) {
-    for (const [x, t] of [
-      [-297.3, PINK],
-      [-314.4, MAPLE],
-    ]) {
-      if (!clear(x, z, 0.5) || (x < -310 && z > 260)) continue;
-      if ((k + (x < -310)) % 2)
-        street.put("tree", x, 0, z, k, 0.94, k & 1, ...t);
-      else {
-        street.put("lamp", x, 0, z, 0, 1, 0xffc88a, 0x3a2a3a, 4.4, "park");
-        pools.add(0xffb878, x, 0.05, z, 5, 1, 5);
-        halos.add(0xffb878, x, 4.8, z, 4.4, 4.4, 1);
-      }
-    }
-    if (k % 2 && clear(-305.3, z, 0.2)) street.put("bollard", -305.3, 0, z);
-  }
-  for (const [x, z, a] of [
-    [-299, 221, 1],
-    [-299, 249, 1],
-    [-316, 228, 0],
-  ])
-    street.put("bench", x, 0, z, a ? -PI / 2 : PI / 2);
-
   // ------------------------------------------------------ poles, wires, clutter
   for (const line of [
     [
@@ -1886,54 +1840,7 @@ function dress(kit, parts, { boxes, wedges }) {
       [-231, 322],
     ],
   ])
-    line.forEach(
-      (q, i) => (
-        street.put("pole", q[0], 0, q[1], PI / 2),
-        i && wire(line[i - 1], q)
-      ),
-    );
-  const things = [
-    ["crates", 0xd8a03a, 0x3a7ac8, 0xc8483a],
-    ["standing", 0xff5a34],
-    ["menu"],
-    ["pot", 0xb8603a, ...MOSS],
-    ["bike", 0x3ab8a0],
-    ["standing", 0xc05aff],
-    ["bins"],
-    ["scooter", 0xe85a4a],
-    ["pot", 0x3a5a78, ...PINK],
-    ["drum", 0x2f6f9a],
-  ];
-  layout.buildings.forEach(([x0, x1, z0, z1], i) => {
-    const b = sizeOf(x0, x1, z0, z1);
-    [..."nswe"].forEach((side, k) => {
-      const f = FACE[side](b),
-        u = (i * 3 + k * 5) % 2 ? 0.9 : f[6] - 0.9,
-        [what, ...how] = things[(i * 3 + k * 7) % things.length],
-        flat = what === "bike" || what === "scooter",
-        [x, z] = spot(f, flat ? max(1.6, min(f[6] - 1.6, u)) : u, 0.75),
-        [fx, fz] = spot(f, u, 2);
-      if (!clear(fx, fz, 0.1) || !clear(x, z, 0.1) || taken(x, z)) return;
-      street.put(
-        what,
-        x,
-        0,
-        z,
-        atan2(f[4], f[5]) + (flat ? 0 : 0.2),
-        0.92,
-        ...how,
-      );
-    });
-  });
-  for (const z of [230.6, 241.6])
-    for (let x = -160, k = 0; x > -244; x -= 14, k++)
-      if (clear(x, z, 0.3))
-        street.put(
-          ...[
-            ["trough", x, 0, z, 0, 1, 0x7a4650, [0xffc23a, 0xff6a9a]],
-            ["bench", x, 0, z, z > 236 ? PI : 0],
-          ][k % 2],
-        );
+    line.forEach((q, i) => i && wire(line[i - 1], q));
   // Colour on the wet stones.
   for (const [x, z, c] of [
     [-158, 234, HOT],

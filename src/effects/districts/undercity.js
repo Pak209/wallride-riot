@@ -10,7 +10,6 @@ import {
   THICK,
   QUARTERS,
 } from "../../maps/districts/undercity.js";
-import { collide } from "../../core/world.js";
 import { Street, learn, box, rod, loft, turned, limb } from "../street.js";
 import { Quads, Cubes, paint, glow, FONT, INK } from "../paint.js";
 import {
@@ -26,7 +25,7 @@ import {
 import { afar } from "../facade.js";
 import { trimOf } from "../houses.js";
 import { BUILDINGS } from "../../maps/town.js";
-import { around, tower, layer, incline, along, roofs } from "./foundry.js";
+import { around, tower, layer, incline, roofs } from "./foundry.js";
 const { sin, cos, PI, max, min, abs, sign, hypot, floor } = Math;
 
 const TEAL = 0x2ff0e0,
@@ -1342,55 +1341,7 @@ export default {
     );
 
     // ------------------------------------------------- what stands about
-    const off = [...layout.places.map((q) => q.at), ...layout.capsules],
-      lamp = ["lamp", 0.8, 1, 0xd8fbff, 0x4a5f86, 4.6, "canal"],
-      warm = ["lamp", 0.8, 1, 0xffdca0, 0x5a4a80, 4.4, "canal"],
-      leaf = [0x3fa88a, 0x5ac89a, 0x2f8a80],
-      things = [
-        ["pot", 0.8, 1.2, 0x6a4ae0, leaf],
-        ["standing", 0.8, 1, PINK],
-        ["scooter", 1, 1, 0x19c8c0],
-        ["bins", 1, 1],
-        ["cabinet", 1, 1],
-        ["trough", 1.2, 1, 0x5a7090, [0xff6ab8, 0x8ffff4, 0xffd070]],
-        ["standing", 0.8, 1, 0x19c8c0],
-        ["scooter", 1, 1, 0xff4a8a],
-        ["crates", 0.9, 1, 0xe8407a, 0x12a89e, 0xf0a030],
-      ];
     for (const [a, b] of QUARTERS) {
-      const go = (u0, v0, u1, v1, step, face, list) =>
-        along(
-          street,
-          [X(a * u0), X(b * v0), X(a * u1), X(b * v1)],
-          step,
-          Math.atan2(a * face[0], b * face[1]),
-          list,
-          off,
-        );
-      go(9.3, 34, 9.3, 98, 5.4, [-1, 0], [lamp, ...things]);
-      go(34, 9.3, 98, 9.3, 5.4, [0, -1], [warm, ...things]);
-      go(50.8, 12, 50.8, 50, 6.2, [1, 0], [...things].reverse());
-      go(12, 50.8, 50, 50.8, 6.2, [0, 1], [...things].reverse());
-      go(61.8, 12, 61.8, 98, 8.3, [-1, 0], [warm, ...things]);
-      go(12, 61.8, 98, 61.8, 8.3, [0, -1], [lamp, ...things]);
-      go(
-        31.2,
-        33,
-        31.2,
-        50,
-        4.4,
-        [-1, 0],
-        [
-          ["crates", 0.9, 1, 0xe8407a, 0x12a89e, 0xf0a030],
-          ["bins", 0.9, 1],
-          ["standing", 0.8, 1, AMBER],
-        ],
-      );
-      go(50, 64, 50, 97, 7, [1, 0], [lamp, ["bench", 1, 1], ...things]);
-      go(64, 50, 97, 50, 7, [0, 1], [warm, ["bench", 1, 1], ...things]);
-      go(98.6, 12, 98.6, 97, 12, [1, 0], [lamp]);
-      go(12, 98.6, 97, 98.6, 12, [0, 1], [warm]);
-      go(30, 15, 30, 29, 7, [-1, 0], [["tree", 1.1, 0.8, 1, ...leaf]]);
       // Large fans against the walls.
       for (const [u, v, yaw] of [
         [28.1, 40, [1, 0]],
@@ -1408,16 +1359,6 @@ export default {
           0x6f86a8,
         );
     }
-    for (const [u, v, yaw, form, color] of [
-      [55, -70, PI / 2, 3, 0x19c8c0],
-      [-55, 74, PI / 2, 2, 0xff4a8a],
-      [72, 57, 0, 4, 0xf0b030],
-      [-76, -55, 0, 1, 0xe8eef6],
-      [-46, 57.6, 0, 2, 0x6a4ae0],
-    ])
-      collide({ x: X(u), y: 0, z: X(v) }, 1.5).hit ||
-        street.put("car", X(u), 0, X(v), yaw, 1.1, form, color);
-
     // ------------------------------------------------------------------ meshes
     far.mesh(scene);
     skin.mesh(

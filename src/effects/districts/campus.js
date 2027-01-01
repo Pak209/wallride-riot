@@ -4,8 +4,8 @@ import * as T from "three";
 import { box, rod, slab, limb, learn } from "../street.js";
 import { Quads, paint, FONT, rnd, INK, CREAM, GOLD } from "../paint.js";
 import { FACE, spot, sheet, say, fontOf } from "../town-parts.js";
-import { TRACK, SHEDS } from "../../maps/districts/campus.js";
-const { sin, cos, PI, hypot, floor, max, min, round, atan2, abs } = Math;
+import { TRACK } from "../../maps/districts/campus.js";
+const { sin, cos, PI, floor, max, round, atan2 } = Math;
 
 // ------------------------------------------------------------------ large shapes
 // Gathers coloured shapes that are too large for the batch in street.js, which
@@ -458,17 +458,14 @@ learn({
   },
 });
 
-const YELLOW = [0xffc83a, 0xf2ae22, 0xffdc6a, 0xe89a1c],
-  PINK = [0xffb7d2, 0xffa0c4, 0xffd0e2],
-  GREEN = [0x5a9c4e, 0x6fb05a, 0x4a8a48],
-  kinds = [
-    "foot tower belfry glass fence top stairhead gate planter edge ramp bridge steps",
-    "plinth column portico hand shed net tennis stand back canopy post goal",
-    "score mast hurdle pipe deck box bank lip wave wall ledge",
-  ]
-    .join(" ")
-    .split(" ")
-    .map((k) => "campus " + k);
+const kinds = [
+  "foot tower belfry glass fence top stairhead gate planter edge ramp bridge steps",
+  "plinth column portico hand shed net tennis stand back canopy post goal",
+  "score mast hurdle pipe deck box bank lip wave wall ledge",
+]
+  .join(" ")
+  .split(" ")
+  .map((k) => "campus " + k);
 
 export default {
   kinds,
@@ -856,22 +853,6 @@ export default {
           0.08,
           b.hz * 2 - 0.5,
         );
-        for (const o of [-4, 4])
-          street.put(
-            "tree",
-            b.x,
-            0.7,
-            b.z + o,
-            o + b.x,
-            1.02,
-            o > 0 ? 1 : 0,
-            ...PINK,
-          );
-        street.put("trough", b.x, 0.5, b.z, PI / 2, 0.95, BRICK, [
-          CORAL,
-          SUN,
-          0xffffff,
-        ]);
       } else if (k === "bridge") {
         stone.block(b, 0x2f7a6c);
         stone.box(
@@ -1170,119 +1151,7 @@ export default {
       }
     }
     // ------------------------------------------------------- what stands about
-    const TABLES = [CORAL, SUN, TEAL, 0x3a6a9c];
-    // Ginkgos along the avenue, lamps and flags between them.
-    for (const s of [-1, 1])
-      for (let i = 0; i < 22; i++) {
-        const x = -342 + i * 9;
-        if (abs(x + 244) < 8 || abs(x + 219) < 5) continue;
-        if (s > 0 && x > -188) continue;
-        if (s < 0 && abs(x + 252) < 5) continue; // the drinks machines
-        street.put("tree", x, 0, s * 13.3, i * 1.7, 1.05, i & 1, ...YELLOW);
-        if (i % 2)
-          street.put(
-            "campus flag",
-            x + 4.5,
-            0,
-            s * 9.5,
-            0,
-            1,
-            [BRICK, 0x1f6fa8][(i >> 1) % 2],
-            GOLD,
-          );
-        else {
-          street.put(
-            "lamp",
-            x + 4.5,
-            0,
-            s * 9.6,
-            0,
-            1,
-            0xffe0a8,
-            0x2f5a50,
-            4.4,
-            "park",
-          );
-          pools.add(0xa87a44, x + 4.5, 0.05, s * 9.6, 4.5, 1, 4.5);
-        }
-      }
-    for (const s of [-1, 1])
-      for (const z of [18, 30, 42, 54, 90, 100, 110, 121]) {
-        const x = -244 + s * 6.6;
-        street.put("lamp", x, 0, z, 0, 1, 0xffe0a8, 0x2f5a50, 4, "canal");
-        pools.add(0xa87a44, x, 0.05, z, 4, 1, 4);
-      }
-    for (const [x, z] of [
-      [-270, 30],
-      [-268, 44],
-      [-271, 57],
-      [-252, 91],
-      [-236, 96.6],
-      [-252, 112],
-      [-252, 122],
-      [-191, 69],
-      [-191, 79],
-      [-150.6, 70],
-      [-150.6, 90],
-    ])
-      street.put("tree", x, 0, z, x, 1, (z | 0) & 1, ...PINK);
-    for (const [x, z] of [
-      [-347.5, 30],
-      [-347.5, 50],
-      [-347.5, 70],
-      [-347.5, 110],
-      [-347.5, -30],
-      [-347.5, -60],
-      [-347.5, -90],
-      [-347.5, -118],
-      [-247.5, -52],
-      [-247.5, -70],
-      [-247.5, -88],
-      [-247.5, -106],
-      [-149.6, -30],
-      [-149.6, -52],
-      [-149.6, -74],
-      [-149.6, -96],
-      [-296, 63],
-      [-296, 84.5],
-    ])
-      street.put("tree", x, 0, z, z, 1.1, (x | 0) & 1, ...GREEN);
-    for (const [x, z] of [
-      [-178, 60.4],
-      [-182, 60.6],
-      [-163, 60.5],
-      [-262, 84.4],
-      [-226, 84.4],
-      [-296, -31.4],
-      [-303, -32.6],
-      [-291, -32.4],
-    ])
-      street.put("campus table", x, 0, z, x, 1, TABLES[(x & 3) % 4]);
-    // Bicycles in their sheds.
-    for (const [x, z, , hz] of SHEDS)
-      for (let o = -hz + 0.8, i = 0; o < hz - 0.5; o += 1, i++)
-        street.put(
-          i % 6 === 4 ? "scooter" : "bike",
-          x + 0.1,
-          0,
-          z + o,
-          0.12 * ((i % 3) - 1),
-          1,
-          [CORAL, 0x2f6fd8, SUN, TEAL, 0xf0f0f0][i % 5],
-        );
-    for (let i = 0; i < 9; i++)
-      street.put(
-        "bike",
-        -312.6 + i * 1.1,
-        0,
-        -46.9,
-        PI / 2 - 0.1,
-        1,
-        [0x2f6fd8, CORAL, SUN][i % 3],
-      );
     // Courts.
-    for (const s of [-1, 1])
-      street.put("hoop", -321.5 + s * 16.6, 0, 26.5, (-s * PI) / 2);
     for (const x of [-332, -311]) {
       stone.beam(0xf4f4f0, [x - 6.4, 1.2, 50], [x + 6.4, 1.2, 50], 0.06, 0.12);
       wire.add(
@@ -1300,34 +1169,6 @@ export default {
           [x + s * 6.5, 1.3, 50],
           0.16,
         );
-    }
-    for (const [x, z, yaw] of [
-      [-256, 19, 0],
-      [-256, 36, 0],
-      [-256, 52, 0],
-      [-232, 19, 0],
-      [-322, 39.6, PI / 2],
-      [-152.6, -24, 0],
-      [-152.6, -40, 0],
-      [-241.6, -38, 0],
-      [-241.6, -60, 0],
-    ])
-      street.put("bench", x, 0, z, yaw + PI / 2);
-    // Light over the skate park and the courts.
-    for (const [x, z] of [
-      [-241, -16],
-      [-208, -20],
-      [-152, -58],
-      [-190.5, -62],
-      [-241, -64],
-      [-189.5, -108],
-      [-152, -108],
-      [-300, 38],
-      [-343.4, 38],
-    ]) {
-      street.put("campus light", x, 0, z, x);
-      pools.add(0x8a7a5c, x, 0.05, z, 9, 1, 9);
-      halos.add(0xffe6b8, x, 9, z, 7, 5, 1);
     }
     // The name of the park on a beam over its western way in.
     for (const z of [-27, -35])
@@ -1373,19 +1214,6 @@ export default {
       [-274.5, 14.06, 74.25],
       [-PI / 2, 0, 0],
     );
-    for (const x of [-280, -270, -231, -226, -220])
-      street.put("bench", x, 14, 80.6, 0);
-    for (const x of [-289, -221, -210, -199])
-      street.put(
-        "trough",
-        x,
-        14,
-        x < -280 ? 74 : 67,
-        x < -280 ? PI / 2 : 0,
-        1,
-        BRICK,
-        [CORAL, SUN, 0xffffff],
-      );
     for (const [x, z] of [
       [-287, 42],
       [-287, 50],

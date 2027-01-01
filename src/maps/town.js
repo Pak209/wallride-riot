@@ -23,6 +23,7 @@ import {
 import { DISTRICTS } from "./districts/index.js";
 import { buildSkyloop } from "./skyloop.js";
 import { SPIRES, buildSpires, topOf } from "./spires.js";
+import { buildThings } from "./things.js";
 export { VENUES, DISTRICTS, SPIRES };
 const all = (what) => DISTRICTS.flatMap((d) => d[what]);
 
@@ -288,7 +289,7 @@ export default {
   wallTop: 7,
   spawns: [[0, -14], ...FRIENDS],
   stage: [40, -46, 3.14],
-  build({ block, wedge, rail, pad }) {
+  build({ block, wedge, rail, pad, thing }) {
     for (const [x0, x1, z0, z1, top] of [...BUILDINGS, ...TOWERS])
       block(x0, x1, z0, z1, top, "house");
 
@@ -414,6 +415,7 @@ export default {
     buildSkyloop({ block, wedge, rail, pad });
     for (const d of DISTRICTS) d.build({ block, wedge, rail, pad });
     buildSpires({ block, rail });
+    buildThings({ block, rail, thing });
   },
   tags: [],
   loot: [],

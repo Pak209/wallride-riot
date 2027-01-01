@@ -29,8 +29,7 @@ const WHITE = 0xf1f4fa,
   STEEL = 0x6c7896,
   NIGHT = 0x1c2440,
   SEA = 0x2fd0c8,
-  LEAF = [0x4f9a68, 0x63b57c, 0x3d8258],
-  ROSE = [0xff9fc0, 0xffc0d4, 0xff82ac];
+  LEAF = [0x4f9a68, 0x63b57c, 0x3d8258];
 
 // ------------------------------------------------------------------ pictures
 // One sheet: four wide pictures, four tall ones, and a line of news. All names
@@ -1234,28 +1233,6 @@ function dress(kit, parts, { boxes, wedges }) {
         1,
         3.4,
       );
-      if (k % 2)
-        street.put(
-          "gm-bed",
-          x + sin(a) * 16.6,
-          5,
-          z + cos(a) * 16.6,
-          a,
-          1,
-          2.6,
-          ...(k % 4 === 1 ? ROSE : LEAF),
-        );
-      else if (k % 4 === 0)
-        street.put(
-          "tree",
-          x + sin(a) * 16.4,
-          5,
-          z + cos(a) * 16.4,
-          k,
-          0.62,
-          k & 1,
-          ...LEAF,
-        );
     }
   }
 
@@ -1546,19 +1523,6 @@ function dress(kit, parts, { boxes, wedges }) {
           0.05,
           3,
         );
-      for (let u = -b.hx + 2.4, k = 0; u < b.hx - 1.5; u += 4.3, k++)
-        if (deep)
-          street.put(
-            k % 2 ? "tree" : "gm-bed",
-            b.x + u,
-            level,
-            b.z + 2,
-            0,
-            k % 2 ? 0.66 : 1,
-            ...(k % 2
-              ? [k & 1, ...(level === 6 ? ROSE : LEAF)]
-              : [3, ...(level === 6 ? LEAF : ROSE)]),
-          );
       if (!deep) {
         for (const [x0, x1, z0, z1] of [
           [-60, -56, 322, 332],
@@ -1574,18 +1538,6 @@ function dress(kit, parts, { boxes, wedges }) {
             0.05,
             z1 - z0,
           );
-        for (const [x, z, t] of [
-          [-58, 325, LEAF],
-          [-58, 330.5, ROSE],
-          [-30, 326, ROSE],
-          [-24, 328, LEAF],
-          [-20.5, 325, ROSE],
-          [-30, 340, LEAF],
-          [-22, 336, ROSE],
-          [-20, 341, LEAF],
-        ])
-          street.put("tree", x, level, z, x + z, 0.9, abs(x) & 1, ...t);
-        for (const x of [-30, -24]) street.put("bench", x, level, 331.6, PI);
       }
     } else if (kind === "gm-pavilion") {
       // A wave of glass on four thin legs.
@@ -1676,15 +1628,6 @@ function dress(kit, parts, { boxes, wedges }) {
       band(neon, b, 0x8ff2ff, b.base, 0.08, 0.06);
       const long = along ? b.hx : b.hz;
       for (let u = -long + 1; u <= long; u += 3.4) {
-        solid.add(
-          WHITE,
-          b.x + (along ? u : b.hx * 0.5),
-          2.2,
-          b.z + (along ? b.hz * 0.5 : u),
-          0.18,
-          4.4,
-          0.18,
-        );
         neon.add(
           0xfff2d0,
           b.x + (along ? u : 0),
@@ -1740,73 +1683,8 @@ function dress(kit, parts, { boxes, wedges }) {
       r,
     );
 
-  // ------------------------------------------------------- along the pavements
   const clear = (x, z, r) =>
-      !collide({ x, y: 0, z }, r).touch && groundAt(x, z, 0.4) < 0.1,
-    free = (x, z, r = 0.9) =>
-      [-r, r].every((a) => [-r, r].every((c) => clear(x + a, z + c, 0.2)));
-  const put = (what, x, z, yaw, size = 1, ...how) =>
-    free(x, z, 0.5) && street.put(what, x, 0, z, yaw, size, ...how);
-  for (const s of [-1, 1]) {
-    let k = s > 0 ? 0 : 3;
-    for (let z = 153; z < 345; z += 7.2, k++) {
-      if (abs(z - 236) < 27) continue;
-      const x = s * 13.4,
-        yaw = s > 0 ? -PI / 2 : PI / 2;
-      if (k % 3 === 0) {
-        put("gm-lamp", x, z, yaw, 1, 8);
-        pools.add(0xe8f2ff, s * 11, 0.05, z, 6, 1, 6);
-        halos.add(0xdff0ff, s * 12.4, 7.8, z, 6, 6, 1);
-      } else if (k % 3 === 1)
-        put("tree", x, z, k, 0.86, k & 1, ...(k % 2 ? LEAF : ROSE));
-      else
-        put(
-          ["bench", "bins", "standing", "trough"][((k / 3) % 4) | 0],
-          x,
-          z,
-          yaw,
-          1,
-          ...[[], [], [0x19c8d8], [0xe6ecf8, [0xffffff, 0xff7aa8]]][
-            ((k / 3) % 4) | 0
-          ],
-        );
-    }
-    for (let x = 34; x < 128; x += 9.4, k++)
-      for (const [z, yaw] of [
-        [226.6, 0],
-        [245.6, PI],
-      ]) {
-        if (abs(x - 68) < 6) continue;
-        if ((k + (z > 236)) % 2) {
-          put("gm-lamp", s * x, z, yaw, 1, 7);
-          pools.add(0xe8f2ff, s * x, 0.05, z + cos(yaw) * 2, 5.4, 1, 5.4);
-        } else put("tree", s * x, z, x, 0.8, k & 1, ...(k % 4 ? LEAF : ROSE));
-      }
-    for (let z = 156; z < 345; z += 12.5, k++) {
-      if (abs(z - 236) < 14) continue;
-      put(
-        ["gm-lamp", "bike", "bollard", "gm-lamp", "cabinet"][k % 5],
-        s * 72.9,
-        z,
-        s > 0 ? -PI / 2 : PI / 2,
-        1,
-        ...[[6], [0x19c8d8], [], [6], []][k % 5],
-      );
-    }
-  }
-  for (const a of [-1, 1])
-    for (const c of [-1, 1]) {
-      const x = a * 20.5,
-        z = 236 + c * 24.6;
-      if (free(x, z, 0.3))
-        street.put(
-          "traffic",
-          x,
-          0,
-          z,
-          c > 0 ? (a > 0 ? PI : -PI / 2) : a > 0 ? PI / 2 : 0,
-        );
-    }
+    !collide({ x, y: 0, z }, r).touch && groundAt(x, z, 0.4) < 0.1;
   // Video walls and lit entrances on shop fronts that look at the crossing.
   const faceOf = (x0, x1, z0, z1, side) =>
     FACE[side]({

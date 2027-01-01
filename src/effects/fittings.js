@@ -30,6 +30,7 @@
 import * as T from "three";
 import { boxes, rails, collide, groundAt } from "../core/world.js";
 import { PLACES, CAPSULES } from "../maps/town.js";
+import { BILLBOARDS, SCAFFOLD } from "../maps/things.js";
 import { Quads } from "./paint.js";
 import { sheer } from "./veil.js";
 import { FACE, spot } from "./town-parts.js";
@@ -160,9 +161,9 @@ learn({
   },
   // A picture's frame w by h on a scaffold, its legs 2.7 m high.
   hoarding(m, w, h, color = 0x3c4658) {
-    const y0 = 2.7,
+    const y0 = SCAFFOLD.foot,
       y1 = y0 + h,
-      back = -1.15,
+      back = -SCAFFOLD.back,
       n = max(2, Math.round(w / 2));
     m.add(flat(w, h, 0.12), INK, [0, y0 + h / 2, 0]);
     // From behind: sheets of steel on ribs, not a black hole.
@@ -1028,7 +1029,6 @@ const along = () =>
   }));
 export class Fittings {
   constructor(street) {
-    this.hung = 0;
     beads = null;
     this.street = street;
     this.art = new Quads();
@@ -1067,7 +1067,7 @@ export class Fittings {
     this.picture(
       art,
       x + sin(yaw) * 0.08,
-      y + 2.7 + h / 2,
+      y + SCAFFOLD.foot + h / 2,
       z + cos(yaw) * 0.08,
       yaw,
       w,
@@ -1219,16 +1219,6 @@ export class Fittings {
     const [x, z] = spot(f, u, 0.06);
     this.street.put("awning", x, y, z, atan2(f[4], f[5]), 1, form, w, a, b);
   }
-  // Is a door or another thing of the street within `r`?
-  near(x, z, r, y = 0) {
-    return (
-      PLACES.some((q) => hypot(q.at[0] - x, q.at[1] - z) < r + 1.5) ||
-      this.street.all.some(
-        ([, { elements: e }]) =>
-          abs(e[13] - y) < 1.5 && hypot(e[12] - x, e[14] - z) < r,
-      )
-    );
-  }
   // Nothing on the ground within `r` and a skater's half: solid, kerb rail, door, or another thing.
   free(x, z, r = 0.8, y = 0) {
     return (
@@ -1324,11 +1314,17 @@ export class Fittings {
     // The houses round the scramble carry more than the rest.
     const middle = hypot(b.x, b.z) < 46;
     const shown = [];
-    if (!wooden && (middle || chance(i, 11) < 0.66))
-      shown.push(this.crown(b, i, open, shown));
-    if (!wooden && middle) shown.push(this.crown(b, i + 2, open, shown));
+    for (const [art, x, z, y, yaw, w] of BILLBOARDS) {
+      if (y !== top || abs(x - b.x) > b.hx || abs(z - b.z) > b.hz) continue;
+      this.billboard(art, x, y, z, yaw, w);
+      shown.push(
+        round(cos(yaw))
+          ? "s n"[round(cos(yaw)) + 1]
+          : "e w"[round(sin(yaw)) + 1],
+      );
+    }
     if (!wooden && style !== "canal" && chance(i, 12) < 0.6)
-      this.edge(b, shown.filter(Boolean));
+      this.edge(b, shown);
     this.roof(b, i, style);
     let posters = 0;
     [..."nswe"].forEach((side, k) => {
@@ -1360,12 +1356,6 @@ export class Fittings {
           return;
         }
       }
-      // Flower pots by the back door.
-      if (!shop && luck < 0.5 && len > 5) {
-        const [x, z] = spot(f, len * 0.5 + 1.6, 0.42);
-        if (!this.near(x, z, 2))
-          this.street.put("pots", x, 0, z, atan2(f[4], f[5]), 1, i % 4);
-      }
       if (shop || tall < 1.2) return;
       // Air and water go up where there is no shop.
       const u = len - 2.2;
@@ -1381,55 +1371,6 @@ export class Fittings {
           [0xb0563c, 0x6f7a90, 0x3f7a8a][i % 3],
         );
     });
-  }
-  // A billboard on the edge of a roof, where nobody lands and nothing higher
-  // stands behind. Gives back its side.
-  crown(b, i, open, not = []) {
-    const sides = [..."nswe"]
-      .map((side, k) => {
-        const f = FACE[side](b),
-          [x, z] = spot(f, f[6] / 2, 11);
-        // Best over a shop, over an open street, and towards the middle of town.
-        return [
-          side,
-          (open.includes(side) ? 1 : 0) +
-            (this.built(x, z, b.top - 1, 2) ? -2 : 0) +
-            (b.x * f[4] + b.z * f[5] < 0 ? 0.8 : 0) +
-            chance(i, 40 + k) * 0.7,
-        ];
-      })
-      .sort((a, c) => c[1] - a[1]);
-    for (const [side] of sides) {
-      if (not.includes(side)) continue;
-      const f = FACE[side](b),
-        long = f[6] > 8.4,
-        w = long ? min(8, floor(f[6] - 1.6)) : 4.5,
-        h = long ? w / 2 : w,
-        name = long
-          ? WIDES[(this.hung * 4) % WIDES.length]
-          : SQUARES[(this.hung * 5) % SQUARES.length];
-      if (w > f[6] - 1) continue;
-      for (const t of [0.5, 0.42, 0.58]) {
-        const u = min(f[6] - w / 2 - 0.5, max(w / 2 + 0.5, f[6] * t));
-        let ok = true;
-        for (let q = 0; ok && q <= 4; q++)
-          for (const off of [-1.6, -0.4, 0.9]) {
-            const [x, z] = spot(f, u + (q / 4 - 0.5) * w, off);
-            if (
-              this.wired(x, z, b.top - 1.5, b.top + 3.4 + h, 1) ||
-              this.built(x, z, b.top, 0.3) ||
-              CAPSULES.some((c) => hypot(c[0] - x, c[1] - z) < 1.1)
-            )
-              ok = false;
-          }
-        if (!ok) continue;
-        const [x, z] = spot(f, u, -0.42);
-        this.hung++; // the next one shows something else
-        this.billboard(name, x, b.top, z, atan2(f[4], f[5]), w);
-        return side;
-      }
-    }
-    return null;
   }
   // In squares, so that what is off the screen is left out.
   mesh(scene) {

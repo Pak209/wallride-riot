@@ -139,6 +139,15 @@ export const RAIL = {
   side: 7.5,
   link: 3.4,
 };
+// What a lamp post or a bench does to a skater who runs into it.
+export const BRUSH = {
+  keep: 0.85, // of the speed lost to the turn, how much is given back
+  turn: 0.3, // how far the body turns along with it, per tick
+  push: 4, // at most this much faster out of it than the speed going in
+  far: 1, // whoever has not come this far
+  patience: 0.4, // in this time
+  free: 0.5, // is let through for so long
+};
 export const DODGE = {
   cost: 15,
   cooldown: 1.05,

@@ -6,6 +6,7 @@ import {
   AIR,
   WALL,
   RAIL,
+  BRUSH,
   DODGE,
   POWER,
   FLOW,
@@ -48,6 +49,7 @@ import {
   HEAD,
   blocker,
   collide,
+  brush,
   near,
 } from "../core/world.js";
 import { canBoost, burn, fuelTick, refuel } from "./fuel.js";
@@ -909,6 +911,58 @@ function launch(a, sim) {
     return;
   }
 }
+// Small things in the street turn a skater aside, who keeps most of the speed:
+// round a post, along a bench, and out from the wall it stands against. Whoever
+// gets nowhere all the same is let through. How long that has been is kept
+// here and not on the skater, whose numbers all go over the wire: the arenas
+// have no such things.
+const rubbed = new WeakMap();
+function brushPast(a, I, control, dt) {
+  const c = brush(a);
+  if (!c) return;
+  let r = rubbed.get(a);
+  if (!r) rubbed.set(a, (r = { x: a.x, z: a.z, t: 0, free: 0 }));
+  if (r.free > 0) {
+    r.free -= dt;
+    return;
+  }
+  if (hypot(a.x - r.x, a.z - r.z) > BRUSH.far || I.idle || I.brake || !control)
+    ((r.x = a.x), (r.z = a.z), (r.t = 0));
+  else if ((r.t += dt) > BRUSH.patience) {
+    r.t = 0;
+    r.free = BRUSH.free;
+    return;
+  }
+  const total = hypot(a.vx, a.vz),
+    { nx, nz, wx, wz, thing: t } = c,
+    out = min(c.depth, (total + BRUSH.push) * dt);
+  a.x += nx * out;
+  a.z += nz * out;
+  const into = -(a.vx * nx + a.vz * nz);
+  if (into <= 0) return;
+  let tx = -nz,
+    tz = nx,
+    side = a.vx * tx + a.vz * tz;
+  // Straight into the middle: round the nearer end.
+  if (abs(side) < total * 0.08)
+    side =
+      (a.x - (t.ax + t.bx) / 2) * tx + (a.z - (t.az + t.bz) / 2) * tz ||
+      sin(a.yaw) * tx + cos(a.yaw) * tz;
+  if (side < 0) ((tx = -tx), (tz = -tz));
+  // Along the wall it stands against there is only the way out.
+  const back = tx * wx + tz * wz,
+    off = a.vx * wx + a.vz * wz;
+  if (
+    back < -0.2 &&
+    (a.vx - off * wx) * nx + (a.vz - off * wz) * nz < -0.3 * total
+  )
+    ((tx = -tx), (tz = -tz));
+  const n = lerp(abs(a.vx * tx + a.vz * tz), total, BRUSH.keep);
+  a.vx = tx * n;
+  a.vz = tz * n;
+  if (control && total > 0.3)
+    a.yaw = wrap(a.yaw + wrap(atan2(tx, tz) - a.yaw) * BRUSH.turn);
+}
 export function moveActor(a, I, dt, sim) {
   const ox = a.x,
     oz = a.z,
@@ -1043,6 +1097,7 @@ export function moveActor(a, I, dt, sim) {
         }
       }
     }
+    brushPast(a, I, control, dt);
     // Dodges, pushes and slow climbs must not sink into a bank or ramp.
     a.y = max(a.y, slopeAt(a.x, a.z, a.y));
     if (

@@ -4,7 +4,7 @@ import * as T from "three";
 import { boxes, wedges } from "../core/world.js";
 import { LOOP_AT, HALF, HIGH } from "../maps/skyloop.js";
 import { HOT, CYAN } from "./paint.js";
-const { PI, abs, atan2 } = Math;
+const { abs, atan2 } = Math;
 export const ROAD = ["skyloop", "stilt", "slip", "slipway"];
 // Asphalt, kerbs and lines of every street that belongs to no district.
 export function streets(pen) {
@@ -158,33 +158,4 @@ export function skyloop({ solid, neon, pools }, { street }) {
       );
     }
   }
-  // Lamps along the boulevard, on the side of the old wards.
-  for (const s of [-1, 1])
-    for (let u = -120; u <= 120; u += 24) {
-      if (abs(u) < 12) continue;
-      street.put(
-        "lamp",
-        u,
-        0,
-        s * 131.4,
-        s > 0 ? PI : 0,
-        1,
-        0xffdfae,
-        0x39415e,
-        6,
-        "yard",
-      );
-      street.put(
-        "lamp",
-        s * 131.4,
-        0,
-        u,
-        s > 0 ? -PI / 2 : PI / 2,
-        1,
-        0xffdfae,
-        0x39415e,
-        6,
-        "yard",
-      );
-    }
 }

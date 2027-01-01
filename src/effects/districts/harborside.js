@@ -1410,13 +1410,8 @@ export default {
     halos.add(0xffb070, X, 4, -290, 14, 9, 1);
 
     // ------------------------------------------------------- what stands about
-    for (let z = -330; z < -238; z += 9) {
-      if (!(z > -288 && z < -260)) street.put("port bollard", 263, QUAY, z);
-      street.put("port bollard", 334, QUAY, z);
-      if (z % 2) street.put("port gull", 334, QUAY + 0.86, z, z);
-    }
-    for (let x = 268; x < 318; x += 8)
-      if (abs(x - 282) > 5) street.put("port bollard", x, QUAY, -235);
+    for (let z = -321; z < -238; z += 18)
+      street.put("port gull", 334, QUAY + 0.86, z, z);
     // Lines, numbers and joints on the quay.
     const line = (c, x0, x1, z0, z1, y = QUAY + 0.03) =>
       stone.box(c, (x0 + x1) / 2, y, (z0 + z1) / 2, x1 - x0, 0.02, z1 - z0);
@@ -1461,77 +1456,6 @@ export default {
         [0, PI / 2, 0],
       );
     }
-    for (const [x, z] of [
-      [225.3, -268.6],
-      [225.3, -290],
-      [225.3, -344.6],
-      [149.6, -269],
-      [149.6, -307],
-      [149.6, -345.6],
-      [180.6, -271],
-      [180.6, -344],
-      [242.6, -222],
-      [294.6, -214.6],
-      [345.8, -222],
-      [241, -156],
-      [148.2, -232.6],
-      [295, -152],
-    ]) {
-      street.put("port light", x, 0, z, z);
-      halos.add(0xffe8c0, x, 12.6, z, 9, 7, 1);
-      pools.add(0x9a8058, x, 0.05, z, 11, 1, 11);
-    }
-    for (const [x, z, c] of [
-      [224.7, -262.6, ORANGE],
-      [224.7, -264.9, 0x1f7f96],
-      [242.4, -215.5, RED],
-      [149, -257, 0x1f7f96],
-      [295.8, -178, YELLOW],
-      [295.8, -181, RED],
-      [344, -215.5, 0x2f5a9c],
-    ])
-      street.put("port spool", x, 0, z, PI / 2, 1, c);
-    for (const [x, z] of [
-      [188.4, -256],
-      [207.5, -255.2],
-      [168.6, -240],
-      [207.6, -222],
-      [247, -183],
-      [247, -170],
-      [295, -166],
-      [315.5, -200],
-      [331, -210],
-      [179, -333],
-    ])
-      street.put("port pallets", x, 0, z, x);
-    for (const [x, z] of [
-      [254, -194.6],
-      [262, -194.4],
-      [271, -194.6],
-      [283, -194.4],
-      [300, -194.6],
-      [309, -213.4],
-      [341, -214],
-    ])
-      street.put(
-        "port catch",
-        x,
-        0,
-        z,
-        0,
-        1,
-        [0x2f6fa8, 0xf0f0ec, 0x1f8f96][x % 3],
-      );
-    for (const [x, z] of [
-      [169.6, -230],
-      [189, -215],
-      [148.6, -200],
-      [148.6, -165],
-      [224.6, -156],
-      [315, -179],
-      [346.5, -160],
-    ])
-      street.put("drum", x, 0, z, x, 1, [0x2f6f9a, RED, YELLOW][(x % 3) | 0]);
     // Lanterns over the lanes of the market.
     for (const [x0, x1, y] of [
       [168, 174, 6.3],
