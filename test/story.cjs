@@ -26,7 +26,7 @@ const { chromium } = require("playwright"),
         page
           .waitForFunction(f, null, { timeout: 6000, polling: 16 })
           .catch(() => assert.fail(why));
-    // A newcomer is asked once; the course starts from there.
+    // A newcomer is asked once, and is in the first fight of the story.
     assert.equal(await state(), "title");
     assert.ok(await read(() => riot.script.town), "the town is behind it");
     await page.keyboard.press("Space");
@@ -36,7 +36,48 @@ const { chromium } = require("playwright"),
       "two answers",
     );
     await page.keyboard.press("Enter"); // the first answer has the focus
-    await reach(() => riot.state === "play" && riot.script, "course started");
+    await reach(() => riot.state === "play" && riot.script.chapter, "a fight");
+    const said = (t) =>
+      page
+        .waitForFunction(
+          (t) => document.querySelector("#hud").textContent.includes(t),
+          t,
+          { timeout: 6000, polling: 16 },
+        )
+        .catch(() => assert.fail("Dez says: " + t));
+    await said("skate at them");
+    await shot("first");
+    await page.keyboard.down("KeyW");
+    await said("Get close");
+    await page.keyboard.up("KeyW");
+    await read(() => {
+      const light = { id: "light1", kb: 0, stop: 0 };
+      for (let i = 0; i < 3; i++)
+        riot.sim.emit("hit", riot.player, riot.sim.team[1], light, 1);
+    });
+    await said("Skate along a wall");
+    // It is won, and from there the way is into town, with its welcome.
+    for (let i = 0; i < 150 && (await state()) === "play"; i++) {
+      await read(() => {
+        riot.player.inv = 99;
+        for (const a of riot.sim.team) if (a.side) a.hp = 0;
+      });
+      await page.waitForTimeout(100);
+    }
+    await reach(() => riot.state === "talk", "a word after it");
+    await page.keyboard.press("Escape");
+    await reach(() => riot.state === "result", "won");
+    assert.ok((await page.textContent("#play")).includes("Into the town"));
+    await page.click("#play");
+    await reach(() => riot.state === "talk" && riot.script.town, "welcome");
+    await page.click("#talk .skip");
+    await reach(() => riot.state === "play" && riot.script.town, "in town");
+    assert.equal(await read(() => riot.save.town.seen), 1);
+    // The rest of this starts from nothing again.
+    await read(() => {
+      delete riot.save.story.wheels;
+      riot.startLesson(0);
+    });
     await reach(
       () => document.querySelector("#coach b").textContent === "Skate",
       "the first card",
@@ -148,9 +189,10 @@ const { chromium } = require("playwright"),
     await page.reload();
     await page.evaluate(() => riot.modelsReady.then(() => 0));
     await page.keyboard.press("Space");
-    await reach(() => riot.state === "talk", "the welcome");
-    await page.keyboard.press("Escape");
-    assert.ok(await read(() => riot.state === "play" && riot.script.town));
+    await reach(
+      () => riot.state === "play" && riot.script.town,
+      "no second welcome",
+    );
     await read(() => riot.openStory());
     assert.equal(await state(), "story");
     assert.equal(await page.locator("#chapters .chapter.locked").count(), 12);

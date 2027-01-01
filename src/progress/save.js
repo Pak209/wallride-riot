@@ -24,8 +24,9 @@ export const REWARD = {
   xpWin: 150,
   xpKo: 30,
 };
-// XP from this level to the next. It stops growing at level 30.
-export const need = (level) => 260 + Math.min(level, 30) * 60;
+// XP from this level to the next. It stops growing at level 20. A match is worth
+// about 550: level 2 after the first, 5 after six, 8 after fifteen, 20 after eighty.
+export const need = (level) => 400 + Math.min(level, 20) * 190;
 // What skater `id` gets next, and how far they have come since the last one: a
 // move that comes with a level, or else a skill point.
 export function ahead(s, id) {

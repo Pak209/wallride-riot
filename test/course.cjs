@@ -490,7 +490,9 @@ async function odd(browser) {
   await k.press("Space");
   await run(150);
   assert.equal(await page.locator("#talk nav button").count(), 2);
-  assert.ok((await page.textContent("#talk p")).includes("seven minutes"));
+  assert.ok(
+    (await page.textContent("#talk p")).includes("Night Shift rookies"),
+  );
   await k.press("Escape");
   assert.ok(await read(() => riot.state === "play" && riot.script.town));
   assert.equal(await read(() => riot.save.lesson), 0);

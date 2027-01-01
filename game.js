@@ -91,6 +91,7 @@ import { Hud } from "./src/ui/hud.js";
 import { CourseCard } from "./src/ui/course.js";
 import { keyName } from "./src/ui/keys.js";
 import { Bench } from "./src/ui/bench.js";
+import { Coach } from "./src/story/coach.js";
 import {
   STYLES,
   FEATS,
@@ -270,6 +271,7 @@ let p,
   slowRate = 1,
   notice = 0,
   endT = 0, // seconds until the report, once a match is over
+  coach = null, // Dez in the very first fight
   feat = null, // what this fight counts towards a style, see styles.js
   warned = 0, // times told in this fight that jabs are read
   mapSeen = false, // the whole map was opened, so its hint can go
@@ -484,10 +486,11 @@ function begin(team, training, story = null) {
   const open = openTier(save.avatars[p.id]);
   feat = training || story?.town || !open ? null : new Feat(open);
   warned = 0;
-  if (feat) ((tip = "Challenge: " + FEATS[open.feat]), (tipT = 8));
+  coach = null;
   rivals = team.filter((a) => a !== p);
   $("#bars").innerHTML = "<i></i>".repeat(rivals.length);
-  tipT = 0;
+  tipT = feat ? 8 : 0;
+  if (feat) tip = "Challenge: " + FEATS[open.feat];
   bars = [...$("#bars").children].map((el, i) => {
     if (rivals[i].who) el.dataset.who = rivals[i].who;
     // The guide has a name over its head and no health to show.
@@ -1699,6 +1702,7 @@ function dust(a, n) {
 }
 const handle = (e) => {
   HANDLERS[e.type]?.(e);
+  coach?.event(e, p);
   if (!feat?.event(e, p)) return;
   const { need, feat: id } = feat.tier;
   if (feat.n && (feat.n < need || id === "win")) {
@@ -1744,6 +1748,16 @@ function render(dt, alpha) {
   glint.value = clock;
   if ((notice -= dt) <= 0 && word.on) (put("#msg", ""), (word.on = false));
   tipT = max(0, tipT - dt);
+  if (coach && state === "play") {
+    coach.tick(p, dt);
+    if (coach.new) {
+      coach.new = false;
+      if (coach.at) sound.tone(659, 988, 0.16, 0.12, "square");
+      if (coach.at) say("Good!", 0.8);
+    }
+    if (coach.step) ((tip = coach.line(touch.on, key)), (tipT = 0.3));
+    else coach = null;
+  }
   for (const a of sim.team) {
     const holo = holos[a.id];
     // A hologram that is knocked out or sent away breaks up where it stands.
@@ -2634,8 +2648,9 @@ function converse(lines, done, choices) {
   overlay("talk");
   talk.open(lines, done, choices);
 }
-// Asks a newcomer once whether they want the course first. Either answer
-// settles it; leaving with Escape does not.
+// A newcomer is in a fight within a tap: the first of the story, with Dez on the
+// radio (src/story/coach.js). Or they go for a walk in town first. Either answer
+// settles it; leaving with Escape does not. The course waits in its hall.
 function invite(then) {
   if (save.lesson || save.matches) return then();
   const settle = (n, go) => () => {
@@ -2646,13 +2661,13 @@ function invite(then) {
     voices([
       [
         "dez",
-        "New wheels? I am Dez. Give me seven minutes and my holograms will show you every move.",
+        "New wheels? I am Dez. Three Night Shift rookies want this street. I talk, you skate.",
       ],
     ]),
     null,
     [
-      ["Show me", settle(2, () => ((ward.door = "dojo"), startLesson(0)))],
-      ["I know how to skate", settle(2, then)],
+      ["Let them come", settle(2, () => startChapter(0, true))],
+      ["Town first", settle(2, then)],
     ],
   );
 }
@@ -2695,12 +2710,17 @@ function home() {
 function setOff() {
   sound.start();
   overlay("play");
-  invite(() => {
-    if (save.town.seen) return go("Kagari Ward");
-    save.town.seen = 1;
-    Save.store(disk, save);
-    converse(voices(WELCOME.map((s) => ["dez", s])), () => go("Kagari Ward"));
-  });
+  invite(greet);
+}
+function greet() {
+  if (save.town.seen) return go("Kagari Ward");
+  save.town.seen = 1;
+  Save.store(disk, save);
+  converse(voices(WELCOME.map((s) => ["dez", s])), () => go("Kagari Ward"));
+}
+function welcome() {
+  openTown(null, true);
+  greet();
 }
 // Away from a question without an answer.
 function back() {
@@ -2960,12 +2980,15 @@ function crew(story, training) {
   script = story;
   begin([p, ...roster.filter((a) => a !== p)], training, story);
 }
-function startChapter(i) {
+// `first`: the first fight there is, talked through and not introduced.
+function startChapter(i, first = false) {
   if (!Save.isOpenChapter(save, i)) return;
   const c = CHAPTERS[i];
   setMap(c.arena);
   crew(new Story(c, rankOf(i), Save.triesOf(save, c)), false);
   script.index = i;
+  coach = first ? new Coach(movesOf(save)) : null;
+  if (first) return go(c.task);
   converse(voices(c.before, c), () => go(c.task));
 }
 // The training course, from stage `from` through the exam.
@@ -3098,11 +3121,14 @@ function afterwards() {
   if (script.war) return openWars();
   if (script.jam) return startJam(arena);
   if (!sim.won) return startChapter(script.index);
+  if (unseen()) return welcome();
   const next = script.index + 1,
     on = () => (next < CHAPTERS.length ? startChapter(next) : openTown());
   if (earned.move) return startPrize(earned.move.id, on);
   on();
 }
+// Somebody who has fought but has not seen the town goes there next.
+const unseen = () => !save.town.seen && script?.index === 0;
 function drawEnding() {
   const won = sim.won;
   if (script.jam) {
@@ -3170,9 +3196,11 @@ function drawEnding() {
       ? "Try again"
       : earned.move
         ? "Try your new move　　 »"
-        : script.index + 1 < CHAPTERS.length
-          ? "Next chapter　　 »"
-          : "Back to town";
+        : unseen()
+          ? "Into the town　　 »"
+          : script.index + 1 < CHAPTERS.length
+            ? "Next chapter　　 »"
+            : "Back to town";
 }
 const card = new CourseCard($("#coach"), {
   again: showAgain,

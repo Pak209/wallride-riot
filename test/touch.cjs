@@ -411,6 +411,7 @@ async function moves(browser, errors) {
     p.gear = "BOOMERANG";
     p.uses = 8;
   });
+  await page.waitForSelector("#touch [data-b=gear]:visible");
   await hand.tap("gear");
   await reach(() => riot.player.shot.live, "the boomerang flies");
   await page.waitForTimeout(120);
