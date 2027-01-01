@@ -1,7 +1,7 @@
 // Canvas textures and batching helpers shared by every arena's art.
 import * as T from "three";
 import { LIMIT } from "../core/world.js";
-const { max, round, hypot } = Math;
+const { max, min, abs, floor, round, hypot, sqrt } = Math;
 export const INK = 0x17132b,
   CREAM = 0xffefcc,
   GOLD = 0xffbb19,
@@ -200,6 +200,30 @@ export const roofPlan = (base = "#6a5c8c") =>
     }
   });
 
+// ------------------------------------------------------- for large maps only
+// What is drawn of a town depends on where the lens is. Each of the ways to draw
+// below that looks at that gives back a function for it, to be called with the
+// place of the lens in every picture.
+
+// How far the lens is from a square whose middle is x, z, at least.
+const offSquare = (eye, x, z, half) =>
+  hypot(max(0, abs(eye.x - x) - half), max(0, abs(eye.z - z) - half));
+// The numbers in `list` by the square of the floor their place is in.
+function bySquare(n, size, at) {
+  const all = new Map();
+  for (let i = 0; i < n; i++) {
+    const [x, z] = at(i),
+      a = floor(x / size),
+      b = floor(z / size),
+      key = a + "," + b;
+    let q = all.get(key);
+    if (!q)
+      all.set(key, (q = { x: (a + 0.5) * size, z: (b + 0.5) * size, of: [] }));
+    q.of.push(i);
+  }
+  return [...all.values()];
+}
+
 // Collects quads as four corners, UV repeats and a tint.
 export class Quads {
   constructor() {
@@ -253,9 +277,52 @@ export class Quads {
     scene.add(m);
     return m;
   }
+  // All in one call, but cut into squares: only those in the picture are drawn,
+  // and none that is further off than `reach` metres.
+  squares(scene, material, reach = 1e9) {
+    const n = this.p.length / 18;
+    if (!n) return () => {};
+    const { p, uv, c, h } = this,
+      cells = bySquare(n, CELL, (i) => [
+        (p[i * 18] + p[i * 18 + 6]) / 2,
+        (p[i * 18 + 2] + p[i * 18 + 8]) / 2,
+      ]),
+      batch = new T.BatchedMesh(cells.length, n * 6, 0, material);
+    for (const q of cells) {
+      const g = new T.BufferGeometry(),
+        take = (name, from, size) => {
+          const to = new Float32Array(q.of.length * 6 * size);
+          q.of.forEach((i, k) => {
+            for (let a = 0; a < 6 * size; a++)
+              to[k * 6 * size + a] = from[i * 6 * size + a];
+          });
+          g.setAttribute(name, new T.BufferAttribute(to, size));
+        };
+      take("position", p, 3);
+      take("uv", uv, 2);
+      take("color", c, 3);
+      if (h.length) take("home", h, 2);
+      q.id = batch.addInstance(batch.addGeometry(g));
+      batch.setMatrixAt(q.id, new T.Matrix4());
+      q.of = null;
+    }
+    this.p = this.uv = this.c = this.h = null; // it is on its way to the chip
+    material.vertexColors = true;
+    batch.sortObjects = false;
+    batch.frustumCulled = false; // each square is looked at by itself
+    scene.add(batch);
+    return (eye) => {
+      for (const q of cells)
+        batch.setVisibleAt(q.id, offSquare(eye, q.x, q.z, CELL / 2) < reach);
+    };
+  }
 }
 // Metres to the side of a square of `cells`, for the town.
 export const CELL = 92;
+const WIDE = 120, // the same for cubes
+  SIGHT = 200, // a cube is drawn up to so many times its size
+  REACH = 680, // and a square no further than this: the lens sees 720 metres
+  STIR = 6; // metres the lens goes until what is round it is looked up again
 // Collects tinted cubes for one instanced mesh.
 export class Cubes {
   constructor() {
@@ -310,6 +377,103 @@ export class Cubes {
     i.computeBoundingSphere();
     scene.add(i);
     return i;
+  }
+  // In squares, and of each square only what is large enough to be made out from
+  // where the lens is.
+  squares(scene, material, geometry = new T.BoxGeometry()) {
+    const size = this.m.map((m) => {
+        const e = m.elements,
+          [, b, c] = [0, 4, 8]
+            .map((k) => hypot(e[k], e[k + 1], e[k + 2]))
+            .sort((a, b) => a - b);
+        return sqrt(b * c);
+      }),
+      cells = bySquare(this.m.length, WIDE, (i) => [
+        this.m[i].elements[12],
+        this.m[i].elements[14],
+      ]).map(({ x, z, of }) => {
+        of.sort((a, b) => size[b] - size[a]);
+        const to = new Cubes();
+        for (const i of of) (to.m.push(this.m[i]), to.c.push(this.c[i]));
+        return {
+          x,
+          z,
+          mesh: to.mesh(scene, material, geometry),
+          // From here on a cube is too small, in the order of the cubes.
+          until: Float32Array.from(of, (i) => min(REACH, size[i] * SIGHT)),
+        };
+      });
+    this.m = [];
+    this.c = [];
+    return (eye) => {
+      for (const { x, z, mesh, until } of cells) {
+        const d = offSquare(eye, x, z, WIDE / 2);
+        let a = 0,
+          b = until.length;
+        while (a < b) {
+          const k = (a + b) >> 1;
+          if (until[k] > d) a = k + 1;
+          else b = k;
+        }
+        mesh.count = a;
+        mesh.visible = a > 0;
+      }
+    };
+  }
+  // Only those up to `reach` metres round the lens, in one call or, if there is
+  // a simpler shape for those further off than `from`, in two.
+  around(scene, material, reach, geometry, simple = null, from = reach) {
+    const n = this.m.length,
+      at = new Float32Array(n * 16),
+      tint = new Float32Array(n * 3),
+      kinds = [[geometry, 0, simple ? from : reach]];
+    if (simple) kinds.push([simple, from, reach]);
+    this.m.forEach((m, i) => m.toArray(at, i * 16));
+    this.c.forEach((c, i) => c.toArray(tint, i * 3));
+    this.m = [];
+    this.c = [];
+    const meshes = kinds.map(([g, a, b]) => {
+      const mesh = new T.InstancedMesh(g, material, n);
+      mesh.instanceColor = new T.InstancedBufferAttribute(
+        new Float32Array(n * 3),
+        3,
+      );
+      for (const q of [mesh.instanceMatrix, mesh.instanceColor])
+        q.setUsage(T.DynamicDrawUsage);
+      mesh.count = 0;
+      mesh.frustumCulled = false;
+      scene.add(mesh);
+      return { mesh, a, b };
+    });
+    let x = 1e9,
+      z = 1e9;
+    return (eye) => {
+      if (hypot(eye.x - x, eye.z - z) < STIR) return;
+      ((x = eye.x), (z = eye.z));
+      for (const q of meshes) q.mesh.count = 0;
+      for (let i = 0; i < n; i++) {
+        const d = hypot(at[i * 16 + 12] - x, at[i * 16 + 14] - z);
+        for (const { mesh, a, b } of meshes)
+          if (d >= a && d < b) {
+            const k = mesh.count++,
+              M = mesh.instanceMatrix.array,
+              C = mesh.instanceColor.array;
+            for (let e = 0; e < 16; e++) M[k * 16 + e] = at[i * 16 + e];
+            for (let e = 0; e < 3; e++) C[k * 3 + e] = tint[i * 3 + e];
+          }
+      }
+      for (const { mesh } of meshes) {
+        mesh.visible = mesh.count > 0;
+        for (const [b, size] of [
+          [mesh.instanceMatrix, 16],
+          [mesh.instanceColor, 3],
+        ]) {
+          b.clearUpdateRanges();
+          b.addUpdateRange(0, mesh.count * size);
+          b.needsUpdate = true;
+        }
+      }
+    };
   }
 }
 export const glow = (o) =>

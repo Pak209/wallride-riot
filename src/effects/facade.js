@@ -16,7 +16,7 @@ export const BAY = 2.6, // what a bay of a wall is modelled for, metres
   STOREY = 3.1,
   GROUND = 4.3, // and a shop front, which is FRONT wide
   FRONT = 8;
-const NEAR = { at: 66, step: 11 }; // parts up to here, and looked at again after
+const NEAR = { at: 60, step: 11 }; // parts up to here, and looked at again after
 
 // What a corner is coloured with: its own colour, the wall's, the trim's; a pane
 // with a room behind it; a lamp or a paper screen that is lit in some windows.
@@ -1112,7 +1112,15 @@ export class Facades {
           "#include <emissivemap_fragment>\ntotalEmissiveRadiance += shine;",
         );
     };
-    const all = [];
+    const all = [],
+      homes = [...new Set(this.walls.map((w) => w.home))],
+      // Which houses can have their parts out at the same time.
+      about = new Map(
+        homes.map((a) => [
+          a,
+          homes.filter((b) => hypot(a[0] - b[0], a[1] - b[1]) < NEAR.at * 1.35),
+        ]),
+      );
     for (const part in this.sets) {
       const s = this.sets[part];
       if (!shapes[part]) {
@@ -1123,22 +1131,26 @@ export class Facades {
       const g = shapes[part].clone(),
         rows = new Float32Array(s.rows),
         tint = new Float32Array(s.tint),
-        who = new Float32Array(s.who);
-      // Room for the fullest place there is.
-      let most = 1;
-      for (const { side } of s.runs) {
-        let n = 0;
-        for (const r of s.runs)
-          if (
-            hypot(
-              r.side.home[0] - side.home[0],
-              r.side.home[1] - side.home[1],
-            ) <
-            NEAR.at * 1.35
-          )
-            n += r.n;
-        most = max(most, n);
+        who = new Float32Array(s.who),
+        runs = new Map(); // by house
+      for (const r of s.runs) {
+        const { home } = r.side;
+        if (!runs.has(home)) runs.set(home, []);
+        runs.get(home).push(r);
       }
+      // Room for the fullest place there is.
+      const many = new Map();
+      for (const [home, all] of runs)
+        many.set(
+          home,
+          all.reduce((n, r) => n + r.n, 0),
+        );
+      let most = 1;
+      for (const home of runs.keys())
+        most = max(
+          most,
+          about.get(home).reduce((n, b) => n + (many.get(b) || 0), 0),
+        );
       const mesh = new T.InstancedMesh(g, skin, most),
         both = new T.InstancedInterleavedBuffer(new Float32Array(most * 6), 6),
         name = new T.InstancedBufferAttribute(new Float32Array(most * 2), 2);
@@ -1151,23 +1163,26 @@ export class Facades {
       mesh.frustumCulled = false;
       mesh.count = 0;
       scene.add(mesh);
-      all.push({ part, s, rows, tint, who, mesh, both, name, most });
+      all.push({ runs, rows, tint, who, mesh, both, name, most });
     }
     this.sets = {};
+    this.walls = [];
+    about.clear();
+    let close = []; // the houses round the place the parts are for
     const fill = (q, x, z) => {
       let n = 0;
       const M = q.mesh.instanceMatrix.array;
-      for (const { side, from, n: k } of q.s.runs) {
-        if (hypot(side.home[0] - x, side.home[1] - z) >= NEAR.at) continue;
-        // The back of a house, until one gets round it.
-        if ((x - side.x) * side.ox + (z - side.z) * side.oz < -NEAR.step - 9)
-          continue;
-        const m = min(k, q.most - n);
-        M.set(q.rows.subarray(from * 16, (from + m) * 16), n * 16);
-        q.both.array.set(q.tint.subarray(from * 6, (from + m) * 6), n * 6);
-        q.name.array.set(q.who.subarray(from * 2, (from + m) * 2), n * 2);
-        n += m;
-      }
+      for (const home of close)
+        for (const { side, from, n: k } of q.runs.get(home) || []) {
+          // The back of a house, until one gets round it.
+          if ((x - side.x) * side.ox + (z - side.z) * side.oz < -NEAR.step - 9)
+            continue;
+          const m = min(k, q.most - n);
+          M.set(q.rows.subarray(from * 16, (from + m) * 16), n * 16);
+          q.both.array.set(q.tint.subarray(from * 6, (from + m) * 6), n * 6);
+          q.name.array.set(q.who.subarray(from * 2, (from + m) * 2), n * 2);
+          n += m;
+        }
       q.mesh.count = n;
       q.mesh.visible = n > 0;
       for (const [b, size] of [
@@ -1195,6 +1210,7 @@ export class Facades {
         const jump = hypot(eye.x - at.x, eye.z - at.y) > 40;
         at.set(eye.x, eye.z, jump ? eye.x : at.x, jump ? eye.z : at.y);
         due = 0;
+        close = homes.filter((h) => hypot(h[0] - at.x, h[1] - at.y) < NEAR.at);
         if (jump) {
           for (const q of all) fill(q, at.x, at.y);
           due = all.length;

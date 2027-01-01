@@ -94,7 +94,7 @@ const limb = (points, sides = 7) =>
 // Gathers coloured shapes into one. `lit`: how much of its colour shines by itself.
 class Mold {
   constructor() {
-    Object.assign(this, { p: [], n: [], c: [], l: [], i: [] });
+    Object.assign(this, { p: [], n: [], c: [], l: [], i: [], fine: [] });
   }
   add(g, color, at = [0, 0, 0], turn = null, lit = 0, size = 1) {
     const m = new T.Matrix4().compose(
@@ -104,6 +104,8 @@ class Mold {
       ),
       flat = new T.Matrix3().getNormalMatrix(m),
       from = this.p.length / 3,
+      first = this.i.length,
+      room = BOX.makeEmpty(),
       P = g.attributes.position,
       N = g.attributes.normal,
       paint = new T.Color(color),
@@ -111,6 +113,7 @@ class Mold {
     for (let i = 0; i < P.count; i++) {
       v.fromBufferAttribute(P, i).applyMatrix4(m);
       this.p.push(v.x, v.y, v.z);
+      room.expandByPoint(v);
       const y = v.y;
       v.fromBufferAttribute(N, i).applyMatrix3(flat).normalize();
       this.n.push(v.x, v.y, v.z);
@@ -124,6 +127,8 @@ class Mold {
     }
     if (g.index) for (const k of g.index.array) this.i.push(from + k);
     else for (let k = 0; k < P.count; k++) this.i.push(from + k);
+    room.getSize(v);
+    if (max(v.x, v.y, v.z) < FINE) this.fine.push([first, this.i.length]);
     return this;
   }
   // Leaves round a middle: a dark core with hundreds of small blades on it.
@@ -189,6 +194,28 @@ class Mold {
     put("lit", this.l, 1);
     g.setIndex(this.i);
     return g;
+  }
+  // The same without its small pieces, or null if that saves too little.
+  simple() {
+    const few = new Mold(),
+      to = new Map();
+    let k = 0;
+    for (const [a, b] of [...this.fine, [this.i.length]]) {
+      for (; k < a; k++) {
+        const i = this.i[k];
+        if (!to.has(i)) {
+          to.set(i, few.l.length);
+          for (const q of ["p", "n", "c"])
+            few[q].push(...this[q].slice(i * 3, i * 3 + 3));
+          few.l.push(this.l[i]);
+        }
+        few.i.push(to.get(i));
+      }
+      k = b;
+    }
+    return few.i.length && few.i.length < this.i.length * 0.7
+      ? few.geometry()
+      : null;
   }
 }
 const wheel = (m, x, y, r, wide, hub = STEEL, z = 0) => {
@@ -1847,10 +1874,14 @@ const THINGS = {
 
 // ------------------------------------------------------------------ the batch
 const FAR = " far",
-  NEAR = 42, // metres from the lens to where a tree gets its simple shape
+  SQUARE = 24, // metres to the side of what is looked at as one
+  NEAR = 42, // metres from the lens to where a thing gets its simple shape
   // and beyond which small things are left out: times their radius, and at most
   LAST = 45,
-  MOST = 190;
+  MOST = 190,
+  // and pieces of a thing that are less than this across are not in that shape
+  FINE = 0.34,
+  BOX = new T.Box3();
 export const PAINTS = [
   0xd8dce2, 0xc8442c, 0x2a6ab8, 0xe8b02a, 0x3a3f48, 0x4f9a72, 0xf0ece0,
   0x7a4a9a,
@@ -1868,11 +1899,14 @@ export class Street {
       const make = (far) => {
         const m = new Mold();
         THINGS[name].call({ far }, m, ...how);
-        return m.geometry();
+        return m;
       };
-      this.kinds.set(key, make(false));
-      // A second one with a seventh of the leaves, for trees far away.
-      if (name === "tree") this.kinds.set(key + FAR, make(true));
+      const m = make(false);
+      this.kinds.set(key, m.geometry());
+      // A second one for far away: of trees with a seventh of the leaves, of all
+      // else without what is small.
+      const far = name === "tree" ? make(true).geometry() : m.simple();
+      if (far) this.kinds.set(key + FAR, far);
     }
     this.all.push([
       key,
@@ -1914,45 +1948,83 @@ export class Street {
             "#include <emissivemap_fragment>\ntotalEmissiveRadiance += shine;",
           );
     };
+    // Which of them are in the picture is found out here, by squares: one by one
+    // takes too long for thousands.
     const batch = new T.BatchedMesh(this.all.length * 2, corners, index, skin),
       ids = new Map(),
       wide = new Map();
     // Nothing here is seen through, so the order does not matter.
     batch.sortObjects = false;
+    batch.perObjectFrustumCulled = false;
     for (const [key, g] of this.kinds) {
       g.computeBoundingSphere();
       wide.set(key, g.boundingSphere.radius);
       ids.set(key, batch.addGeometry(g));
       g.dispose();
     }
-    const seen = [],
+    const squares = new Map(),
+      ball = new T.Sphere(),
       add = (key, m, from, to) => {
         const id = batch.addInstance(ids.get(key)),
-          e = m.elements;
+          e = m.elements,
+          at = floor(e[12] / SQUARE) + "," + floor(e[14] / SQUARE);
         batch.setMatrixAt(id, m);
-        seen.push({ id, x: e[12], z: e[14], from, to, on: true });
+        batch.setVisibleAt(id, false);
+        if (!squares.has(at))
+          squares.set(at, { room: new T.Box3(), things: [], any: false });
+        const q = squares.get(at);
+        batch.getBoundingSphereAt(ids.get(key), ball).applyMatrix4(m);
+        q.room.union(ball.getBoundingBox(BOX));
+        q.things.push({ id, x: e[12], z: e[14], from, to, on: false });
       };
     for (const [key, m] of this.all) {
-      const reach = min(MOST, wide.get(key) * m.getMaxScaleOnAxis() * LAST);
-      if (ids.has(key + FAR)) {
+      const reach = key.startsWith("tree,")
+        ? MOST
+        : min(MOST, wide.get(key) * m.getMaxScaleOnAxis() * LAST);
+      if (ids.has(key + FAR) && reach > NEAR) {
         add(key, m, 0, NEAR);
-        add(key + FAR, m, NEAR, MOST);
+        add(key + FAR, m, NEAR, reach);
       } else add(key, m, 0, reach);
     }
-    batch.computeBoundingSphere();
+    this.all = [];
+    this.kinds.clear();
     batch.frustumCulled = false;
     scene.add(batch);
-    // Call it with where the lens is. A tenth of them are looked at each time.
-    let turn = 0;
-    return (eye) => {
-      turn = (turn + 1) % 10;
-      for (let i = turn; i < seen.length; i += 10) {
-        const q = seen[i],
-          d = hypot(q.x - eye.x, q.z - eye.z),
-          on = d >= q.from && d < q.to;
-        if (on !== q.on) batch.setVisibleAt(q.id, (q.on = on));
+    const all = [...squares.values()],
+      view = new T.Frustum(),
+      both = new T.Matrix4();
+    let lens = null;
+    batch.onBeforeRender = function (renderer, _, camera, ...more) {
+      const eye = lens || camera.position;
+      view.setFromProjectionMatrix(
+        both.multiplyMatrices(
+          camera.projectionMatrix,
+          camera.matrixWorldInverse,
+        ),
+      );
+      for (const q of all) {
+        const { min: a, max: b } = q.room,
+          dx = max(0, a.x - eye.x, eye.x - b.x),
+          dz = max(0, a.z - eye.z, eye.z - b.z),
+          seen = dx * dx + dz * dz < MOST * MOST && view.intersectsBox(q.room);
+        if (!seen && !q.any) continue;
+        q.any = seen;
+        for (const t of q.things) {
+          const d = seen ? hypot(t.x - eye.x, t.z - eye.z) : 0,
+            on = seen && d >= t.from && d < t.to;
+          if (on !== t.on) batch.setVisibleAt(t.id, (t.on = on));
+        }
       }
+      T.BatchedMesh.prototype.onBeforeRender.call(
+        this,
+        renderer,
+        _,
+        camera,
+        ...more,
+      );
     };
+    // Call it with where the lens is.
+    return (eye) => (lens = eye);
   }
 }
 // For districts with things of their own: what they are modelled with, and how
