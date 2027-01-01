@@ -165,10 +165,10 @@ export default {
     for (const z of [-304, -276])
       rail(X - 5.6, D + 0.1, z, X + 5.6, D + 0.1, z, k("lip"));
     // The ways on board: along the quay, and over the stern.
-    wedge("z", 258, 263.6, -286, -262, D, -1, k("gang"));
-    block(258, 272, -290, -286, D, k("landing"), D - 0.5);
+    wedge("z", 255, 260, -286, -262, D, -1, k("gang"));
+    block(255, 272, -290, -286, D, k("landing"), D - 0.5);
     wedge("z", X - 4, X + 4, -246, -232.4, D, -1, k("gang"));
-    pad(257, -272 + 20, 250, -247 + 7.4, 2);
+    pad(257, -252, 250, -239.6, 2);
     // ------------------------------------------------------- the quay's cranes
     for (const z of CRANES) {
       for (const x of [248, 261.7])
@@ -200,7 +200,7 @@ export default {
         rail(267, 26.15, z + s * 1.45, 305, 26.15, z + s * 1.45, k("edge"));
       pad(252, z + 8, 255, z + 2, 12);
     }
-    pad(255, -316 + 16.5, 255, -316 + 8.5, 2);
+    pad(255, -299.5, 255, -307.5, 2);
     rail(229.4, 26, -316, 224.4, 12.2, -327.6, "cable");
     // -------------------------------------------------------------- the light
     const round = (x, z, r, top, kind, base) => {
@@ -276,9 +276,9 @@ export default {
         : block(x - 6.4, x + 6.4, z - 1.4, z + 1.4, 3.9, k("lorry"));
     lorry(228, -240, 1, true);
     lorry(228, -290, 1, true);
-    lorry(238.5, -146 - 60, 1, true);
+    lorry(238.5, -206, 1, true);
     lorry(270, -153, 1, false);
-    lorry(162, -262.4 - 7.6, 1, false);
+    lorry(162, -270, 1, false);
     for (const [x, z] of [
       [181, -290],
       [233, -268],

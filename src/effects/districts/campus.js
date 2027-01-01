@@ -636,7 +636,6 @@ export default {
       each(() => pen.ring(w, -295, -93.5, 5, 0.14));
     });
     pen.word("KAGARI", -295, -93.5, 5, "#f4f8ee", 0);
-    pen.word("BLUE SKY", -190, -24.5, 0.01, "#ffffff", 0);
   },
   // -------------------------------------------------------------------- the rest
   dress(kit, parts, { layout, boxes, wedges, rails }) {
@@ -725,7 +724,6 @@ export default {
           }
           if (!wide) {
             // The arch one goes through.
-            stone.put(f, arch(0.1, 0.1), DARK, 1, 1, 0);
             sheet(
               pics,
               f,
@@ -764,7 +762,6 @@ export default {
             stone.on(f, GOLD, u + o, b.base + 4.1, 0.2, 0.7, 0.8, 0.06);
             stone.on(f, 0x3a2c30, u + o, b.base + 2.1, 0.22, 1.3, 0.1, 0.08);
           }
-          stone.put(f, rod(2.9, 0.3, 28), PALE, 0, -50, 0);
           const [x, z] = spot(f, u, 0.1);
           stone.add(
             rod(2.95, 0.34, 28),
@@ -773,8 +770,7 @@ export default {
             [PI / 2, 0, f[2] ? 0 : PI / 2],
           );
           sheet(pics, f, u - 1.95, u + 1.95, 30.05, 33.95, 0.34, CLOCK);
-          if (s === "n" || s === "s")
-            halos.add(0xffe0a0, ...[x, 32, z], 15, 15, 1);
+          if (s === "n" || s === "s") halos.add(0xffe0a0, x, 32, z, 15, 15, 1);
         });
         // A roof of green copper, its spire seen from everywhere.
         stone.add(
@@ -1247,7 +1243,7 @@ export default {
       [-149.6, -52],
       [-149.6, -74],
       [-149.6, -96],
-      [-296, 66 - 3],
+      [-296, 63],
       [-296, 84.5],
     ])
       street.put("tree", x, 0, z, z, 1.1, (x | 0) & 1, ...GREEN);
@@ -1257,7 +1253,7 @@ export default {
       [-163, 60.5],
       [-262, 84.4],
       [-226, 84.4],
-      [-296, -11.4 - 20],
+      [-296, -31.4],
       [-303, -32.6],
       [-291, -32.4],
     ])
@@ -1279,7 +1275,7 @@ export default {
         "bike",
         -312.6 + i * 1.1,
         0,
-        -46.9 - 0 * i,
+        -46.9,
         PI / 2 - 0.1,
         1,
         [0x2f6fd8, CORAL, SUN][i % 3],
@@ -1399,16 +1395,16 @@ export default {
     ])
       for (let i = 0; i < 2; i++) {
         // Panels for the sun, leaning south.
-        stone.box(0x1c3a6c, x + i * 3.2, 11.15, z, 2.8, 0.1, 2, [0.42, 0, 0]);
+        stone.box(0x1c3a6c, x + i * 3.2, 10.72, z, 2.8, 0.1, 2, [0.16, 0, 0]);
         stone.box(
           0x8fb4d8,
           x + i * 3.2,
-          11.2,
+          10.77,
           z,
           2.7,
           0.02,
           0.06,
-          [0.42, 0, 0],
+          [0.16, 0, 0],
         );
       }
     // Pennants over the forecourt.

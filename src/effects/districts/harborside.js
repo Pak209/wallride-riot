@@ -489,7 +489,8 @@ export default {
         c = BOXES[(n * 5 + (n >> 2) * 3) % BOXES.length],
         x = b.hx > b.hz,
         y1 = y + TALL - 0.04,
-        dark = new T.Color(c).multiplyScalar(0.72).getHex();
+        dark = new T.Color(c).multiplyScalar(0.72).getHex(),
+        rib = new T.Color(c).multiplyScalar(0.84).getHex();
       stone.box(
         c,
         b.x,
@@ -507,7 +508,7 @@ export default {
           stone.on(f, dark, len / 2, v, -0.07, len - 0.3, 0.2, 0.14);
         if (len > 6) {
           for (let u = 0.62; u < len - 0.4; u += 0.72)
-            stone.on(f, c, u, (y + y1) / 2, -0.07, 0.34, TALL - 0.44, 0.1);
+            stone.on(f, rib, u, (y + y1) / 2, -0.07, 0.34, TALL - 0.5, 0.1);
           if (n % 3 !== 1) write(f, len / 2, y + 1.9, 0.95, n % 4, 0, 0.7);
         } else {
           for (const u of [0.8, 1.25, 1.75, 2.2])
@@ -638,7 +639,6 @@ export default {
               continue;
             }
             for (let u = 1.2; u < f[6] - 0.6; u += 1.9) {
-              stone.put(f, rod(0.48, 0.14, 14), 0xb8c4cc, 0, -40, 0);
               stone.on(f, 0xb8c4cc, u, y, 0.03, 1.1, 1.1, 0.12);
               shine.on(
                 f,
@@ -656,6 +656,15 @@ export default {
           if (high && s === "n") write(f, f[6] / 2, 14.1, 1.3, 4, 0.05, 0.6);
         });
         if (high) {
+          stone.box(
+            0x3c7a68,
+            b.x,
+            b.top + 0.004,
+            b.z,
+            b.hx * 2 - 0.6,
+            0.02,
+            b.hz * 2 - 0.6,
+          );
           // The mast with its radar.
           stone.beam(
             0xe8ecf0,
@@ -667,8 +676,8 @@ export default {
           stone.box(ORANGE, b.x + 7, 24.6, b.z - 3, 3, 0.4, 0.3);
           shine.box(0xff4a3a, b.x + 7, 27.2, b.z - 3, 0.4, 0.4, 0.4);
           halos.add(0xff4a3a, b.x + 7, 27.2, b.z - 3, 5, 5, 1);
-          stone.box(ORANGE, b.x, b.top + 0.01, b.z, 5, 0.03, 0.5);
-          stone.box(ORANGE, b.x, b.top + 0.01, b.z, 0.5, 0.03, 5);
+          stone.box(ORANGE, b.x, b.top + 0.02, b.z, 5, 0.03, 0.5);
+          stone.box(ORANGE, b.x, b.top + 0.02, b.z, 0.5, 0.03, 5);
         }
       } else if (k === "funnel") {
         stone.block(b, ORANGE);
@@ -1234,13 +1243,13 @@ export default {
       for (const s of [-1, 1]) {
         stone.beam(
           0x3a4454,
-          [x + s * 0.4, 0, -157.75],
-          [x + s * 0.4, 22, -157.75],
+          [x + 3 + s * 0.4, 0, -158.6],
+          [x + 3 + s * 0.4, 22, -158.6],
           0.1,
         );
         write(
-          [x + 5, -163 + s * 5.14, -1 * -s, 0, 0, s, 10],
-          s > 0 ? 5 - 10 : 5,
+          [x + 5, -163 + s * 5.14, s, 0, 0, s, 10],
+          s * -5,
           12,
           1.6,
           2,
@@ -1249,7 +1258,7 @@ export default {
         );
       }
       for (let y = 0.6; y < 22; y += 0.7)
-        stone.box(0x3a4454, x, y, -157.75, 0.8, 0.07, 0.07);
+        stone.box(0x3a4454, x + 3, y, -158.6, 0.8, 0.07, 0.07);
     }
     // ------------------------------------------------------- the cranes' rigging
     for (const z of CRANES) {
@@ -1408,6 +1417,33 @@ export default {
     }
     for (let x = 268; x < 318; x += 8)
       if (abs(x - 282) > 5) street.put("port bollard", x, QUAY, -235);
+    // Lines, numbers and joints on the quay.
+    const line = (c, x0, x1, z0, z1, y = QUAY + 0.03) =>
+      stone.box(c, (x0 + x1) / 2, y, (z0 + z1) / 2, x1 - x0, 0.02, z1 - z0);
+    for (let z = -342; z < -228; z += 6) {
+      line(0x7c8a90, 246.5, 263.5, z - 0.05, z + 0.05, QUAY + 0.022);
+      line(0x7c8a90, 333.5, 344.5, z - 0.05, z + 0.05, QUAY + 0.022);
+      line(0xe8ecec, 254.7, 255, z + 0.8, z + 3.6);
+    }
+    for (let x = 268; x < 333; x += 6) {
+      line(0x7c8a90, x - 0.05, x + 0.05, -235.5, -224.5, QUAY + 0.022);
+      line(0x7c8a90, x - 0.05, x + 0.05, -344.5, -336.5, QUAY + 0.022);
+    }
+    for (const x of [249.6, 260]) line(YELLOW, x - 0.09, x + 0.09, -344, -225);
+    for (const z of [-297, -230]) {
+      // Where a box is set down: a frame with crossed corners.
+      for (const e of [-1, 1]) {
+        line(YELLOW, 251, 258.6, z + e * 5, z + e * 5 + 0.2);
+        line(
+          YELLOW,
+          254.8 + e * 3.8 - 0.1,
+          254.8 + e * 3.8 + 0.1,
+          z - 5,
+          z + 5,
+        );
+      }
+    }
+    line(YELLOW, 265, 332, -226, -225.8);
     // Rails of the quay cranes, and tyres on its edge.
     for (const x of [248, 261.7])
       stone.box(0x3a4448, x, QUAY + 0.02, -285, 0.3, 0.05, 118);
@@ -1452,7 +1488,7 @@ export default {
       [149, -257, 0x1f7f96],
       [295.8, -178, YELLOW],
       [295.8, -181, RED],
-      [344, -219 + 3.5, 0x2f5a9c],
+      [344, -215.5, 0x2f5a9c],
     ])
       street.put("port spool", x, 0, z, PI / 2, 1, c);
     for (const [x, z] of [
@@ -1474,7 +1510,7 @@ export default {
       [271, -194.6],
       [283, -194.4],
       [300, -194.6],
-      [309, -214.4 + 1],
+      [309, -213.4],
       [341, -214],
     ])
       street.put(
