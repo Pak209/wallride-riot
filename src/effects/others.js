@@ -32,7 +32,7 @@ export class Others {
     const anim = new RetargetAnimator(a, look.model, look.height);
     // The old body only supplies the motion: its meshes are never seen.
     const old = [];
-    a.root.traverse((o) => o.isMesh && o !== look.skin && old.push(o));
+    a.root.traverse((o) => o.isMesh && !o.isSkinnedMesh && old.push(o));
     for (const o of old) o.removeFromParent();
     forward(a.root);
     const o = { a, anim, look, level: null, due: 0, far: 0, turn: 0 };
@@ -47,6 +47,7 @@ export class Others {
       a.pad.material.dispose();
       look.skin.skeleton.dispose();
       look.skin.material.dispose();
+      look.gear.dispose();
     }
     this.list.length = 0;
   }

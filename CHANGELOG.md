@@ -10,6 +10,16 @@
 - Fixed: a skater could be drawn back to front if the model finished loading while they were turned on the title screen. Bo was hit in testing.
 - Timing: no blow, guard, parry or speed changed. `PROTOCOL` is 13: both sides of an online match need this version.
 
+## Looks
+
+- Hair, top, trousers and Kick Coils can each have their own colour: eight for each, for every skater. Skin, stripes and straps stay as they are. A finish covers the colours; putting on a colour takes the finish off.
+- Things to wear: five for the head, five for the face, five for the back. They fit each skater, follow the body, and a hologram goes without them. None of it changes how a skater plays.
+- The Boutique in town now sells every look. The locker turns the skater or comes closer for what is tried on, and on a phone the skater stands beside the cards instead of behind them.
+- Friends see each other's looks. Friends need the same version (protocol 13).
+- Every finish leaves the face readable on all four skaters. On darker skin some did not; Shadow and Chrome hid it on everybody.
+- Each crew wears its own colours. What a foe wears tells the kind: blockers a helmet, slingers goggles, flyers fins, brutes a mask and aces a visor. Before, the paint of the whole body did, and crews looked alike.
+- Timing: nothing changed.
+
 ## Kick Coils
 
 - The skates have a name: Kick Coils. Dez, the crews, the shop, the workshop and Parts Wars use it. Coil boots are now Spring boots, so the two are not mixed up. Saves and parts are unchanged.

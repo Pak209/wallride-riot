@@ -5,9 +5,28 @@
 import { CREW_LIST } from "./crews.js";
 const f = (kind, name, o = {}) => ({ kind, name, ...o });
 export const CREWS = Object.fromEntries(CREW_LIST.map((c) => [c.id, c.name]));
-// A Night Shift rookie shows their face: paint flattens it.
-export const BARE = { look: { finish: "none" } };
-export const CHAPTERS = [
+// What the kinds of foe wear: it tells them apart, and the colours the crews.
+const WORN = {
+  rookie: {},
+  blocker: { head: "lid" },
+  slinger: { face: "goggles", back: "tube" },
+  flyer: { head: "ears", back: "wings" },
+  brute: { face: "mask" },
+  ace: { face: "visor", back: "ribbons" },
+};
+// A foe in the clothes of crew `id`. A boss has paint of its own.
+export const dressed = (foe, id) =>
+  foe.boss
+    ? foe
+    : {
+        ...foe,
+        look: {
+          ...CREW_LIST.find((c) => c.id === id).wear,
+          ...WORN[foe.kind],
+          ...foe.look,
+        },
+      };
+const LIST = [
   {
     id: "wheels",
     arena: "district",
@@ -16,13 +35,9 @@ export const CHAPTERS = [
     task: "Beat the Night Shift rookies",
     par: 75,
     waves: [
-      [f("rookie", "Pim", BARE)],
-      [f("rookie", "Dash", BARE), f("rookie", "Otto", BARE)],
-      [
-        f("rookie", "Pim", BARE),
-        f("rookie", "Dash", BARE),
-        f("rookie", "Otto", BARE),
-      ],
+      [f("rookie", "Pim")],
+      [f("rookie", "Dash"), f("rookie", "Otto")],
+      [f("rookie", "Pim"), f("rookie", "Dash"), f("rookie", "Otto")],
     ],
     before: [
       [
@@ -50,8 +65,8 @@ export const CHAPTERS = [
     par: 40,
     waves: [
       [f("flyer", "Swift")],
-      [f("rookie", "Dash", BARE)],
-      [f("rookie", "Otto", BARE)],
+      [f("rookie", "Dash")],
+      [f("rookie", "Otto")],
     ],
     before: [
       [
@@ -87,7 +102,7 @@ export const CHAPTERS = [
             {
               say: "Night Shift! With me!",
               turbo: 8,
-              call: [f("rookie", "Dash", BARE), f("rookie", "Otto", BARE)],
+              call: [f("rookie", "Dash"), f("rookie", "Otto")],
             },
           ],
         }),
@@ -259,10 +274,7 @@ export const CHAPTERS = [
     goal: { kind: "race", gates: 12, start: 24, bonus: 5 },
     task: "Race through 12 gates before the line wakes up",
     par: 50,
-    waves: [
-      [f("flyer", "Token")],
-      [f("rookie", "Transfer", { look: { finish: "lava" } })],
-    ],
+    waves: [[f("flyer", "Token")], [f("rookie", "Transfer")]],
     before: [
       ["Token", "Last service left at one. You are on foot."],
       ["you", "I have wheels."],
@@ -298,10 +310,7 @@ export const CHAPTERS = [
             {
               say: "All change!",
               shell: 35,
-              call: [
-                f("flyer", "Token"),
-                f("rookie", "Transfer", { look: { finish: "lava" } }),
-              ],
+              call: [f("flyer", "Token"), f("rookie", "Transfer")],
             },
           ],
         }),
@@ -651,6 +660,19 @@ export const CHAPTERS = [
     gift: { volts: 1500, cosmetic: "finish:gold" },
   },
 ];
+export const CHAPTERS = LIST.map((c) => ({
+  ...c,
+  waves: c.waves.map((w) =>
+    w.map((foe) => ({
+      ...dressed(foe, c.arena),
+      ...(foe.phases && {
+        phases: foe.phases.map((q) =>
+          q.call ? { ...q, call: q.call.map((a) => dressed(a, c.arena)) } : q,
+        ),
+      }),
+    })),
+  ),
+}));
 // How hard it is, from 0 to 1. Chapters that were put in later say so themselves,
 // so that the others stay as hard as they were.
 const first = CHAPTERS.filter((c) => c.rank == null);

@@ -2,7 +2,14 @@
 // skills and outfit. Pure functions over one plain object, so it runs in
 // tests; the browser's storage is touched only by load() and store().
 import { WEAPON } from "../items/bag.js";
-import { COSMETICS, WEAPON_PRICE, UPGRADE, LOUD } from "./catalog.js";
+import {
+  COSMETICS,
+  DYES,
+  FREE,
+  WEAPON_PRICE,
+  UPGRADE,
+  LOUD,
+} from "./catalog.js";
 import { allOf, isOpen, status } from "./skills.js";
 import { combine } from "./mods.js";
 import { movesOf, held, byLevel, keptBy, ONCE, EARNED } from "./moves.js";
@@ -98,12 +105,7 @@ const newAvatar = () => ({
   skills: [],
   weapon: "BAT",
   fit: {}, // the part in each slot of the skates; none is the street one
-  finish: "none",
-  trail: "own",
-  ko: "pop",
-  aura: "none",
-  spark: "own",
-  title: "rookie",
+  ...FREE, // what is worn of each kind of cosmetic
 });
 export const newSave = () => ({
   // 2: Level Zero's chapters are in the story. 3: those of the other three.
@@ -115,14 +117,7 @@ export const newSave = () => ({
   parts: { ...STARTER }, // skate parts, by the number of copies
   war: null, // parts on the table: { mine, theirs, rival }
   wars: { won: 0, lost: 0, left: [] }, // `left`: lost by walking away
-  cosmetics: [
-    "finish:none",
-    "trail:own",
-    "ko:pop",
-    "aura:none",
-    "spark:own",
-    "title:rookie",
-  ],
+  cosmetics: Object.entries(FREE).map(([kind, id]) => kind + ":" + id),
   loud: {}, // cosmetics made louder: 1 is deluxe, 2 is ultra
   avatars: [0, 1, 2, 3].map(newAvatar),
   matches: 0,
@@ -382,14 +377,33 @@ export function lookFor(s, id, trying = {}) {
   }
   return look;
 }
+// A look that came from somebody else's game: what it does not know is left off.
+export function cleanLook(raw) {
+  const look = { loud: {} },
+    from = raw && typeof raw === "object" ? raw : {},
+    loud = from.loud && typeof from.loud === "object" ? from.loud : {};
+  for (const kind in COSMETICS) {
+    const id = own(from, kind) ? from[kind] : "";
+    look[kind] =
+      typeof id === "string" && own(COSMETICS[kind], id) ? id : FREE[kind];
+    look.loud[kind] = canLoud(kind + ":" + look[kind])
+      ? whole(loud[kind], 0, LOUD.price.length, 0)
+      : 0;
+  }
+  return look;
+}
+// A finish covers the colours of single parts, so putting on such a colour takes
+// the finish off. Under a finish that is put on later they are kept.
 export function wear(s, id, kind, value) {
   const a = s.avatars[id],
     ok =
       kind === "weapon"
         ? own(s.weapons, value)
         : own(COSMETICS, kind) && s.cosmetics.includes(kind + ":" + value);
-  if (ok) a[kind] = value;
-  return ok;
+  if (!ok) return false;
+  a[kind] = value;
+  if (DYES.includes(kind) && value !== FREE[kind]) a.finish = FREE.finish;
+  return true;
 }
 // What the parts on a skater's skates do together.
 export const partMods = (s, id) =>
