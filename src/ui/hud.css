@@ -6,21 +6,23 @@
   --glass: linear-gradient(180deg, #141c3aeb, #090d20eb);
   --edge: #6f8cff;
   --glow: 0 0 10px #4a6cff66;
-  --ice: #19e3f2;
-  --hot: #ff2f8f;
   color: #fff;
 }
-#hud.hyped {
-  --edge: #ff5ad0;
-  --glow: 0 0 12px #ff2f8f99;
+#hud.hyped #clock > span:first-child {
+  --plate: var(--hot);
 }
 #hud header {
   position: static;
+}
+#hud {
+  font-family: plate, race, sans-serif;
+  letter-spacing: 0.01em;
 }
 #hud :is(#life, #clock, #weapon, #speed, #skills, #score) {
   background: none;
   border: 0;
 }
+/* A drawn plate: its ends keep their shape, the middle grows. */
 #hud
   :is(
     #clock > span,
@@ -30,13 +32,23 @@
     #speed,
     #rush:not(:empty),
     #hype:not(:empty),
-    #hint
+    #hint,
+    #mark,
+    #chain,
+    #pause
   ) {
-  background: var(--glass);
-  border: 1.5px solid var(--edge);
-  border-radius: 3px;
-  box-shadow: var(--glow);
-  text-shadow: 0 1px 3px #000;
+  background: none;
+  border: solid #0000;
+  border-width: 0 1px;
+  border-image: var(--plate, var(--cut)) 0 72 fill / 0 0.95em;
+  box-shadow: none;
+  text-shadow: 0 1px 2px #000a;
+}
+#hud :is(#hype, #mark) {
+  --plate: var(--gold);
+}
+#hud #hint:empty {
+  display: none;
 }
 
 /* ---- who one is ---- */
@@ -53,38 +65,36 @@
 }
 #life .glass {
   position: absolute;
-  inset: 0 0 0 2.9em;
-  transform: skewX(-16deg);
-  background: var(--glass);
-  border: 1.5px solid var(--edge);
-  border-left: 0;
-  border-radius: 0 5px 5px 0;
-  box-shadow: var(--glow);
+  inset: 0 0 0 2.2em;
+  background: var(--life) 0 0/100% 100% no-repeat;
 }
 #life .face {
   position: absolute;
   left: 0;
   top: -0.35em;
-  width: 7em;
-  height: 7.1em;
-  padding: 2px;
-  background: linear-gradient(160deg, #b9c8ff, var(--edge) 40%, var(--hot));
-  clip-path: polygon(50% 0, 97% 22%, 97% 76%, 50% 100%, 3% 76%, 3% 22%);
+  width: 6.9em;
+  height: 7.3em;
+  padding: 0;
+  background: var(--hex) 0 0/100% 100% no-repeat;
   filter: none;
 }
+/* The head looks out over the top of the frame, the shoulders stay in it. */
 #life .face img {
-  display: block;
-  width: 100%;
-  height: 100%;
+  position: absolute;
+  left: 5%;
+  bottom: 4%;
+  width: 90%;
+  height: 102%;
   object-fit: cover;
-  background: radial-gradient(circle at 50% 30%, #35509e, #0d1330);
-  clip-path: inherit;
+  object-position: top;
+  background: none;
+  clip-path: polygon(0 0, 100% 0, 100% 75%, 50% 100%, 0 75%);
 }
 #life .info {
   position: absolute;
-  left: 7.6em;
-  right: 1.9em;
-  top: 0.35em;
+  left: 7.4em;
+  right: 2.3em;
+  top: 0.5em;
 }
 #life .info > div {
   display: flex;
@@ -105,20 +115,19 @@
   font-size: 1.12em;
 }
 #life small {
-  flex: 0 0 3.5em;
+  flex: 0 0 auto;
   padding: 0;
   color: #fff;
   font-size: 1.1em;
   letter-spacing: 0;
 }
-#life .gas + small,
 #life small.flow {
-  color: var(--ice);
+  color: #19e3f2;
 }
 #life .bar {
   position: relative;
   flex: 1;
-  height: 1.15em;
+  height: 0.95em;
   transform: skewX(-20deg);
   background: #26304f;
   overflow: hidden;
@@ -151,8 +160,8 @@
   animation: dry 0.5s steps(2) infinite;
 }
 #life .bar.gas {
-  height: 0.9em;
-  margin: 0;
+  height: 0.72em;
+  margin: 0.22em 0 0;
   box-shadow: none;
 }
 #life .gas u {
@@ -174,8 +183,8 @@
   position: absolute;
   left: 7.2em;
   right: 2.6em;
-  bottom: 0.42em;
-  height: 3px;
+  bottom: 0.62em;
+  height: 2px;
   background: #26304f;
 }
 #life .power u {
@@ -193,33 +202,32 @@
   display: flex;
   align-items: flex-start;
   padding: 0;
-  transform: translateX(-50%) skewX(-12deg);
+  transform: translateX(-50%);
   font-size: var(--u);
   white-space: nowrap;
 }
 #clock > span {
+  --plate: var(--right);
   order: 2;
-  margin: 0.25em 0 0 -1.5px;
-  padding: 0.3em 1.1em;
+  margin: 0.3em 0 0 -0.75em;
+  padding: 0.34em 1.9em 0.34em 1.5em;
   font-size: 1.25em;
   line-height: 1.25;
 }
 #clock > span:first-child {
+  --plate: var(--mid);
   order: 1;
   z-index: 1;
   margin: 0;
-  padding: 0.1em 0.75em;
-  font-size: 2em;
-  line-height: 1.15;
-  background: linear-gradient(180deg, #1c2858f5, #0a0f26f5);
+  padding: 0.08em 0.95em;
+  font-size: 2.1em;
+  line-height: 1.2;
 }
 #clock > span:nth-of-type(2) {
+  --plate: var(--left);
   order: 0;
-  margin: 0.25em -1.5px 0 0;
-  border-left: 4px solid var(--ice);
-}
-#clock > span:nth-of-type(n + 3) {
-  border-right: 4px solid var(--hot);
+  margin: 0.3em -0.75em 0 0;
+  padding: 0.34em 1.5em 0.34em 1.9em;
 }
 #clock.long > span:first-child {
   font-size: 1.5em;
@@ -270,7 +278,7 @@
   height: 4px;
   background: linear-gradient(
     90deg,
-    var(--ice) calc(var(--v, 0) * 100%),
+    #19e3f2 calc(var(--v, 0) * 100%),
     #26304f 0
   );
 }
@@ -280,8 +288,8 @@
   position: absolute;
   right: calc(3% + var(--r, 0px));
   top: 3%;
-  padding: 0.25em 0.8em 0.25em 0.55em;
-  transform: skewX(-12deg);
+  padding: 0.25em 1em 0.25em 0.85em;
+  transform: none;
   font-size: calc(var(--u) * 1.5);
   line-height: 1.15;
 }
@@ -298,24 +306,26 @@
   background: linear-gradient(135deg, #dfd0ff, #7a6bff 45%, #19c8f2);
   clip-path: polygon(50% 0, 100% 32%, 78% 100%, 22% 100%, 0 32%);
 }
+#hud #score.volts:before {
+  background: #ffd23a;
+  clip-path: polygon(62% 0, 8% 58%, 44% 58%, 32% 100%, 92% 38%, 54% 38%);
+}
 #hud #weapon {
   position: absolute;
   right: calc(3% + var(--r, 0px));
   top: calc(3% + var(--u) * 8.6);
   padding: 0.25em 0.9em;
-  transform: skewX(-12deg);
+  transform: none;
   font-size: calc(var(--u) * 1.15);
   color: #ffd23a;
 }
 #hud :is(#speed, #skills) {
   padding: 0.35em 1em;
-  transform: skewX(-12deg);
+  transform: none;
   font-size: calc(var(--u) * 1.25);
 }
 #hud #pause {
-  background: var(--glass);
-  border: 1.5px solid var(--edge);
-  border-radius: 3px;
+  transform: none;
   font-size: calc(var(--u) * 1.25);
 }
 
@@ -328,12 +338,12 @@
 #hud #bagbar b {
   width: calc(var(--u) * 4.8);
   height: calc(var(--u) * 4.8);
-  border: 1.5px solid #5e76c8;
-  border-radius: 6px;
-  transform: skewX(-8deg);
-  background-color: #0c1228d9;
-  background-size: 84%;
-  box-shadow: inset 0 -3px 0 var(--t, #39415a);
+  border: 1.5px solid #6f8cff;
+  border-radius: 5px;
+  transform: skewX(-9deg);
+  background-color: #0b1026d9;
+  background-size: 80%;
+  box-shadow: inset 0 -2px 0 var(--t, #0000);
 }
 #hud #bagbar b:not([style*="url"]):after {
   content: "+";
@@ -346,13 +356,13 @@
 }
 #hud #bagbar b.on {
   outline: 0;
-  border: 2px solid #ffd27a;
+  border: 2px solid #ffc43a;
   box-shadow:
-    0 0 10px #ffb02a,
-    inset 0 0 12px #ffb02a55;
+    0 0 9px #ffb02a99,
+    inset 0 0 10px #ffb02a40;
 }
 #hud #bagbar s {
-  font-size: 15px;
+  font-size: 14px;
 }
 
 /* ---- a chain of hits or tricks ---- */
@@ -363,15 +373,13 @@
   display: flex;
   align-items: center;
   gap: 1em;
-  padding: 0.25em 1.1em;
-  transform: translateX(-50%) skewX(-16deg);
-  background: linear-gradient(90deg, #3a0a30f0, #0c1126f0 40%);
-  border: 1.5px solid var(--hot);
-  border-left-width: 5px;
-  border-radius: 3px;
-  box-shadow: 0 0 12px #ff2f8f77;
+  padding: 0.3em 1.7em;
+  transform: translateX(-50%);
   font-size: calc(var(--u) * 1.35);
   white-space: nowrap;
+}
+#hud #chain {
+  --plate: var(--hot);
 }
 #chain[hidden] {
   display: none;
@@ -387,6 +395,7 @@
 #chain .cells {
   display: flex;
   gap: 3px;
+  transform: skewX(-18deg);
 }
 #chain .cells u {
   width: 1.9em;
@@ -400,10 +409,8 @@
 #chain .plus {
   color: #ffe23a;
 }
-#chain.tricks {
-  --hot: #19e3f2;
-  background: linear-gradient(90deg, #06303cf0, #0c1126f0 40%);
-  box-shadow: 0 0 12px #19e3f266;
+#hud #chain.tricks {
+  --plate: var(--ice);
 }
 #chain.tricks b u {
   color: #b8f8ff;
@@ -421,12 +428,12 @@
 
 /* ---- over the others' heads ---- */
 #bars i:not(.guide) {
-  width: 74px;
-  height: 11px;
-  border: 2px solid #0b1026;
-  border-radius: 4px;
-  box-shadow: 0 0 0 1.5px #ffe6f2;
-  transform: translateX(-50%) skewX(-10deg);
+  width: 64px;
+  height: 7px;
+  border: 1.5px solid #0b1026;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px #ffd9e6cc;
+  transform: translateX(-50%) skewX(-14deg);
 }
 #bars i.off:not(.guide) {
   box-shadow:
@@ -476,12 +483,19 @@
   background: linear-gradient(180deg, #ff9aa8, #ff2f4c 55%, #b80a2c);
 }
 #hud #mark {
-  background: var(--glass);
-  border: 1.5px solid var(--c);
-  border-radius: 3px;
+  padding: 4px 13px;
+  color: #ffe9a8;
 }
 #hud #hint {
-  padding: 4px 16px;
+  padding: 5px 20px;
+  transform: translateX(-50%);
+}
+/* What is called out: the same letters, lit rather than blocked out. */
+#hud #msg {
+  font-family: race;
+  text-shadow:
+    0 2px 0 #3a1650,
+    0 0 14px #ff8a1f80;
 }
 #hud #coach {
   background: linear-gradient(180deg, #141c3af2, #090d20f2);

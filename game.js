@@ -2004,7 +2004,7 @@ function rushText() {
 // The name of a control on whatever the player is holding.
 const key = (k) => keyName(k, input.held, !input.modern);
 function drawBagBar() {
-  let t = "" + p.hand;
+  let t = (touch.on ? "t" : "") + p.hand;
   for (const s of p.bag)
     t += s ? "|" + s.kind + s.tier + "," + s.uses + "," + ceil(s.cool) : "|";
   if (t === bagText) return;
@@ -2018,6 +2018,7 @@ function drawBagBar() {
   }
   p.bag.forEach((s, i) => {
     const b = bar.children[i];
+    b.hidden = touch.on && !s && p.bag.indexOf(null) !== i;
     b.className =
       (i > 2 ? "item " : "") +
       (p.hand === i ? "on " : "") +
@@ -2080,11 +2081,10 @@ function drawBars() {
             plate +
             "%,transparent 0) top/100% 50% no-repeat,"
           : "") +
-        "linear-gradient(90deg,#" +
-        a.c.toString(16).padStart(6, "0") +
-        " " +
+        "linear-gradient(90deg," +
+        (a.side && a.side === p.side ? "#7be82c " : "#ff2f5c ") +
         hp +
-        "%,#20172a 0)";
+        "%,#1a0f22e6 0)";
     }
     const locked = p.lock === a;
     if (b.lock !== locked) b.el.classList.toggle("lock", (b.lock = locked));
@@ -2135,10 +2135,13 @@ function drawHud() {
   touch.map = !!script?.town;
   put(
     "#score",
-    script?.town || (practice && !p.score)
-      ? ""
-      : p.score.toLocaleString("en-US"),
+    script?.town
+      ? save.volts.toLocaleString("en-US")
+      : practice && !p.score
+        ? ""
+        : p.score.toLocaleString("en-US"),
   );
+  $("#score").classList.toggle("volts", !!script?.town);
   const turf = sim.goals.leader;
   put(
     "#rush",
@@ -2217,9 +2220,8 @@ function drawHud() {
     // Nobody fights in town.
     touch.offer("lock", !town && !script?.calm);
     touch.offer("special", !script?.calm);
-    touch.offer("gear", !town && (p.shot.live || !!(s && p.hand < 3)));
+    touch.offer("gear", !town && (p.shot.live || !!p.gear));
     touch.weapon(s ? ICONS[s.kind] : "");
-    touch.dim("gear", !p.shot.live && !p.gear);
     touch.dim("special", p.power < COMBAT.spinCost);
     touch.power(p.power / POWER.max);
   }
@@ -2277,13 +2279,14 @@ function drawHud() {
                       key("light") +
                       " for slide wave"
                     : p.mode === "air"
-                      ? key("jump") +
-                        " air dash　 /　 " +
-                        (touch.on ? "Hold " : "") +
-                        key("heavy") +
-                        " dive kick　 /　 " +
-                        key("trick") +
-                        " and a direction: trick"
+                      ? touch.on // the buttons are there to be seen
+                        ? ""
+                        : key("jump") +
+                          " air dash　 /　 " +
+                          key("heavy") +
+                          " dive kick　 /　 " +
+                          key("trick") +
+                          " and a direction: trick"
                       : p.lock
                         ? lockHint()
                         : script && practice && !script.live
@@ -2293,8 +2296,7 @@ function drawHud() {
                               ? lockHint()
                               : touch.on
                                 ? mapSeen
-                                  ? "Hold Jump at a wall to ride " +
-                                    (p.can.ride ? "up it" : "it")
+                                  ? ""
                                   : "Tap the round map to see the whole city"
                                 : "Skate at a wall and hold " +
                                   key("jump") +
@@ -2308,13 +2310,13 @@ function drawHud() {
                                   (script.spot
                                     ? "　 /　 " + key("auto") + " to the marker"
                                     : "")
-                            : !p.can.leap
-                              ? key("boost") +
-                                " boost　 /　 Hold " +
-                                key("guard") +
-                                " and turn to powerslide"
-                              : touch.on
-                                ? "Hold Dash, then slide on to Jump for a boosted jump"
+                            : touch.on
+                              ? ""
+                              : !p.can.leap
+                                ? key("boost") +
+                                  " boost　 /　 Hold " +
+                                  key("guard") +
+                                  " and turn to powerslide"
                                 : key("boost") +
                                   " boost　 /　 " +
                                   key("boost") +
@@ -3035,13 +3037,7 @@ const card = new CourseCard($("#coach"), {
 addEventListener("resize", () => card.stale());
 function scriptText() {
   if (practice) return card.clock;
-  if (script.town)
-    return (
-      script.progress() +
-      "　 /　 " +
-      save.volts.toLocaleString("en-US") +
-      " volts"
-    );
+  if (script.town) return script.progress();
   const clocked = script.war || script.jam || script.clock;
   const t = ceil(script.clock),
     left = floor(t / 60) + ":" + String(t % 60).padStart(2, "0"),

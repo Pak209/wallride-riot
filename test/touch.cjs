@@ -115,7 +115,7 @@ async function town(browser, errors) {
   await shot("town");
   // Nothing on the glass lies over anything else that is tapped.
   const spots = await page.$$eval(
-    "#touch b:not([hidden]), #radar, #bagbar b",
+    "#touch b:not([hidden]), #radar, #bagbar b:not([hidden])",
     (l) =>
       l.map((e) => {
         const r = e.getBoundingClientRect();

@@ -12,10 +12,55 @@ const SIGNS = [
   [/volts$/i, '<path d="M13.500 3 5.500 13.500h5.500L10 21l8.500-11H13z"/>'],
 ];
 const CELLS = 5;
+// The plates are drawn, so that their edges may be cut and lit. Each is 120 by 40
+// with its ends in the outer 24, which keep their shape however wide it gets.
+const svg = (w, h, inner) =>
+  `url("data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${w * 3}" height="${h * 3}" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#18214af2"/><stop offset="1" stop-color="#080c1cf2"/></linearGradient><linearGradient id="e"><stop stop-color="#5fd4ff"/><stop offset=".5" stop-color="#7f8dff"/><stop offset="1" stop-color="#5f78e8"/></linearGradient></defs>${inner}</svg>`,
+  )}")`;
+const edge = (d, color, wide = 1.3) =>
+  `<path d="${d}" fill="url(#g)" stroke="${color}" stroke-opacity=".28" stroke-width="${wide * 3}"/><path d="${d}" fill="none" stroke="${color}" stroke-width="${wide}"/>`;
+const line = (d, color) =>
+  `<path d="${d}" stroke="${color}" stroke-width="3"/>`;
+const PLATES = {
+  // Cut at two corners.
+  cut: svg(120, 40, edge("M14 3H117L109 31 102 37H3L10 10Z", "url(#e)")),
+  gold: svg(120, 40, edge("M14 3H117L109 31 102 37H3L10 10Z", "#ffc43a")),
+  hot: svg(120, 40, edge("M14 3H117L109 31 102 37H3L10 10Z", "#ff3f9e")),
+  ice: svg(120, 40, edge("M14 3H117L109 31 102 37H3L10 10Z", "#19e3f2")),
+  // The clock, and its wings with two strokes of paint at the outer end.
+  mid: svg(120, 40, edge("M15 2H118L105 38H2Z", "#9fc4ff", 1.6)),
+  left: svg(
+    120,
+    40,
+    edge("M21 5H120V35H10Z", "#5f78e8") +
+      line("M17 5 6 35", "#ffd23a") +
+      line("M12.500 5 1.500 35", "#ff3f9e"),
+  ),
+  right: svg(
+    120,
+    40,
+    edge("M0 5H110L99 35H0Z", "#5f78e8") +
+      line("M114 5 103 35", "#ffd23a") +
+      line("M118.500 5 107.500 35", "#ff3f9e"),
+  ),
+  // Who one is: 190 by 52, not stretched.
+  life: svg(
+    190,
+    52,
+    edge("M10 2H188L174 42 166 50H4V8Z", "url(#e)", 1.2) +
+      '<path d="M46 50H130" stroke="#19e3f2" stroke-width="2"/><path d="M150 2H188L184 13" fill="none" stroke="#ff3f9e" stroke-width="2"/>',
+  ),
+  hex: svg(70, 74, edge("M35 2 67 19V55L35 72 3 55V19Z", "url(#e)", 2)),
+};
 export class Hud {
   constructor(hud) {
     const style = document.createElement("style");
-    style.textContent = css;
+    style.textContent =
+      css +
+      `#hud{${Object.entries(PLATES)
+        .map(([k, v]) => `--${k}:${v}`)
+        .join(";")}}`;
     document.head.append(style);
     this.hud = hud;
     this.was = new Map();
@@ -24,7 +69,7 @@ export class Hud {
       "<div class=glass></div><div class=face><img alt=''></div><div class=info>" +
       "<div><b class=name></b><span class=hp></span></div>" +
       "<div><small class=level></small><div class='bar health' style='--n:5'><u></u><s></s></div></div>" +
-      "<div><small class=flow></small><div class='bar gas'><u></u></div></div></div>" +
+      "<div><div class='bar gas'><u></u></div><small class=flow></small></div></div>" +
       "<div class=power><u></u></div>";
     this.at = (q) => life.querySelector(q);
     this.clock = hud.querySelector("#clock");
@@ -62,7 +107,7 @@ export class Hud {
     this.text(".level", "Lv. " + level);
     this.text(
       ".flow",
-      state === "dry" ? "Empty" : flow > 1 ? "Flow x" + flow : "Rocket",
+      state === "dry" ? "Empty" : flow > 1 ? "Flow x" + flow : "",
     );
     const share = hp / most;
     this.fill(".health u", share);

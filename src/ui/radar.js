@@ -171,7 +171,7 @@ export class Radar {
       2 * HALF * one,
     );
     g.restore();
-    const r = max(7, W * (wide ? 0.0155 : 0.055)),
+    const r = max(7, W * (wide ? 0.0155 : 0.046)),
       rim = R * 0.96 - r;
     for (const a of team) {
       if (a === p || (!town && !a.hp)) continue;
@@ -239,8 +239,8 @@ export class Radar {
     g.fillStyle = "#fff";
     g.fill();
     g.restore();
-    g.lineWidth = max(2, W * 0.014);
-    g.strokeStyle = "#fff1cf";
+    g.lineWidth = max(2, W * 0.011);
+    g.strokeStyle = "#a9c4ff";
     g.beginPath();
     wide ? g.rect(-R, -R, W, W) : g.arc(0, 0, R * 0.96, 0, 7);
     g.stroke();
@@ -259,6 +259,7 @@ export class Radar {
   }
   spot(g, q, [x, y], r, rim, wide) {
     const far = hypot(x, y);
+    if (!wide && q.act === "vend") return;
     if (!wide && far > rim) {
       if (
         q.act !== "chapter" &&

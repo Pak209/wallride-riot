@@ -32,6 +32,13 @@ fs.writeFileSync(
         "font/woff2",
       ),
     )
+    .replace(
+      "PLATEFACE",
+      data(
+        "node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-600-italic.woff2",
+        "font/woff2",
+      ),
+    )
     .replace("POSTER", data("poster.webp", "image/webp"))
     .replace("GAMECODE", () => code),
 );
