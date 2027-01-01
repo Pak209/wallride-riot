@@ -6,7 +6,6 @@ import { boxes, wedges, groundAt, collide } from "../core/world.js";
 import { PLACES, VENUES } from "../maps/town.js";
 import {
   INK,
-  CREAM,
   GOLD,
   HOT,
   CYAN,
