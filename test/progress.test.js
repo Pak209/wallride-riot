@@ -225,16 +225,23 @@ test("what comes next, and how far it is", () => {
   assert.equal(S.ahead(s, 0).share, 0.5);
   // Two levels to the next move: the bar runs over both.
   Object.assign(a, { level: 5, xp: 0 });
+  assert.deepEqual(
+    [S.ahead(s, 0).name, S.ahead(s, 0).feat],
+    ["Slip behind", "chase"],
+  );
+  a.style = 1;
   q = S.ahead(s, 0);
   assert.deepEqual([q.name, q.level], ["Highest speed", 6]);
   assert.ok(q.share > 0.4 && q.share < 0.5);
   assert.equal(q.left, S.need(5));
-  // Moves go by the best skater; another looks forward to a point.
+  // Moves go by the best skater; another looks forward to a style, or a point.
   assert.deepEqual(
     [S.ahead(s, 1).name, S.ahead(s, 1).level],
-    ["Skill point", 2],
+    ["Shoulder in", 5],
   );
-  Object.assign(a, { level: 9 });
+  s.avatars[1].style = 3;
+  assert.equal(S.ahead(s, 1).name, "Skill point");
+  Object.assign(a, { level: 9, style: 3 });
   assert.deepEqual(
     [S.ahead(s, 0).name, S.ahead(s, 0).level],
     ["Skill point", 10],

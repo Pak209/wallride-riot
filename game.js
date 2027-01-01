@@ -91,6 +91,13 @@ import { Hud } from "./src/ui/hud.js";
 import { CourseCard } from "./src/ui/course.js";
 import { keyName } from "./src/ui/keys.js";
 import { Bench } from "./src/ui/bench.js";
+import {
+  STYLES,
+  FEATS,
+  Feat,
+  openTier,
+  nameOf,
+} from "./src/progress/styles.js";
 import { clearEdges, edgeX, edgeY, ROOM } from "./src/ui/edge.js";
 import { Host, Guest, cleanName } from "./src/net/room.js";
 import * as rtc from "./src/net/rtc.js";
@@ -263,6 +270,8 @@ let p,
   slowRate = 1,
   notice = 0,
   endT = 0, // seconds until the report, once a match is over
+  feat = null, // what this fight counts towards a style, see styles.js
+  warned = 0, // times told in this fight that jabs are read
   mapSeen = false, // the whole map was opened, so its hint can go
   shutTill = 0, // until then nobody is told again that a move is not won
   overAt = 0, // when that was, by `clock`
@@ -472,6 +481,10 @@ function begin(team, training, story = null) {
   feed.length = 0;
   drawFeed();
   sim.start(team, training, false, story);
+  const open = openTier(save.avatars[p.id]);
+  feat = training || story?.town || !open ? null : new Feat(open);
+  warned = 0;
+  if (feat) ((tip = "Challenge: " + FEATS[open.feat]), (tipT = 8));
   rivals = team.filter((a) => a !== p);
   $("#bars").innerHTML = "<i></i>".repeat(rivals.length);
   tipT = 0;
@@ -756,6 +769,20 @@ function settleUp() {
     Save.noteTry(save, script.chapter, sim.won);
   }
   earned.risen = byLevel(was, best());
+  if (feat?.over(sim.won) && Save.winStyle(save, p.id)) {
+    const a = save.avatars[p.id],
+      q = STYLES[p.id];
+    earned.style = {
+      name: nameOf(p.id, a.style, a.way),
+      text:
+        a.style < 2
+          ? q.text
+          : a.style < 3
+            ? q.paths[a.way].text + ". Choose your path at the Pagoda of forms"
+            : q.end.text,
+      how: a.style < 3 ? 1 : 2,
+    };
+  }
   earned.saved = Save.store(disk, save);
 }
 function drawReport() {
@@ -799,6 +826,21 @@ function drawReport() {
   if (r.gift) add(" gift", giftText(r.gift));
   if (r.move) add(" is yours　 /　 " + r.move.text, r.move.name);
   for (const m of r.risen || []) add(" is yours　 /　 " + m.text, m.name);
+  if (r.style) {
+    add(" is yours　 /　 " + r.style.text, r.style.name);
+    add(
+      touch.on
+        ? r.style.how > 1
+          ? "Slide Attack, Guard, Attack"
+          : "Slide from Attack to Guard when a hit lands"
+        : key("light") +
+            ", then " +
+            key("parry") +
+            " as it lands" +
+            (r.style.how > 1 ? ", then " + key("light") : ""),
+      "",
+    );
+  }
   const next = Save.ahead(save, p.id);
   if (next) {
     const box = line("div", "", "ahead"),
@@ -807,9 +849,13 @@ function drawReport() {
     fill.style.width = 100 * next.share + "%";
     bar.append(fill);
     box.append(
-      "Next: " + next.name + ", level " + next.level,
+      next.feat
+        ? "Challenge: " + next.name
+        : "Next: " + next.name + ", level " + next.level,
       bar,
-      next.left.toLocaleString("en-US") + " XP to go",
+      next.feat
+        ? FEATS[next.feat]
+        : next.left.toLocaleString("en-US") + " XP to go",
     );
     pay.append(box);
   }
@@ -1140,7 +1186,27 @@ const HANDLERS = {
     sound.tone(659, 659, 0.1, 0.12, "square");
     sound.tone(988, 988, 0.22, 0.12, "square", 0.1);
   },
+  // One of them has read a player who only jabs.
+  wary({ a, b }) {
+    fx.ring(a.x, a.y + 1.2, a.z, 0xbfe8ff, 1.8, 0.35);
+    if (b !== p) return;
+    sound.tone(300, 420, 0.12, 0.12, "square");
+    if (warned > 2) return;
+    warned++;
+    say("They read your jabs", 1.3);
+    tip = touch.on
+      ? "Slide from Guard to Attack: a launcher breaks their guard"
+      : key("guard") +
+        " and " +
+        key("heavy") +
+        ": a launcher breaks their guard";
+    tipT = 6;
+  },
   swing({ a, data: mv }) {
+    if (a === p && mv.style && mv.id !== "circuitUp" && mv.id !== "fakeHit") {
+      say(nameOf(p.id, mv.style === "end" ? 3 : min(p.style, 2), p.way), 0.9);
+      fx.ring(a.x, a.y + 0.2, a.z, a.c, 3, 0.3);
+    }
     if (near(a) && mv.id !== "toss")
       sound.hiss(
         mv.heavy || mv.gear ? 700 : 1500,
@@ -1628,7 +1694,18 @@ function dust(a, n) {
     a.vz * 0.15,
   );
 }
-const handle = (e) => HANDLERS[e.type] && HANDLERS[e.type](e);
+const handle = (e) => {
+  HANDLERS[e.type]?.(e);
+  if (!feat?.event(e, p)) return;
+  const { need, feat: id } = feat.tier;
+  if (feat.n && (feat.n < need || id === "win")) {
+    tip = "Challenge: " + min(feat.n, need) + " of " + need;
+    tipT = 3;
+  } else if (feat.done) {
+    say("Challenge done!", 1.4);
+    sound.tone(659, 988, 0.3, 0.14, "square");
+  } else ((tip = "Challenge: you were hit, start again"), (tipT = 3));
+};
 
 const buttons = (I) => {
   input.read(I, p, chase.steer, sim.time);

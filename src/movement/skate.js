@@ -14,6 +14,7 @@ import {
   ITEM,
   FUEL,
   STUNT,
+  STYLE,
 } from "../core/config.js";
 import {
   sin,
@@ -851,6 +852,7 @@ function airMove(a, I, dt, sim, control) {
           ? AIR.gravityUp
           : AIR.gravityDown *
             (a.mods.glide && control && I.jumpHeld ? AIR.glide : 1);
+  if (a.featherT > 0) a.vy = max(a.vy, -STYLE.float);
   a.vy = max(a.vy - g * dt, -AIR.terminal);
   a.x += a.vx * dt;
   a.z += a.vz * dt;

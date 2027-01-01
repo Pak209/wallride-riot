@@ -6,6 +6,7 @@ import { COSMETICS, WEAPON_PRICE, UPGRADE, LOUD } from "./catalog.js";
 import { allOf, isOpen, status } from "./skills.js";
 import { combine } from "./mods.js";
 import { movesOf, held, byLevel, EARNED } from "./moves.js";
+import { TIERS, openTier, nameOf } from "./styles.js";
 import { PARTS, SLOTS, WAS, COPIES, isPart } from "./parts.js";
 import { CHAPTERS } from "../story/chapters.js";
 import { LESSON, TOWN } from "../core/config.js";
@@ -31,6 +32,26 @@ export function ahead(s, id) {
   const a = s.avatars[id],
     best = Math.max(...s.avatars.map((q) => q.level)),
     move = byLevel(best, LEVEL_MAX).sort((p, q) => p.level - q.level)[0];
+  // A feat that is open comes before any level.
+  const open = openTier(a);
+  if (open)
+    return {
+      name: nameOf(id, a.style + 1, a.way),
+      level: open.level,
+      share: 1,
+      left: 0,
+      feat: open.feat,
+    };
+  const tier = TIERS[a.style];
+  if (
+    tier &&
+    (a.level !== best || !move || tier.level < move.level) &&
+    a.level < tier.level
+  )
+    return {
+      ...until(a, TIERS[a.style - 1]?.level || 1, tier.level),
+      name: nameOf(id, a.style + 1, a.way),
+    };
   if (a.level >= LEVEL_MAX) return null;
   // Moves go by one's best skater. Another has only points to look forward to.
   const m = a.level === best ? move : null,
@@ -38,24 +59,39 @@ export function ahead(s, id) {
       ? Math.max(1, ...EARNED.map((q) => q.level || 1).filter((l) => l <= best))
       : a.level,
     to = m ? m.level : a.level + 1;
+  return { ...until(a, from, to), name: m ? m.name : "Skill point" };
+}
+// How far they are on the way from one level to another.
+function until(a, from, to) {
   let all = 0,
     got = a.xp;
   for (let l = from; l < to; l++) {
     all += need(l);
     if (l < a.level) got += need(l);
   }
-  return {
-    name: m ? m.name : "Skill point",
-    level: to,
-    share: got / all,
-    left: all - got,
-  };
+  return { level: to, share: got / all, left: all - got };
 }
 export const REPATH = 300; // volts to leave a specialist path
+// Wins the tier that is open to this skater, if its feat is done.
+export function winStyle(s, id) {
+  const a = s.avatars[id];
+  if (!openTier(a)) return 0;
+  return ++a.style;
+}
+// The other path of a style. The first choice is free, and so is changing it
+// before the second tier is won.
+export function changeWay(s, id, way) {
+  const a = s.avatars[id];
+  if (a.way === way || (a.style > 1 && !pay(s, REPATH))) return false;
+  a.way = way;
+  return true;
+}
 // Two loose parts, so that a newcomer has something to bet.
 const STARTER = { jets: 1, springs: 1 };
 const newAvatar = () => ({
   level: 1,
+  style: 0, // tiers won of the fighting style, and the path of the second
+  way: 0,
   xp: 0,
   points: 1,
   skills: [],
@@ -162,6 +198,9 @@ export function clean(raw) {
     if (!r || typeof r !== "object") return;
     a.level = whole(r.level, 1, LEVEL_MAX, 1);
     a.xp = whole(r.xp, 0, need(a.level) - 1, 0);
+    a.style = whole(r.style, 0, TIERS.length, 0);
+    while (a.style && a.level < TIERS[a.style - 1].level) a.style--;
+    a.way = whole(r.way, 0, 1, 0);
     // Points are worked out again from the level, so they can't drift.
     let spent = 0;
     const had = list(r.skills);
@@ -347,6 +386,8 @@ export function buildFor(s, id) {
   return {
     mods: combine(mods.map((m) => held(m, moves))),
     moves,
+    style: a.style,
+    way: a.way,
     loadout: { kind: a.weapon, tier: s.weapons[a.weapon] },
   };
 }
@@ -361,6 +402,10 @@ export function rivalBuild(s, id, random) {
   return {
     mods: combine([{ hp: Math.round(12 * skill), damage: 1 + 0.06 * skill }]),
     moves: movesOf(s),
+    wise: 5,
+    // As far on in their style as the player's own skater.
+    style: a.style,
+    way: random() < 0.5 ? 0 : 1,
     loadout: { kind: kinds[(random() * kinds.length) | 0], tier },
   };
 }

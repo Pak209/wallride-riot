@@ -224,8 +224,14 @@ export class TouchPad {
     const flying = from === "jump" || from === "trick",
       after = from === "attack" || from === "gear" ? "hit" : "";
     let text = CALLS[from + ">" + to] || "";
+    const styled = f.styled;
+    f.styled = false;
     if (to === "attack") {
-      if (from === "guard") (hold("heavy", "parried"), (f.up = true));
+      if (styled) {
+        // The style move, and now its finisher.
+        text = "";
+        hold("light", "hit");
+      } else if (from === "guard") (hold("heavy", "parried"), (f.up = true));
       else if (flying) {
         // After a launcher, blows in the air; else down on to somebody.
         if (f.up) text = "Air hit";
@@ -244,8 +250,10 @@ export class TouchPad {
       if (flying) tap("jump", "air");
       else tap("dodge", after);
       hold("boost");
-    } else if (to === "guard") hold("guard", after && "free");
-    else if (to === "special") tap("special", "free");
+    } else if (to === "guard") {
+      f.styled = from === "attack" && this.skater?.style > 0;
+      hold("guard", f.styled ? "hit" : after && "free");
+    } else if (to === "special") tap("special", "free");
     else if (to === "gear") tap("gear", after);
     else if (to === "trick") tap("trick", "air");
     if (to !== "attack" && to !== "jump") f.up = false;
@@ -264,6 +272,7 @@ export class TouchPad {
         kept: null, // and what the one before still does, which is `keptOn`
         keptOn: null,
         up: false, // it has launched somebody
+        styled: false, // it has asked for the style move
         wait: null,
         queue: [],
         at: 0,

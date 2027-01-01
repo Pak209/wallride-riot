@@ -2,6 +2,7 @@
 // game to repaint the skater; it knows nothing about the match itself.
 import * as S from "../progress/save.js";
 import { treeOf, pathsOf, taken, status, FORK } from "../progress/skills.js";
+import { STYLES, TIERS as STEPS, FEATS } from "../progress/styles.js";
 import { movesOf, moveOf } from "../progress/moves.js";
 import { COSMETICS, KINDS, LOUD, weaponKinds } from "../progress/catalog.js";
 import { PARTS, SLOTS, STOCK, describe } from "../progress/parts.js";
@@ -177,7 +178,73 @@ export class Hub {
     this.host.preview(c.look || {});
     this.draw();
   }
+  // The fighting style: three tiers, and the two paths of the second.
+  style(body) {
+    const a = this.avatar,
+      q = STYLES[this.id],
+      box = el("section", "style"),
+      node = (tier, name, text, way = -1) => {
+        const step = STEPS[tier - 1],
+          has = a.style >= tier,
+          on = way < 0 || a.way === way,
+          n = el(
+            "button",
+            "node " +
+              (has && on
+                ? "owned"
+                : a.level >= step.level
+                  ? "ready"
+                  : "locked") +
+              (this.chosen?.key === "style" + tier + way ? " sel" : ""),
+          );
+        n.append(
+          el("b", "", name),
+          el(
+            "span",
+            "",
+            has
+              ? on
+                ? "Yours"
+                : "Other path"
+              : a.level >= step.level && a.style === tier - 1
+                ? "Challenge open"
+                : "Level " + step.level,
+          ),
+        );
+        n.dataset.key = "style" + tier + way;
+        const cost = a.style > 1 ? S.REPATH : 0;
+        n.onclick = () =>
+          this.select({
+            key: "style" + tier + way,
+            name,
+            text: has ? text : text + " / " + FEATS[step.feat],
+            action: way >= 0 &&
+              !on && {
+                label: cost
+                  ? "Switch for " + cost + " volts"
+                  : "Choose this path",
+                off:
+                  this.host.save.volts < cost
+                    ? "You need " +
+                      (cost - this.host.save.volts) +
+                      " more volts"
+                    : "",
+                run: () => {
+                  if (S.changeWay(this.host.save, this.id, way))
+                    this.commit(name + " chosen");
+                },
+              },
+          });
+        box.append(n);
+      };
+    box.append(el("h3", "", "Style"));
+    node(1, q.name, q.text);
+    q.paths.forEach((w, i) => node(2, w.name, w.text, i));
+    node(3, q.end.name, q.end.text);
+    body.append(box);
+  }
   skills(body) {
+    this.style(body);
     treeOf(this.id).forEach((b, bi) => {
       const col = el("section", "branch b" + bi);
       col.append(el("h3", "", b.name));

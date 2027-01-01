@@ -554,3 +554,21 @@
   border-radius: 50%;
   box-shadow: 0 0 12px #19e3f255;
 }
+
+/* ---- the fighting style, over the skill trees ---- */
+#hub .style {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: max-content repeat(4, 1fr);
+  gap: 14px;
+  align-items: center;
+}
+#hub .style h3 {
+  margin: 0;
+}
+#hub .style .node {
+  margin: 0;
+}
+#hub .style .node:after {
+  display: none;
+}

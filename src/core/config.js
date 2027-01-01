@@ -337,6 +337,25 @@ export const COMBAT = {
   spinCost: 35,
   signatureCost: 40,
   lock: 25,
+  // Foes read a player who only jabs (FOE.wise). Light blows from the front then
+  // meet their guard for `wary` seconds, or until something else gets through.
+  wary: 3.2,
+  bounce: 0.42, // seconds a blow they have read leaves one open
+  shrug: 0.12, // the stun that is left when they have read it
+};
+// The style moves: progress/styles.js says whose they are, moves.js how they hit.
+export const STYLE = {
+  from: 0.03, // seconds after the contact of a blow at which one may follow
+  orbit: 1.5, // metres from the rival on the way round them
+  haste: 30, // m/s at most on that way
+  veil: 1.4, // seconds in which the next blow misses
+  feather: 0.9, // seconds of hanging in the air
+  float: 2.2, // m/s at which one sinks then
+  wall: 11, // metres within which a wall is looked for
+  pull: 9, // m/s towards the middle
+  side: 2.2, // metres to the side
+  open: 0.95, // stun of a guard that is opened
+  bot: 0.45, // how often a bot with a style uses it after a blow
 };
 export const MATCH = {
   time: 240,
@@ -351,6 +370,8 @@ export const MATCH = {
 // Story crews. Wits and health grow from the first chapter (0) to the last (1).
 export const FOE = {
   react: [0.42, 0.17],
+  wise: [4, 4], // light blows in a row before they guard against them
+
   parry: [0.02, 0.2],
   aggression: [0.4, 0.9],
   damage: [0.45, 0.66],

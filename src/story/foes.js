@@ -143,6 +143,11 @@ export function foeBuild(foe, id, rank, random, ease = 0, moves = undefined) {
     wits,
     traits: { ...k.traits, ...foe.traits },
     windup: mix(FOE.windup, rank) * (k.windup || 1),
+    // The very first crew still falls for it.
+    wise: rank > 0 ? Math.round(mix(FOE.wise, rank)) : 0,
+    // Bosses know their body's style, more of it the later they come.
+    style: foe.boss ? Math.min(3, Math.floor(rank * 3)) : 0,
+    way: random() < 0.5 ? 0 : 1,
     plate: Math.round(foe.plate ?? k.plate * mix([0.8, 1.2], rank)),
     foe,
   };

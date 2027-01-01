@@ -100,6 +100,10 @@ const TIMERS = [
   "autoUp", // and the boost
   "burntT", // the rocket was on
   "stuntBuf",
+  "waryT", // it guards against them
+  "veil", // the next blow misses
+  "featherT", // sinks slowly
+  "styleT", // the style move was asked for
   "sore", // hit a moment ago: tricks do not heal
 ];
 export class Sim {
@@ -309,6 +313,13 @@ export class Sim {
       windup: build.windup || 1,
       soft: build.soft ?? 1, // share of a light hit its plating feels
       cover: !!build.cover, // light hits from the front meet its guard even as it swings
+      wise: build.wise ?? 0, // light blows in a row before it guards, 0: never
+      jabs: 0, // light blows in a row with nothing else between
+      // The fighting style: tier 0 to 3, path 0 or 1, and the way round a rival.
+      style: build.style || 0,
+      way: build.way || 0,
+      orbit0: 0,
+      orbitBy: 0,
       // Only the training course uses these: 1 a hologram enemy, 2 the guide;
       // and a hologram enemy the guide is showing a move on.
       holo: build.holo || 0,

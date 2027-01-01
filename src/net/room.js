@@ -23,7 +23,7 @@ import {
   INTENT_SIZE,
 } from "./wire.js";
 
-export const PROTOCOL = 11; // raise when packets or rules change
+export const PROTOCOL = 12; // raise when packets or rules change
 const OTHER = " has a different version of the game";
 const parse = (m) => {
   try {
@@ -183,7 +183,13 @@ export class Host {
         bot: !o,
         // Even numbers for all, but everybody brings the moves they have won.
         build: even
-          ? { ...Save.buildFor(fresh, id), moves: movesOf((o || this).save) }
+          ? {
+              ...Save.buildFor(fresh, id),
+              moves: movesOf((o || this).save),
+              style: o ? o.save.avatars[id].style : 0,
+              way: o ? o.save.avatars[id].way : 0,
+              wise: o ? 0 : 5,
+            }
           : o
             ? Save.buildFor(o.save, id)
             : Save.rivalBuild(this.save, this.seat, this.sim.random),

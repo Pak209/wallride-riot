@@ -726,6 +726,50 @@ const CLIPS = {
   },
 };
 
+// The style moves are made of blows there are: the same way through the body, in
+// the time of the move. Everything up to the contact `was` takes `now` seconds,
+// and what follows comes as much later.
+const late = (c, was, now, o = {}, k = 1) => {
+  const at = (s) => (s <= was ? (s * now) / was : now + (s - was) * k),
+    hit = [c.hit].flat().map((h) => (h.s ? { ...h, s: at(h.s) } : h));
+  return {
+    ...c,
+    hit: hit.length > 1 ? hit : hit[0],
+    keys: c.keys.map((k) => (k.s ? { ...k, s: at(k.s) } : k)),
+    ...o,
+  };
+};
+const few = (c, n) => ({ ...c, hit: c.hit.slice(0, n) }),
+  once = { ...CLIPS.twist, hit: CLIPS.twist.hit[0] };
+Object.assign(CLIPS, {
+  slip: late(CLIPS.side, MOVES.side.w, MOVES.slip.w),
+  slipVeil: late(CLIPS.side, MOVES.side.w, MOVES.slipVeil.w),
+  slipFast: late(
+    few(CLIPS.weave, 3),
+    MOVES.weave.w,
+    MOVES.slipFast.w,
+    {},
+    MOVES.slipFast.multi / MOVES.weave.multi,
+  ),
+  circuit: few(CLIPS.weave, 3),
+  circuitUp: CLIPS.upper,
+  barge: late(CLIPS.shoulder, MOVES.shoulder.w, MOVES.barge.w),
+  bulwark: late(CLIPS.shoulder, MOVES.shoulder.w, MOVES.bulwark.w),
+  wreck: CLIPS.shove,
+  demolish: late(CLIPS.heavy, MOVES.heavy.w, MOVES.demolish.w, {
+    charged: undefined,
+  }),
+  lift: late(once, MOVES.twist.w, MOVES.lift.w, {}, 0.63),
+  whirl: late(once, MOVES.twist.w, MOVES.whirl.w, {}, 0.63),
+  feather: late(once, MOVES.twist.w, MOVES.feather.w, {}, 0.63),
+  skyfall: CLIPS.airEnd,
+  fake: late(CLIPS.light2, MOVES.light2.w, MOVES.fake.w),
+  fakeShow: late(CLIPS.light2, MOVES.light2.w, MOVES.fakeShow.w),
+  fakeSmoke: late(CLIPS.light2, MOVES.light2.w, MOVES.fakeSmoke.w),
+  fakeHit: CLIPS.light3Vale,
+  curtain: late(CLIPS.counter, MOVES.counter.w, MOVES.curtain.w),
+});
+
 // What each of the four does in a way of their own: what they say here is laid
 // over the keys above, one after the other.
 const OWN = [

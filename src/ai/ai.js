@@ -26,7 +26,7 @@ import {
 } from "../core/world.js";
 import { route, way } from "../core/nav.js";
 import { rushGoal } from "../core/rush.js";
-import { COMBAT, BAG, TIERS, STUNTS, JAM } from "../core/config.js";
+import { COMBAT, BAG, TIERS, STUNTS, JAM, STYLE } from "../core/config.js";
 import { WEAPON, isWeapon } from "../items/bag.js";
 import { tankOf } from "../movement/fuel.js";
 import { airLeft } from "../movement/stunts.js";
@@ -532,7 +532,10 @@ export function botIntent(a, I, sim, dt) {
   const level = abs(a.y - b.y) < 2;
   if (a.landed && a.move && a.hitT > 0) {
     // Finish strings: attack again, launch, or take the reward and leave.
-    if (think)
+    if (think && a.style && a.move.style === "on") I.light = R() < 0.8;
+    else if (think && a.style && !a.move.style && R() < STYLE.bot)
+      I.parry = true;
+    else if (think)
       R() < 0.2 + p.heavy * 0.6
         ? (I.heavy = true)
         : R() < 0.65 * lv.aggression + 0.2
@@ -552,7 +555,7 @@ export function botIntent(a, I, sim, dt) {
     if (many > 1 && a.power >= COMBAT.spinCost + 20 && R() < 0.5) I.spin = true;
     else if (a.power > 75 && R() < 0.35) I.signature = true;
     else if (a.gear && WEAPON[a.gear].heavy && R() < 0.55) I.gear = true;
-    else if (R() < p.heavy)
+    else if (R() < (b.waryT > 0 ? 0.75 : p.heavy))
       ((I.heavy = I.heavyHeld = true), (n.chargeT = R() * 0.45));
     else I.light = true;
   } else if (

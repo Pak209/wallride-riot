@@ -136,8 +136,8 @@ export class Hud {
       const box = this.at(".next");
       box.hidden = !q;
       if (!q) return;
-      this.text(".next b", "Next: " + q.name);
-      this.text(".next span", "Lv. " + q.level);
+      this.text(".next b", (q.feat ? "Challenge: " : "Next: ") + q.name);
+      this.text(".next span", q.feat ? "" : "Lv. " + q.level);
       this.fill(".next u", q.share);
     });
   }

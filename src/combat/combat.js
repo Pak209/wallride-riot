@@ -1,4 +1,4 @@
-import { COMBAT, POWER, FOE, STUNT } from "../core/config.js";
+import { COMBAT, POWER, FOE, STUNT, STYLE } from "../core/config.js";
 import {
   sin,
   cos,
@@ -14,10 +14,11 @@ import {
   damp,
   against,
 } from "../core/math.js";
-import { groundAt, canReach } from "../core/world.js";
+import { groundAt, canReach, clearance } from "../core/world.js";
 import { addFlow, leaveGround, speedOf, dashesOf } from "../movement/skate.js";
 import { dropStunt, breakChain } from "../movement/stunts.js";
 import { MOVES } from "./moves.js";
+import { moveFor, endFor } from "../progress/styles.js";
 import {
   WEAPON,
   throwRing,
@@ -109,7 +110,37 @@ export function startMove(a, id, sim, I) {
     a.vy = mv.rise;
     a.y += 0.02;
   }
+  if (mv.orbit && a.tgt) {
+    // Round to the back of whoever it is for, the side the stick says.
+    const b = a.tgt;
+    a.orbit0 = angle(b, a);
+    a.orbitBy = wrap(b.yaw + Math.PI - a.orbit0);
+    if (abs(a.orbitBy) > 2.2 && I && abs(I.steer) > 0.3)
+      a.orbitBy = abs(a.orbitBy) * (I.steer > 0 ? 1 : -1);
+  }
   sim.emit("swing", a, null, mv);
+}
+// A style move out of a blow that has just landed.
+function styled(a, sim, I) {
+  const mv = a.move;
+  if (
+    !a.style ||
+    !(a.styleT > 0) ||
+    !mv ||
+    mv.style ||
+    mv.air ||
+    mv.plunge ||
+    mv.id === a.prof.signature ||
+    !a.landed ||
+    !a.tgt ||
+    a.mode !== "ground" ||
+    a.mt < mv.w + STYLE.from
+  )
+    return;
+  a.styleT = a.parry = 0;
+  const id = moveFor(a.id, a.style, a.way);
+  startMove(a, id, sim, I);
+  if (MOVES[id].veil) a.veil = STYLE.veil;
 }
 export function endMove(a) {
   a.move = null;
@@ -133,6 +164,31 @@ export function engageMove(a, dt) {
     release(a);
     return false;
   }
+  if (
+    a.move &&
+    a.move.orbit &&
+    a.mt < a.move.w + a.move.a &&
+    a.mode === "ground"
+  ) {
+    const over = a.move.multi ? a.move.w + a.move.a : a.move.w,
+      t = min(1, (a.mt + dt * a.windup) / over),
+      way = a.orbit0 + a.orbitBy * t * t * (3 - 2 * t),
+      x = b.x + sin(way) * STYLE.orbit - a.x,
+      z = b.z + cos(way) * STYLE.orbit - a.z,
+      far = hypot(x, z) || 1,
+      go = min(far, STYLE.haste * dt);
+    a.vx = ((x / far) * go) / dt;
+    a.vz = ((z / far) * go) / dt;
+    a.x += a.vx * dt;
+    a.z += a.vz * dt;
+    a.yaw = angle(a, b);
+    const h = groundAt(a.x, a.z, a.y);
+    if (h < a.y - 0.5) {
+      leaveGround(a);
+      release(a);
+    } else a.y = h;
+    return true;
+  }
   const d = dist(a, b) || 0.01,
     dirx = (b.x - a.x) / d,
     dirz = (b.z - a.z) / d;
@@ -140,7 +196,11 @@ export function engageMove(a, dt) {
   const go =
     a.landed && a.move && a.move.kb >= 8
       ? 0
-      : clamp((d - COMBAT.gap) / left, -6, COMBAT.lunge);
+      : clamp(
+          (d - COMBAT.gap) / left,
+          -6,
+          (a.move && a.move.chase) || COMBAT.lunge,
+        );
   const follow = b.tumble ? 0.25 : 0.9;
   a.vx = damp(a.vx, dirx * go + b.mx * follow, 40, dt);
   a.vz = damp(a.vz, dirz * go + b.mz * follow, 40, dt);
@@ -198,7 +258,32 @@ export function hit(a, b, mv, sim, opt) {
     }
     return false;
   }
-  const facing = abs(wrap(angle(b, a) - b.yaw)) < COMBAT.guardArc;
+  // One who is ready to throw takes hold of the arm.
+  if (b.move && b.move.catch && !opt && !mv.open && b.mt < b.move.w) {
+    cancelAttack(a);
+    const out = angle(b, a);
+    a.stun = a.stunMax = 0.8;
+    a.tumble = true;
+    a.vx = sin(out) * b.move.kb;
+    a.vz = cos(out) * b.move.kb;
+    leaveGround(a);
+    a.vy = b.move.up;
+    a.y += 0.03;
+    a.lastHit = b;
+    sim.emit("perfect", b, a);
+    return "parried";
+  }
+  if (b.veil > 0) {
+    b.veil = 0;
+    b.inv = max(b.inv, 0.25);
+    b.counter = COMBAT.counterTime * b.mods.counter;
+    sim.emit("slip", b, a);
+    return false;
+  }
+  const facing = abs(wrap(angle(b, a) - b.yaw)) < COMBAT.guardArc,
+    ready = b.parry > 0 || b.guard || ((b.cover || b.waryT > 0) && covered(b)),
+    opened = !!mv.open && ready;
+  if (opened) ((b.parry = b.waryT = b.brain.guardT = 0), (b.guard = false));
   if (b.parry > 0) {
     const perfect = b.parryAge <= COMBAT.perfect;
     a.stun = perfect ? 0.95 : 0.6;
@@ -221,10 +306,13 @@ export function hit(a, b, mv, sim, opt) {
       a.mods.speedHit;
   const charge = 1 + a.charge * 0.6;
   const crush = mv.heavy && (a.charge > 0.6 || a.bankSpeed > 19);
-  const guarded =
-    (b.guard || (b.cover && !mv.heavy && covered(b))) && facing && !crush;
   const special = mv.id === a.prof.signature,
-    m = a.mods;
+    m = a.mods,
+    // A plain light blow, such as comes from one button alone.
+    plain = !mv.heavy && !mv.gear && !mv.style && !special && !opt,
+    reads = b.cover ? !mv.heavy : b.waryT > 0 && plain;
+  const guarded =
+    (b.guard || (reads && covered(b))) && facing && !crush && !mv.open;
   let dmg =
     mv.dmg *
     (a.mode === "air" ? m.airDamage : 1) *
@@ -258,12 +346,14 @@ export function hit(a, b, mv, sim, opt) {
   }
   hurt(b, dmg, sim);
   b.sore = STUNT.hurt;
-  const dir =
+  let dir =
     mv.arc >= 3 || opt
       ? opt
         ? opt.yaw
         : angle(a, b)
       : wrap(a.yaw + clamp(wrap(angle(a, b) - a.yaw), -0.5, 0.5));
+  if (mv.toWall) dir = nearWall(b, a.yaw);
+  else if (mv.pull) dir = angle(b, a);
   a.hits++;
   a.combo = a.comboT > 0 ? a.combo + 1 : 1;
   a.comboT = 1.6;
@@ -276,23 +366,47 @@ export function hit(a, b, mv, sim, opt) {
     if (a.hp > 0) a.hp = min(a.maxHp, a.hp + m.sigHeal);
   }
   if (mv.gear || opt) b.power = max(0, b.power - m.sap);
+  // Foes get wise to whoever only jabs, and the next one has seen it too. Any
+  // other blow that gets through, and they are not sure any more.
+  let read = false;
+  a.jabs = plain ? a.jabs + 1 : guarded ? a.jabs : 0;
+  if (!plain && !guarded) b.waryT = 0;
+  else if (plain && b.wise && b.hp && a.jabs >= b.wise) {
+    const news = !b.waryT;
+    read = true;
+    b.waryT = COMBAT.wary;
+    if (news) sim.emit("wary", b, a);
+  }
   // A blow that empties the bar is a knockout even through a guard.
   if (guarded && b.hp) {
     b.vx += sin(dir) * 5;
     b.vz += cos(dir) * 5;
     sim.emit("block", a, b, dmg);
+    if (b.waryT > 0 && plain && !b.guard) {
+      // Read, it bounces off, and leaves whoever threw it open.
+      cancelAttack(a);
+      a.stun = a.stunMax = COMBAT.bounce;
+      // And gets the answer to it.
+      b.counter = COMBAT.counterTime;
+      b.buf = "light";
+      b.bufT = COMBAT.buffer;
+      b.cool = 0;
+      a.step = 0;
+    }
     return true;
   }
   b.power = max(0, b.power - 3);
   // Blows that plating shrugs off lock nobody down, so they do not count
   // towards bursting free.
   const shrugged = plated && b.plate > 0 && !mv.heavy;
-  if (!shrugged) {
+  // A style move that hits more than once is one blow.
+  if (!shrugged && !(mv.style && a.landed)) {
     b.string = b.stringT > 0 ? b.string + 1 : 1;
     b.stringT = 0.9;
   }
   const wasAir = b.mode === "air" || mv.up > 0;
-  const armored = shrugged || (b.move && b.move.armor && !mv.heavy);
+  const armored =
+    shrugged || (b.move && b.move.armor && (!mv.heavy || b.move.armor > 1));
   if (!armored || !b.hp) {
     cancelAttack(b);
     b.engaged = false;
@@ -301,13 +415,14 @@ export function hit(a, b, mv, sim, opt) {
     dropStunt(b);
     breakChain(b);
     const tired = Math.pow(0.88, b.string - 1);
-    const push =
+    let push =
       ((mv.kb >= COMBAT.tumble
         ? mv.kb + a.bankSpeed * COMBAT.speedKnock * (opt ? 0 : 1)
         : mv.kb) *
         a.prof.knock *
         charge) /
       b.prof.weight;
+    if (mv.pull) push = min(STYLE.pull, max(0, dist(a, b) - 1.2) * 4);
     const keep = mv.kb < COMBAT.tumble ? 0.25 : 0;
     b.vx = b.vx * keep + sin(dir) * push;
     b.vz = b.vz * keep + cos(dir) * push;
@@ -315,6 +430,8 @@ export function hit(a, b, mv, sim, opt) {
       b.stun,
       mv.stun * (special ? m.sigStun : 1) * tired * (0.9 + charge * 0.1),
     );
+    if (opened) b.stun = max(b.stun, STYLE.open);
+    if (read) b.stun = min(b.stun, COMBAT.shrug);
     b.stunMax = b.stun;
     b.hurtSide = wrap(dir - b.yaw);
     b.tumble = b.tumble || mv.kb >= COMBAT.tumble || mv.up >= 7 || mv.up < 0;
@@ -346,6 +463,27 @@ export function hit(a, b, mv, sim, opt) {
   if (plated && b.plate <= 0 && b.hp) breakPlate(b, a, sim);
   sim.emit(b.hp ? "hit" : "ko", a, b, mv, dmg);
   return true;
+}
+// The way to the nearest wall, of those that lie more or less ahead.
+function nearWall(b, yaw) {
+  let best = yaw,
+    least = 1;
+  for (let i = -6; i <= 6; i++) {
+    const t = yaw + i * 0.22,
+      k =
+        clearance(
+          b.x,
+          b.y + 1,
+          b.z,
+          b.x + sin(t) * STYLE.wall,
+          b.y + 1,
+          b.z + cos(t) * STYLE.wall,
+          0,
+        ) +
+        abs(i) * 0.01;
+    if (k < least) ((least = k), (best = t));
+  }
+  return wrap(best);
 }
 // On its feet, and not yet recovering from a blow of its own.
 const covered = (b) =>
@@ -406,6 +544,8 @@ function ultimate(a, sim) {
   sim.emit("ultimate", a);
 }
 function choose(a, key, I, sim) {
+  if (a.move && a.move.style === "on" && a.style > 2 && key !== "gear")
+    return endFor(a.id);
   const low = (b) =>
     b &&
     b.hp <= COMBAT.finisherHp &&
@@ -441,6 +581,7 @@ export function combatTick(a, I, dt, sim) {
   if (I.light) ((a.buf = "light"), (a.bufT = COMBAT.buffer));
   if (I.heavy) ((a.buf = "heavy"), (a.bufT = COMBAT.buffer));
   if (I.gear) ((a.buf = "gear"), (a.bufT = COMBAT.buffer));
+  if (I.parry && a.move && a.style) a.styleT = COMBAT.buffer;
   if (a.sliding && a.slideT > 0.12) a.slideFresh = 0.22;
   a.bankSpeed = max(a.engaged ? a.bank : 0, a.speed);
   if (a.parry > 0) a.parryAge += dt;
@@ -496,8 +637,11 @@ export function combatTick(a, I, dt, sim) {
       if (a.mods.ultimate) ultimate(a, sim);
     }
   }
+  if (free) styled(a, sim, I);
   const mv = a.move;
-  const chain = mv && a.landed && a.mt >= mv.w + mv.next;
+  // What goes on by itself is not cut short; a press waits for it.
+  if (mv && mv.then && a.landed) a.bufT = a.bufT && COMBAT.buffer;
+  const chain = mv && a.landed && !mv.then && a.mt >= mv.w + mv.next;
   if (free && a.buf && a.bufT > 0 && a.cool <= 0 && (!mv || chain)) {
     if (a.buf === "gear") {
       a.buf = "";
@@ -506,7 +650,13 @@ export function combatTick(a, I, dt, sim) {
         startMove(a, WEAPON[a.gear].light, sim, I);
         if (a.gear === "BOOMERANG") throwRing(a, sim);
       }
-    } else startMove(a, choose(a, a.buf, I, sim), sim, I);
+    } else {
+      const b = a.tgt,
+        id = choose(a, a.buf, I, sim);
+      startMove(a, id, sim, I);
+      // A finisher is for whoever the style move hit, however far that threw them.
+      if (MOVES[id].style && b && b.hp) ((a.tgt = b), (a.engage = 1));
+    }
   }
   a.guard = free && !a.move && I.brake && !a.sliding && a.mode === "ground";
   if (a.move) attackTick(a, I, dt, sim);
@@ -555,7 +705,11 @@ function attackTick(a, I, dt, sim) {
       if (
         !against(a, b) ||
         a.hitMask & (1 << b.id) ||
-        (b.down > 0 && !b.stun && mv.id !== "slam" && mv.id !== "finisher")
+        (b.down > 0 &&
+          !b.stun &&
+          !mv.floor &&
+          mv.id !== "slam" &&
+          mv.id !== "finisher")
       )
         continue;
       const d = dist(a, b);
@@ -579,6 +733,28 @@ function attackTick(a, I, dt, sim) {
     if (strikeDrones(sim, a, a.x, a.y, a.z, reach, mv.dmg * tool, mv.arc, a))
       any = a.landed = true;
     if (any) {
+      if (mv.along && a.mode === "ground") {
+        // Up with them.
+        leaveGround(a);
+        a.vy = mv.along;
+        a.y += 0.02;
+        a.dashes = dashesOf(a);
+        if (mv.hang) a.featherT = STYLE.feather;
+      }
+      if (mv.bounce) {
+        leaveGround(a);
+        a.vy = mv.bounce;
+        a.dashes = dashesOf(a);
+        a.step = 0;
+        return endMove(a);
+      }
+      if (mv.aside && a.tgt) {
+        // Gone from where they look.
+        const t = angle(a.tgt, a) + (I.steer < 0 ? -1.35 : 1.35);
+        a.vx = (a.tgt.x + sin(t) * STYLE.side - a.x) / 0.1;
+        a.vz = (a.tgt.z + cos(t) * STYLE.side - a.z) / 0.1;
+        a.inv = max(a.inv, 0.25);
+      }
       // The course's guide (holo 2) never draws on the match's luck.
       if (mv.gear && (a.holo === 2 || !(sim.random() < a.mods.thrift)))
         spendGear(a, sim);
@@ -589,6 +765,12 @@ function attackTick(a, I, dt, sim) {
         return endMove(a);
       }
     }
+  }
+  if (mv.then && a.landed && a.move === mv && a.mt >= mv.w + mv.a) {
+    const hitsNow = a.tgt;
+    startMove(a, mv.then, sim, I);
+    if (hitsNow && hitsNow.hp && !a.tgt) a.tgt = hitsNow;
+    return;
   }
   if (a.move && a.mt >= mv.w + mv.a + mv.r) endMove(a);
 }
