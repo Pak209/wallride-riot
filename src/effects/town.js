@@ -65,6 +65,7 @@ import {
   roofOf,
   outskirts,
   wards,
+  streetside,
 } from "./wards.js";
 import { skyline, ribs } from "./themes.js";
 import { Street } from "./street.js";
@@ -1506,7 +1507,7 @@ function scenery(kit) {
           top,
         },
         H = min(GROUND, top - 0.5),
-        K = H / 3.6,
+        K1 = H / GROUND,
         floors =
           top - H < 2.4 ? (top - H) / 3.2 : max(1, round((top - H) / 3.1)),
         [, , , light, sign] = SHOPS[key],
@@ -1612,57 +1613,59 @@ function scenery(kit) {
             [5, far[1]],
           ])
             put(n - 18 + v * 3, p);
-          // An awning, striped or plain, and lanterns or a lit edge under it.
-          const stripes = i % 2 === 0,
-            parts = 8;
-          for (let a = 0; a < parts; a++)
-            stick(
-              solid,
-              f,
-              stripes && a % 2 ? CREAM : new T.Color(sign).getHex(),
-              mid - w / 2 + 0.3 + ((a + 0.5) * (w - 0.6)) / parts,
-              2.5 * K,
-              0.42,
-              (w - 0.6) / parts,
-              0.09,
-              0.86,
-            );
-          stick(
-            solid,
-            f,
-            new T.Color(sign).getHex(),
-            mid,
-            2.4 * K,
-            0.84,
-            w - 0.6,
-            0.2,
-            0.05,
-          );
-          if (style === "wood" || style === "edo")
-            for (let u = mid - w / 2 + 0.8; u < mid + w / 2 - 0.4; u += 1.5) {
-              const [x, z] = spot(f, u, 0.74);
-              lantern(x, 2.02 * K, z, i % 3 ? 0xff4a2c : 0xffb84a, 0.3);
+          // Cloth or steel over the windows; wooden houses have a curtain in
+          // the door and a lantern on each pier instead.
+          const tone = new T.Color(sign).getHex(),
+            yaw = atan2(f[4], f[5]),
+            form = [0, 2, 1, 0][i % 4];
+          if (style === "wood" || style === "edo") {
+            street.put("noren", ...at3(f, mid, 0.02, 2.86 * K1), yaw, 1, tone);
+            for (const s of [-1, 1]) {
+              const [x, z] = spot(f, mid + s * (w / 2 - 0.16), 0.52);
+              lantern(x, 2.66 * K1, z, i % 3 ? 0xff4a2c : 0xffb84a, 0.34);
             }
-          else
-            stick(
-              neon,
+          } else {
+            fit.awning(
+              form,
               f,
-              new T.Color(light).getHex(),
               mid,
-              2.36 * K,
-              0.74,
-              w - 0.8,
-              0.06,
-              0.1,
+              3.24 * K1,
+              round((w - 0.5) * 2) / 2,
+              tone,
+              form === 1
+                ? new T.Color(light).getHex()
+                : i % 2
+                  ? shade(tone, 0.72)
+                  : CREAM,
             );
+            if (form !== 1)
+              stick(
+                neon,
+                f,
+                new T.Color(light).getHex(),
+                mid,
+                3.08 * K1,
+                0.12,
+                w - 1,
+                0.06,
+                0.08,
+              );
+          }
+          // Lamps on bent arms over its board.
+          if (i % 3 !== 1 && top > 5)
+            for (const o of [-0.34, 0, 0.34])
+              street.put(
+                "gooseneck",
+                ...at3(f, mid + o * w, 0.12, H + 0.1),
+                yaw,
+              );
           // What stands in front, right against the wall.
           for (const [u, what] of [
             [mid - 3.35, i % 5],
             [mid + 3.3, (i + 2) % 5],
           ]) {
             if (u < 0.7 || u > len - 0.7) continue;
-            const [x, z] = spot(f, u, what === 1 ? 0.5 : 0.72),
-              yaw = atan2(f[4], f[5]);
+            const [x, z] = spot(f, u, what === 1 ? 0.5 : 0.72);
             if (what === 0)
               street.put(
                 "pot",
@@ -1763,7 +1766,11 @@ function scenery(kit) {
           const w = 0.92,
             h = min(3.7, top - 4.1),
             tall = top > 7 ? 2 : 1;
-          for (let q = 0; q < tall; q++) {
+          // Everybody who rents a room upstairs, on one rack.
+          const rack = tall > 1 && chance(i, side.charCodeAt(0)) < 0.5;
+          if (rack)
+            fit.stack(f, len - 0.5, 3.9, min(7, floor((top - 4.2) / 0.62)), i);
+          for (let q = 0; q < (rack ? 1 : tall); q++) {
             const u = q ? len - 0.55 : 0.55,
               word = q ? UPSTAIRS[(i + "nswe".indexOf(side)) % 6] : SIGN[key],
               a = spot(f, u, 0.12),
@@ -1835,19 +1842,9 @@ function scenery(kit) {
           neon.add(c, b.x, top - 0.05, b.z + s * b.hz, b.hx * 2, 0.1, 0.1);
         }
       }
-      const cx = b.x + (i % 2 ? 1 : -1) * (b.hx - 1.1),
-        cz = b.z + (i % 3 ? 1 : -1) * (b.hz - 1.1),
-        free = (x, z) =>
-          !boxes.some(
-            (o) =>
-              o.top > top + 0.1 &&
-              abs(x - o.x) < o.hx + 0.9 &&
-              abs(z - o.z) < o.hz + 0.9,
-          ) && !CAPSULES.some((c) => hypot(c[0] - x, c[1] - z) < 2);
-      if (free(cx, cz))
-        street.put(i % 3 ? "chiller" : "tank", cx, top, cz, (i % 4) * (PI / 2));
-      const ax = b.x - (i % 2 ? 1 : -1) * (b.hx - 0.6);
-      if (free(ax, cz)) street.put("aerial", ax, top, cz, i);
+      // The new districts may ask for the same with `fit.adorn`.
+      if (max(abs(b.x), abs(b.z)) < 124) fit.adorn(b, i, style, open, H);
+      else fit.roof(b, i, style);
     },
   );
 
@@ -1855,6 +1852,7 @@ function scenery(kit) {
   const TILE = 0x2f4a52,
     RED = 0xc8382c,
     STONE = 0x7d8292;
+  let vans = 0;
   for (const b of boxes) {
     const mid = (b.top + b.base) / 2,
       tall = b.top - b.base,
@@ -2084,10 +2082,16 @@ function scenery(kit) {
       street.put("shelter", b.x, 0, b.z);
       pools.add(0x9fc8ff, b.x, 0.05, b.z, 4, 1, 2.4);
     } else if (b.kind === "van") {
-      const c = [0xe8ecf2, 0x3f8f8a, 0xe0b040, 0xc8543c][
-        (abs(round(b.x)) + abs(round(b.z))) % 4
-      ];
-      street.put("van", b.x, 0, b.z, b.hz > b.hx ? PI / 2 : 0, 1, c);
+      // Each in the box of a van: no two the same.
+      const [what, ...how] = [
+        ["truck", 0x2f6fb8, 0xe8ecf2],
+        ["snackvan", 0x3f8f8a, 0xffc23a],
+        ["minibus", 0xf0ece0, 0x2f8f5a],
+        ["van", 0xe0b040],
+        ["truck", 0xd8483a, 0xf0e4c8],
+        ["snackvan", 0xe8a0b4, 0xd8302c],
+      ][vans++ % 6];
+      street.put(what, b.x, 0, b.z, b.hz > b.hx ? PI / 2 : 0, 1, ...how);
     } else if (b.kind === "screen") {
       block(INK);
       const n = ["39", "-23", "-48"].indexOf(String(round(b.x - b.hx))),
@@ -2449,6 +2453,7 @@ function scenery(kit) {
   skyloop(kit, tools);
   const pen = new Ground();
   roads(pen);
+  streetside(tools, pen);
   const moving = DISTRICTS.map((layout) => {
     const look = LOOKS_OF[layout.id],
       [x0, x1, z0, z1] = layout.at,

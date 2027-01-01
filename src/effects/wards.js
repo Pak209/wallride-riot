@@ -34,7 +34,8 @@ import {
 import { PAINTS } from "./street.js";
 import { sheer } from "./veil.js";
 import { hall, shell } from "./halls.js";
-const { sin, cos, max, min, PI, round, abs, hypot, atan2 } = Math;
+import { TALLS, chance } from "./fittings.js";
+const { sin, cos, max, min, PI, round, abs, hypot, atan2, floor } = Math;
 
 // ------------------------------------------------------------------ shops
 // As SHOPS in town.js: names, wall, light, sign, goods.
@@ -381,33 +382,39 @@ export const moreUpper = (style) =>
       }
       streaks(24, "#5a7090");
     } else if (style === "cyber") {
-      box("#0c1124", 0, 0, W, H);
-      for (let y = 6; y < H; y += 22)
-        for (let x = 6; x < W; x += 30) {
-          const r = rnd();
-          box(
-            r < 0.16
-              ? "#7ff4ff"
-              : r < 0.26
-                ? "#ff4fae"
-                : r < 0.34
-                  ? "#ffd98a"
-                  : r < 0.6
-                    ? "#1b2750"
-                    : "#131a36",
-            x,
-            y,
-            24,
-            15,
-          );
+      // Strips of glass in the light of one room each, closed panels between.
+      box("#121936", 0, 0, W, H);
+      const rooms = [
+        ["#7ff4ff", "#1f7ab0"],
+        ["#ff8ad0", "#8a2a8a"],
+        ["#b49aff", "#4a3ab8"],
+        ["#ffdca0", "#c8783a"],
+      ];
+      for (let f = 0; f < 2; f++)
+        for (let i = 0; i < 4; i++) {
+          const x = i * 192 + 16,
+            y = f * F + 40,
+            on = rnd() < 0.62,
+            [hi, lo] = rooms[(rnd() * 4) | 0],
+            k = g.createLinearGradient(0, y, 0, y + 190);
+          k.addColorStop(0, on ? hi : "#26325e");
+          k.addColorStop(1, on ? lo : "#0c1024");
+          g.fillStyle = k;
+          g.fillRect(x, y, 160, 190);
+          if (on) {
+            box("rgba(255,255,255,.6)", x + 8, y + 8, 144, 7);
+            box("rgba(10,10,30,.5)", x + 20 + rnd() * 60, y + 110, 50, 80);
+            box("rgba(10,10,30,.35)", x + 90 + rnd() * 30, y + 70, 24, 120);
+          }
+          for (let a = 1; a < 4; a++) box("#0c1124", x + a * 40 - 3, y, 6, 190);
+          box("#0c1124", x, y + 62, 160, 5);
+          for (let a = 0; a < 4; a++)
+            box("#1e2850", x + 6, y + 206 + a * 13, 148, 6);
+          box("#232e5c", x - 16, y - 40, 15, F);
         }
-      for (let i = 0; i < 4; i++) {
-        box("#0a0e1c", i * 192 - 12, 0, 24, H);
-        box(i % 2 ? "#ff2f9d" : "#19e3f2", i * 192 - 3, 0, 6, H);
-      }
       for (const y of [0, F]) {
-        box("#0a0e1c", 0, y, W, 22);
-        box("#5a3aff", 0, y + 8, W, 5);
+        box("#0a0e1c", 0, y, W, 26);
+        box("#5a3aff", 0, y + 10, W, 6);
       }
     } else if (style === "brutal") {
       // Raw concrete: the marks of the boards, deep windows, tie holes.
@@ -897,11 +904,193 @@ const TOP = {
 export const KINDS = [...Object.keys(TOP), "trunk", "grass", "slide", "bench"];
 
 // ------------------------------------------------------------------ things
+// What stands at the kerbs of the old wards and is painted on their streets.
+// `pen` is the one of ground.js.
+export function streetside({ street, fit }, pen) {
+  const white = "#dfe3f2",
+    yellow = "#f0b83a",
+    put = (name, x, z, yaw = 0, ...how) =>
+      street.put(name, x, 0, z, yaw, 1, ...how),
+    // An arrow for whoever skates along `yaw`; `bend` -1 or 1: to one side.
+    arrow = (x, z, yaw, bend = 0, c = white) => {
+      const at = (u, v) => [
+        x - u * cos(yaw) + v * sin(yaw),
+        z + u * sin(yaw) + v * cos(yaw),
+      ];
+      pen.shape(c, at(-0.16, -2), at(0.16, -2), at(0.16, 1), at(-0.16, 1));
+      if (!bend) pen.shape(c, at(-0.6, 0.9), at(0.6, 0.9), at(0, 2.3));
+      else {
+        pen.shape(c, at(0, 0.68), at(0, 1), at(bend, 1), at(bend, 0.68));
+        pen.shape(
+          c,
+          at(bend * 0.95, 0.2),
+          at(bend * 0.95, 1.5),
+          at(bend * 2, 0.85),
+        );
+      }
+    },
+    across = (c, x, z, yaw, wide, thick = 0.45) =>
+      pen.line(
+        c,
+        thick,
+        x - (cos(yaw) * wide) / 2,
+        z + (sin(yaw) * wide) / 2,
+        x + (cos(yaw) * wide) / 2,
+        z - (sin(yaw) * wide) / 2,
+      );
+  // ------------------------------------------------------------- paint
+  const slow = kana() ? "徐行" : "SLOW",
+    stop = kana() ? "止まれ" : "STOP";
+  // Four quarters of the ring street and of the ring road, each turned on.
+  for (let q = 0; q < 4; q++) {
+    const yaw = (q * PI) / 2,
+      // `u` along the street, `v` out from the middle of town.
+      to = (u, v) => [
+        round((v * cos(yaw) + u * sin(yaw)) * 100) / 100,
+        round((u * cos(yaw) - v * sin(yaw)) * 100) / 100,
+      ];
+    // The side at +x for q = 0: one skates along it with `yaw`.
+    for (const s of [-1, 1]) {
+      const way = yaw + (s > 0 ? 0 : PI),
+        v = 56 - s * 2.5;
+      across(white, ...to(-s * 11.5, v), way, 4.4);
+      pen.word(stop, ...to(-s * 14.4, v), 2, white, way);
+      arrow(...to(-s * 19, v), way);
+      arrow(...to(s * 30, v), way, s);
+      pen.word(slow, ...to(s * 22, v), 2, yellow, way);
+      pen.word("30", ...to(-s * 40, v), 2.4, yellow, way);
+      // The ring road.
+      const o = 125.5 - s * 2.1;
+      arrow(...to(s * 52, o), way, 0);
+      pen.word("KAGARI", ...to(-s * 30, o), 2.2, white, way);
+      arrow(...to(-s * 74, o), way, 0);
+      pen.word("40", ...to(s * 70, o), 2.4, yellow, way);
+      // The avenues, on the way out and back in.
+      const [a, b] = [to(-s * 3.9, 88), to(-s * 3.9, 42)],
+        out = yaw + (s > 0 ? PI / 2 : -PI / 2);
+      arrow(...a, out);
+      arrow(...b, out, s > 0 ? 1 : 0);
+      across(white, ...to(-s * 3.9, s > 0 ? 48.6 : 66.4), out, 7.2);
+    }
+    // Hatched ground where nobody may stand, at the corners of the ring.
+    for (let k = 0; k < 5; k++) {
+      const [x0, z0] = to(122.4 + k * 1.3, 129.3),
+        [x1, z1] = to(129.3, 122.4 + k * 1.3);
+      pen.line(yellow, 0.2, x0, z0, x1, z1);
+    }
+    // -------------------------------------------------------- iron lids
+    for (let u = -104; u <= 104; u += 26) {
+      const [x, z] = to(u + 5, u % 52 ? 53.2 : 58.6);
+      if (abs(u) < 60 && clearAt(x, z, 0.3))
+        put("manhole", x, z, u, abs(u / 26) % 2);
+      const [a, b] = to(u - 7, 123.2);
+      if (clearAt(a, b, 0.3)) put("manhole", a, b, u, 1);
+      const [c, e] = to(5.6, abs(u) + 14);
+      if (u > 0 && clearAt(c, e, 0.3)) put("manhole", c, e, u, 0);
+    }
+    // ------------------------------------------------------- at the kerbs
+    // Inner and outer edge of the ring street, inner edge of the ring road.
+    const KERB = [
+      "guard",
+      "roadsign",
+      "guard",
+      "rack",
+      "guard",
+      "bins",
+      "roadsign",
+      "guard",
+      "trough",
+      "cabinet",
+    ];
+    let n = q * 3;
+    for (const [v, from, step, face] of [
+      [50.55, 11, 5.3, 0],
+      [61.1, 11, 6.1, PI],
+      [120.75, 11, 8.3, 0],
+    ])
+      for (const s of [-1, 1])
+        for (let u = from; u < (v > 100 ? 118 : 49); u += step) {
+          const [x, z] = to(s * u, v),
+            what = KERB[n++ % KERB.length],
+            wide = what === "guard" || what === "rack",
+            r = what === "roadsign" ? 0.12 : 0.3;
+          if (!fit.free(x, z, r)) continue;
+          if (
+            wide &&
+            [-1.4, 1.4].some((d) => !fit.free(...to(s * u + d, v), 0.1))
+          )
+            continue;
+          // Its back to the houses.
+          const turn = yaw + PI / 2 + face;
+          if (what === "roadsign")
+            put(what, x, z, yaw + (s > 0 ? PI : 0), n % 5);
+          else if (what === "trough")
+            put(what, x, z, turn, 0x8a92a0, [HOT, 0xffc23a, 0xffffff]);
+          else if (what === "rack") {
+            put(what, x, z, turn);
+            for (const d of [-0.75, 0.75])
+              put(
+                "bike",
+                ...to(s * u + d, v),
+                turn + PI / 2 + 0.05,
+                [CYAN, HOT, 0xffc23a, 0x7dff9a][(n + (d > 0)) % 4],
+              );
+          } else put(what, x, z, turn);
+        }
+    // A blue board over the kerb before each crossing of ring and avenue.
+    for (const s of [-1, 1]) {
+      const [x, z] = to(s * 9.6, 49.2);
+      if (fit.free(x, z, 0.1)) put("roadsign", x, z, yaw + PI / 2 + PI, 5);
+      // Mirrors look round the corners of the quarters.
+      const [a, b] = to(s * 51.2, 51.2 - 0.6);
+      if (s > 0 && fit.free(a, b, 0.1)) put("mirror", a, b, yaw + PI * 0.75);
+    }
+    // Cars, nose to tail along the far side of the ring road, by the lamps.
+    for (const s of [-1, 1])
+      for (let u = 18; u < 112; u += 5.3) {
+        const k = round(u * 7 + q * 31 + s);
+        if (chance(k, 5) < 0.58) continue;
+        const [x, z] = to(s * u, 130.35);
+        if (!fit.free(x, z, 0.7)) continue;
+        put(
+          "car",
+          x,
+          z,
+          yaw + (s > 0 ? -PI / 2 : PI / 2),
+          k % 5,
+          k % 5 === 4 ? 0xe8b02a : PAINTS[k % 8],
+        );
+      }
+    // Menders in two of the four corners, out of everybody's way.
+    if (q % 2) {
+      const [x, z] = to(128.4, 128.4),
+        t = yaw + PI * 1.25;
+      put("beacon", x, z, t);
+      for (const d of [-1, 1]) {
+        put(
+          "works",
+          x + cos(t) * d * 2.5 + sin(t) * 0.6,
+          z - sin(t) * d * 2.5 + cos(t) * 0.6,
+          t + d * 0.3,
+        );
+        put(
+          "cone",
+          x + cos(t) * d * 4.4 + sin(t),
+          z - sin(t) * d * 4.4 + cos(t),
+        );
+      }
+      put("drum", x - sin(t) * 1.2, z - cos(t) * 1.2, 1, 0xd8a02a);
+    }
+  }
+}
+const clearAt = (x, z, r) =>
+  !collide({ x, y: 0, z }, r).touch && groundAt(x, z, 0.4) < 0.05;
+
 // `parts`: what town.js shares: over (walls by style), roofs, lamps, halos,
 // leaves, wires, lantern(), eaves(), lid(), pole(), wire().
 export function wards(kit, parts) {
   const { scene, solid, neon, pools } = kit,
-    { over, lid, eaves, halos, lantern, pole, wire, street } = parts,
+    { over, lid, eaves, halos, lantern, pole, wire, street, fit } = parts,
     flat = (map, o = {}) =>
       new T.MeshBasicMaterial({ map, side: T.DoubleSide, ...o }),
     names = new Quads(),
@@ -1038,6 +1227,121 @@ export function wards(kit, parts) {
       }
     }
   };
+  // The towers of Neon Core stand on their houses, from 9 m on: a cage of
+  // columns and belts round the glass, a shaft up one side, steps at the top.
+  const spire = (b, i) => {
+    const low = 9,
+      tall = b.top - low,
+      light = [CYAN, HOT, VIOLET, GOLD][i % 4],
+      other = [HOT, VIOLET, CYAN, CYAN][i % 4],
+      skin = [0x222c50, 0x2e2350, 0x1c3446][i % 3],
+      // The side that looks at the plaza, and the one beside it.
+      a = b.x < -95 ? "w" : b.x > -87 ? "e" : b.z < -91 ? "n" : "s",
+      c = b.z < -91 ? (a === "n" ? "w" : "n") : a === "s" ? "e" : "s",
+      belts = round(tall / 6.4);
+    for (const side of "nswe") {
+      const f = FACE[side](b),
+        w = f[6];
+      sheet(
+        over.cyber,
+        f,
+        0,
+        w,
+        low,
+        b.top,
+        0.02,
+        [0, 0, 1, tall / 6.4],
+        grey(SHADE[side]),
+      );
+      for (let k = 0; k <= belts; k++) {
+        const y = low + (tall * k) / belts;
+        stick(solid, f, skin, w / 2, y - 0.1, 0.22, w + 0.5, 0.9, 0.5);
+        stick(solid, f, 0x3c4a78, w / 2, y + 0.38, 0.26, w + 0.6, 0.1, 0.62);
+        if (k % 2 === i % 2)
+          stick(neon, f, light, w / 2, y - 0.1, 0.49, w - 1, 0.14, 0.05);
+      }
+      // A thin blade between the columns, boxes that breathe.
+      for (const u of [w * 0.34, w * 0.66])
+        stick(solid, f, skin, u, low + tall / 2, 0.14, 0.16, tall, 0.28);
+      for (let k = 0; k < belts; k++) {
+        const u = [0.17, 0.5, 0.83][floor(chance(i * 9 + k, 1) * 3)] * w,
+          y = low + (tall * (k + 0.3)) / belts;
+        if (side === a || side === c) continue;
+        stick(solid, f, 0x3a4670, u, y, 0.36, 1.7, 1.3, 0.7);
+        stick(solid, f, 0x10152c, u, y, 0.73, 1.4, 1, 0.04);
+        stick(neon, f, other, u, y - 0.78, 0.5, 1.5, 0.06, 0.3);
+      }
+    }
+    for (const x of [-1, 1])
+      for (const z of [-1, 1]) {
+        const u = b.x + x * b.hx,
+          v = b.z + z * b.hz;
+        solid.add(skin, u, low + tall / 2 + 0.5, v, 0.9, tall + 1, 0.9);
+        neon.add(
+          x * z > 0 ? light : other,
+          u + x * 0.46,
+          low + tall / 2,
+          v + z * 0.46,
+          0.1,
+          tall,
+          0.1,
+        );
+      }
+    // The shaft goes up over the edge; one sees the lift in it.
+    const g = FACE[{ n: "s", s: "n", w: "e", e: "w" }[a]](b);
+    stick(solid, g, skin, 4, low + tall / 2 + 1.6, 0.8, 2.6, tall + 3.2, 1.6);
+    stick(solid, g, 0x0c1124, 4, low + tall / 2, 1.62, 1.5, tall - 1, 0.06);
+    for (let y = low + 1.5; y < b.top; y += 3.2)
+      stick(neon, g, other, 4, y, 1.66, 1.5, 0.08, 0.04);
+    stick(
+      neon,
+      g,
+      0xfff0c0,
+      4,
+      low + tall * (0.3 + 0.1 * (i % 5)),
+      1.68,
+      1.3,
+      2,
+      0.05,
+    );
+    // Steps, a ring of light and a mast.
+    for (const [q, h, y] of [
+      [6.4, 1.8, 0.9],
+      [4.6, 1.8, 2.7],
+      [2.6, 1.6, 4.4],
+    ]) {
+      solid.add(skin, b.x, b.top + y, b.z, q, h, q);
+      neon.add(
+        q > 5 ? light : other,
+        b.x,
+        b.top + y + h / 2,
+        b.z,
+        q + 0.16,
+        0.14,
+        q + 0.16,
+      );
+    }
+    solid.add(0x4a5680, b.x, b.top + 8, b.z, 0.3, 6, 0.3);
+    solid.add(0x4a5680, b.x, b.top + 7, b.z, 1.8, 0.12, 0.12);
+    solid.add(0x4a5680, b.x, b.top + 8.4, b.z, 0.12, 0.12, 1.2);
+    neon.add(0xff3a3a, b.x, b.top + 11.1, b.z, 0.4, 0.4, 0.4);
+    halos.add(light, b.x, b.top, b.z, 16, 16, 1);
+    // Pictures as high as four floors.
+    const h = min(12, tall - 4.5);
+    for (const [side, k] of [
+      [a, 0],
+      [c, 3],
+    ])
+      fit.poster(
+        TALLS[(i * 2 + k) % TALLS.length],
+        FACE[side](b),
+        4,
+        b.top - h - 1.6,
+        h * 0.375,
+        0x3c4a78,
+      );
+  };
+  let spires = 0;
   // ---------------------------------------------------- the solid things
   for (const b of boxes) {
     const { kind } = b;
@@ -1093,38 +1397,7 @@ export function wards(kit, parts) {
       for (let y = 0.4, i = 0; y < b.top; y += 0.8, i++)
         solid.add(sweet[i % 5], b.x, y, b.z, 2.06, 0.76, 2.06);
     } else if (kind === "spire") {
-      const n = round(b.hx / 2);
-      for (const side of "nswe") {
-        const f = FACE[side](b);
-        sheet(
-          over.cyber,
-          f,
-          0,
-          f[6],
-          9,
-          b.top,
-          0.02,
-          [0, 0, n || 1, (b.top - 9) / 6.4],
-          grey(SHADE[side]),
-        );
-        for (const u of [0.05, f[6] - 0.05])
-          stick(
-            neon,
-            f,
-            b.top % 4 ? CYAN : HOT,
-            u,
-            (b.top + 9) / 2,
-            0.05,
-            0.12,
-            b.top - 9,
-            0.12,
-          );
-      }
-      for (const y of [b.top - 0.1, b.top - 1.2, b.top * 0.7])
-        ring(neon, b, b.top % 4 ? HOT : VIOLET, y, 0.22);
-      solid.add(0x2a3050, b.x, b.top + 3, b.z, 0.3, 6, 0.3);
-      neon.add(0xff3a3a, b.x, b.top + 6, b.z, 0.5, 0.5, 0.5);
-      halos.add(b.top % 4 ? CYAN : HOT, b.x, b.top, b.z, 16, 16, 1);
+      spire(b, spires++);
     } else if (kind === "sky") {
       block(b, 0x18203e);
       ring(neon, b, CYAN, b.base + 0.06, 0.1);
