@@ -1,5 +1,13 @@
 # Changelog
 
+## A new display
+
+- New look for everything on the screen in play: a plate with your portrait, level, health and rocket in segments, a clock plate with tags and rivals beside it, points as a pill, item slots, framed health bars over rivals and a ring round the one you are locked on to.
+- Hits, tricks and lines in a row show as one plate at the bottom with the points they will bring.
+- On the phone: round lit buttons, a large pink attack button, the rocket as a ring round Dash, power as a ring round Special, arrows on the stick.
+- The round map shows in matches too: rivals red, your crew green, tags as diamonds.
+- Timing: nothing changed in play.
+
 ## Rocket fuel, tricks and the Trick Jam
 
 - Boost has a tank of its own, shown under your health and round the Dash button. Small at first (2.1 s of boost), 3 s with the full boost won from Night Shift, more with skills and motors. Before, boost ran on power for about 8 s. Wall rides, grinds, slides, pads and tricks fill it; run dry, the rocket rests until a quarter is back.

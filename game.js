@@ -30,6 +30,8 @@ import {
   SIGNS,
   FUEL,
   JAM,
+  POWER,
+  SCORE,
 } from "./src/core/config.js";
 import { tankOf } from "./src/movement/fuel.js";
 import { Input } from "./src/core/input.js";
@@ -78,6 +80,7 @@ import { openWar, closeWar, foeOf } from "./src/progress/wars.js";
 import { movesOf, moveOf, prizeOf, WINNABLE } from "./src/progress/moves.js";
 import { Lesson, STAGES, NAMES } from "./src/story/lesson.js";
 import { Radar } from "./src/ui/radar.js";
+import { Hud } from "./src/ui/hud.js";
 import { CourseCard } from "./src/ui/course.js";
 import { keyName } from "./src/ui/keys.js";
 import { Bench } from "./src/ui/bench.js";
@@ -341,7 +344,8 @@ function drawCall(dt) {
   word.x = at;
   word.el.style.setProperty("--x", at.toFixed(1) + "px");
 }
-const radar = new Radar($("#radar"));
+const radar = new Radar($("#radar")),
+  hud = new Hud($("#hud"));
 const PAGES = ["play", "hub", "lobby", "story", "war", "talk"];
 function overlay(m) {
   state = m;
@@ -1986,6 +1990,7 @@ function drawBagBar() {
       !s || i > 2 ? "" : s.cool > 0 ? ceil(s.cool) + "s" : s.uses;
   });
 }
+const tan = (fov) => Math.tan((fov * Math.PI) / 360);
 function drawBars() {
   for (let i = 0; i < bars.length; i++) {
     const a = rivals[i],
@@ -1994,7 +1999,15 @@ function drawBars() {
     const up = a.holo === 2 && a.mode === "wall" ? WATCH.name : 2.45;
     middle(a, v).y += up;
     v.applyMatrix4(camera.matrixWorldInverse);
-    const behind = v.z > 0;
+    const behind = v.z > 0,
+      // How large a circle round his body is on the screen.
+      size = Math.min(
+        190,
+        Math.max(
+          54,
+          (innerHeight * 1.25) / Math.max(1, -v.z) / tan(camera.fov),
+        ),
+      );
     v.applyMatrix4(camera.projectionMatrix);
     // A story foe out of view keeps its bar, at the edge it will come from.
     const out = behind || Math.abs(v.z) > 1,
@@ -2035,62 +2048,75 @@ function drawBars() {
         hp +
         "%,#20172a 0)";
     }
-    b.el.style.outline = p.lock === a ? "2px solid white" : "none";
+    const locked = p.lock === a;
+    if (b.lock !== locked) b.el.classList.toggle("lock", (b.lock = locked));
+    if (locked) b.el.style.setProperty("--s", size.toFixed(0) + "px");
     const tag = a.move && a.move.heavy && a.mt < a.move.w ? "Heavy!" : "";
     if (tag !== b.tag) b.el.textContent = b.tag = tag;
   }
 }
+// The chain that is running: blows, tricks in the air, or a line of riding.
+function streak() {
+  const t = p.tally,
+    line = Math.round(t.line * t.mult);
+  if (p.combo > 1 && p.comboT > 0)
+    return {
+      word: "Hit",
+      n: p.combo,
+      points: line + (p.combo > 2 ? p.combo * SCORE.comboEnd : 0),
+    };
+  if (p.chain > 1)
+    return { word: "Trick", n: p.chain, points: line, tricks: 1 };
+  return line >= 40
+    ? { word: "Line", n: t.mult, points: line, tricks: 1 }
+    : null;
+}
 function drawHud() {
-  if (!$("#life meter")) {
-    $("#life").innerHTML =
-      "<span></span><meter></meter><div class=shell></div><div class=gas><u></u></div><small></small>";
-    texts.delete("#life small");
-    texts.delete("#life span");
-  }
-  put("#life span", names[p.id] + "　" + ceil(p.hp) + " HP");
-  const m = $("#life meter");
-  if (m.max !== p.maxHp) m.max = p.maxHp;
-  if (m.value !== p.hp) m.value = p.hp;
-  const shell = $("#life .shell"),
-    sw =
-      p.shield > 0
-        ? "scaleX(" + min(1, p.shield / 60).toFixed(2) + ")"
-        : "scaleX(0)";
-  if (shell.style.transform !== sw) shell.style.transform = sw;
   const tank = tankOf(p),
     full = p.turboT > 0 ? 1 : p.fuel / tank,
     state =
-      p.turboT > 0 ? "turbo" : p.dry ? "dry" : full < FUEL.low ? "low" : "",
-    gas = $("#life .gas"),
-    gw = "scaleX(" + full.toFixed(3) + ")";
-  if (gas.firstChild.style.transform !== gw)
-    gas.firstChild.style.transform = gw;
-  if (gas.className !== ("gas " + state).trim())
-    gas.className = ("gas " + state).trim();
-  // A bigger tank is a longer bar.
-  const wide = min(100, (100 * tank) / (FUEL.tank * 1.5)).toFixed(0) + "%";
-  if (gas.style.width !== wide) gas.style.width = wide;
-  put(
-    "#life small",
-    p.dry ? "Rocket empty" : p.chain > 1 ? "Trick chain x" + p.chain : "Rocket",
-  );
+      p.turboT > 0 ? "turbo" : p.dry ? "dry" : full < FUEL.low ? "low" : "";
+  hud.player({
+    name: p.who || names[p.id],
+    face: faces[p.id],
+    level: save.avatars[p.id].level,
+    hp: p.hp,
+    most: p.maxHp,
+    shield: p.shield / 60,
+    flow: p.flow,
+    gas: full,
+    state,
+    tank: tank / FUEL.tank,
+    mp: p.power / POWER.max,
+  });
+  hud.streak(streak());
   touch.fuel(full, state);
   drawBagBar();
   drawScript();
-  radar.draw(script?.town ? script : null, p, chase.yaw, sim.team);
+  radar.draw(script?.town ? script : null, p, chase.yaw, sim.team, !practice);
+  touch.map = !!script?.town;
   put(
     "#score",
     script?.town || (practice && !p.score)
       ? ""
       : p.score.toLocaleString("en-US"),
   );
+  const turf = sim.goals.leader;
   put(
-    "#line",
-    p.tally.line * p.tally.mult >= 40
-      ? Math.round(p.tally.line) + " x" + p.tally.mult
-      : "",
+    "#rush",
+    turf
+      ? (turf === p ? "Hold your turf" : nameFor(turf) + " holds the turf") +
+          "　 " +
+          ceil(sim.goals.hold)
+      : rushText(),
   );
-  put("#rush", rushText());
+  hud.goal(
+    turf
+      ? 1 - sim.goals.hold / TURF.hold
+      : sim.rush?.kind && !(sim.rush.wait > 0)
+        ? sim.rush.left / RUSH.time[sim.rush.kind]
+        : 0,
+  );
   put("#hype", p.hypeT > 0 ? "Points x2　 " + ceil(p.hypeT) : "");
   $("#hud").classList.toggle("hyped", p.hypeT > 0);
   while (feed.length && clock - feed[feed.length - 1].at > 2.6)
@@ -2098,8 +2124,7 @@ function drawHud() {
   const left = max(0, MATCH.time - floor(sim.time));
   let alive = 0;
   for (const a of sim.team) if (a.hp) alive++;
-  put(
-    "#clock",
+  hud.time(
     script
       ? scriptText()
       : practice
@@ -2107,12 +2132,13 @@ function drawHud() {
         : floor(left / 60) +
           ":" +
           String(left % 60).padStart(2, "0") +
-          "　 /　" +
-          alive +
-          " rolling　 /　Tags " +
+          "　 /　Tags " +
           held(sim.goals, p) +
           " of " +
-          TURF.need,
+          TURF.need +
+          "　 /　" +
+          alive +
+          " rolling",
   );
   put(
     "#weapon",
@@ -2150,6 +2176,7 @@ function drawHud() {
     touch.weapon(s ? ICONS[s.kind] : "");
     touch.dim("gear", !p.shot.live && !p.gear);
     touch.dim("special", p.power < COMBAT.spinCost);
+    touch.power(p.power / POWER.max);
   }
   put(
     "#skills",
@@ -2192,72 +2219,65 @@ function drawHud() {
               : key("jump") + " to kick off　 /　 Steer to climb"
             : p.mode === "grind"
               ? key("jump") + " to jump off, toward your direction"
-              : sim.goals.leader
-                ? (sim.goals.leader === p
-                    ? "Hold your turf "
-                    : nameFor(sim.goals.leader) + " wins in ") +
-                  ceil(sim.goals.hold)
-                : !practice &&
-                    (!script || script.ring) &&
-                    Math.hypot(p.x, p.z) > sim.zone
-                  ? "Outside zone"
-                  : p.counter > 0
-                    ? "Attack now to counter"
-                    : p.sliding
-                      ? "Release " +
-                        key("guard") +
-                        " to burst　 /　 " +
-                        key("light") +
-                        " for slide wave"
-                      : p.mode === "air"
-                        ? key("jump") +
-                          " air dash　 /　 " +
-                          (touch.on ? "Hold " : "") +
-                          key("heavy") +
-                          " dive kick　 /　 " +
-                          key("trick") +
-                          " and a direction: trick"
-                        : p.lock
-                          ? lockHint()
-                          : script && practice && !script.live
-                            ? card.hint
-                            : script?.town
-                              ? p.auto
-                                ? lockHint()
-                                : touch.on
-                                  ? mapSeen
-                                    ? "Hold Jump at a wall to ride " +
-                                      (p.can.ride ? "up it" : "it")
-                                    : "Tap the round map to see the whole ward"
-                                  : "Skate at a wall and hold " +
-                                    key("jump") +
-                                    " to ride " +
-                                    (p.can.ride ? "up it" : "it") +
-                                    "　 /　 " +
-                                    key("boost") +
-                                    " for speed　 /　 " +
-                                    key("map") +
-                                    " for the map" +
-                                    (script.spot
-                                      ? "　 /　 " +
-                                        key("auto") +
-                                        " to the marker"
-                                      : "")
-                              : !p.can.leap
-                                ? key("boost") +
-                                  " boost　 /　 Hold " +
+              : !practice &&
+                  (!script || script.ring) &&
+                  Math.hypot(p.x, p.z) > sim.zone
+                ? "Outside zone"
+                : p.counter > 0
+                  ? "Attack now to counter"
+                  : p.sliding
+                    ? "Release " +
+                      key("guard") +
+                      " to burst　 /　 " +
+                      key("light") +
+                      " for slide wave"
+                    : p.mode === "air"
+                      ? key("jump") +
+                        " air dash　 /　 " +
+                        (touch.on ? "Hold " : "") +
+                        key("heavy") +
+                        " dive kick　 /　 " +
+                        key("trick") +
+                        " and a direction: trick"
+                      : p.lock
+                        ? lockHint()
+                        : script && practice && !script.live
+                          ? card.hint
+                          : script?.town
+                            ? p.auto
+                              ? lockHint()
+                              : touch.on
+                                ? mapSeen
+                                  ? "Hold Jump at a wall to ride " +
+                                    (p.can.ride ? "up it" : "it")
+                                  : "Tap the round map to see the whole ward"
+                                : "Skate at a wall and hold " +
+                                  key("jump") +
+                                  " to ride " +
+                                  (p.can.ride ? "up it" : "it") +
+                                  "　 /　 " +
+                                  key("boost") +
+                                  " for speed　 /　 " +
+                                  key("map") +
+                                  " for the map" +
+                                  (script.spot
+                                    ? "　 /　 " + key("auto") + " to the marker"
+                                    : "")
+                            : !p.can.leap
+                              ? key("boost") +
+                                " boost　 /　 Hold " +
+                                key("guard") +
+                                " and turn to powerslide"
+                              : touch.on
+                                ? "Hold Dash, then slide on to Jump for a boosted jump"
+                                : key("boost") +
+                                  " boost　 /　 " +
+                                  key("boost") +
+                                  " + " +
+                                  key("jump") +
+                                  " boosted jump　 /　 Hold " +
                                   key("guard") +
-                                  " and turn to powerslide"
-                                : touch.on
-                                  ? "Hold Dash, then slide on to Jump for a boosted jump"
-                                  : key("boost") +
-                                    " boost　 /　 " +
-                                    key("boost") +
-                                    " + " +
-                                    key("jump") +
-                                    " boosted jump　 /　 Hold " +
-                                    key("guard") +
-                                    " and turn to powerslide",
+                                  " and turn to powerslide",
   );
 }
 // What the hint line says of a lock, and of the ride to it.

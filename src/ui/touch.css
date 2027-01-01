@@ -54,9 +54,16 @@
     opacity 0.15s;
   border-radius: 50%;
   pointer-events: none;
-  background: #0d132599 center/74% no-repeat;
-  box-shadow: inset 0 0 0 1.5px #fff1cf59;
-  color: #fff1cf;
+  --rim: #aebcff;
+  background:
+    radial-gradient(circle at 50% 30%, #2b356bd9, #0b1028d9 70%) center/100%,
+    none;
+  box-shadow:
+    0 0 0 2px var(--rim),
+    0 0 0 4px #0b1028b3,
+    0 0 0 5px #7a8cff66,
+    0 0 14px #4a6cff66;
+  color: #fff;
 }
 #touch b[hidden] {
   display: none;
@@ -70,33 +77,70 @@
   stroke-linejoin: round;
   filter: drop-shadow(0 1px 2px #0d1325);
 }
+#touch b svg .full {
+  fill: currentColor;
+  stroke-width: 1;
+}
+#touch b svg .cut {
+  stroke: #8a0d4c;
+  stroke-width: 1.4;
+}
+#touch b svg .burst {
+  fill: #ff9fcf;
+  stroke: none;
+}
 #touch b[data-b="attack"] {
-  background-color: #ff5630d9;
-  box-shadow: inset 0 0 0 2px #fff1cfb3;
+  --rim: #ff86c2;
+  background: radial-gradient(circle at 50% 35%, #ff3f9ee6, #a80b62e6 72%);
+  box-shadow:
+    0 0 0 3px var(--rim),
+    0 0 0 6px #4a0630cc,
+    0 0 0 7.5px #ff2f8f99,
+    0 0 26px #ff2f8fb3,
+    inset 0 0 18px #ffd0e899;
+  color: #ffe9f5;
+}
+#touch b[data-b="attack"] svg {
+  width: 66%;
 }
 #touch b[data-b="attack"].door {
-  background-color: #ffc029;
-  color: #101726;
+  --rim: #fff0b8;
+  background: radial-gradient(circle at 50% 35%, #ffe27a, #ff9d14 75%);
+  box-shadow:
+    0 0 0 3px var(--rim),
+    0 0 0 6px #4a2c06cc,
+    0 0 24px #ffb31cb3;
+  color: #1a1330;
 }
 #touch b[data-b="attack"].door svg {
+  width: 50%;
   filter: none;
 }
-#touch b[data-b="dash"]:before {
+/* Rings that run down: the rocket round Dash, power round Special. */
+#touch b:is([data-b="dash"], [data-b="special"]):before {
   content: "";
   position: absolute;
-  inset: -5px;
+  inset: -2px;
   border-radius: 50%;
   background: conic-gradient(
+    from 180deg,
     var(--gas, #19e3f2) calc(var(--fuel, 1) * 360deg),
-    #0d132599 0
+    #0d1325d9 0
   );
   -webkit-mask: radial-gradient(closest-side, #0000 calc(100% - 5px), #000 0);
   mask: radial-gradient(closest-side, #0000 calc(100% - 5px), #000 0);
 }
-/* The ring says it all; the bar would lie under the speed. */
-.touch #life .gas,
-.touch #life small {
-  display: none;
+#touch b[data-b="dash"] {
+  --rim: #0b1028;
+  color: #e6fdff;
+}
+#touch b[data-b="special"] {
+  --rim: #0b1028;
+  --gas: #ffd23a;
+  --fuel: var(--mp, 1);
+}
+#touch b[data-b="dash"] svg {
+  width: 56%;
 }
 #touch b[data-fuel="low"] {
   --gas: #ffc029;
@@ -105,23 +149,27 @@
   --gas: #ff3b28;
 }
 #touch b[data-b="trick"] {
-  background-color: #7a3cffd9;
-  box-shadow: inset 0 0 0 2px #fff1cfb3;
+  --rim: #c9a8ff;
+  background: radial-gradient(circle at 50% 30%, #8f5cffe6, #3d159ee6 72%);
+}
+#touch b[data-b="gear"] {
+  --rim: #ffd27a;
+  background-position: center;
+  background-size: 74%;
+  background-repeat: no-repeat;
+  background-color: #0c1228d9;
 }
 #touch b[data-b="pause"] {
-  background: none;
-  box-shadow: none;
+  border-radius: 7px;
+  transform: translate(-50%, -50%) scale(0.84);
+  --rim: #6f8cff;
 }
 #touch b.dim {
   opacity: 0.4;
 }
 #touch b.on {
   transform: translate(-50%, -50%) scale(0.9);
-  background-color: #fff1cf;
-  color: #101726;
-}
-#touch b.on svg {
-  filter: none;
+  filter: brightness(1.7);
 }
 /* Their names are there while the moves are learnt. */
 .touch #hud:has(#coach:not([hidden])) #touch b[data-n]:after {
@@ -141,71 +189,104 @@
   top: 0;
   width: 0;
   height: 0;
-  opacity: 0.45;
+  opacity: 0.75;
   pointer-events: none;
 }
 #touch .ring.on {
-  opacity: 0.9;
+  opacity: 1;
 }
 #touch .ring:before {
   content: "";
   position: absolute;
-  width: calc(100px * var(--k));
-  height: calc(100px * var(--k));
-  margin: calc(-50px * var(--k));
-  border: 2px solid #fff1cf;
+  width: calc(124px * var(--k));
+  height: calc(124px * var(--k));
+  margin: calc(-62px * var(--k));
+  border: 2px solid #d9d2ffb3;
   border-radius: 50%;
-  background: #10172640;
+  background: radial-gradient(#0a0d2400 30%, #0a0d2466 70%);
+}
+#touch .ring u {
+  position: absolute;
+  width: 0;
+  height: 0;
+  margin: -4px -6px;
+  border: 6px solid #0000;
+  border-top-width: 0;
+  border-bottom: 8px solid #e9e4ffb3;
+}
+#touch .ring .up {
+  transform: translateY(calc(-50px * var(--k)));
+}
+#touch .ring .down {
+  transform: translateY(calc(50px * var(--k))) rotate(180deg);
+}
+#touch .ring .left {
+  transform: translateX(calc(-50px * var(--k))) rotate(-90deg);
+}
+#touch .ring .right {
+  transform: translateX(calc(50px * var(--k))) rotate(90deg);
 }
 #touch .ring i {
   position: absolute;
-  width: calc(44px * var(--k));
-  height: calc(44px * var(--k));
-  margin: calc(-22px * var(--k));
-  border: 0;
+  width: calc(50px * var(--k));
+  height: calc(50px * var(--k));
+  margin: calc(-25px * var(--k));
+  border: 2px solid #fffc;
   border-radius: 50%;
-  background: #fff1cf;
+  background: radial-gradient(circle at 50% 35%, #f4f0ffd9, #b4a8e0b3);
   transform: none;
 }
 
 /* ---- the display makes room for the thumbs ---- */
-.touch #hud header {
-  left: calc(var(--l) + 10px);
-  right: calc(var(--r) + 60px);
+.touch #hud {
+  --u: 10px;
+}
+.touch #hud #life {
+  left: calc(var(--l) + 6px);
+  top: calc(var(--t) + 7px);
+  width: 22.5em;
+}
+.touch #hud #clock {
   top: calc(var(--t) + 6px);
 }
-.touch #hud header aside {
-  padding: 5px 12px;
+.touch #hud #score {
+  right: calc(var(--r) + 54px);
+  top: calc(var(--t) + 11px);
+  font-size: 15px;
 }
 .touch #hud footer {
-  left: calc(var(--l) + 10px);
+  left: calc(var(--l) + 124px);
   right: auto;
-  top: calc(var(--t) + 62px);
+  top: calc(var(--t) + 80px);
   bottom: auto;
-  flex-direction: column;
-  align-items: start;
-  gap: 3px;
 }
 .touch #hud footer aside {
-  padding: 2px 10px;
-  font-size: 13px;
+  padding: 0 8px;
+  font-size: 12px;
 }
-.touch #pause {
+.touch :is(#pause, #skills) {
   display: none;
 }
-.touch #weapon {
+.touch #hud #weapon {
   visibility: hidden; /* the bag and its button say it */
 }
-.touch #bagbar {
-  right: calc(var(--r) + 60px);
-  top: calc(var(--t) + 54px);
+.touch #hud #bagbar {
+  right: calc(var(--r) + 8px);
+  top: calc(var(--t) + 51px);
   gap: 5px;
 }
-.touch #bagbar b {
-  width: 44px;
-  height: 44px;
+.touch #hud #bagbar b {
+  width: 42px;
+  height: 42px;
   pointer-events: auto;
   touch-action: none;
+}
+.touch #bagbar u {
+  display: none; /* numbers are for keys */
+}
+.touch #chain {
+  left: 43%;
+  bottom: calc(var(--b) + 7px);
 }
 .touch #coach {
   left: calc(var(--l) + 10px);
@@ -252,19 +333,8 @@
 
 /* ---- more room for the thumbs ---- */
 .touch #hud #scorebox {
-  left: 42%;
-  top: calc(var(--t) + 40px);
-  font-size: 24px;
-}
-.touch :is(#rush, #hype) {
-  font-size: 15px;
-}
-.touch #line {
-  font-size: 15px;
-}
-.touch #hud footer {
-  flex-direction: row;
-  top: calc(var(--t) + 58px);
+  top: calc(var(--t) + 35px);
+  font-size: 13px;
 }
 .touch #coach {
   top: calc(var(--t) + 90px);
@@ -285,8 +355,9 @@
   margin-top: 6px;
 }
 .touch #hint {
-  left: 38%;
-  max-width: 32vw;
+  left: 43%;
+  max-width: 39vw;
+  font-size: 12px;
 }
 
 /* ---- menus: clear of the notch, and big enough to hit ---- */
@@ -488,7 +559,7 @@
 /* ---- town: the radar is above the left thumb, and is tapped for the map ---- */
 .touch canvas#radar:not(.wide) {
   left: calc(var(--l) + 10px);
-  top: calc(var(--t) + 92px);
+  top: calc(var(--t) + 100px);
   bottom: auto;
   width: 104px;
   height: 104px;
@@ -496,4 +567,9 @@
 .touch canvas#radar {
   pointer-events: auto;
   touch-action: none;
+}
+
+/* The training card stands where the speed is. */
+.touch #hud:has(#coach:not([hidden])) footer {
+  visibility: hidden;
 }

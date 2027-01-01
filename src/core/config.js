@@ -1577,7 +1577,8 @@ export const SWAY = {
 
 // Kagari Ward, the town between the matches.
 export const RADAR = {
-  reach: 42, // metres from the middle of the radar to its rim
+  reach: 60, // metres from the middle of the radar to its rim
+  match: 34, // the same in an arena
   call: 110, // arenas nearer than this show at the rim
 };
 // Signs over what there is to do in town.

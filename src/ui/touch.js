@@ -9,18 +9,19 @@ import css from "./touch.css";
 // Their symbols, 24 by 24, drawn in lines.
 const SIGNS = {
   attack:
-    '<path d="M5 12V8.500a1.750 1.750 0 0 1 3.500 0V11M8.500 8.500V6.800a1.750 1.750 0 0 1 3.500 0V11M12 7a1.750 1.750 0 0 1 3.500 0v4M15.500 8.500a1.750 1.750 0 0 1 3.500 0V14c0 4-2.800 6.500-6.500 6.500S5 18 5 14v-2h7.500a1.800 1.800 0 0 1 0 3.600H10"/>',
+    '<path class="full burst" d="m13.500 5.800.300-5 2.600 3.600 4-3.200-.600 4.700 4-.300-2.700 3.200 2.400 2.200-3.500.700"/><g transform="translate(-2.200 2.600) rotate(-12 12 12)"><path class="full" d="M5 12V8.500a1.750 1.750 0 0 1 3.500 0V6.800a1.750 1.750 0 0 1 3.500 0V7a1.750 1.750 0 0 1 3.500 0v1.500a1.750 1.750 0 0 1 3.500 0V14c0 4-2.800 6.500-6.500 6.500S5 18 5 14z"/><path class="cut" d="M8.500 8.500V11M12 7.500V11M15.500 8.500V11M5.500 12h7a1.800 1.800 0 0 1 0 3.600H10"/></g>',
   jump: '<path d="m5 12.500 7-7 7 7M5 19l7-7 7 7"/>',
   dash: '<path d="m12 5 7 7-7 7M5 5l7 7-7 7"/>',
   guard:
-    '<path d="M12 3.500 19 6v5.500c0 4.300-2.800 7.300-7 9-4.200-1.700-7-4.700-7-9V6z"/>',
-  special: '<path d="M13.500 3 5.500 13.500h5.500L10 21l8.500-11H13z"/>',
+    '<path class="full" d="M12 3.500 19 6v5.500c0 4.300-2.800 7.300-7 9-4.200-1.700-7-4.700-7-9V6z"/>',
+  special:
+    '<path class="full" d="M13.500 3 5.500 13.500h5.500L10 21l8.500-11H13z"/>',
   lock: '<circle cx="12" cy="12" r="6"/><path d="M12 2.500v5M12 16.500v5M2.500 12h5M16.500 12h5"/>',
-  auto: '<path d="M12 3.500 18.500 20 12 16.200 5.500 20z"/>',
+  auto: '<path class="full" d="M12 3.500 18.500 20 12 16.200 5.500 20z"/>',
   trick:
     '<path d="M19.500 12a7.500 7.500 0 1 1-2.400-5.500M19.500 3v4.500H15M12 9l1 2.100 2.300.300-1.700 1.600.400 2.300-2-1.100-2 1.100.400-2.300-1.700-1.600 2.300-.300z"/>',
   swap: '<path d="M4 8.500h14l-3.500-4M20 15.500H6l3.500 4"/>',
-  pause: '<path d="M9 6v12M15 6v12"/>',
+  pause: '<path d="M8.500 6v12M15.500 6v12"/>',
   enter: '<path d="M11 4h8v16h-8M4 12h10M10.500 8l4 4-4 4"/>',
   talk: '<path d="M4 5h16v11h-8.500L7 20v-4H4z"/>',
 };
@@ -56,7 +57,10 @@ export class TouchLayer extends TouchPad {
     this.el.id = "touch";
     this.ring = make("div", "ring");
     this.knob = make("i");
-    this.ring.append(this.knob);
+    this.ring.append(
+      ...["up", "right", "down", "left"].map((way) => make("u", way)),
+      this.knob,
+    );
     this.el.append(this.ring);
     this.keys = {};
     for (const id in GLASS) {
@@ -83,7 +87,10 @@ export class TouchLayer extends TouchPad {
         slot = e.target.closest("#bagbar b");
       if (button) return button.click();
       // The radar opens the map of the town, and a tap anywhere closes it.
-      if (e.target.closest("#radar") || hud.querySelector("#radar.wide"))
+      if (
+        this.map &&
+        (e.target.closest("#radar") || hud.querySelector("#radar.wide"))
+      )
         return void input.tap.add("pad:again");
       if (slot)
         return void input.tap.add(
@@ -207,6 +214,12 @@ export class TouchLayer extends TouchPad {
       at = share.toFixed(2);
     if (this.gas !== at) k.style.setProperty("--fuel", (this.gas = at));
     if (k.dataset.fuel !== state) k.dataset.fuel = state;
+  }
+  // And how much power there is, round the button that spends it.
+  power(share) {
+    const at = share.toFixed(2);
+    if (this.mp !== at)
+      this.keys.special.style.setProperty("--mp", (this.mp = at));
   }
   // The weapon in the hand is the picture on its button.
   weapon(url) {
