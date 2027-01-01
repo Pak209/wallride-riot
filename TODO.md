@@ -30,7 +30,7 @@
 - [x] Touch controls for a phone held sideways
 - [x] Parts Wars, first version: twelve skate parts, a workshop, bets and duels against bots
 - [x] Auto-skate: a locked-on skater rides to the foe by itself
-- [x] Training course for newcomers and a twelve-chapter story with harder crews and four bosses
+- [x] Training course for newcomers and a twenty-chapter story with eight crews and their bosses, and an intro
 - [x] Arenas of twice the area
 - [x] Skaters' skin weights repaired; hands that close round weapons
 - [x] Menus' own dropdowns
@@ -48,7 +48,7 @@
 
 ## Next
 
-- [ ] Earned moves: three are won from crews. Still to do: the town (capsules, signs) and the other five crews, see MOVES.md
+- [ ] Earned moves: seven are won from crews. Still to do: which capsules when, and a move for White Bell, see MOVES.md
 
 ## Later
 

@@ -76,6 +76,19 @@ export const bend = (vertex) =>
     .replace("#include <skinbase_vertex>", BASE)
     .replace("#include <skinnormal_vertex>", NORMAL)
     .replace("#include <skinning_vertex>", PLACE);
+// For what is worn and does not bend: each point goes with its first bone alone.
+export const stiff = (vertex) =>
+  vertex
+    .replace("#include <skinning_pars_vertex>", PARS)
+    .replace("#include <skinbase_vertex>", "vec4 held = boneTurn(skinIndex.x);")
+    .replace(
+      "#include <skinnormal_vertex>",
+      "objectNormal = turned(held, objectNormal);",
+    )
+    .replace(
+      "#include <skinning_vertex>",
+      "transformed = turned(held, transformed) + boneShift(skinIndex.x);",
+    );
 
 // For the fragment shader: which way the skin faces there. Where it is pulled so
 // far that it turns over, as under a flying ponytail, its points face away from

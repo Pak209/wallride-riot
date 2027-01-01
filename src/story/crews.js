@@ -8,6 +8,7 @@ export const CREW_LIST = [
   {
     id: "district",
     name: "Night Shift",
+    wear: { hair: "rose", top: "grape", legs: "coal", coils: "bubble" },
     color: "#ff5ad0",
     boss: "Neon Rook",
     creed: "We start when you go home.",
@@ -18,6 +19,7 @@ export const CREW_LIST = [
   {
     id: "parking",
     name: "Level Zero",
+    wear: { hair: "raven", top: "moss", legs: "ash", coils: "volt" },
     color: "#b9e04a",
     boss: "Attic",
     creed: "The ramp is for cars.",
@@ -28,6 +30,7 @@ export const CREW_LIST = [
   {
     id: "drain",
     name: "Low Tide",
+    wear: { hair: "lagoon", top: "tangerine", legs: "olive", coils: "amber" },
     color: "#ffb35c",
     boss: "Old Sump",
     creed: "Everything runs down to us.",
@@ -38,6 +41,7 @@ export const CREW_LIST = [
   {
     id: "metro",
     name: "Last Train",
+    wear: { hair: "copper", top: "brick", legs: "ash", coils: "signal" },
     color: "#ff6b4a",
     boss: "Conductor Vane",
     creed: "Miss us once and you walk.",
@@ -48,6 +52,7 @@ export const CREW_LIST = [
   {
     id: "shrine",
     name: "White Bell",
+    wear: { hair: "rose", top: "bone", legs: "bone", coils: "snow" },
     color: "#ff9fc0",
     boss: "Sister Kaze",
     creed: "Be still. Then strike.",
@@ -58,6 +63,7 @@ export const CREW_LIST = [
   {
     id: "playhouse",
     name: "Recess",
+    wear: { hair: "honey", top: "jade", legs: "denim", coils: "amber" },
     color: "#ffd23a",
     boss: "Hopscotch",
     creed: "No grown-ups. No rules. No touching the floor.",
@@ -68,6 +74,7 @@ export const CREW_LIST = [
   {
     id: "dome",
     name: "Floodlight",
+    wear: { hair: "silver", top: "cobalt", legs: "bone", coils: "sky" },
     color: "#8fd0ff",
     boss: "Encore",
     creed: "If nobody saw it, it did not happen.",
@@ -78,6 +85,7 @@ export const CREW_LIST = [
   {
     id: "harbor",
     name: "Iron Crown",
+    wear: { hair: "silver", top: "coal", legs: "coal", coils: "mint" },
     color: "#19e3f2",
     boss: "Magnus",
     creed: "Every wheel pays.",

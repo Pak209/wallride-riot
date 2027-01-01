@@ -7,16 +7,14 @@ import { hypot, sin, cos, atan2, PI } from "../core/math.js";
 import { groundAt, collide, clearance } from "../core/world.js";
 import { foeBuild } from "./foes.js";
 import { NONE } from "../progress/moves.js";
-import { BARE } from "./chapters.js";
+import { dressed } from "./chapters.js";
 import { PLACES } from "../maps/town.js";
 
 const DOOR = PLACES.find((p) => p.id === "garage").at;
-export const FOES = ["Pim", "Dash", "Otto"].map((name) => ({
-  kind: "rookie",
-  name,
-  hp: 9, // they are not to be beaten yet
-  ...BARE,
-}));
+export const FOES = ["Pim", "Dash", "Otto"].map((name) =>
+  // They are not to be beaten yet.
+  dressed({ kind: "rookie", name, hp: 9 }, "district"),
+);
 // What is said: [who, text, where the camera is, what is on the card]. `who` may
 // be "tell", the voice of nobody.
 export const OPENING = [
