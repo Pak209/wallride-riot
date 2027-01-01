@@ -12,6 +12,18 @@ const ROUND = [2, 7, 5, 9, 3, 8, 4, 6]; // from straight ahead to the right
 export const stuntFor = (x, y) =>
   hypot(x, y) < 0.3 ? 1 : ROUND[(floor(atan2(x, y) / (PI / 4) + 0.5) + 8) % 8];
 
+// The same trick pressed again while it begins: a flip or spin goes round twice,
+// and a grab becomes the skater's own trick, or the one off a wall.
+export const DOUBLE = 8, // further on in STUNTS than the single one
+  OWN = 18;
+export function moreOf(a, id, asked) {
+  const q = STUNTS[id];
+  if (!q || id > STUNT.plain || q.name !== STUNTS[asked]?.name) return 0;
+  if (id > 1) return a.style > 0 ? id + DOUBLE : 0;
+  if (a.style < 2) return 0;
+  return OWN + a.id + (a.style > 2 && a.offWall ? 4 : 0);
+}
+
 // Seconds until somebody in the air is down again, if nothing is in the way.
 export function airLeft(a) {
   const up = max(0, a.vy) / AIR.gravityUp,
@@ -29,6 +41,7 @@ function begin(a, sim, id) {
   a.stuntN++;
   a.stuntBuf = a.stuntNext = 0;
   a.jumping = false;
+  a.offWall = a.wallCool > 0;
   sim.emit("stunt", a, null, STUNTS[id].name, id);
 }
 export function dropStunt(a) {
@@ -52,6 +65,18 @@ function complete(a, sim, addFlow) {
 export function stuntTick(a, dt, sim, addFlow) {
   if (a.stunt) {
     if (a.move || a.dashT > 0 || a.dodgeT > 0) return dropStunt(a);
+    const q = STUNTS[a.stunt],
+      gone = q.time - a.stuntT,
+      more =
+        a.stuntBuf > 0 && gone < q.time * STUNT.again
+          ? moreOf(a, a.stunt, a.stuntNext)
+          : 0;
+    if (more) {
+      a.stunt = more;
+      a.stuntT = STUNTS[more].time - gone;
+      a.stuntBuf = a.stuntNext = 0;
+      sim.emit("stunt", a, null, STUNTS[more].name, more);
+    }
     if ((a.stuntT -= dt) <= 0) complete(a, sim, addFlow);
     else if (hypot(a.vx, a.vz) > 3)
       a.yaw = wrap(

@@ -5,7 +5,7 @@ import { Sim, newIntent } from "../src/core/sim.js";
 import { FUEL, START, STUNTS, STUNT, JAM } from "../src/core/config.js";
 import { useMap, MAPS } from "../src/core/world.js";
 import { tankOf } from "../src/movement/fuel.js";
-import { stuntFor, airLeft } from "../src/movement/stunts.js";
+import { stuntFor, airLeft, DOUBLE, OWN } from "../src/movement/stunts.js";
 import { combine } from "../src/progress/mods.js";
 import { NONE } from "../src/progress/moves.js";
 import { Input } from "../src/core/input.js";
@@ -101,8 +101,32 @@ test("the stick picks the trick", () => {
     assert.equal(I.trick, 0, "a press counts once");
   }
 });
+test("pressed again a trick goes round twice, or is the skater's own", () => {
+  const twice = (trick, build, set = {}, wait = 10) => {
+    const { s, p } = game(build);
+    up(p, 30);
+    Object.assign(p, set);
+    s.run(wait, {}, { trick });
+    s.run(100, {}, { trick });
+    return s.did("stunt").map((e) => e.n);
+  };
+  for (let id = 2; id <= STUNT.plain; id++) {
+    assert.deepEqual(twice(id, { style: 1 }), [id, id + DOUBLE]);
+    const one = STUNTS[id],
+      two = STUNTS[id + DOUBLE];
+    for (const k of ["flip", "turn", "roll"])
+      assert.equal(two[k], one[k] && one[k] * 2, two.name);
+    assert.ok(two.points > one.points * 2 && two.time < one.time * 2);
+  }
+  assert.ok(!twice(2, {}).includes(10), "not without the tier");
+  assert.ok(!twice(2, { style: 1 }, {}, 30).includes(10), "too late for it");
+  assert.ok(!twice(1, { style: 1 }).includes(OWN));
+  assert.deepEqual(twice(1, { style: 2 }), [1, OWN]);
+  assert.deepEqual(twice(1, { style: 2 }, { wallCool: 0.3 }), [1, OWN]);
+  assert.deepEqual(twice(1, { style: 3 }, { wallCool: 0.3 }), [1, OWN + 4]);
+});
 test("every trick but the corkscrew fits into a plain hop", () => {
-  for (let id = 1; id < STUNTS.length; id++) {
+  for (let id = 1; id <= STUNT.plain; id++) {
     const { s, p } = game();
     s.run(70, { push: true }, { trick: id });
     assert.equal(p.mode, "ground");

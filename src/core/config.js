@@ -186,9 +186,30 @@ export const STUNTS = [
   { name: "Corkscrew", time: 0.74, flip: 1, turn: -1, points: 150 },
   { name: "Side flip", time: 0.64, roll: 1, points: 110 },
   { name: "Side flip", time: 0.64, roll: -1, points: 110 },
+  // Doubles, in the order of the seven above that go round once: see DOUBLE in
+  // movement/stunts.js. They come with the tiers of a style, like what follows.
+  { name: "Double front flip", time: 0.92, flip: 2, points: 240 },
+  { name: "Double backflip", time: 0.92, flip: -2, points: 240 },
+  { name: "720 spin", time: 0.8, turn: 2, points: 210 },
+  { name: "720 spin", time: 0.8, turn: -2, points: 210 },
+  { name: "Double corkscrew", time: 1.16, flip: 2, turn: 2, points: 380 },
+  { name: "Double corkscrew", time: 1.16, flip: 2, turn: -2, points: 380 },
+  { name: "Double side flip", time: 1.04, roll: 2, points: 290 },
+  { name: "Double side flip", time: 1.04, roll: -2, points: 290 },
+  // One of each skater's own, by number, and then the same off a wall.
+  { name: "Live wire", time: 0.86, flip: -1, turn: 2, points: 340 },
+  { name: "Cannonball", time: 0.9, flip: 2, tight: true, points: 340 },
+  { name: "Moonwheel", time: 0.94, roll: 1, turn: 1, points: 340 },
+  { name: "Encore", time: 0.9, flip: -1, roll: 1, points: 340 },
+  { name: "Wall live wire", time: 0.86, flip: -1, turn: 2, points: 520 },
+  { name: "Wall cannonball", time: 0.9, flip: 2, tight: true, points: 520 },
+  { name: "Wall moonwheel", time: 0.94, roll: 1, turn: 1, points: 520 },
+  { name: "Wall encore", time: 0.9, flip: -1, roll: 1, points: 520 },
 ];
 export const STUNT = {
   buffer: 0.22, // seconds a press waits for the one before it to end
+  again: 0.5, // share of a trick in which a second press makes more of it
+  plain: 9, // the first so many of STUNTS are everybody's
   hop: 8.9, // pressed on the ground it jumps by itself, this fast
   slack: 0.14, // seconds from its end at which a landing is still clean
   fall: 0.75, // seconds on the ground after a landing in the middle of one

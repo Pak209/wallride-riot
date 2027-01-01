@@ -96,7 +96,7 @@ import {
   FEATS,
   Feat,
   openTier,
-  nameOf,
+  styleName,
 } from "./src/progress/styles.js";
 import { clearEdges, edgeX, edgeY, ROOM } from "./src/ui/edge.js";
 import { Host, Guest, cleanName } from "./src/net/room.js";
@@ -773,7 +773,7 @@ function settleUp() {
     const a = save.avatars[p.id],
       q = STYLES[p.id];
     earned.style = {
-      name: nameOf(p.id, a.style, a.way),
+      name: styleName(p.id, a.style, a.way),
       text:
         a.style < 2
           ? q.text
@@ -1204,7 +1204,10 @@ const HANDLERS = {
   },
   swing({ a, data: mv }) {
     if (a === p && mv.style && mv.id !== "circuitUp" && mv.id !== "fakeHit") {
-      say(nameOf(p.id, mv.style === "end" ? 3 : min(p.style, 2), p.way), 0.9);
+      say(
+        styleName(p.id, mv.style === "end" ? 3 : min(p.style, 2), p.way),
+        0.9,
+      );
       fx.ring(a.x, a.y + 0.2, a.z, a.c, 3, 0.3);
     }
     if (near(a) && mv.id !== "toss")

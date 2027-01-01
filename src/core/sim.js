@@ -292,6 +292,7 @@ export class Sim {
       stuntT: 0,
       stuntN: 0,
       stuntNext: 0,
+      offWall: false, // this trick began as they came off a wall
       did1: 0,
       did2: 0,
       chain: 0,

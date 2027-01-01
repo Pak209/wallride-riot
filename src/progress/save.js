@@ -6,7 +6,7 @@ import { COSMETICS, WEAPON_PRICE, UPGRADE, LOUD } from "./catalog.js";
 import { allOf, isOpen, status } from "./skills.js";
 import { combine } from "./mods.js";
 import { movesOf, held, byLevel, EARNED } from "./moves.js";
-import { TIERS, openTier, nameOf } from "./styles.js";
+import { TIERS, openTier, styleName } from "./styles.js";
 import { PARTS, SLOTS, WAS, COPIES, isPart } from "./parts.js";
 import { CHAPTERS } from "../story/chapters.js";
 import { LESSON, TOWN } from "../core/config.js";
@@ -36,7 +36,7 @@ export function ahead(s, id) {
   const open = openTier(a);
   if (open)
     return {
-      name: nameOf(id, a.style + 1, a.way),
+      name: styleName(id, a.style + 1, a.way),
       level: open.level,
       share: 1,
       left: 0,
@@ -50,7 +50,7 @@ export function ahead(s, id) {
   )
     return {
       ...until(a, TIERS[a.style - 1]?.level || 1, tier.level),
-      name: nameOf(id, a.style + 1, a.way),
+      name: styleName(id, a.style + 1, a.way),
     };
   if (a.level >= LEVEL_MAX) return null;
   // Moves go by one's best skater. Another has only points to look forward to.

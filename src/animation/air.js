@@ -870,7 +870,7 @@ function stunt(o, m, k, P) {
     small = smooth(u / 0.24) * (1 - smooth((u - 0.68) / 0.32)),
     id = BALLS[a.id] ? a.id : 3;
   SHARE.set(ALL);
-  if (q.flip) put(o, q.turn ? TIGHT[k] : BALLS[id][k], small);
+  if (q.flip) put(o, q.turn || q.tight ? TIGHT[k] : BALLS[id][k], small);
   else if (q.turn) put(o, TIGHT[k], small);
   else if (q.roll) put(o, STAR[k], small);
   else put(o, P.hold[1][k], small);

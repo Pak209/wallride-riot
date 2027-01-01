@@ -26,10 +26,10 @@ import {
 } from "../core/world.js";
 import { route, way } from "../core/nav.js";
 import { rushGoal } from "../core/rush.js";
-import { COMBAT, BAG, TIERS, STUNTS, JAM, STYLE } from "../core/config.js";
+import { COMBAT, BAG, TIERS, STUNTS, STUNT, JAM, STYLE } from "../core/config.js";
 import { WEAPON, isWeapon } from "../items/bag.js";
 import { tankOf } from "../movement/fuel.js";
-import { airLeft } from "../movement/stunts.js";
+import { airLeft, moreOf } from "../movement/stunts.js";
 import { clearance } from "../core/world.js";
 export const PERSONALITY = {
   rusher: {
@@ -188,10 +188,25 @@ const wants = (a, g) => {
 // A trick, if there is time for it before the ground and nobody close to punish
 // it. Now and then one of them misjudges that.
 export function showOff(a, I, sim, d, keen) {
+  showMore(a, I);
   if (a.mode !== "air" || a.stunt || a.stuntBuf > 0 || a.move || a.stun) return;
   if (a.airT < 0.05 || d < 9 || sim.random() > 0.004 + keen * 0.03) return;
-  const id = 1 + ((sim.random() * (STUNTS.length - 1)) | 0);
+  const id = 1 + ((sim.random() * STUNT.plain) | 0);
   if (airLeft(a) > STUNTS[id].time - 0.06 + sim.random() * 0.3) I.trick = id;
+}
+// More of a trick that has begun, if the flight is long enough for it.
+function showMore(a, I) {
+  if (!a.style || !a.stunt || I.trick) return;
+  const q = STUNTS[a.stunt],
+    gone = q.time - a.stuntT,
+    more = moreOf(a, a.stunt, a.stunt);
+  if (
+    more &&
+    gone > 0.06 &&
+    gone < 0.1 &&
+    airLeft(a) > STUNTS[more].time - gone + 0.1
+  )
+    I.trick = a.stunt;
 }
 export function botIntent(a, I, sim, dt) {
   clear(I);

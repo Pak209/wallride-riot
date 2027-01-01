@@ -228,6 +228,9 @@ async function moves(browser, errors) {
       if (rival.hp < rival.maxHp) seen.add("hurt");
       return read.apply(this, all);
     };
+    // Weapons stay on the ground: with one in the hands, a held Attack is that.
+    for (const d of riot.sim.drops) if (d.spot.kind !== "item") d.ready = 1e9;
+    Object.assign(riot.player, { gear: "", hand: -1 });
     for (const a of riot.sim.team.slice(1)) {
       a.bot = false;
       // Whatever it had in mind last, it would go on doing.
@@ -264,6 +267,7 @@ async function moves(browser, errors) {
             fade: 0,
             hitT: 0,
             step: 0,
+            jabs: 0,
             buf: "",
           },
           o,
@@ -272,17 +276,16 @@ async function moves(browser, errors) {
         riot.chase.yaw = p.yaw;
         p.vx = Math.sin(p.yaw) * p.speed;
         p.vz = Math.cos(p.yaw) * p.speed;
-        riot.sim.team
-          .slice(1)
-          .forEach((a, i) =>
-            Object.assign(
-              a,
-              { hp: a.maxHp, stun: 0, down: 0, vx: 0, vz: 0, vy: 0, y: 0 },
-              { speed: 0, mode: "ground", move: null, inv: 0, hitT: 0 },
-              { kvx: 0, kvy: 0, kvz: 0 },
-              near && !i ? { x: p.x, z: p.z + near } : { x: 30 + 4 * i, z: 30 },
-            ),
-          );
+        riot.sim.team.slice(1).forEach((a, i) =>
+          Object.assign(
+            a,
+            { hp: a.maxHp, stun: 0, down: 0, vx: 0, vz: 0, vy: 0, y: 0 },
+            { speed: 0, mode: "ground", move: null, inv: 0, hitT: 0 },
+            { waryT: 0 }, // nobody remembers the blows of the round before
+            { kvx: 0, kvy: 0, kvz: 0 },
+            near && !i ? { x: p.x, z: p.z + near } : { x: 30 + 4 * i, z: 30 },
+          ),
+        );
       },
       [o, near],
     );
@@ -327,7 +330,29 @@ async function moves(browser, errors) {
   await hand.to(2, "attack");
   await reach(() => seen.has("upper"), "launcher");
   await hand.off(2);
-  await put({});
+  // A style move, and its finisher: on from Attack to Guard, and back.
+  for (const style of [0, 1, 3]) {
+    await put({ style }, 1.6);
+    await hand.on(2, "attack");
+    await hand.to(2, "guard");
+    const id = style > 1 ? "slipFast" : "slip";
+    if (style)
+      await reach((id) => seen.has(id), "slide into the style move", id);
+    await hand.to(2, "attack");
+    if (style > 2) {
+      await reach(() => seen.has("circuit"), "and into its finisher");
+      await shot("style");
+    }
+    await page.waitForTimeout(300);
+    await hand.off(2);
+    await reach(() => !riot.player.move, "and it is over");
+    assert.equal(
+      await read(() => seen.has("slip") || seen.has("slipFast")),
+      style > 0,
+    );
+    assert.equal(await read(() => seen.has("circuit")), style > 2);
+  }
+  await put({ style: 0 });
   await hand.tap("guard");
   await reach(() => seen.has("parry"), "parry");
   await put({});

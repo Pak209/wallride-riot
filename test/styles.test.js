@@ -60,6 +60,20 @@ test("every skater's style, on each tier and path, comes out and lands", () => {
         assert.equal(ids.includes(end), style > 2, `${want} then ${ids}`);
       }
 });
+test("the finisher comes however early it is asked for", () => {
+  for (const id of [0, 1, 2, 3])
+    for (const way of [0, 1]) {
+      let asked = 0;
+      const press = (t, a, b, I) => {
+        if (t < 0.02) I.light = true;
+        else if (a.move?.style === "on") I.light = a.landed && !asked++;
+        else if (!asked && a.landed) I.parry = true;
+      };
+      const { a, log } = duel(id, { style: 3, way, press }),
+        ids = landed(log, a).map((e) => e.data.id);
+      assert.ok(ids.includes(STYLES[id].moves[0]), `${id} ${way}: ${ids}`);
+    }
+});
 test("without the tier nothing but the usual comes of it", () => {
   for (const id of [0, 1, 2, 3]) {
     const { a, log } = duel(id, { style: 0, press: chain(1) });

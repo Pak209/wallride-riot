@@ -13,7 +13,7 @@ export const FEATS = {
   win: "Win a fight in which your style move lands 8 times",
 };
 // What a tier brings skater `id`, with the path that is chosen.
-export const nameOf = (id, tier, way = 0) =>
+export const styleName = (id, tier, way = 0) =>
   tier < 2
     ? STYLES[id].name
     : tier < 3

@@ -641,6 +641,39 @@ THIRD.forEach((id, i) =>
     },
   }),
 );
+// The styles: each tier and path, and the finisher after it.
+[
+  ["slip", 0, 1, 0],
+  ["slipFast", 0, 2, 0],
+  ["circuit", 0, 3, 0],
+  ["barge", 1, 1, 0],
+  ["wreck", 1, 2, 0],
+  ["bulwark", 1, 2, 1],
+  ["demolish", 1, 3, 1],
+  ["lift", 2, 1, 0],
+  ["whirl", 2, 2, 0],
+  ["skyfall", 2, 3, 0],
+  ["fake", 3, 1, 0],
+  ["fakeShow", 3, 2, 0],
+  ["fakeSmoke", 3, 2, 1],
+  ["curtain", 3, 3, 1],
+].forEach(([id, who, style, way]) =>
+  strike(id, id, {
+    who: [who],
+    *press(me, foe, t) {
+      Object.assign(me.a, { style, way });
+      yield* lights(me, 1);
+      if (style < 3) t.mark();
+      me.tap("guard", 0.04);
+      if (style < 3) return;
+      yield () => me.a.move?.style === "on";
+      yield () => me.a.landed || !me.a.move;
+      t.mark();
+      me.tap("light", 0.04);
+    },
+    after: 1.1,
+  }),
+);
 strike("side", "side", {
   *press(me, foe, t) {
     // Only the classic keys, which steer, can do this one.

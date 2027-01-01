@@ -640,7 +640,8 @@ export function combatTick(a, I, dt, sim) {
   if (free) styled(a, sim, I);
   const mv = a.move;
   // What goes on by itself is not cut short; a press waits for it.
-  if (mv && mv.then && a.landed) a.bufT = a.bufT && COMBAT.buffer;
+  const waits = mv && (mv.then || (mv.style === "on" && a.style > 2));
+  if (waits && a.landed && a.bufT > 0) a.bufT = COMBAT.buffer;
   const chain = mv && a.landed && !mv.then && a.mt >= mv.w + mv.next;
   if (free && a.buf && a.bufT > 0 && a.cool <= 0 && (!mv || chain)) {
     if (a.buf === "gear") {
