@@ -206,6 +206,8 @@ export class Quads {
     this.p = [];
     this.uv = [];
     this.c = [];
+    this.home = null; // see `afar` in facade.js
+    this.h = [];
   }
   add(a, b, c, d, u = 1, v = 1, tint = 0xffffff, dim = 1, u0 = 0, v0 = 0) {
     this.p.push(...a, ...b, ...c, ...a, ...c, ...d);
@@ -213,6 +215,7 @@ export class Quads {
     const k = new T.Color(tint),
       lo = k.clone().multiplyScalar(dim);
     for (const q of [lo, lo, k, lo, k, k]) this.c.push(q.r, q.g, q.b);
+    if (this.home) for (let i = 0; i < 6; i++) this.h.push(...this.home);
   }
   // Four outer sides of an axis-aligned block, `out` metres off its faces.
   sides(b, y0, y1, out, scale, tall, tint, dim = 1) {
@@ -242,6 +245,8 @@ export class Quads {
     g.setAttribute("position", new T.Float32BufferAttribute(this.p, 3));
     g.setAttribute("uv", new T.Float32BufferAttribute(this.uv, 2));
     g.setAttribute("color", new T.Float32BufferAttribute(this.c, 3));
+    if (this.h.length)
+      g.setAttribute("home", new T.Float32BufferAttribute(this.h, 2));
     g.computeVertexNormals();
     material.vertexColors = true;
     const m = new T.Mesh(g, material);

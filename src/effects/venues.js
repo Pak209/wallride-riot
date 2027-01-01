@@ -1,6 +1,7 @@
 // The look of the four halls one fights in: the dome, the car park, the
 // playhouse and the underground. Like themes.js, but with a roof over it all.
 import * as T from "three";
+import { Street, PAINTS } from "./street.js";
 import { boxes, wedges, LIMIT, ROOF } from "../core/world.js";
 import {
   INK,
@@ -528,7 +529,7 @@ export const parking = {
     }, 2048),
   scenery({ scene, solid, neon, pools }) {
     const tops = new Quads(),
-      under = new Cubes();
+      street = new Street();
     boxes.forEach((b, i) => {
       if (b.kind === "floor") {
         const f = b.top > 5 ? 2 : 1;
@@ -557,55 +558,21 @@ export const parking = {
         block(solid, b, 0x656b70);
         band(solid, b, 0xffd23a, 1.1, 0.24, 0.02);
       } else if (b.kind === "car") {
-        // Low, wide and a little boxy: body, cabin, lamps and wheels.
-        const c = [0xd8dce2, 0xc8442c, 0x2a6ab8, 0xe8b02a, 0x3a3f48, 0x4f9a72][
-            i % 6
-          ],
-          y = b.base,
-          face = b.z > 0 ? 1 : -1;
-        solid.add(c, b.x, y + 0.62, b.z, 1.94, 0.6, 4.36);
-        solid.add(c, b.x, y + 0.98, b.z + face * 0.1, 1.8, 0.16, 3);
-        solid.add(0x18222e, b.x, y + 1.2, b.z + face * 0.1, 1.66, 0.42, 2.3);
-        solid.add(c, b.x, y + 1.42, b.z + face * 0.1, 1.56, 0.08, 2);
-        solid.add(0x14161a, b.x, y + 0.34, b.z, 1.8, 0.2, 4.2);
-        for (const s of [-1, 1]) {
-          neon.add(
-            0xff3a2a,
-            b.x + s * 0.7,
-            y + 0.7,
-            b.z - face * 2.19,
-            0.36,
-            0.14,
-            0.04,
-          );
-          solid.add(
-            0xf4f6e8,
-            b.x + s * 0.7,
-            y + 0.66,
-            b.z + face * 2.19,
-            0.36,
-            0.18,
-            0.04,
-          );
-          for (const e of [-1.35, 1.35])
-            under.add(
-              0x17181c,
-              b.x + s * 0.84,
-              y + 0.33,
-              b.z + e,
-              0.3,
-              0.66,
-              0.66,
-            );
-        }
+        // Nose to the wall, every one a little askew.
+        street.put(
+          "car",
+          b.x,
+          b.base,
+          b.z,
+          (b.z > 0 ? -PI / 2 : PI / 2) + 0.05 * sin(i * 5),
+          1,
+          i % 5,
+          i % 5 === 4 ? 0xe8b02a : PAINTS[i % 8],
+        );
       }
     });
     tops.mesh(scene, flat(slabTop()));
-    under.mesh(
-      scene,
-      new T.MeshStandardMaterial(),
-      new T.CylinderGeometry(0.5, 0.5, 1, 14).rotateZ(PI / 2),
-    );
+    const cars = street.mesh(scene);
     // Bays on the floors above, too.
     for (const y of [4.6, 9.2])
       for (const s of [-1, 1])
@@ -648,7 +615,8 @@ export const parking = {
     const lit = [-1, 1].map((s) =>
       poster(scene, exit, 2.4, 0.9, s * 26.2, 3.5, 0, (s * PI) / 2),
     );
-    return (clock) => {
+    return (clock, sim, eye) => {
+      if (eye) cars(eye);
       lit[0].material.color.setScalar(
         sin(clock * 19) + sin(clock * 6.1) > 1.4 ? 0.35 : 1,
       );

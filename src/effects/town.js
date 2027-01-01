@@ -52,6 +52,8 @@ import {
 } from "./wards.js";
 import { skyline, ribs } from "./themes.js";
 import { Street } from "./street.js";
+import { Facades, afar } from "./facade.js";
+import { house } from "./houses.js";
 import { sheer } from "./veil.js";
 import { steps } from "../characters/steps.js";
 import { loadTownsfolk } from "./townsfolk.js";
@@ -418,6 +420,22 @@ const fronts = () =>
         else backDoor(g, i - KEYS.length - 2);
         g.restore();
       }
+    },
+    false,
+  );
+// What one sees at the back of each shop: its goods, twice along the wall.
+const goods = () =>
+  paint(
+    1536,
+    768,
+    (g) => {
+      KEYS.forEach((key, i) => {
+        const [, , , light, , what] = SHOPS[key];
+        g.save();
+        g.translate((i % 8) * 192, floor(i / 8) * 128);
+        pane(g, 0, 0, 192, 128, light, what);
+        g.restore();
+      });
     },
     false,
   );
@@ -1378,6 +1396,8 @@ function scenery(kit) {
     halos = new Cubes(),
     leaves = new Cubes(),
     street = new Street(),
+    parts = new Facades(),
+    nameplates = new Quads(), // the boards over the shops
     wires = [];
   for (const k of [...Object.keys(STYLES), ...MORE_STYLES])
     over[k] = new Quads();
@@ -1470,15 +1490,23 @@ function scenery(kit) {
       outer = !(style in STYLES),
       hue = tintOf(style, i),
       plain = (w, h) => [0, 0, max(1, round(w)) / 8, h / 6.4];
+    // What is behind the windows: nothing comes out further than this.
     solid.add(
       0x1a1726,
       b.x,
       top / 2,
       b.z,
-      b.hx * 2 - 0.06,
+      b.hx * 2 - 2,
       top - 0.04,
-      b.hz * 2 - 0.06,
+      b.hz * 2 - 2,
     );
+    const middle = (side) => {
+      const len = FACE[side](b)[6],
+        w = min(len, 8);
+      return min(len - w / 2, max(w / 2, doorAt(b, side) ?? len / 2));
+    };
+    house(parts, b, { style, i, open, hue, shop: index, mid: middle });
+    shop.home = over[style].home = [b.x, b.z];
     for (const side of "nswe") {
       const f = FACE[side](b),
         len = f[6],
@@ -1487,7 +1515,7 @@ function scenery(kit) {
       // The street level.
       if (isOpen) {
         const w = min(len, 8),
-          mid = min(len - w / 2, max(w / 2, doorAt(b, side) ?? len / 2)),
+          mid = middle(side),
           c = cell(index),
           [px, py, pw, ph] = cell(KEYS.length),
           [sx, sy, sw, sh] = cell(KEYS.length + 1);
@@ -1520,6 +1548,21 @@ function scenery(kit) {
               e - a > 2.5 ? [sx, sy, sw, sh] : [px, py, (pw * (e - a)) / 8, ph],
               k,
             );
+        // Its board stands out of the wall, near and far.
+        const by = (H * 3.24) / GROUND,
+          [nx, ny, nw, nh] = c;
+        nameplates.add(
+          at3(f, mid - w / 2 + 0.1, 0.25, by),
+          at3(f, mid + w / 2 - 0.1, 0.25, by),
+          at3(f, mid + w / 2 - 0.1, 0.25, H - 0.06),
+          at3(f, mid - w / 2 + 0.1, 0.25, H - 0.06),
+          nx + nw * 0.982,
+          ny + nh * 0.978,
+          0xffffff,
+          1,
+          nx + nw * 0.018,
+          ny + nh * 0.752,
+        );
         // Light falls out of the windows onto the wet street.
         sheet(spill, f, mid - w / 2, mid + w / 2, 0, 0, 0, undefined, light);
         const n = spill.p.length;
@@ -2359,9 +2402,12 @@ function scenery(kit) {
   ground.material.map.flipY = false;
   scene.add(ground);
   const store = flat(fronts());
-  shop.mesh(scene, store);
+  nameplates.mesh(scene, store);
+  shop.mesh(scene, afar(store.clone()));
+  const walls = parts.mesh(scene, goods(), 0x2a3a78, 0xff9a6a);
   for (const k in over)
-    over[k].mesh(scene, flat((k in STYLES ? upper : moreUpper)(k)));
+    if (over[k].p.length)
+      over[k].mesh(scene, afar(flat((k in STYLES ? upper : moreUpper)(k))));
   const plan = roofPlan("#8a8a98");
   roofs.mesh(scene, flat(plan));
   pale.mesh(scene, flat(roofPlan("#dcdce4")));
@@ -2507,7 +2553,10 @@ function scenery(kit) {
     marks.update(clock, sim?.script?.town ? sim.script : null, eye);
     capsules.update(clock, sim?.script?.town ? sim.script : null);
     outer(clock);
-    if (eye) near(eye);
+    if (eye) {
+      near(eye);
+      walls(eye);
+    }
     for (const [i, [x, y, z, a]] of seeds.entries())
       where.setXYZ(
         i,
@@ -2609,15 +2658,16 @@ export const town = {
   here: HERE,
   neon: [GOLD, CYAN, HOT, VIOLET],
   sky: {
-    background: 0x0d1230,
-    fog: [0x1c2450, 60, 235],
+    background: 0x3a2f6a,
+    fog: [0x5a4488, 70, 330],
     stops: [
-      [-1, 0x141a3c],
-      [0, 0x6a3f7e],
-      [0.07, 0x46356f],
-      [0.2, 0x232a5e],
-      [0.5, 0x111740],
-      [1, 0x070a20],
+      [-1, 0x2a2450],
+      [0, 0xffa26e],
+      [0.07, 0xf0709a],
+      [0.18, 0x9a5cc0],
+      [0.38, 0x4a4cb0],
+      [0.7, 0x2a3488],
+      [1, 0x1a2264],
     ],
     stars: 520,
     disc: {
@@ -2628,7 +2678,7 @@ export const town = {
       halo: 0xaab8ff,
     },
   },
-  light: [0xbcc8ff, 0xff9ab0, 2.1, 0xcfd8ff, 1.5],
+  light: [0xd8dcff, 0xffb48a, 2.5, 0xffe2c4, 2.1],
   ground: 0x151a30,
   bulb: 0xffe2a0,
   pool: 0xff9a4a,

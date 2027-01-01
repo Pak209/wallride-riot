@@ -31,6 +31,7 @@ import {
   kana,
   JA,
 } from "./town-parts.js";
+import { PAINTS } from "./street.js";
 import { sheer } from "./veil.js";
 const { sin, cos, max, min, PI, round, abs, hypot, atan2 } = Math;
 
@@ -901,47 +902,6 @@ const hallWall = {
       g.fillStyle = "#ff7a2a";
       g.fillRect(0, 106, W, 10);
     }),
-  parking: () =>
-    paint(1024, 896, (g, W, H) => {
-      g.fillStyle = "#9a9d9e";
-      g.fillRect(0, 0, W, H);
-      const F = H / 3;
-      for (let f = 0; f < 3; f++) {
-        const y = f * F;
-        g.fillStyle = "#1c2026";
-        g.fillRect(0, y + 84, W, 132);
-        g.fillStyle = "#f0f6ff";
-        for (let x = 40; x < W; x += 170) g.fillRect(x, y + 92, 70, 6);
-        for (let i = 0; i < 6; i++) {
-          if (rnd() < 0.25) continue;
-          const x = i * 170 + 26;
-          g.fillStyle = pick([
-            "#c8442c",
-            "#d8dce2",
-            "#2a6ab8",
-            "#e8b02a",
-            "#4f9a72",
-          ]);
-          g.fillRect(x, y + 168, 116, 48);
-          g.fillRect(x + 20, y + 142, 74, 30);
-          g.fillStyle = "#0c1016";
-          g.fillRect(x + 26, y + 147, 62, 20);
-          g.fillStyle = "#fff0b0";
-          g.fillRect(x + 6, y + 180, 14, 10);
-          g.fillRect(x + 96, y + 180, 14, 10);
-        }
-        g.fillStyle = ["#d8483a", "#2f8fd0", "#e8c22a"][f];
-        g.fillRect(0, y + 222, W, 26);
-        g.fillStyle = "#b8bbbb";
-        for (let x = 0; x < W; x += 256) g.fillRect(x - 14, y, 28, F);
-        g.fillStyle = "rgba(0,0,0,.2)";
-        g.fillRect(0, y + F - 8, W, 8);
-      }
-      for (let i = 0; i < 70; i++) {
-        g.fillStyle = `rgba(20,20,24,${rnd() * 0.13})`;
-        g.fillRect(rnd() * W, rnd() * H, 4 + rnd() * 6, 40 + rnd() * 90);
-      }
-    }),
   playhouse: () =>
     paint(1024, 640, (g, W, H) => {
       const c = ["#ff5a6e", "#ffc23a", "#3ac4a0", "#4a9af0"];
@@ -1090,6 +1050,115 @@ export function wards(kit, parts) {
     clear = (x, z, r = 0.9) =>
       !collide({ x, y: 0, z }, r).touch && groundAt(x, z, 0.4) < 0.3;
 
+  // Kagari Parking is open on all sides: three floors, a wall to lean on, and
+  // the cars behind it. What one may not skate into ends at the wall all the same.
+  const garage = (b) => {
+    const floors = 3,
+      tall = b.top / floors,
+      deep = 6.4, // from the edge to the wall behind the cars
+      SIGNAL = [0x2f8fd0, 0xe8c22a, 0xd8483a];
+    solid.add(
+      0x6c7076,
+      b.x,
+      b.top / 2,
+      b.z,
+      b.hx * 2 - deep * 2,
+      b.top - 0.1,
+      b.hz * 2 - deep * 2,
+    );
+    for (let q = 0; q < floors; q++) {
+      const y = q * tall;
+      if (q) solid.add(0xb4b6b4, b.x, y - 0.2, b.z, b.hx * 2, 0.4, b.hz * 2);
+      for (const side of "nswe") {
+        const f = FACE[side](b),
+          len = f[6],
+          door = side === "n" && !q ? len / 2 : null,
+          wall = (from, to) => {
+            stick(
+              solid,
+              f,
+              0xa8aaa8,
+              (from + to) / 2,
+              y + 0.55,
+              -0.12,
+              to - from,
+              1.1,
+              0.24,
+            );
+            stick(
+              solid,
+              f,
+              SIGNAL[q],
+              (from + to) / 2,
+              y + 0.72,
+              0.02,
+              to - from,
+              0.3,
+              0.05,
+            );
+            stick(
+              solid,
+              f,
+              0xd0d2ce,
+              (from + to) / 2,
+              y + 1.14,
+              -0.12,
+              to - from,
+              0.08,
+              0.34,
+            );
+          };
+        if (door) {
+          wall(0, door - 4.2);
+          wall(door + 4.2, len);
+        } else wall(0, len);
+        // The edge of the floor above, posts, and light on the wall behind.
+        stick(
+          solid,
+          f,
+          0xc0c2be,
+          len / 2,
+          y + tall - 0.3,
+          -0.1,
+          len,
+          0.6,
+          0.24,
+        );
+        stick(
+          solid,
+          f,
+          SIGNAL[q],
+          len / 2,
+          tall * q + 2.2,
+          -deep + 0.03,
+          len - deep * 2,
+          0.5,
+          0.06,
+        );
+        for (let u = 0.3; u <= len; u += (len - 0.6) / 4) {
+          stick(solid, f, 0xb8bab6, u, y + tall / 2, -0.3, 0.6, tall, 0.6);
+          stick(solid, f, 0xffd23a, u, y + 1.6, -0.3, 0.63, 0.5, 0.63);
+        }
+        for (let u = 3; u < len - 2; u += 4.2)
+          stick(neon, f, 0xf0f6ff, u, y + tall - 0.5, -3.2, 2.2, 0.08, 0.16);
+        // Cars, nose to the wall, where no door and no corner is in the way.
+        for (let u = deep + 1.4, n = 0; u < len - deep - 1; u += 2.7, n++) {
+          if (rnd() < 0.24 || (door && abs(u - door) < 5.6)) continue;
+          const [x, z] = spot(f, u, -2.95);
+          street.put(
+            "car",
+            x,
+            y + 0.02,
+            z,
+            atan2(-f[5], f[4]),
+            1.08,
+            (n + q * 2) % 5,
+            (n + q * 2) % 5 === 4 ? 0xe8b02a : PAINTS[(n * 3 + q) % 8],
+          );
+        }
+      }
+    }
+  };
   // ---------------------------------------------------- the solid things
   for (const b of boxes) {
     const { kind } = b;
@@ -1131,8 +1200,11 @@ export function wards(kit, parts) {
       }
       ring(neon, b, kind === "dome" ? 0x19b7ff : 0xffffff, b.top - 0.06);
     } else if (kind === "parking" || kind === "playhouse" || kind === "metro") {
-      block(b, 0x4a4c50, -0.06);
-      dress(b, kind, 0, b.top);
+      if (kind === "parking") garage(b);
+      else {
+        block(b, 0x4a4c50, -0.06);
+        dress(b, kind, 0, b.top);
+      }
       ring(neon, b, hueOf(kind), b.top - 0.06);
       if (kind === "parking")
         for (const s of [-1, 1])
