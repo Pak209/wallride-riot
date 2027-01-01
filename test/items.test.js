@@ -7,6 +7,7 @@ import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { WEAPON, ITEMS } from "../src/items/bag.js";
+import { coiled } from "../src/effects/coils.js";
 
 const read = (f) => readFileSync(new URL("../models/" + f, import.meta.url)),
   far = JSON.parse(read("items-far.json"));
@@ -28,8 +29,18 @@ test("item models, their lighter twins and their paint", async () => {
       { position: p, uv } = o.geometry.attributes,
       index = o.geometry.index.array;
     seen.push(name);
+    // Every item has coils that glow, and nothing else of it does.
+    const { g, index: more } = coiled(o.geometry, name),
+      { lit, position } = g.attributes;
+    assert.ok(more.length > 0 && Math.min(...more) >= p.count, name);
+    assert.ok(
+      more.some((i) => lit.getX(i) === 1),
+      name + " has coils",
+    );
+    for (let i = 0; i < p.count; i++) assert.equal(lit.getX(i), 0);
+    assert.ok(position.array.every(Number.isFinite), name);
     // The outline doubles the corners, and an index holds 65535 of them.
-    assert.ok(p.count * 2 < 65536, name + " has room for its outline");
+    assert.ok(position.count * 2 < 65536, name + " has room for its outline");
     const light = new Uint16Array(
       Uint8Array.from(atob(far[name]), (c) => c.charCodeAt(0)).buffer,
     );

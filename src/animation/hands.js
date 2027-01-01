@@ -26,7 +26,7 @@ export const WING = (42 * PI) / 180;
 export const HOLD = {
   BAT: { hand: "handle", r: 0.02, tilt: 0.3, round: 0.02 },
   STICK: { hand: "handle", r: 0.024, tilt: 0.3, round: 0.024 },
-  KNUCKLES: { hand: "fist", r: 0.02, tilt: PI / 2, wide: 3.7, past: 0.12 },
+  KNUCKLES: { hand: "fist", r: 0.02, tilt: PI / 2, wide: 4, past: 0.12 },
   BOOMERANG: {
     hand: "flat",
     r: 0.02,

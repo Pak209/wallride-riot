@@ -6,7 +6,7 @@ import { loadItems, itemMaterial } from "../src/effects/item-models.js";
 const POSE = {
   BAT: [-15, 0, -42],
   STICK: [-90, 0, 42],
-  KNUCKLES: [74, 12, 180],
+  KNUCKLES: [66, 18, 222],
   BOOMERANG: [0, 24, 180],
   SLINGSHOT: [-22, 6, 0],
   MEDKIT: [-24, 14, 0],

@@ -8,6 +8,7 @@ import bytes from "../../models/items.glb";
 import lighter from "../../models/items-far.json";
 import { steps } from "../characters/steps.js";
 import { worn } from "./veil.js";
+import { coiled, GLOW } from "./coils.js";
 import { WING } from "../animation/hands.js";
 import { max, sin, cos, smooth } from "../core/math.js";
 
@@ -101,11 +102,11 @@ function unpack(mesh, fit) {
   return g;
 }
 // The same vertices with fewer triangles (tools/lighten-items.mjs).
-function lighten(full, code) {
+function lighten(full, code, more) {
   const raw = Uint8Array.from(atob(code), (c) => c.charCodeAt(0)),
     g = new T.BufferGeometry();
   for (const k in full.attributes) g.setAttribute(k, full.attributes[k]);
-  g.setIndex(new T.BufferAttribute(new Uint16Array(raw.buffer), 1));
+  g.setIndex([...new Uint16Array(raw.buffer), ...more]);
   return g;
 }
 // Adds the outline: everything once more, seen from inside. Those corners have
@@ -113,7 +114,7 @@ function lighten(full, code) {
 // both are drawn at once. Corners in one place are pushed the same way, or the
 // outline would open at every edge.
 function outlined(g, shared) {
-  const { position: p, normal: m, uv } = g.attributes,
+  const { position: p, normal: m, uv, lit } = g.attributes,
     n = p.count,
     twice = (a) => {
       const all = new a.array.constructor(a.array.length * 2);
@@ -140,6 +141,7 @@ function outlined(g, shared) {
       position: twice(p),
       normal: twice(m),
       uv: twice(uv),
+      lit: twice(lit),
       shell: new T.BufferAttribute(shell, 3),
     };
   }
@@ -169,9 +171,13 @@ export async function loadItems() {
     if (!o.isMesh) return;
     map = o.material.map;
     const name = o.name || o.parent.name;
-    const g = (bare[name] = unpack(o, SLIM[name]));
+    const { g, index } = coiled(unpack(o, SLIM[name]), name);
+    bare[name] = g;
     geo[name] = outlined(g);
-    far[name] = outlined(lighten(g, lighter[name]), geo[name].attributes);
+    far[name] = outlined(
+      lighten(g, lighter[name], index),
+      geo[name].attributes,
+    );
   });
   map.anisotropy = 4;
   return { geo, far, bare, map };
@@ -203,6 +209,8 @@ export function itemMaterial(map) {
         varying float vShell;
         uniform vec3 tint;
         uniform float ink;
+        varying float vLit;
+        attribute float lit;
         attribute vec3 shell;`,
       )
       .replace(
@@ -221,6 +229,7 @@ export function itemMaterial(map) {
       .replace(
         "#include <begin_vertex>",
         `#include <begin_vertex>
+        vLit = lit;
         vShell = dot( shell, shell );
         if ( vShell > 0.5 ) {
           vec4 at = vec4( position, 1.0 );
@@ -245,6 +254,7 @@ export function itemMaterial(map) {
         `#include <common>
         varying vec3 vTier;
         varying float vShell;
+        varying float vLit;
         uniform float heat;`,
       )
       .replace(
@@ -252,6 +262,9 @@ export function itemMaterial(map) {
         `float edge = 1.0 - saturate(dot(normal, normalize(vViewPosition)));
         outgoingLight += diffuseColor.rgb * 0.16;
         outgoingLight += vTier * heat * (smoothstep(0.55, 0.85, edge) + 0.12);
+        // Coils: white in the middle, their own colour at the edge.
+        vec3 glow = vec3(${new T.Color(GLOW).toArray().map((v) => v.toFixed(4))});
+        outgoingLight = mix(outgoingLight, mix(glow + 0.55, glow, smoothstep(0.05, 0.45, edge)) * (1.0 + heat * 0.6), vLit);
         if (vShell > 0.5) {
           float hue = max(vTier.r, max(vTier.g, vTier.b)) - min(vTier.r, min(vTier.g, vTier.b));
           outgoingLight = mix(vec3(0.008, 0.007, 0.018), vTier, max(smoothstep(0.2, 0.5, hue), min(1.0, heat)));

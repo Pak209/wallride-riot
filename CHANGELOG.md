@@ -1,5 +1,12 @@
 # Changelog
 
+## One Kick Coils look
+
+- Every weapon and power-up carries the same mark: glowing blue coils between dark collars. They light up more in a blow.
+- Shock knuckles are a gauntlet now, with a glowing cuff round the wrist, and a little bigger.
+- The slingshot is purple instead of plain wood.
+- Reach, damage and timing: nothing changed.
+
 ## Clean paint
 
 - The ten weapons and power-ups have flat, clean colours like the streets, and a dark outline. Their paint came in hundreds of crumbs that ran into each other, with a ragged white rim on top.
