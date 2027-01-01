@@ -1,5 +1,13 @@
 # Changelog
 
+## KC-01 and real songs
+
+- All four skaters wear the same Kick Coils now, the KC-01, each in their own colours: two fat wheels with light rings, a steel bridge, a strap with a buckle and a heel brace with two chevrons. They are as long as the old boots, with a sock and a slim ankle. Colours from the shop paint the brace. Before the intro hands them over, the skates are plain and dark.
+- The pictures of the skate parts and the card in the story show the new skate.
+- Eight songs: two each for menus, city and fights, one for races, one for events. They take turns and blend into each other. A place never plays the same one twice in a row. A page that is hidden is silent. Where a browser cannot read the songs, the old music made in code plays.
+- The game file grew by about 7 MB, to 20.6 MB.
+- Timing, reach and movement: nothing changed.
+
 ## One Kick Coils look
 
 - Every weapon and power-up carries the same mark: glowing blue coils between dark collars. They light up more in a blow.

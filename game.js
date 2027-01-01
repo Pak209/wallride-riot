@@ -97,6 +97,7 @@ import { CourseCard } from "./src/ui/course.js";
 import { keyName } from "./src/ui/keys.js";
 import { Bench } from "./src/ui/bench.js";
 import { Music } from "./src/effects/music.js";
+import { TRACKS } from "./src/effects/tracks.js";
 import { Coach } from "./src/story/coach.js";
 import {
   STYLES,
@@ -194,7 +195,7 @@ let earned = null;
 const sim = new Sim(),
   input = new Input(),
   sound = new Sound(),
-  music = new Music(sound),
+  music = new Music(sound, TRACKS),
   touch = (input.touch = new TouchLayer($("#hud"), input, {
     wake: () => sound.start(),
     pause: () => state === "play" && overlay("pause"),
@@ -1986,11 +1987,21 @@ function cheer() {
     cheers++;
   }
 }
-// What is played: calm in town and in a jam, more in a fight the more there is
-// going on. On other pages it goes on as it was, and it ends with the match.
+// Where we are, for the music. On other pages it goes on as it was, and it ends
+// with the match, until the report is up.
+function venue() {
+  if (state === "title" || state === "result") return "menu";
+  if (!script && state !== "play" && state !== "pause")
+    return music.place || "menu";
+  if (sim.over) return "";
+  if (script?.jam) return "event";
+  if (script?.intro) return script.phase === "chase" ? "fight" : "town";
+  if (script?.town || script?.calm) return "town";
+  if (script ? script.goal?.kind === "race" : practice) return "race";
+  return "fight";
+}
 function score(still) {
-  const calm = !!script?.town || !!script?.calm || state === "title",
-    hot = still
+  const hot = still
       ? 0
       : max(
           min(1, p.flow / 5),
@@ -2001,11 +2012,9 @@ function score(still) {
             : 0.25,
         ),
     key = MAPS.findIndex((m) => m.id === map?.id);
-  music.tick(
-    sim.over ? "" : calm ? "town" : "fight",
-    hot,
-    [0, 3, -2, 5, 2, -4][max(0, key) % 6],
-  );
+  // The courier of the intro has plain skates until they get their Kick Coils.
+  bodies[p.id]?.plain(!!script?.intro && script.phase !== "coils");
+  music.tick(venue(), hot, [0, 3, -2, 5, 2, -4][max(0, key) % 6]);
 }
 // While the guide shows a move, the camera turns until the player can see it.
 // It is theirs at the first touch. While they are to watch, it turns back when
@@ -3611,6 +3620,8 @@ function startOnline(plan, you, live = false) {
 // Browsers stop drawing hidden tabs. A worker keeps an online match running,
 // so a host who looks away does not freeze everyone.
 document.addEventListener("visibilitychange", () => {
+  // No music from a page that nobody sees.
+  sound.hush(document.hidden);
   if (!ticker && document.hidden && room) {
     ticker = new Worker(
       URL.createObjectURL(
@@ -3662,6 +3673,7 @@ if (typeof DEBUG !== "undefined" && DEBUG) {
     fx,
     itemFx,
     sim,
+    music,
     input,
     chase,
     roster,

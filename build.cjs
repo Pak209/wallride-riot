@@ -12,6 +12,7 @@ const code = require("esbuild").buildSync({
     ".png": "dataurl",
     ".webp": "dataurl",
     ".glb": "binary",
+    ".m4a": "binary",
     ".css": "text",
   },
 }).outputFiles[0].text;

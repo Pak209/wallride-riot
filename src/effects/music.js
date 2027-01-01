@@ -1,8 +1,9 @@
-// The game's own music, played as it is written here: no files. A beat of sixteen
-// steps to the bar over four chords. What is heard follows the match: a calm
-// street, a fight, and more of it while things are hot. `notes` is the score and
-// plays nothing, so that a test can read it.
+// The music: songs from tracks.js, each place with its own (rotation.js). Where a
+// browser cannot read them, a plain score that is written here is played instead: a
+// beat of sixteen steps to the bar over four chords. `notes` is that score and plays
+// nothing, so that a test can read it.
 import { clamp } from "../core/math.js";
+import { Rotation } from "./rotation.js";
 // Semitones above the key for each bar, and the chord over it.
 const MINOR = [0, 3, 7, 10],
   MAJOR = [0, 4, 7, 11],
@@ -59,38 +60,124 @@ export function notes(song, step, heat = 0) {
   return out;
 }
 const LOUD = 1.1, // under the blows, over the wheels
+  SONG = 0.42, // the same for the songs, which are mixed louder
+  BLEND = 1.6, // seconds in which one song gives way to the next
+  SOON = 9, // seconds before its end that the next one is got ready
   AHEAD = 0.14; // seconds that are written down before they are heard
+// What the plain score has for each place.
+const PLAIN = { menu: "town", town: "town", event: "town" };
 export class Music {
-  constructor(sound) {
+  // `tracks`: the files by name.
+  constructor(sound, tracks = {}) {
     this.sound = sound;
+    this.tracks = tracks;
+    this.turns = new Rotation();
     this.level = 1; // what the player wants: 0 is off
-    this.song = "";
+    this.place = "";
     this.key = 0; // semitones, one for every arena
     this.heat = 0;
     this.step = 0;
     this.at = 0;
+    this.plain = false; // no song can be read here
+    this.now = null; // the song that is heard: { name, from, gain, until }
+    this.ready = null; // the one after it: { name, buffer }
   }
-  // Once a picture. `song` "" fades it out.
-  tick(song, heat = 0, key = 0) {
+  // Once a picture. `place` is one of PLACES, or "" to fade out.
+  tick(place, heat = 0, key = 0) {
     const c = this.sound.ctx;
     if (!c || c.state !== "running") return;
     if (!this.bus) {
       this.bus = c.createGain();
       this.bus.gain.value = 0;
       this.bus.connect(this.sound.master);
+      // Songs also change on pages where no picture is drawn.
+      setInterval(() => this.watch(), 400);
     }
     const now = c.currentTime;
-    if (!this.level) song = "";
-    if (song !== this.song) {
-      this.song = song;
+    if (!this.level) place = "";
+    if (place !== this.place) {
+      if (this.now && this.ready) this.turns.back(this.place, this.now.name);
+      this.place = place;
       this.key = key;
       this.heat = 0;
       this.step = 0;
-      this.at = now + (song ? 0.25 : 0);
-      this.bus.gain.setTargetAtTime(song ? LOUD * this.level : 0, now, 0.25);
+      this.at = now + (place ? 0.25 : 0);
+      this.fade(place ? 0.5 : 0.35);
+      this.turn();
+      if (place && !this.plain) this.begin(this.turns.next(place));
     }
-    if (!song) return;
+    if (!place) return;
     this.heat += (heat - this.heat) * 0.02;
+    if (this.plain) this.write(now);
+  }
+  // As loud as it should be now.
+  turn(quick = 0.25) {
+    const loud = this.plain ? LOUD : SONG;
+    this.bus.gain.setTargetAtTime(
+      this.place ? loud * this.level : 0,
+      this.sound.ctx.currentTime,
+      quick,
+    );
+  }
+  // The song that is heard goes out within `long` seconds.
+  fade(long) {
+    const q = this.now,
+      t = this.sound.ctx.currentTime;
+    this.now = this.ready = null;
+    if (!q) return;
+    q.gain.gain.cancelScheduledValues(t);
+    q.gain.gain.setTargetAtTime(0, t, long / 3);
+    q.from.stop(t + long * 1.6);
+  }
+  // Reads a song. They are large when they are open, so only one waits at a time.
+  async open(name) {
+    const file = this.tracks[name];
+    if (!file) throw new Error("No song " + name);
+    return this.sound.ctx.decodeAudioData(
+      file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength),
+    );
+  }
+  async begin(name, blend = 0.3) {
+    const place = this.place,
+      mine = (this.asked = {});
+    let buffer = this.ready?.name === name && this.ready.buffer;
+    try {
+      buffer ||= await this.open(name);
+    } catch {
+      this.plain = true;
+      return this.turn();
+    }
+    // Somebody has gone on to another place while it was read.
+    if (this.asked !== mine || this.place !== place) return;
+    const c = this.sound.ctx,
+      t = c.currentTime,
+      from = c.createBufferSource(),
+      gain = c.createGain();
+    this.fade(blend);
+    from.buffer = buffer;
+    gain.gain.setValueAtTime(0.0001, t);
+    gain.gain.linearRampToValueAtTime(1, t + blend);
+    from.connect(gain).connect(this.bus);
+    from.start(t);
+    this.now = { name, from, gain, until: t + buffer.duration };
+  }
+  // Gets the next song ready and lets it take over.
+  watch() {
+    const q = this.now;
+    if (!q || !this.place) return;
+    const left = q.until - this.sound.ctx.currentTime;
+    if (left < SOON && !this.ready) {
+      const ready = (this.ready = { name: this.turns.next(this.place, true) });
+      this.open(ready.name).then(
+        (b) => (ready.buffer = b),
+        () => (this.ready = null),
+      );
+    }
+    if (left < BLEND && this.ready?.buffer) this.begin(this.ready.name, BLEND);
+  }
+  // The plain score, a little ahead of what is heard.
+  write(now) {
+    const song = PLAIN[this.place] || "fight";
     // After a pause or a hidden page it goes on from now, not all at once.
     if (this.at < now - 0.2) this.at = now + 0.05;
     const long = 15 / SONGS[song].bpm;
@@ -103,8 +190,7 @@ export class Music {
   }
   setLevel(v) {
     this.level = v;
-    if (this.bus && this.song)
-      this.bus.gain.setTargetAtTime(LOUD * v, this.sound.ctx.currentTime, 0.1);
+    if (this.bus) this.turn(0.1);
   }
   // A few notes of its own when it is over: up for a win, down for a loss.
   ending(won) {
