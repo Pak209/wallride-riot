@@ -465,6 +465,21 @@ export const WAR = {
   steps: [-0.25, 0.1, 0.4], // the three dares
   names: ["Easy", "Even", "Hard"],
 };
+// The intro, in which one gets the skates. See src/story/prologue.js.
+export const PROLOGUE = {
+  from: [0, 52], // where the courier starts, north of the scramble
+  ambush: 62, // metres from the garage at which the crew turns up
+  walk: 30, // or after so many seconds
+  gap: 7, // how far off they stand
+  rank: 0.3,
+  damage: 0.3, // share of their usual blows
+  door: 9, // metres from the garage that count as there
+  hurt: 0.6, // health at which it ends too, and the seconds it takes at most
+  chase: 16,
+  fuel: 30, // the tank does not run dry while one tries the rocket
+  burn: 1.1, // seconds of it that will do
+  coils: 14,
+};
 export const LESSON = {
   rest: 1.1, // seconds between two drills
   stand: 4.5, // metres at which the partner is put down

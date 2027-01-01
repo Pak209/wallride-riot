@@ -22,9 +22,9 @@ const { chromium } = require("playwright"),
     await page.evaluate(() => riot.modelsReady.then(() => 0));
     const read = (f) => page.evaluate(f),
       state = () => read(() => riot.state),
-      reach = (f, why) =>
+      reach = (f, why, timeout = 6000) =>
         page
-          .waitForFunction(f, null, { timeout: 6000, polling: 16 })
+          .waitForFunction(f, null, { timeout, polling: 16 })
           .catch(() => assert.fail(why));
     // A newcomer is asked once, and is in the first fight of the story.
     assert.equal(await state(), "title");
@@ -36,6 +36,37 @@ const { chromium } = require("playwright"),
       "two answers",
     );
     await page.keyboard.press("Enter"); // the first answer has the focus
+    // The intro: the parcel, the ambush, the garage, and the rocket lit.
+    await reach(() => riot.state === "play" && riot.script.intro, "the intro");
+    assert.ok(await read(() => riot.script.phase === "walk"));
+    await page.waitForTimeout(150);
+    await page.keyboard.press("KeyT"); // auto-skate knows the way
+    const talked = async (name, lines) => {
+      await reach(() => riot.state === "talk", name, 32000);
+      await shot("intro-" + name);
+      const cards = new Set();
+      for (let i = 0; i < lines; i++) {
+        assert.equal(await state(), "talk", name + " line " + i);
+        const card = await read(
+          () => document.querySelector("#talk .card strong")?.textContent || "",
+        );
+        cards.add(card);
+        await page.keyboard.press("Space"); // the whole line
+        await page.keyboard.press("Space"); // and the next
+      }
+      return cards;
+    };
+    await talked("ambush", 3);
+    assert.ok(await read(() => riot.script.phase === "chase"));
+    assert.ok((await talked("rescue", 7)).has("Kick Coils"));
+    assert.ok(await read(() => riot.script.phase === "coils"));
+    await page.keyboard.down("KeyW");
+    await page.keyboard.down("ShiftLeft");
+    const last = await talked("ready", 2);
+    assert.ok(last.has("Night Shift"), [...last].join());
+    await page.keyboard.up("ShiftLeft");
+    await page.keyboard.up("KeyW");
+    assert.equal(await read(() => riot.save.intro), 1);
     await reach(() => riot.state === "play" && riot.script.chapter, "a fight");
     const said = (t) =>
       page
@@ -114,8 +145,8 @@ const { chromium } = require("playwright"),
     await page.keyboard.press("Escape");
     await read(() => riot.openStory()); // Dez's garage
     assert.equal(await state(), "story");
-    assert.equal(await page.locator("#chapters .chapter").count(), 14);
-    assert.equal(await page.locator("#chapters .chapter.locked").count(), 13);
+    assert.equal(await page.locator("#chapters .chapter").count(), 20);
+    assert.equal(await page.locator("#chapters .chapter.locked").count(), 19);
     await page.click("#chapters .chapter >> nth=4");
     assert.ok(await page.locator("#chapters .go").isDisabled(), "locked");
     await page.click("#chapters .chapter >> nth=0");
@@ -195,8 +226,8 @@ const { chromium } = require("playwright"),
     );
     await read(() => riot.openStory());
     assert.equal(await state(), "story");
-    assert.equal(await page.locator("#chapters .chapter.locked").count(), 12);
-    assert.ok((await page.textContent("#chapters .sum")).includes("of 42"));
+    assert.equal(await page.locator("#chapters .chapter.locked").count(), 18);
+    assert.ok((await page.textContent("#chapters .sum")).includes("of 60"));
     await page.keyboard.press("Escape");
     assert.ok(await read(() => riot.state === "play" && riot.script.town));
     await read(() => riot.start(false));

@@ -2,7 +2,8 @@
 export class Talk {
   constructor(root) {
     this.root = root;
-    root.innerHTML = `<div class="box"><div class="face"></div><div class="what"><b></b><p></p><nav></nav></div></div><button class="skip">Skip</button>`;
+    root.innerHTML = `<div class="card" hidden></div><div class="box"><div class="face"></div><div class="what"><b></b><p></p><nav></nav></div></div><button class="skip">Skip</button>`;
+    this.card = root.querySelector(".card");
     this.face = root.querySelector(".face");
     this.name = root.querySelector("b");
     this.text = root.querySelector("p");
@@ -13,8 +14,9 @@ export class Talk {
       else if (!e.target.closest("nav")) this.next();
     };
   }
-  // `lines` are { name, text, image, tint, color }. `choices` belong to the
-  // last line: [label, function]. Without them, `done` is called at the end.
+  // `lines` are { name, text, image, tint, color }, and may have a `card` to show
+  // above the words and `on`, called when the line comes up. `choices` belong to
+  // the last line: [label, function]. Without them, `done` is called at the end.
   open(lines, done, choices = null) {
     Object.assign(this, { lines, done, choices, at: -1, live: true });
     this.skipper.hidden = !!choices || lines.length < 2;
@@ -33,10 +35,16 @@ export class Talk {
     this.text.textContent = "";
     this.nav.replaceChildren();
     const img = document.createElement("img");
-    img.src = q.image;
+    this.face.hidden = !q.image;
+    if (q.image) img.src = q.image;
     img.alt = "";
     img.style.filter = q.tint || "none";
     this.face.replaceChildren(img);
+    if (this.card.firstChild !== (q.card || null)) {
+      this.card.replaceChildren(...(q.card ? [q.card] : []));
+      this.card.hidden = !q.card;
+    }
+    q.on?.();
   }
   reveal() {
     this.shown = this.full.length;

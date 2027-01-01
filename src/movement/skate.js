@@ -89,8 +89,13 @@ export const capOf = (a) => (a.can.top ? MOVE.maxSpeed : START.maxSpeed);
 // anybody on Lift.
 const rides = (a) => a.lifted || (a.can.ride && !a.dry);
 const wallTime = (a) => (rides(a) ? WALL.time : START.wall) * a.prof.wall;
-export const dashesOf = (a) =>
-  a.can.dash ? (a.can.second ? a.prof.dashes : min(1, a.prof.dashes)) : 0;
+// With the second dash everybody has two, and what parts and skills add on top.
+export const dashesOf = (a) => {
+  const { dashes } = a.prof,
+    more = a.mods.dashes || 0;
+  if (!a.can.dash) return 0;
+  return a.can.second ? max(2, dashes - more) + more : min(1, dashes);
+};
 const topSpeed = (a) =>
   a.prof.top * (1 + a.flow * FLOW.speed) * (a.turboT > 0 ? ITEM.turbo : 1);
 

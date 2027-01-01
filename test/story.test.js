@@ -70,8 +70,8 @@ const beat = (s) => {
 };
 
 test("every chapter is complete and names things that exist", () => {
-  assert.equal(CHAPTERS.length, 14);
-  assert.equal(new Set(CHAPTERS.map((c) => c.id)).size, 14);
+  assert.equal(CHAPTERS.length, 20);
+  assert.equal(new Set(CHAPTERS.map((c) => c.id)).size, 20);
   for (const c of CHAPTERS) {
     assert.ok(MAPS.some((m) => m.id === c.arena) && CREWS[c.arena], c.id);
     assert.ok(c.waves.length && c.task && c.name, c.id);

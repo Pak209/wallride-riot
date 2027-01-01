@@ -174,3 +174,19 @@ test("on a wall a bat goes past trunk, neck and head, not through them", async (
       });
     }
 });
+
+// The bodies come one by one while the title is on: whoever is on the move then
+// stood in the street with their back to where they were going.
+test("a body fits whichever way its skater is turned when it arrives", async () => {
+  for (const [id, name] of names.entries())
+    for (const yaw of [Math.PI, 0.9]) {
+      const a = skater(id);
+      a.root.position.set(4, 2, -9);
+      a.root.rotation.y = yaw;
+      a.root.updateMatrixWorld(true);
+      const anim = new RetargetAnimator(a, await load(name), 2);
+      a.root.updateMatrixWorld(true);
+      assert.equal(anim.reversed, id > 0, name + " reversed");
+      assert.equal(meshFront(anim.model), 1, name + " faces forward");
+    }
+});

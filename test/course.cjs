@@ -150,7 +150,15 @@ async function keys(browser) {
   await read(
     () => (
       (riot.save.avatars[0].level = 8),
-      Object.assign(riot.save.story, { rook: 1, attic: 1, sump: 1 })
+      Object.assign(riot.save.story, {
+        rook: 1,
+        attic: 1,
+        sump: 1,
+        vane: 1,
+        hopscotch: 1,
+        encore: 1,
+        crown: 1,
+      })
     ),
   );
   await read(() => riot.openCourse());
@@ -490,9 +498,7 @@ async function odd(browser) {
   await k.press("Space");
   await run(150);
   assert.equal(await page.locator("#talk nav button").count(), 2);
-  assert.ok(
-    (await page.textContent("#talk p")).includes("Night Shift rookies"),
-  );
+  assert.ok((await page.textContent("#talk p")).includes("one last parcel"));
   await k.press("Escape");
   assert.ok(await read(() => riot.state === "play" && riot.script.town));
   assert.equal(await read(() => riot.save.lesson), 0);
@@ -692,7 +698,15 @@ async function pad(browser) {
   await read(
     () => (
       (riot.save.avatars[0].level = 8),
-      Object.assign(riot.save.story, { rook: 1, attic: 1, sump: 1 })
+      Object.assign(riot.save.story, {
+        rook: 1,
+        attic: 1,
+        sump: 1,
+        vane: 1,
+        hopscotch: 1,
+        encore: 1,
+        crown: 1,
+      })
     ),
   );
   await read(() => (riot.save.lesson = 4));

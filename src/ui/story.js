@@ -1,17 +1,12 @@
 // The story map: the crews, their chapters and the move each is master of.
-import { CHAPTERS, CREWS, starText, isBoss } from "../story/chapters.js";
+import { CHAPTERS, starText, isBoss } from "../story/chapters.js";
+import { CREW_LIST } from "../story/crews.js";
+import { emblem } from "./emblem.js";
 import { MAPS } from "../maps/index.js";
 import * as Save from "../progress/save.js";
 import { COSMETICS } from "../progress/catalog.js";
 import { nameOf } from "../items/bag.js";
 import { movesOf, prizeOf } from "../progress/moves.js";
-const COLOR = {
-  district: "#ff5ad0",
-  parking: "#b9e04a",
-  drain: "#ffb35c",
-  shrine: "#ff9fc0",
-  harbor: "#19e3f2",
-};
 const el = (tag, cls = "", text = "") => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -45,7 +40,9 @@ export class StoryPage {
   open(at = Save.nextChapter(this.o.save)) {
     this.at = at;
     this.draw();
-    this.root.querySelector(".sel").focus({ preventScroll: true });
+    const sel = this.root.querySelector(".sel");
+    sel.focus({ preventScroll: true });
+    sel.scrollIntoView({ block: "center" });
   }
   draw() {
     const { save, faces, names, colors } = this.o,
@@ -79,12 +76,16 @@ export class StoryPage {
       who.append(b);
     });
     back.onclick = () => this.o.close();
-    head.append(who, back);
-    for (const id in CREWS) {
+    const how = el("button", "how", "Intro");
+    how.onclick = () => this.o.intro();
+    head.append(how, who, back);
+    for (const crew of CREW_LIST) {
+      const { id } = crew;
       const col = el("section");
-      col.style.setProperty("--c", COLOR[id]);
+      col.style.setProperty("--c", crew.color);
       col.append(
-        el("h3", "", CREWS[id]),
+        emblem(crew),
+        el("h3", "", crew.name),
         el("small", "", MAPS.find((m) => m.id === id).name),
       );
       const move = CHAPTERS.filter((c) => c.arena === id)

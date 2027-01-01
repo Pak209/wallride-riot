@@ -179,7 +179,20 @@ test("an old save keeps its place and the moves of what it has won", () => {
     });
   const far = old("wheels", "post", "rook", "couriers", "concrete", "sump");
   assert.ok(far.story.sump & 1 && far.story.attic & 1, "not thrown back");
-  for (const m of M.WINNABLE) assert.ok(M.movesOf(far)[m.id], m.id);
+  for (const id of ["boost", "leap", "ride"]) assert.ok(M.movesOf(far)[id], id);
+  assert.ok(!far.story.platform && !M.movesOf(far).rail, "Last Train is next");
+  // On the mountain already: the railway lies behind, and its move is there.
+  const up = old(
+    "wheels",
+    "post",
+    "rook",
+    "couriers",
+    "concrete",
+    "sump",
+    "paint",
+  );
+  assert.ok(up.story.vane & 1 && up.story.paint & 1 && M.movesOf(up).rail);
+  assert.ok(!up.story.recess && !M.movesOf(up).dash);
   const near = old("wheels", "post", "rook");
   assert.ok(!near.story.attic && M.movesOf(near).boost);
   assert.ok(!M.movesOf(near).leap, "Level Zero is next");
@@ -188,6 +201,17 @@ test("an old save keeps its place and the moves of what it has won", () => {
   assert.ok(!odd.story.concrete && !odd.story.attic);
   const now = S.clean(JSON.parse(JSON.stringify(far)));
   assert.deepEqual(now, far);
+  // What came with a level before its crew was there is kept, for good.
+  const avatars = [{ level: 6 }, { level: 2 }],
+    kept = S.clean({ version: 2, avatars });
+  for (const id of ["rail", "dash", "top"]) assert.ok(M.movesOf(kept)[id], id);
+  assert.ok(!M.movesOf(kept).second);
+  assert.deepEqual(S.clean(JSON.parse(JSON.stringify(kept))), kept);
+  const today = S.clean({ ...S.newSave(), avatars });
+  assert.ok(!M.movesOf(today).rail && !M.movesOf(today).dash);
+  assert.deepEqual(S.clean({ version: 3, kept: ["x", "dash", 3] }).kept, [
+    "dash",
+  ]);
 });
 
 test("a skill for a move that is not won waits, and gives nothing", () => {
@@ -287,7 +311,7 @@ function race(id, who) {
   return { won: s.over && s.won, time: s.time, stars: script.stars };
 }
 test("the race chapters can be won with the moves one has by then", () => {
-  for (const id of ["post", "floors"]) {
+  for (const id of ["post", "floors", "platform"]) {
     const c = CHAPTERS.find((c) => c.id === id),
       runs = [0, 1, 2, 3].map((who) => race(id, who));
     // It follows the map blindly, and one body in four may circle a gate.
@@ -344,6 +368,30 @@ test("the course leaves out what is not won, and a won move has a drill", () => 
             jumpHeld: held % 120 < 60,
             jump: held % 120 === 1,
           });
+        if (m.id === "top")
+          Object.assign(I, { push: true, boost: true, aim: p.yaw + 0.03 });
+        if (m.id === "dash" || m.id === "second")
+          Object.assign(I, {
+            push: true,
+            jump: [1, 20, 42].includes(held % 150),
+            jumpHeld: held % 150 < 15,
+          });
+        if (m.id === "rail" && l.spot) {
+          const r = l.spot.of,
+            d = hypot(r.bx - r.ax, r.bz - r.az),
+            [tx, tz] = [(r.bx - r.ax) / d, (r.bz - r.az) / d];
+          if (p.mode === "ground" && held % 200 === 1)
+            Object.assign(p, {
+              x: r.ax - tx * 4,
+              z: r.az - tz * 4,
+              vx: tx * 13,
+              vz: tz * 13,
+              yaw: atan2(tx, tz),
+            });
+          I.push = true;
+          I.aim = atan2(tx, tz);
+          I.jump = held % 200 === 6;
+        }
         if (m.id === "ride" && l.spot) {
           // Along the wall, close to it, from a little way off.
           const w = l.spot,

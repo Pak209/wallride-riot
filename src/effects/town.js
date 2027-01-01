@@ -68,6 +68,7 @@ import { ROAD, streets as roads, skyloop } from "./skyloop.js";
 import { spires } from "./spires.js";
 import { LOOKS as LOOKS_OF } from "./districts/index.js";
 import { Facades, afar } from "./facade.js";
+import { Turf } from "./turf.js";
 import { house } from "./houses.js";
 import { sheer } from "./veil.js";
 import { steps } from "../characters/steps.js";
@@ -1201,7 +1202,8 @@ class People {
       (e) => console.warn("No townspeople:", e),
     );
   }
-  update(clock, me, eye) {
+  // `scene`: somebody talks in a close-up; nobody walks through that.
+  update(clock, me, eye, scene) {
     const dt = min(0.05, max(0, clock - this.last));
     this.last = clock;
     if (!this.crowds) return;
@@ -1269,6 +1271,7 @@ class People {
         const ex = x - eye.x,
           ez = z - eye.z;
         if (hypot(ex, ez) > FAR) return;
+        if (scene && p.pace && hypot(ex, ez) < 4.5) return;
         if (me && ex * (me.x - eye.x) + ez * (me.z - eye.z) < -3 * ahead)
           return;
       }
@@ -2480,12 +2483,14 @@ function scenery(kit) {
       solid.add(0x222a44, x, 5.6, s * (LIMIT + 6), 0.9, 11.2, 0.9);
   }
   const marks = new Signs(scene),
+    turf = new Turf(scene, solid),
     people = new People(scene),
     capsules = new Capsules(scene),
     m = new T.Matrix4();
   return (clock, sim, eye) => {
     const p = sim?.player;
-    people.update(clock, p, eye);
+    people.update(clock, p, eye, sim?.script?.scene);
+    if (sim?.script?.beaten) turf.show(sim.script.beaten);
     marks.update(clock, sim?.script?.town ? sim.script : null, eye);
     capsules.update(clock, sim?.script?.town ? sim.script : null, eye);
     outer(clock);

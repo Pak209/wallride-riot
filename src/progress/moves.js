@@ -29,8 +29,8 @@ export const EARNED = [
   {
     id: "rail",
     name: "Rail speed and hops",
-    chapter: "",
-    level: 3,
+    chapter: "vane",
+    crew: "Last Train",
     text: "Faster on rails, and a hop from one to the next",
   },
   {
@@ -43,22 +43,22 @@ export const EARNED = [
   {
     id: "dash",
     name: "Air dash",
-    chapter: "",
-    level: 4,
+    chapter: "hopscotch",
+    crew: "Recess",
     text: "Press jump once more in the air",
   },
   {
     id: "top",
     name: "Highest speed",
-    chapter: "",
-    level: 6,
+    chapter: "encore",
+    crew: "Floodlight",
     text: "Slopes, pads and tricks carry you past 80 km/h",
   },
   {
     id: "second",
     name: "Second dash",
-    chapter: "",
-    level: 8,
+    chapter: "crown",
+    crew: "Iron Crown",
     text: "Two air dashes in one jump",
   },
 ];
@@ -69,9 +69,16 @@ export const ALL = set(() => true);
 export const NONE = set(() => false); // for tests: not even what nobody gives yet
 // What a save has won. Worked out from its chapters, so the two cannot disagree.
 export const movesOf = (s) =>
-  set((m) =>
-    m.chapter ? (s.story[m.chapter] || 0) & 1 : bestLevel(s) >= m.level,
+  set(
+    (m) =>
+      (s.kept || []).includes(m.id) ||
+      (m.chapter ? (s.story[m.chapter] || 0) & 1 : bestLevel(s) >= m.level),
   );
+// Moves that came with a level until their crew was in the story. Whoever had
+// them then keeps them (`kept` in a save).
+export const ONCE = { rail: 3, dash: 4, top: 6, second: 8 };
+export const keptBy = (level) =>
+  Object.keys(ONCE).filter((id) => level >= ONCE[id]);
 const bestLevel = (s) => Math.max(...(s.avatars || []).map((a) => a.level));
 // The moves that come with the levels from `from` (without it) to `to`.
 export const byLevel = (from, to) =>
