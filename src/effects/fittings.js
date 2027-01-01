@@ -1235,6 +1235,7 @@ export class Fittings {
       !collide({ x, y, z }, r).touch &&
       abs(groundAt(x, z, y + 0.4) - y) < 0.1 &&
       !PLACES.some((q) => hypot(q.at[0] - x, q.at[1] - z) < 3.6) &&
+      !CAPSULES.some((c) => hypot(c[0] - x, c[1] - z) < 1.4 + r) &&
       !this.wired(x, z, y - 0.5, y + 1.8, r + 0.7) &&
       !this.street.all.some(([key, m]) => {
         const e = m.elements;
