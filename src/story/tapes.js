@@ -30,7 +30,7 @@
 // `item`, a power-up for its bag, `weapon`, a second weapon for it, and `hp`,
 // the share of its health it has.
 import { MOVE, START, GUIDE, COURSE } from "../core/config.js";
-import { pushOf } from "../movement/skate.js";
+import { pushOf, dashesOf } from "../movement/skate.js";
 import { baseAt } from "../core/world.js";
 import { touches } from "../core/goals.js";
 
@@ -51,6 +51,12 @@ export const DID = {
   full: {
     each: (c, sim, dt, a) => (a.boosting && a.speed > MOVE.boost - 3 ? dt : 0),
   },
+  // Faster than anybody is without the highest speed.
+  past: {
+    each: (c, sim, dt, a) => (a.speed > START.maxSpeed + 0.3 ? dt : 0),
+  },
+  // The second dash of one jump.
+  twice: { on: by("dash", (e) => e.a.dashes < dashesOf(e.a) - 1) },
   // Higher up a wall than a beginner can ride.
   high: {
     each: (c, sim, dt, a) =>
@@ -259,6 +265,21 @@ export const TAPES = {
       { wait: 0.3 },
     ],
     did: "dash",
+    need: 1,
+  },
+  twice: {
+    from: "lane",
+    run: 30,
+    cross: [8, 9],
+    cues: [
+      { hold: ["move"] },
+      { wait: 0.4, tap: ["jump"] },
+      { when: "air", wait: 0.25, tap: ["jump"] },
+      { wait: 0.35, tap: ["jump"] },
+      { when: "ground", wait: 0.1, drop: ["move"] },
+      { wait: 0.3 },
+    ],
+    did: "twice",
     need: 1,
   },
   // Boost and jump held together. It fades as it starts to come down.

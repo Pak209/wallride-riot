@@ -120,4 +120,6 @@ class Fit {
   }
 }
 export const fits = Object.values(looks).map((q, id) => new Fit(id, q));
+// How bright the skin of each face is in its picture.
+export const skinOf = Object.values(looks).map((q) => q.face);
 export const lightOf = Object.values(looks).map((q) => q.light);

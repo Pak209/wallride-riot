@@ -69,8 +69,12 @@ import { Lobby } from "./src/ui/lobby.js";
 import { TouchLayer } from "./src/ui/touch.js";
 import { Talk } from "./src/ui/talk.js";
 import { StoryPage, stars, giftText } from "./src/ui/story.js";
-import { CHAPTERS, rankOf } from "./src/story/chapters.js";
-import { KINDS } from "./src/story/foes.js";
+import { CHAPTERS, rankOf, beatenBy } from "./src/story/chapters.js";
+import { crewOf, holderOf } from "./src/story/crews.js";
+import { Prologue, SCENES, OPENING, FOES } from "./src/story/prologue.js";
+import { Shot } from "./src/camera/shots.js";
+import { crewCard, coilsCard } from "./src/ui/emblem.js";
+import { KINDS, foeLook } from "./src/story/foes.js";
 import { Story, casting } from "./src/story/story.js";
 import { War } from "./src/story/war.js";
 import { Jam, CREW } from "./src/story/jam.js";
@@ -196,6 +200,7 @@ const sim = new Sim(),
     pause: () => state === "play" && overlay("pause"),
   })),
   chase = new ChaseCamera(camera),
+  shot = new Shot(camera), // stands still while somebody talks
   fx = new Effects(scene, camera, colors),
   anims = roster.map((a) => new Animator(a));
 // Puts a look on a skater. Rivals without one wear their own colours.
@@ -408,12 +413,15 @@ function overlay(m) {
   $("#menu").classList.toggle("over", m === "result");
   const scripted = !!script,
     out = !!script?.town, // on the street: there is nothing to go back to
+    intro = !!script?.intro,
     done = m === "result" && scripted && !script.war && !script.jam; // the big button leads home
   $("#play").hidden = $("details").hidden = m === "title";
   $("#home").hidden =
     out || (done && (practice || (sim.won && !CHAPTERS[script.index + 1])));
-  $("#map").hidden = !scripted || out || script.war || script.jam || practice;
-  $("#skip").hidden = !(scripted && practice && m === "pause");
+  $("#map").hidden =
+    !scripted || out || intro || script.war || script.jam || practice;
+  $("#skip").hidden = !(scripted && (practice || intro) && m === "pause");
+  $("#skip").textContent = intro ? "Skip the intro" : "Skip this drill";
   if (PAGES.includes(m)) return;
   $("#bag").hidden = m !== "pause";
   $("#report").hidden = m !== "result" || practice;
@@ -1025,6 +1033,13 @@ function down(a, b) {
 const HANDLERS = {
   ward({ data }) {
     say(data.name.replace(/^the /, ""), 1.5);
+    const k = holderOf(data.id);
+    // Not in place of the first hint, nor of one that is just up.
+    if (!k || script.intro || tipT > 0 || (touch.on && !mapSeen)) return;
+    tip = script.beaten.includes(k.id)
+      ? "You beat " + k.name + " here"
+      : k.name + " ground　 /　 “" + k.creed + "”";
+    tipT = 5;
   },
   capsule({ data: c, n }) {
     const g = Save.openCapsule(save, c.i);
@@ -1133,8 +1148,7 @@ const HANDLERS = {
   arrive({ a, data: foe }) {
     const look = {
       ...PLAIN,
-      ...KINDS[foe.kind].look,
-      ...foe.look,
+      ...foeLook(foe),
       loud: { ...PLAIN.loud, finish: foe.boss ? 2 : 1 },
     };
     dress(a.id, look);
@@ -1815,6 +1829,7 @@ function render(dt, alpha) {
   glint.value = clock;
   if ((notice -= dt) <= 0 && word.on) (put("#msg", ""), (word.on = false));
   tipT = max(0, tipT - dt);
+  if (script?.intro) ((tip = script.aim(touch.on, key)), (tipT = 0.3));
   if (coach && state === "play") {
     coach.tick(p, dt);
     if (coach.new) {
@@ -1936,6 +1951,7 @@ function render(dt, alpha) {
   if (script && practice && !sim.over) watchGuide(view, dt);
   chase.hold = touch.on && touch.chaining;
   chase.update(eye, eye.rx, eye.ry, eye.rz, dt, view, input.modern);
+  if (state === "talk") shot.frame(dt);
   // Nothing may stand between the lens and him.
   camera.updateMatrixWorld();
   veil.lens.value = 1;
@@ -2666,6 +2682,7 @@ function loop(now) {
     // A door in town opens between two pictures, never in the middle of one.
     const door = script?.town && script.opened;
     if (door) ((script.opened = null), visit(door));
+    if (script?.intro && script.scene) playScene(script.scene);
     if (endT > 0 && (endT -= dt) <= 0) finished();
   } else if (state === "result") render(dt, 1);
   else if (state === "hub") renderHub(dt);
@@ -2712,6 +2729,7 @@ function pump(dt) {
 const told = new Set(), // kinds of foe already explained
   talk = new Talk($("#talk"));
 function skipStep() {
+  if (script?.intro) return begun();
   if (!script || !practice) return;
   script.skip(sim);
   if (state === "pause") overlay("play");
@@ -2735,6 +2753,8 @@ const voices = (list, chapter) => {
     : [];
   const cast = chapter ? casting(chapter, me) : {};
   return list.map(([who, text]) => {
+    if (who === "tell")
+      return { name: map.name, text, image: "", color: "#ffc029" };
     if (who === "dez")
       return { name: "Dez", text, image: dez, color: "#19e3f2" };
     if (who === "you")
@@ -2744,7 +2764,7 @@ const voices = (list, chapter) => {
       body =
         cast[who] ??
         (foe.bodies || KINDS[foe.kind].bodies).find((i) => i !== me),
-      look = { ...KINDS[foe.kind].look, ...foe.look };
+      look = foeLook(foe);
     return {
       name: who,
       text,
@@ -2758,28 +2778,59 @@ function converse(lines, done, choices) {
   overlay("talk");
   talk.open(lines, done, choices);
 }
-// A newcomer is in a fight within a tap: the first of the story, with Dez on the
-// radio (src/story/coach.js). Or they go for a walk in town first. Either answer
-// settles it; leaving with Escape does not. The course waits in its hall.
+// A newcomer gets a parcel to deliver: the intro (src/story/prologue.js), which
+// ends in the first fight, with Dez on the radio (src/story/coach.js). Or they go
+// for a walk in town first. The walk settles it, and so does the end of the intro;
+// leaving with Escape does not. The course waits in its hall.
 function invite(then) {
   if (save.lesson || save.matches) return then();
-  const settle = (n, go) => () => {
-    if (n) ((save.lesson = n), Save.store(disk, save));
-    go();
-  };
+  converse(voices([OPENING]), null, [
+    ["Deliver it", startIntro],
+    ["Look around first", () => (settle(), then())],
+  ]);
+}
+// The question about the intro is answered for good.
+function settle() {
+  if (save.lesson) return;
+  save.lesson = 2;
+  Save.store(disk, save);
+}
+function startIntro() {
+  endScript();
+  crew(new Prologue(), false);
+  go("Last parcel of the night");
+}
+// Who is in the picture while the intro's people talk.
+const DEZ = { x: -10.1, y: 0.1, z: -40.1, yaw: Math.PI / 2 };
+function playScene(id) {
+  const cast = { you: p, foes: sim.team.slice(1), dez: DEZ },
+    coils = coilsCard(),
+    list = SCENES[id];
+  // They stand where the script has just put them.
+  for (const a of sim.team) fx.trails[a.id].reset(a.x, a.y, a.z);
   converse(
-    voices([
-      [
-        "dez",
-        "New Kick Coils? I am Dez. Three Night Shift rookies want this street. I talk, you skate.",
-      ],
-    ]),
-    null,
-    [
-      ["Let them come", settle(2, () => startChapter(0, true))],
-      ["Town first", settle(2, then)],
-    ],
+    voices(list, { waves: [FOES] }).map((line, i) => ({
+      ...line,
+      card: { coils, crew: list[i][3] === "crew" && cardOf(0) }[list[i][3]],
+      on: () => shot.cut(list[i][2], cast),
+    })),
+    () => {
+      shot.end();
+      chase.reset(p.yaw);
+      if (!script.resume(sim)) return begun();
+      chase.reset(p.yaw);
+      go(script.phase === "chase" ? "Run!" : "Kick Coils on");
+    },
   );
+}
+// The intro is over, or skipped: the first fight, unless that was long ago.
+function begun() {
+  const again = save.story[CHAPTERS[0].id] & 1;
+  save.intro = 1;
+  settle();
+  Save.store(disk, save);
+  if (again) return openStory();
+  startChapter(0, true);
 }
 const chapters = new StoryPage($("#chapters"), {
   save,
@@ -2791,6 +2842,7 @@ const chapters = new StoryPage($("#chapters"), {
     setSkater(i);
   },
   start: startChapter,
+  intro: startIntro,
   close: () => home(),
 });
 function openStory(at) {
@@ -2853,6 +2905,7 @@ function openTown(door = null, quiet = false) {
   script = new Town({
     found: save.town.found,
     at: outside(door) || ward.at,
+    beaten: beatenBy(save),
     story:
       next < CHAPTERS.length
         ? {
@@ -3092,15 +3145,34 @@ function crew(story, training) {
   begin([p, ...roster.filter((a) => a !== p)], training, story);
 }
 // `first`: the first fight there is, talked through and not introduced.
+// A crew one has not fought yet is shown first.
+function meet(i) {
+  const c = CHAPTERS[i],
+    k = crewOf(c.arena);
+  if (!k || save.story[c.id] & 1) return [];
+  if (CHAPTERS.findIndex((q) => q.arena === c.arena) !== i) return [];
+  const [line] = voices([["dez", k.meet]]);
+  return [{ ...line, card: cardOf(i) }];
+}
+function cardOf(i) {
+  const { arena } = CHAPTERS[i];
+  return crewCard(
+    crewOf(arena),
+    prizeOf(CHAPTERS.findLast((q) => q.arena === arena)),
+  );
+}
 function startChapter(i, first = false) {
   if (!Save.isOpenChapter(save, i)) return;
   const c = CHAPTERS[i];
+  // Whoever looked round the town first still hears how it began.
+  if (!i && !first && !save.intro && !(save.story[c.id] & 1))
+    return startIntro();
   setMap(c.arena);
   crew(new Story(c, rankOf(i), Save.triesOf(save, c)), false);
   script.index = i;
   coach = first ? new Coach(movesOf(save)) : null;
   if (first) return go(c.task);
-  converse(voices(c.before, c), () => go(c.task));
+  converse([...meet(i), ...voices(c.before, c)], () => go(c.task));
 }
 // The training course, from stage `from` through the exam.
 function startLesson(from = 0) {
@@ -3320,7 +3392,7 @@ const card = new CourseCard($("#coach"), {
 addEventListener("resize", () => card.stale());
 function scriptText() {
   if (practice) return card.clock;
-  if (script.town) return script.progress();
+  if (script.town || script.intro) return script.progress();
   const clocked = script.war || script.jam || script.clock;
   const t = ceil(script.clock),
     left = floor(t / 60) + ":" + String(t % 60).padStart(2, "0"),
@@ -3601,9 +3673,9 @@ if (typeof DEBUG !== "undefined" && DEBUG) {
     overlay,
     save,
     openHub,
+    openStory,
     openLobby,
     limit: LIMIT,
-    openStory,
     openTown,
     openWars,
     startChapter,

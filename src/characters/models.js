@@ -8,7 +8,7 @@ import { clone } from "three/addons/utils/SkeletonUtils.js";
 import { bend, FACING, hang, soften } from "./skin.js";
 import { worn } from "../effects/veil.js";
 import { steps } from "./steps.js";
-import { lightOf, fits } from "./fit.js";
+import { lightOf, skinOf, fits } from "./fit.js";
 import { Worn, lidOf } from "./gear.js";
 import { COSMETICS } from "../progress/catalog.js";
 import kiri from "../../models/kiri.glb";
@@ -73,6 +73,15 @@ const paints = (id) => ({
   // the face begins.
   stripe: { value: new T.Vector4() },
   stripeAt: { value: new T.Vector4() },
+  // Where the face is and how bright its skin: a finish evens that out.
+  face: {
+    value: new T.Vector4(
+      fits[id].mid[1] - 0.03,
+      fits[id].mid[2],
+      skinOf[id],
+      TURNS[id],
+    ),
+  },
 });
 const C = new T.Color();
 function paint(id, u, look, color) {
@@ -97,7 +106,7 @@ const PAINT = /* glsl */ `
   uniform sampler2D parts;
   uniform vec4 tints[4];
   uniform float tinted;
-  uniform vec4 lid, stripe, stripeAt;
+  uniform vec4 lid, stripe, stripeAt, face;
   varying vec3 vRest; // the place on the resting body, in metres
   // Paint or cloth in another colour: the light and the dark of it stay.
   vec3 dyed(vec3 was, vec4 tint) {
@@ -106,6 +115,12 @@ const PAINT = /* glsl */ `
       k = pow(min(l, 6.0), mix(0.55, 1.0, smoothstep(0.01, 0.1, tint.a)));
     vec3 c = tint.rgb * min(k, 1.5);
     return mix(c, vec3(1.0), 0.22 * smoothstep(1.35, 2.6, k));
+  }
+  // 1 on the skin of the head, hair and collar left out.
+  float facial(vec2 at) {
+    vec2 m = texture2D(parts, at).rg;
+    return (1.0 - smoothstep(0.12, 0.17, distance(vRest, vec3(0.0, face.x, face.y * face.w))))
+      * (1.0 - max(m.r, m.g));
   }
   vec3 dressed(vec3 c, vec2 at) {
     if (lid.y > 0.5 && dot(vRest, lid.xyz) > lid.w) discard;
@@ -156,6 +171,9 @@ function celShade(map, color, u, light) {
         diffuseColor.rgb = dressed(diffuseColor.rgb, vMapUv);
         if (finish > 0.5) {
           float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+          // Every face is as bright as the next, its eyes and brows darker than it.
+          float f = facial(vMapUv);
+          l = mix(l, min(0.34 * pow(l / face.z, 1.3), 0.6), f);
           vec3 c;
           if (finish < 1.5) c = mix(vec3(0.006, 0.006, 0.016), vec3(0.07, 0.05, 0.16), smoothstep(0.0, 0.7, l));
           else if (finish < 2.5) c = mix(vec3(0.02, 0.09, 0.3), vec3(0.8, 0.96, 1.0), smoothstep(0.0, 0.5, l));
@@ -181,6 +199,10 @@ function celShade(map, color, u, light) {
             float h = vViewPosition.y * 0.55 + normalize(vNormal).x * 0.35 + glint * 0.22;
             c = (0.55 + 0.45 * cos(6.2832 * (h + vec3(0.0, 0.33, 0.67)))) * (0.25 + smoothstep(0.0, 0.5, l));
           }
+          // These two go by little else than the dark and the light falling on them.
+          if (finish < 1.5) c = mix(c, mix(vec3(0.006, 0.006, 0.02), vec3(0.17, 0.12, 0.36), smoothstep(0.03, 0.34, l)), f);
+          else if (finish > 8.5 && finish < 9.5)
+            c = mix(c, mix(vec3(0.04, 0.05, 0.07), vec3(0.72, 0.77, 0.84), smoothstep(0.03, 0.36, l)), f * 0.75);
           diffuseColor.rgb = c;
         }`,
       )

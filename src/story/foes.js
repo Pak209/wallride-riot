@@ -1,5 +1,6 @@
 // The crews of the story. A foe is one of the four skater bodies with its own
 // habits, gear and colours. `rank` runs from 0 (first chapter) to 1 (last).
+import { DYES, FREE } from "../progress/catalog.js";
 import { FOE, STORY } from "../core/config.js";
 import { PROFILES } from "../characters/profiles.js";
 import { combine } from "../progress/mods.js";
@@ -105,6 +106,17 @@ export const KINDS = {
     },
   ),
 };
+// What a foe wears: the look of its kind, and over it its own `look` from
+// chapters.js. That takes every kind of thing in the shop (COSMETICS in
+// progress/catalog.js). As for a player, a colour for one part takes the paint of
+// the kind off, unless the foe has a `finish` of its own.
+export function foeLook(foe) {
+  const own = foe.look || {},
+    look = { ...KINDS[foe.kind].look, ...own };
+  if (!own.finish && DYES.some((k) => own[k] && own[k] !== FREE[k]))
+    look.finish = FREE.finish;
+  return look;
+}
 export const mix = ([a, b], t) => a + (b - a) * t;
 export function witsFor(rank) {
   return {

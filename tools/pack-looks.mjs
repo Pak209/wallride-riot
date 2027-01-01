@@ -226,6 +226,7 @@ for (const name of NAMES) {
     sum = new Float32Array(N * N * 3),
     seen = new Uint8Array(N * N),
     lumas = [[], [], [], []],
+    cheeks = [],
     texel = (x, y) => {
       const i =
         (min(pic.h - 1, (y * pic.h) | 0) * pic.w +
@@ -274,6 +275,17 @@ for (const name of NAMES) {
           ),
           i = y * N + x;
         seen[i] = 1;
+        // The cheeks and the forehead: skin and nothing else of the face.
+        if (
+          p[2] > 0.03 &&
+          abs(p[0]) < 0.06 &&
+          abs(p[1] - body.head[1] - 0.06) < 0.06 &&
+          col[0] > col[1] * 1.15 && // warm, so neither white nor black
+          col[1] > col[2] &&
+          m.every((w) => w < 0.05) &&
+          v0 * onHead[a] + v1 * onHead[b] + v2 * onHead[c] > 0.9
+        )
+          cheeks.push(light(col));
         m.forEach((w, k) => {
           sum[i * 3 + k] = w;
           if (w > 0.9) lumas[k ? k : p[1] < 0.9 ? 3 : 0].push(light(col));
@@ -385,6 +397,7 @@ for (const name of NAMES) {
   out[name] = {
     points: n,
     light: lumas.map(half),
+    face: half(cheeks),
     mid: mid.map((a) => +a.toFixed(4)),
     hair: bytes(hair),
     bare: bytes(bare),

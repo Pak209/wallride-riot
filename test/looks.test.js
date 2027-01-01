@@ -8,6 +8,7 @@ import * as S from "../src/progress/save.js";
 import { COSMETICS, DYES, FREE, KINDS } from "../src/progress/catalog.js";
 import { Sim } from "../src/core/sim.js";
 import { Guest, pair, PROTOCOL } from "../src/net/room.js";
+import { foeLook } from "../src/story/foes.js";
 const { GEAR, build, lidOf } = await import("../src/characters/gear.js"),
   { fits, lightOf } = await import("../src/characters/fit.js");
 const read = (f) => readFileSync(new URL("../" + f, import.meta.url)),
@@ -149,6 +150,15 @@ test("a guest sees what the others wear, and never a thing it does not know", ()
   assert.equal(plan.team[1].look.head, "none");
   assert.equal(plan.team[1].look.hair, "own");
 });
+test("a foe wears what its chapter says, over the paint of its kind", () => {
+  const look = (own) => foeLook({ kind: "rookie", look: own });
+  assert.equal(foeLook({ kind: "rookie" }).finish, "shadow");
+  const q = look({ head: "cap", back: "tube" });
+  assert.deepEqual([q.finish, q.head, q.back], ["shadow", "cap", "tube"]);
+  assert.equal(look({ hair: "rose" }).finish, "none", "or nobody would see it");
+  assert.equal(look({ hair: "own" }).finish, "shadow");
+  assert.equal(look({ hair: "rose", finish: "gold" }).finish, "gold");
+});
 test("the masks and measures are those of the models", () => {
   const looks = JSON.parse(read("models/looks.json"));
   assert.deepEqual(Object.keys(looks), NAMES);
@@ -162,7 +172,7 @@ test("the masks and measures are those of the models", () => {
       name + ": run node tools/pack-looks.mjs again",
     );
     assert.equal(lightOf[i].length, DYES.length);
-    assert.ok(lightOf[i].every((l) => l > 0 && l < 1));
+    assert.ok([...lightOf[i], looks[name].face].every((l) => l > 0 && l < 1));
     const mask = read(`models/parts-${name}.webp`);
     assert.equal(mask.toString("latin1", 8, 12), "WEBP");
     assert.ok(mask.length < 60000, name + ": " + mask.length);

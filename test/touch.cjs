@@ -193,7 +193,15 @@ async function moves(browser, errors) {
   // With every move won.
   await read(() => {
     riot.save.avatars[0].level = 8;
-    Object.assign(riot.save.story, { rook: 1, attic: 1, sump: 1 });
+    Object.assign(riot.save.story, {
+      rook: 1,
+      attic: 1,
+      sump: 1,
+      vane: 1,
+      hopscotch: 1,
+      encore: 1,
+      crown: 1,
+    });
   });
   await read(() => riot.start(false));
   await hand.tap("pause");
@@ -525,7 +533,15 @@ async function course(browser, errors) {
   };
   await page.evaluate(() => {
     riot.save.avatars[0].level = 8;
-    Object.assign(riot.save.story, { rook: 1, attic: 1, sump: 1 });
+    Object.assign(riot.save.story, {
+      rook: 1,
+      attic: 1,
+      sump: 1,
+      vane: 1,
+      hopscotch: 1,
+      encore: 1,
+      crown: 1,
+    });
   });
   for (const [stage, name, path] of [
     [2, "Launcher", ["guard", "attack", "jump", "attack"]],
@@ -614,6 +630,14 @@ async function newcomer(browser, errors) {
   assert.match(await page.textContent("#life .next"), /Next: Wall launch.*2/);
   await shot("new-town");
   await read(() => riot.startChapter(0));
+  // It begins with the intro, which the pause screen can leave out.
+  await reach(() => riot.state === "play" && riot.script?.intro, "the intro");
+  await shot("new-intro");
+  await hand.tap("pause");
+  await reach(() => riot.state === "pause", "the intro pauses");
+  assert.equal(await page.textContent("#skip"), "Skip the intro");
+  await page.tap("#skip");
+  await reach(() => riot.script?.chapter, "chapter 1 after the intro");
   for (let i = 0; i < 9 && (await page.isVisible("#talk")); i++) {
     await page.tap("#talk .skip").catch(() => 0);
     await page.waitForTimeout(150);

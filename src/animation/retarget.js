@@ -149,8 +149,8 @@ export class RetargetAnimator extends Animator {
   constructor(a, model, height) {
     super(a);
     this.model = model;
-    // All of this is measured on a skater who stands at the origin and faces +z. The
-    // game runs while a model loads, so by now he may be anywhere and turned.
+    // Measured at rest: a body can arrive while its skater is on the move, and
+    // must not take over the way they are turned just then.
     a.root.position.set(0, 0, 0);
     a.root.quaternion.identity();
     a.root.updateMatrixWorld(true);
@@ -179,6 +179,8 @@ export class RetargetAnimator extends Animator {
       k = height / (box.max.y - box.min.y);
     model.scale.multiplyScalar(k);
     model.position.y -= box.min.y * k;
+    a.root.position.set(0, 0, 0);
+    a.root.quaternion.identity();
     a.root.updateMatrixWorld(true);
 
     const b = (this.bones = mapBones(model, this.reversed));

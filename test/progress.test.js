@@ -41,7 +41,7 @@ test("skills open in order, cost points and reach the build", () => {
   assert.equal(S.buildFor(s, 0).mods.accel, 1.12);
   assert.equal(S.buildFor(s, 1).mods.accel, 1);
   s.avatars[0].points = 99;
-  s.story.attic = s.story.sump = 1; // the moves that some of them improve
+  for (const c of CHAPTERS) s.story[c.id] = 1; // the moves that some of them improve
   s.avatars[0].level = 8;
   for (let i = 1; i < ride.skills.length; i++)
     assert.ok(S.learn(s, 0, ride, i));
@@ -231,9 +231,12 @@ test("what comes next, and how far it is", () => {
   );
   a.style = 1;
   q = S.ahead(s, 0);
-  assert.deepEqual([q.name, q.level], ["Highest speed", 6]);
-  assert.ok(q.share > 0.4 && q.share < 0.5);
-  assert.equal(q.left, S.need(5));
+  // The other moves are a crew's to give, so the next style comes first.
+  assert.equal(q.level, 12);
+  assert.equal(
+    q.left,
+    [5, 6, 7, 8, 9, 10, 11].reduce((n, l) => n + S.need(l), 0),
+  );
   // Moves go by the best skater; another looks forward to a style, or a point.
   assert.deepEqual(
     [S.ahead(s, 1).name, S.ahead(s, 1).level],

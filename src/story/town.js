@@ -19,7 +19,9 @@ export class Town {
   // `found`: numbers of the capsules that are open. `at`: { x, y, z, yaw } to
   // come back to. `story`: { gate, name }, the arena at whose gate the next
   // chapter waits and what it is called.
-  constructor({ found = [], at = null, story = null } = {}) {
+  // `beaten`: ids of the crews whose boss has been.
+  constructor({ found = [], at = null, story = null, beaten = [] } = {}) {
+    this.beaten = beaten;
     this.town = true;
     this.calm = true; // nobody fights here: tricks have their button at all times
     this.live = true;
