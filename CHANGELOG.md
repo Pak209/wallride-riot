@@ -1,5 +1,26 @@
 # Changelog
 
+## Fewer buttons on the phone
+
+- Five main buttons with symbols in place of up to thirteen with words. Attack: tap for light, hold for heavy. Dash: tap to dodge, hold to boost. Special: tap for the signature, hold for the shockwave. Jump and Guard as before. No move is gone.
+- Small ones come up only when they are of use: the weapon in the hand (with its picture), Lock (hold it for auto-skate), Swap. In town there are Attack, Jump, Dash, Guard and the arrow to the marker, and at a door the big button opens it.
+- Timing, by touch only: a light blow, a dodge and the signature start when the thumb lifts; a heavy blow, boost and the shockwave start 0.17 s after it lands, or at once when it slides on. Guard, parry and jump start at once as before. Keys and controllers are unchanged.
+
+## Play on a phone
+
+- `npm run phone` serves the built game, and nothing else, to a phone in the same Wi-Fi and prints the address to open.
+- An iPhone app in `ios/`: the same game full screen, with vibration for hits, controllers, and the silent switch respected. iOS 16.4 or later, landscape only. On TestFlight for internal testers only.
+- Timing: nothing changed.
+
+## A street built for skaters, and real pictures
+
+- Nearly everything that stands in Kagari Ward is new and in scale with the skaters, who are 2.25 m tall: trees with leaves, drinks machines, lamps, poles, traffic lights, vans, bicycles, market stalls, boats, swings, stone lanterns and more. Before, vans and machines were lower than a skater's head and made of plain blocks.
+- The kerbs of both avenues now have bins, flower troughs, letter boxes, hydrants and trees. Shop doors are higher, so that a skater fits through.
+- Vans, market stalls and the bus shelter are larger to skate on too. Drinks machines are solid now: go round them, or hop on top. Smaller things in the street are still looks only.
+- Dez has a face. He and Old Hoshi are shown in the same drawn style as the four skaters, whose portraits are sharper and have clean edges.
+- All 16 skate parts have new pictures in the style of the items.
+- Timing: no move, hit or window changed. Nothing changed in the arenas or online.
+
 ## A bigger ward, and fights indoors
 
 - Kagari Ward is four times as large. Round the old town lie eight wards, each built in its own style: Silk Lanes (old wooden houses in a maze of alleys), Hanami Park (a pond with a bridge, a hill with an old cherry tree, a skate garden, a playground), Candy Hill, the Stadium Quarter, Neon Core (towers, bridges of light, a hologram over the plaza), the Concrete Yards, Rust Docks (containers under a crane) and the Canal Market.
@@ -22,6 +43,34 @@
 - The people of the ward are characters in the style of the skaters: a cook, a shop clerk, a mechanic, a teacher, an office worker, a boutique owner, a city guy and a grandmother, in many colours. They walk with real steps, carry umbrellas in the hand, look at whoever comes near, throw up their arms when somebody races past, and go round the shopkeepers, who wave.
 - Each shop shows its own things only. Chapters already won are at Dez's garage.
 - Timing: nothing changed in matches. No online rule or packet changed.
+
+## Auto-skate
+
+- Locked on, the skater can ride to the foe by itself: T, or the right stick held down for 0.3 s. With nobody locked it takes the nearest foe first. It is the first step towards playing on a phone. See Auto-skate in GAMEPLAY.md.
+- It follows the route map of the bots at push speed. It jumps or makes a boosted jump only where the way needs one, takes no rail, no banked wall and no trick, rides a wall only on a climb the way needs, steps off a rail it is switched on upon, and goes round launch pads that are not on its way, so skating by hand stays faster.
+- Blows, parry, dodge, jump, boost, weapon and bag stay with the player while it rides.
+- It ends within 4.5 m of the foe, where it comes in at 6 m/s and rolls out short of them if nothing is pressed, when the lock is lost, with T again, and at once when the player steers, brakes or guards, or is staggered or knocked down. After 6 s without getting nearer, or with no power for a climb, it gives up and says so.
+- The hint line names the key while a foe is locked, and what takes the skating back while it rides.
+- Online the match itself steers it, from what a packet carries anyway, so the host and a guest who plays ahead agree. Bots do not use it.
+- A controller's right stick still locks on at once when clicked. With a foe locked, the click now lets go when the stick comes up, not when it goes down, so that holding it can keep the foe and ride.
+- `npm run playtest -- --style rider` plays whole matches with auto-skate, and every other guest of `npm run playtest:online` rides with it.
+- Timing: skating by hand is unchanged. To within reach of a foe 20 m away, from a standing start, auto-skate takes 1.13 s (pushing by hand 1.08 s, because it slows down at the end); a hard bot takes 0.75 s, a player who boosts 0.73 s. While it rides, the lock holds to 45 m instead of 25 m. On a controller a lock is let go about a tenth of a second later, when the stick comes up. Online, this version does not play with older ones (`PROTOCOL` 6), because the buttons in a packet have moved.
+
+## Touch controls and auto-skate in town
+
+- In town, T (Auto on a phone) rides to the marker: the next chapter, or a capsule the noodle shop has told of. It lands and brakes before it hands back, so that one stands at the door. Up on a roof it may stop short and say "No way through": the last climb is the player's.
+- On a phone the radar is above the left thumb; a tap on it opens the map, a tap anywhere closes it. Auto is a button of its own. A tap starts the game.
+- Auto-skate no longer turns back at the edge of a roof. In the four halls it arrives on 98 of 100 ways or more.
+- Timing: no move changed. Online version 8: everybody in a room needs the same build.
+
+## Touch controls
+
+- The game can be played on a phone held sideways, in its browser. The left thumb skates with a stick that is where it lands, the right one drags to look and has buttons for every move of a controller. See Touch in GAMEPLAY.md. Keys, mouse and controllers work as before, and whoever uses them never sees any of it.
+- One thumb can hold two buttons: slide from Boost on to Jump for a boosted jump, from Guard on to Heavy for the launcher.
+- The course's card, the hints and the help on the title screen name the buttons on the glass.
+- Menus, HUD and room screens fit a phone and keep clear of notch and home bar. In play the page does not scroll, zoom or select, and turning the phone upright pauses.
+- `npm run test:browser` also plays the built demo by touch alone, at the size of a phone (`test/touch.cjs`).
+- Timing: nothing changed. A held Guard on the glass parries at once and guards after 0.14 s, or at once while steering; a blow slid to from Guard comes 0.24 s after Guard went down, so that the parry does not swallow it (`TOUCH`).
 
 ## Parts Wars, first version
 

@@ -8,11 +8,13 @@
 - [ ] **Play a few Parts Wars.** Are Easy, Even and Hard what they say? Do you feel the difference between parts, and does losing one sting the right amount?
 - [ ] Try all three rushes. Too many, too few, or the right prizes?
 - [ ] Try a real gamepad. Only simulated pads have been tested.
+- [ ] **Play on your iPhone** (steps in README). Are the buttons where your thumbs are, does it run smoothly, is the camera too quick or slow? Only a simulated phone has been tested.
 - [ ] Check prices and level speed after a few matches. Too fast, too slow, or right?
 
 - [ ] Play a match with a friend in another house. Only two browsers on one computer have been tested.
 - [ ] **Fight in the four new halls** (dome, car park, playhouse, underground). Are they too tight or too open?
 - [ ] Try all eight arenas and say which feels best to skate.
+- [ ] **Try auto-skate.** In town press T: it rides to the marker. In a match lock on (Tab), then T; on a controller hold the right stick down. Does it stop at the right distance (4.5 m), and should it stay on and follow again when the foe skates off? Only bots and scripts have ridden it.
 - [ ] Play the training course, on keys and on a controller. Is any drill unclear or too fiddly? Does the camera's turn to Dez help or annoy?
 - [ ] Play the story and say where it gets too hard or too easy. Nobody has played it by hand.
 - [ ] Are the bigger arenas the right size now, or do fights take too long to find?
@@ -22,7 +24,9 @@
 ## Done
 
 - [x] Kagari Ward: a town between the matches, with shops, people, gates and hidden capsules
+- [x] Touch controls for a phone held sideways
 - [x] Parts Wars, first version: twelve skate parts, a workshop, bets and duels against bots
+- [x] Auto-skate: a locked-on skater rides to the foe by itself
 - [x] Training course for newcomers and a twelve-chapter story with harder crews and four bosses
 - [x] Arenas of twice the area
 - [x] Skaters' skin weights repaired; hands that close round weapons
@@ -38,6 +42,10 @@
 - [x] Score for tricks, combos and performance
 - [x] Levels and a skill tree for each skater
 - [x] Currency, round rewards, shop and starting loadout
+
+## Next
+
+- [ ] Earned moves: air dash, wall launch, full speed and more are won from rival crews. The plan is in MOVES.md
 
 ## Later
 

@@ -205,6 +205,29 @@ export const CALL = {
   ahead: 0.25, // seconds a jump is seen ahead, for a word that starts with it
   slide: 25, // how fast it gets out of the way of who comes up under it
 };
+// Auto-skate: a skater who is locked on rides to the foe by itself
+// (movement/auto.js). It pushes and never boosts along the way, so skating by
+// hand stays the faster way to get there.
+export const AUTO = {
+  reach: 4.5, // metres from the foe where it hands back: a blow closes the rest
+  level: 1.6, // and no more than this above or below them
+  near: 5, // this close and level it steers straight at them, not by the route map
+  arrive: 6, // metres a second it comes in at: it rolls out 2 m further on
+  face: 0.6, // radians off its way at most when it jumps
+  ahead: 4, // metres ahead that it looks for the edge of a roof
+  edge: 1.6, // and this close to one it jumps
+  miss: 1, // metres past the far side that are too far: it slows down first
+  berth: 0.6, // metres it keeps from a launch pad that is not on its way
+  step: 1.6, // metres of climb from which it squares up to the wall first
+  power: 18, // power it wants before a boosted jump
+  hop: 0.5, // seconds it keeps the jump down, for the whole height
+  rise: 0.2, // seconds it keeps the boost down for a boosted jump
+  patience: 6, // seconds without getting nearer before it gives up
+  gain: 1, // metres less of the way left that count as getting nearer
+  leash: 45, // metres the lock holds while it rides: the way may lead round
+  press: 0.3, // seconds the right stick is held down to switch it on
+  yank: 0.6, // radians a stick that was held all along must move to take over
+};
 export const COMBAT = {
   buffer: 0.17,
   targetRange: 6.5,
@@ -1492,4 +1515,44 @@ export const TOWN = {
   turbo: 10, // seconds of it
   bowl: 25, // volts for noodles: a hint to a capsule that is still hidden
   safe: 1.2, // seconds on solid ground before a place counts as one to return to
+};
+// ---------------------------------------------------------------- touch
+// The controls on the glass of a phone held sideways, see src/core/touch.js.
+// Sizes are CSS pixels on a screen `high` pixels high and grow and shrink with
+// it. Buttons are [from the right edge, from the bottom edge, across], to their
+// middle, inside the safe area; a negative second number counts from the top.
+export const TOUCH = {
+  high: 390,
+  scale: [0.8, 1.35], // at least and at most
+  // From the right edge and the bottom, and how wide. The big one is under the
+  // thumb, four lie round it, and the small ones come up when they are of use.
+  buttons: {
+    attack: [60, 58, 96],
+    jump: [160, 42, 68],
+    dash: [140, 120, 62],
+    guard: [58, 160, 64],
+    special: [218, 92, 50],
+    gear: [124, 188, 48],
+    lock: [38, 228, 44],
+    auto: [38, 228, 44], // in lock's place, in town
+    swap: [190, 162, 48], // only while there is something to swap
+    pause: [26, -26, 44],
+  },
+  hold: 0.17, // seconds until a held button is more than a tap: see GLASS
+  grace: 1.15, // a touch this far out, in radii, still counts
+  // Hold one of these and slide on to another button: both are down. Dash and
+  // Jump is the boosted jump, Guard and Attack the launcher.
+  slides: ["dash", "guard"],
+  stick: {
+    zone: 0.42, // share of the width where the left thumb lands
+    radius: 50, // it comes along if the thumb goes further
+    full: 28, // and is all the way over from here
+    rest: [92, 88], // where its shadow waits, from the left and the bottom
+  },
+  look: 2.3, // pixels of a mouse for one of a finger
+  slop: 14, // a finger on a button turns the view only after this many
+  guard: 0.14, // seconds until a held Guard is more than a parry, unless steering
+  // A blow slid to from Guard waits this long from when that went down: until
+  // COMBAT.parryRecover is over, less some of COMBAT.buffer.
+  follow: 0.24,
 };

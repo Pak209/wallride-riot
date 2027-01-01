@@ -160,6 +160,7 @@ export class Lobby {
       } catch {
         t.focus();
         t.select();
+        t.setSelectionRange(0, text.length); // iPhones want it said twice
         document.execCommand?.("copy"); // pages opened from disk
       }
       e.target.textContent = "Copied";

@@ -1,10 +1,11 @@
 import * as T from "three";
 import { scene, hoop, skater, gold } from "./art.js";
-import kiri from "./kiri.png";
-import bo from "./bo.png";
-import juno from "./juno.png";
-import vale from "./vale.png";
-import hoshi from "./items/hoshi.webp";
+import kiri from "./faces/kiri.webp";
+import bo from "./faces/bo.webp";
+import juno from "./faces/juno.webp";
+import vale from "./faces/vale.webp";
+import dez from "./faces/dez.webp";
+import hoshi from "./faces/hoshi.webp";
 import townsfolk from "./models/townsfolk.glb";
 import { pack } from "./src/effects/townsfolk.js";
 import { Sim } from "./src/core/sim.js";
@@ -58,6 +59,7 @@ import { nameOf, equip, drop, useItem, isWeapon } from "./src/items/bag.js";
 import { grade, placeOf } from "./src/core/score.js";
 import { dropdown, closeDropdown } from "./src/ui/dropdown.js";
 import { Lobby } from "./src/ui/lobby.js";
+import { TouchLayer } from "./src/ui/touch.js";
 import { Talk } from "./src/ui/talk.js";
 import { StoryPage, stars, giftText } from "./src/ui/story.js";
 import { CHAPTERS, rankOf } from "./src/story/chapters.js";
@@ -144,6 +146,10 @@ let earned = null;
 const sim = new Sim(),
   input = new Input(),
   sound = new Sound(),
+  touch = (input.touch = new TouchLayer($("#hud"), input, {
+    wake: () => sound.start(),
+    pause: () => state === "play" && overlay("pause"),
+  })),
   chase = new ChaseCamera(camera),
   fx = new Effects(scene, camera, colors),
   anims = roster.map((a) => new Animator(a));
@@ -385,7 +391,9 @@ function overlay(m) {
               : "Time up";
   $("#menu > p").textContent =
     m === "title"
-      ? "Press any key to skate"
+      ? touch.on
+        ? "Tap to skate"
+        : "Press any key to skate"
       : m === "result"
         ? (sim.byTurf && sim.won ? "Turf win / " : "") +
           p.kos +
@@ -1363,6 +1371,20 @@ const HANDLERS = {
     if (near(a)) sound.tone(900, 300, 0.08, 0.14, "triangle");
   },
   pelletEnd: ({ data: q }) => fx.burst(q.x, q.y, q.z, 0xffe0a8, 5, 4),
+  // Auto-skate says that it is on, and why it gave up where it did.
+  auto({ a, data }) {
+    if (a !== p) return;
+    if (data === "on") sound.tone(520, 780, 0.1, 0.07, "triangle");
+    const text =
+      data === "on"
+        ? "Auto-skate"
+        : data === "stuck"
+          ? "No way through"
+          : data === "power"
+            ? "No power for the climb"
+            : "";
+    if (text) say(text, 0.7);
+  },
   leap({ a }) {
     fx.ring(a.x, a.y + 0.2, a.z, a.c, 4.2, 0.45);
     fx.ring(a.x, a.y + 0.5, a.z, 0xffffff, 2.6, 0.3);
@@ -1880,7 +1902,7 @@ function rushText() {
   );
 }
 // The name of a control on whatever the player is holding.
-const key = (k) => keyName(k, input.usingPad, !input.modern);
+const key = (k) => keyName(k, input.held, !input.modern);
 function drawBagBar() {
   let t = "" + p.hand;
   for (const s of p.bag)
@@ -2022,7 +2044,7 @@ function drawHud() {
         ? "Returning"
         : key("gear") + " / Recall"
       : p.gear
-        ? key("gear") + " / " + nameOf(p.gear) + " ×" + p.uses
+        ? (touch.on ? "" : key("gear") + " / ") + nameOf(p.gear) + " ×" + p.uses
         : p.bag[p.hand] && p.bag[p.hand].cool > 0
           ? nameOf(p.bag[p.hand].kind) + " in " + ceil(p.bag[p.hand].cool)
           : "Bare hands",
@@ -2036,26 +2058,44 @@ function drawHud() {
       (p.turboT > 0 ? "　Turbo " + ceil(p.turboT) : "") +
       (p.rageT > 0 ? "　Power tape " + ceil(p.rageT) : ""),
   );
+  touch.offer("swap", !!p.near);
+  if (touch.on) {
+    const town = !!script?.town,
+      s = p.bag[p.hand],
+      door = town && script.near;
+    touch.door(door ? (door.friend ? "talk" : "enter") : "");
+    touch.offer("auto", town && !!script.spot);
+    // Nobody fights in town.
+    touch.offer("lock", !town);
+    touch.offer("special", !town);
+    touch.offer("gear", !town && (p.shot.live || !!(s && p.hand < 3)));
+    touch.weapon(s ? ICONS[s.kind] : "");
+    touch.dim("gear", !p.shot.live && !p.gear);
+    touch.dim("special", p.power < COMBAT.spinCost);
+  }
   put(
     "#skills",
-    key("dodge") +
-      " " +
-      (p.fade ? p.fade.toFixed(1) : "Dodge") +
-      "　 " +
-      key("parry") +
-      " Parry　 " +
-      key("spin") +
-      " Spin　 " +
-      key("special") +
-      " Special　 /　" +
-      floor(p.power) +
-      " MP",
+    touch.on // the buttons are named already
+      ? floor(p.power) +
+          " MP" +
+          (p.fade ? "　Dodge in " + p.fade.toFixed(1) : "")
+      : key("dodge") +
+          " " +
+          (p.fade ? p.fade.toFixed(1) : "Dodge") +
+          "　 " +
+          key("parry") +
+          " Parry　 " +
+          key("spin") +
+          " Spin　 " +
+          key("special") +
+          " Special　 /　" +
+          floor(p.power) +
+          " MP",
   );
   put(
     "#hint",
     script?.town && script.near
-      ? key("gear") +
-          "　 /　 " +
+      ? (touch.on ? "" : key("gear") + "　 /　 ") +
           (script.near.friend
             ? "Talk to " + nameFor(script.near.friend)
             : doorText(script.near))
@@ -2094,30 +2134,53 @@ function drawHud() {
                       : p.mode === "air"
                         ? key("jump") +
                           " air dash　 /　 " +
+                          (touch.on ? "Hold " : "") +
                           key("heavy") +
                           " dive kick　 /　 Touch a wall to ride"
                         : p.lock
-                          ? "Locked on · " + key("lock") + " to release"
+                          ? lockHint()
                           : script && practice && !script.live
                             ? card.hint
                             : script?.town
-                              ? "Skate at a wall and hold " +
-                                key("jump") +
-                                " to ride up it　 /　 " +
-                                key("boost") +
-                                " for speed　 /　 " +
-                                key("map") +
-                                " for the map"
-                              : key("boost") +
-                                " boost　 /　 " +
-                                key("boost") +
-                                " + " +
-                                key("jump") +
-                                " boosted jump　 /　 Hold " +
-                                key("guard") +
-                                " and turn to powerslide",
+                              ? p.auto
+                                ? lockHint()
+                                : touch.on
+                                  ? "Hold Jump at a wall to ride up it"
+                                  : "Skate at a wall and hold " +
+                                    key("jump") +
+                                    " to ride up it　 /　 " +
+                                    key("boost") +
+                                    " for speed　 /　 " +
+                                    key("map") +
+                                    " for the map" +
+                                    (script.spot
+                                      ? "　 /　 " +
+                                        key("auto") +
+                                        " to the marker"
+                                      : "")
+                              : touch.on
+                                ? "Hold Dash, then slide on to Jump for a boosted jump"
+                                : key("boost") +
+                                  " boost　 /　 " +
+                                  key("boost") +
+                                  " + " +
+                                  key("jump") +
+                                  " boosted jump　 /　 Hold " +
+                                  key("guard") +
+                                  " and turn to powerslide",
   );
 }
+// What the hint line says of a lock, and of the ride to it.
+const lockHint = () =>
+  p.auto
+    ? "Auto-skate　 /　 Steer or " + key("guard") + " to take over"
+    : touch.on
+      ? "Tap Lock to let go　 /　 Hold it to auto-skate"
+      : "Locked on　 /　 " +
+        key("lock") +
+        " to release　 /　 " +
+        key("auto") +
+        " auto-skate";
 // Which way to the next gate, relative to the camera.
 function gateText(text) {
   if (!gates.length) return "";
@@ -2150,7 +2213,8 @@ function loop(now) {
   // Before the town gets to see the button.
   if (state === "title" && [...input.tap].some((t) => t.startsWith("pad:")))
     setOff();
-  if (state === "play" && endT > 0 && pressed()) hasten();
+  if (state === "play" && endT > 0 && pressed())
+    hasten(touch.on ? performance.now() : 0);
   // Select shows the course's move again. Anywhere else it pauses, like Start.
   if (input.tap.has("pad:again")) {
     input.tap.delete("pad:again");
@@ -2241,7 +2305,8 @@ const voices = (list, chapter) => {
     : [];
   const cast = chapter ? casting(chapter, me) : {};
   return list.map(([who, text]) => {
-    if (who === "dez") return { name: "Dez", text, color: "#19e3f2" };
+    if (who === "dez")
+      return { name: "Dez", text, image: dez, color: "#19e3f2" };
     if (who === "you")
       return { name: names[me], text, image: faces[me], color: css(me) };
     // The face of the body they will turn up in.
@@ -2747,7 +2812,7 @@ function drawScript() {
       (boss.plateMax ? boss.plate / boss.plateMax : 0).toFixed(3) +
       ")";
   }
-  if (lesson) card.draw(script, input.usingPad, input.modern);
+  if (lesson) card.draw(script, input.held, input.modern);
 }
 
 // ---------------------------------------------------------------- friends

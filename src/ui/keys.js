@@ -7,6 +7,7 @@ export const KEYS = {
   heavy: ["X", "Y"],
   light: ["Click", "X"],
   lock: ["Tab", "Click R stick"],
+  auto: ["T", "Hold R stick"],
   swap: ["V", "D-pad down"],
   gear: ["E", "RB"],
   dodge: ["C", "B"],
@@ -35,12 +36,44 @@ export const ACTS = {
   spin: "Shockwave",
   item: "Power-up",
   lock: "Lock on",
+  auto: "Auto-skate",
   swap: "Swap",
   weapon: "Take",
 };
 // Sticks that are pressed down, by the letter on them.
 export const CLICKS = { special: "L", lock: "R" };
-// The name of a control on a controller (`pad`), or with classic steering
+// On a phone: the names of the buttons on the glass, two moves to some of them
+// (GLASS in src/core/touch.js), and the slots of the bag to tap.
+export const FINGERS = {
+  jump: "Jump",
+  boost: "Dash",
+  guard: "Guard",
+  heavy: "Attack",
+  light: "Attack",
+  lock: "Lock",
+  swap: "Swap",
+  gear: "Weapon",
+  dodge: "Dash",
+  parry: "Guard",
+  spin: "Hold Special",
+  special: "Special",
+  move: "Left thumb",
+  look: "Right thumb",
+  item: "Slot 4",
+  weapon: "Slot 2",
+  again: "Replay",
+  pause: "Pause",
+  auto: "Hold Lock",
+  map: "Tap the radar",
+};
+// The name of a control on a controller (`pad`), on a phone (`pad` is "touch"),
+// or with classic steering
 // (`tank`). One that is not listed goes by its own name.
 export const keyName = (k, pad, tank) =>
-  k === "guard" && tank && !pad ? "S" : KEYS[k] ? KEYS[k][pad ? 1 : 0] : k;
+  pad === "touch"
+    ? FINGERS[k] || k
+    : k === "guard" && tank && !pad
+      ? "S"
+      : KEYS[k]
+        ? KEYS[k][pad ? 1 : 0]
+        : k;

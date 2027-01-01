@@ -1,0 +1,243 @@
+// The controls on the glass: passes fingers on to the controller they make up
+// (src/core/touch.js) and draws it. How it looks is in touch.css beside this;
+// where things are and how big is TOUCH in src/core/config.js.
+//   html.fit    the page is on a touch screen: menus keep clear of the notch
+//   html.touch  fingers are what is played with just now, not keys or a pad
+import { TouchPad, GLASS } from "../core/touch.js";
+import { hypot } from "../core/math.js";
+import css from "./touch.css";
+// Their symbols, 24 by 24, drawn in lines.
+const SIGNS = {
+  attack:
+    '<path d="M5 12V8.500a1.750 1.750 0 0 1 3.500 0V11M8.500 8.500V6.800a1.750 1.750 0 0 1 3.500 0V11M12 7a1.750 1.750 0 0 1 3.500 0v4M15.500 8.500a1.750 1.750 0 0 1 3.500 0V14c0 4-2.800 6.500-6.500 6.500S5 18 5 14v-2h7.500a1.800 1.800 0 0 1 0 3.600H10"/>',
+  jump: '<path d="m5 12.500 7-7 7 7M5 19l7-7 7 7"/>',
+  dash: '<path d="m12 5 7 7-7 7M5 5l7 7-7 7"/>',
+  guard:
+    '<path d="M12 3.500 19 6v5.500c0 4.300-2.800 7.300-7 9-4.200-1.700-7-4.700-7-9V6z"/>',
+  special: '<path d="M13.500 3 5.500 13.500h5.500L10 21l8.500-11H13z"/>',
+  lock: '<circle cx="12" cy="12" r="6"/><path d="M12 2.500v5M12 16.500v5M2.500 12h5M16.500 12h5"/>',
+  auto: '<path d="M12 3.500 18.500 20 12 16.200 5.500 20z"/>',
+  swap: '<path d="M4 8.500h14l-3.500-4M20 15.500H6l3.500 4"/>',
+  pause: '<path d="M9 6v12M15 6v12"/>',
+  enter: '<path d="M11 4h8v16h-8M4 12h10M10.500 8l4 4-4 4"/>',
+  talk: '<path d="M4 5h16v11h-8.500L7 20v-4H4z"/>',
+};
+const NAMES = { attack: "Attack", jump: "Jump", dash: "Dash", guard: "Guard" };
+Object.assign(NAMES, { special: "Special", gear: "Weapon", lock: "Lock" });
+const sign = (id) => `<svg viewBox="0 0 24 24">${SIGNS[id]}</svg>`;
+const root = document.documentElement,
+  FIELD = "input,textarea";
+export class TouchLayer extends TouchPad {
+  // `wake` starts the sound, which a phone allows only from a touch; `pause`
+  // is for whoever turns the phone upright or looks away.
+  constructor(hud, input, { wake, pause }) {
+    super();
+    this.on = false;
+    this.input = input;
+    this.hud = hud;
+    // The iPhone app (ios/) shakes the phone where a controller would rumble.
+    const buzz = window.webkit?.messageHandlers?.buzz;
+    if (buzz)
+      this.pad.vibrationActuator = {
+        playEffect: async (_, { strongMagnitude, weakMagnitude, duration }) =>
+          buzz.postMessage([strongMagnitude, weakMagnitude, duration]),
+      };
+    const make = (tag, cls = "", text = "") => {
+      const e = document.createElement(tag);
+      e.className = cls;
+      e.textContent = text;
+      return e;
+    };
+    document.head.append(make("style", "", css));
+    this.el = make("div");
+    this.el.id = "touch";
+    this.ring = make("div", "ring");
+    this.knob = make("i");
+    this.ring.append(this.knob);
+    this.el.append(this.ring);
+    this.keys = {};
+    for (const id in GLASS) {
+      const b = (this.keys[id] = make("b"));
+      b.dataset.b = id;
+      if (SIGNS[id]) b.innerHTML = sign(id);
+      if (NAMES[id]) b.dataset.n = NAMES[id];
+      this.el.append(b);
+    }
+    hud.prepend(this.el);
+    const turn = make("div", "", "Turn your phone sideways");
+    turn.id = "turn";
+    document.body.append(turn);
+
+    // The whole screen is the controller while a match is on. Touches make no
+    // clicks there, or the phone would zoom and the fists would fly twice.
+    hud.addEventListener("touchstart", (e) => e.preventDefault(), {
+      passive: false,
+    });
+    hud.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse") return this.hide();
+      input.tap.add("pad:touch"); // any touch brings the report, as any key does
+      const button = e.target.closest("button"),
+        slot = e.target.closest("#bagbar b");
+      if (button) return button.click();
+      // The radar opens the map of the town, and a tap anywhere closes it.
+      if (e.target.closest("#radar") || hud.querySelector("#radar.wide"))
+        return void input.tap.add("pad:again");
+      if (slot)
+        return void input.tap.add(
+          "Digit" + (1 + [...slot.parentNode.children].indexOf(slot)),
+        );
+      this.down(e.pointerId, e.clientX, e.clientY);
+    });
+    addEventListener("pointermove", (e) =>
+      this.move(e.pointerId, e.clientX, e.clientY),
+    );
+    addEventListener("pointerup", (e) => this.up(e.pointerId));
+    addEventListener("pointercancel", (e) => this.up(e.pointerId));
+
+    // Two thumbs that part are no pinch. iPhones zoom whatever the page's head
+    // says, unless every one of these is refused.
+    const still = (e) =>
+      root.matches(".fit") &&
+      (!e.touches || e.touches.length > 1) &&
+      e.cancelable &&
+      e.preventDefault();
+    for (const type of ["gesturestart", "gesturechange", "touchmove"])
+      document.addEventListener(type, still, { passive: false });
+
+    // Whatever was used last is what is shown.
+    addEventListener(
+      "pointerdown",
+      (e) => e.pointerType === "touch" && this.show(),
+      true,
+    );
+    addEventListener(
+      "keydown",
+      // The phone's own keyboard is no reason to leave.
+      (e) => e.target.closest?.(FIELD) || this.hide(),
+      true,
+    );
+    addEventListener("touchend", () => root.matches(".fit") && wake(), true);
+    // Pasting a code needs the menu a long press brings.
+    document.addEventListener(
+      "contextmenu",
+      (e) =>
+        root.matches(".fit") &&
+        e.target.closest?.(FIELD) &&
+        e.stopPropagation(),
+    );
+    // The keyboard pushes the page up and leaves it there.
+    addEventListener("focusout", () => this.on && scrollTo(0, 0));
+    const upright = matchMedia(
+      "(orientation: portrait) and (max-width: 600px)",
+    );
+    upright.addEventListener(
+      "change",
+      () => upright.matches && this.on && pause(),
+    );
+    document.addEventListener(
+      "visibilitychange",
+      () => document.hidden && this.on && pause(),
+    );
+    addEventListener("resize", () => this.place());
+    if (matchMedia("(hover: none) and (pointer: coarse)").matches) this.show();
+  }
+  show() {
+    if (this.on) return;
+    this.on = this.input.usingPad = true;
+    root.classList.add("fit", "touch");
+    this.place();
+  }
+  hide() {
+    if (!this.on) return;
+    super.reset();
+    this.on = this.input.usingPad = false;
+    root.classList.remove("touch");
+    dispatchEvent(new Event("resize")); // the course's card has another place
+  }
+  reset() {
+    super.reset();
+    if (this.on) this.place();
+  }
+  place() {
+    if (!this.on) return;
+    const s = getComputedStyle(this.el);
+    this.wide = innerWidth;
+    this.high = innerHeight;
+    this.lay(root.clientWidth, root.clientHeight, {
+      left: parseFloat(s.paddingLeft) || 0,
+      right: parseFloat(s.paddingRight) || 0,
+      top: parseFloat(s.paddingTop) || 0,
+      bottom: parseFloat(s.paddingBottom) || 0,
+    });
+    this.el.style.setProperty("--k", this.k);
+    for (const id in this.keys) {
+      const { x, y, r } = this.spots[id];
+      Object.assign(this.keys[id].style, {
+        left: x + "px",
+        top: y + "px",
+        width: 2 * r + "px",
+        height: 2 * r + "px",
+      });
+    }
+  }
+  // There, or not there just now.
+  offer(id, on) {
+    if (this.off.has(id) !== on) return;
+    on ? this.off.delete(id) : this.off.add(id);
+    this.keys[id].hidden = !on;
+  }
+  // At a door the big button opens it: `way` is "enter" or "talk".
+  door(way) {
+    if (this.way === way) return;
+    this.way = way;
+    this.acts.attack = way ? ["gear"] : GLASS.attack;
+    this.keys.attack.innerHTML = sign(way || "attack");
+    this.keys.attack.classList.toggle("door", !!way);
+  }
+  // Nothing comes of it just now.
+  dim(id, on) {
+    this.keys[id].classList.toggle("dim", on);
+  }
+  // The weapon in the hand is the picture on its button.
+  weapon(url) {
+    if (this.pic === url) return;
+    this.pic = url;
+    this.keys.gear.style.backgroundImage = url ? `url(${url})` : "";
+  }
+  // A real controller takes over at the first button or a push of its stick.
+  read(real) {
+    if (
+      real &&
+      (real.buttons.some((b) => b.pressed) ||
+        hypot(real.axes[0], real.axes[1]) > 0.35)
+    ) {
+      this.hide();
+      return real;
+    }
+    // An iPhone starts with the width between its notches and tells nobody when
+    // it goes on to the whole one.
+    if (this.wide !== innerWidth || this.high !== innerHeight)
+      dispatchEvent(new Event("resize"));
+    this.draw();
+    this.input.lookX += this.lookX;
+    this.input.lookY += this.lookY;
+    this.lookX = this.lookY = 0;
+    return super.read();
+  }
+  draw() {
+    const held = new Set(),
+      s = this.stick;
+    for (const f of this.fingers.values()) (held.add(f.b), held.add(f.also));
+    for (const id in this.keys) {
+      const list = this.keys[id].classList;
+      if (list.contains("on") !== held.has(id)) list.toggle("on");
+    }
+    const at = `translate(${(s.on ? s.x : this.rest.x).toFixed(1)}px,${(s.on ? s.y : this.rest.y).toFixed(1)}px)`,
+      tilt = s.on
+        ? `translate(${s.dx.toFixed(1)}px,${s.dy.toFixed(1)}px)`
+        : "none";
+    if (this.where !== at) this.ring.style.transform = this.where = at;
+    if (this.tilt !== tilt) this.knob.style.transform = this.tilt = tilt;
+    this.ring.classList.toggle("on", s.on);
+  }
+}

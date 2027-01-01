@@ -1,12 +1,16 @@
 # Wallride Riot
 
-A desktop browser game about inline skating and melee combat. Choose Kiri, Bo, Juno or Vale. Fight three AI skaters or invited friends across eight arenas, four in the open (Night district, Storm drain, Cloud shrine, Iron harbor) and four inside buildings (Kagari Dome, Parking, Playhouse, Underground): outlast them, or hold five of the seven turf tags. Collect weapons and power-ups from the rooftops, score with tricks and combos, and spend what you earn on skills, weapons and looks. A training course, where a hologram shows every move and holograms stand in for rivals, teaches it all step by step, and a twelve-chapter story sends four crews and their bosses after you. The game opens in Kagari Ward, a town of nine districts at night that takes the place of a menu: skate to its gates, shops and people to get to everything else, and look for the capsules on its roofs. Practice Yard has a sparring partner and a timed gate tour of the arena.
+A browser game for desktop and phone about inline skating and melee combat. Choose Kiri, Bo, Juno or Vale. Fight three AI skaters or invited friends across eight arenas, four in the open (Night district, Storm drain, Cloud shrine, Iron harbor) and four inside buildings (Kagari Dome, Parking, Playhouse, Underground): outlast them, or hold five of the seven turf tags. Collect weapons and power-ups from the rooftops, score with tricks and combos, and spend what you earn on skills, weapons and looks. A training course, where a hologram shows every move and holograms stand in for rivals, teaches it all step by step, and a twelve-chapter story sends four crews and their bosses after you. The game opens in Kagari Ward, a town of nine districts at night that takes the place of a menu: skate to its gates, shops and people to get to everything else, and look for the capsules on its roofs. Practice Yard has a sparring partner and a timed gate tour of the arena.
 
-The arena and menu art are new. The four skaters are rigged 3D models embedded in the HTML file, driven by the game's own pose library. The character selector shows portraits rendered from the same models. No connection is needed to play alone. Playing with friends connects the players' browsers directly, with codes swapped by chat.
+The arena and menu art are new. The four skaters are rigged 3D models embedded in the HTML file, driven by the game's own pose library. The character selector shows portraits cut from the pictures those models were made from. No connection is needed to play alone. Playing with friends connects the players' browsers directly, with codes swapped by chat.
 
 ## Run
 
-With Node 20 or newer, run `npm ci` and `npm run build`. Open `Wallride-Riot-Demo.html` in a desktop WebGL browser. All assets are embedded.
+With Node 20 or newer, run `npm ci` and `npm run build`. Open `Wallride-Riot-Demo.html` in a WebGL browser. All assets are embedded.
+
+On a phone in the same Wi-Fi: run `npm run phone` and open the address it prints, phone held sideways. It serves the built game and nothing else, to anyone in the network, until Ctrl-C stops it; after a new build, reload on the phone. Share, then Add to Home Screen, gives the game the whole screen.
+
+As an iPhone app: open `ios/WallrideRiot.xcodeproj` in Xcode after `npm run build`. It is the same HTML file in a full screen app, so there is one game for phone and web.
 
 Run `npm test` with Chrome or Chromium installed, or set CHROMIUM to its executable path.
 

@@ -179,7 +179,7 @@ export const STAGES = [
       {
         name: "Dive kick",
         text: (k) =>
-          `${k("jump")}, then ${k("heavy")} in the air: a dive kick on to the hologram`,
+          `${k("jump")}, then hold ${k("heavy")} in the air: a dive kick on to the hologram`,
         need: 1,
         did: "dive",
         show: "dive",
@@ -235,7 +235,7 @@ export const STAGES = [
       },
       {
         name: "Dodge",
-        text: (k) => `Slip a swing with ${k("dodge")}, then hit back`,
+        text: (k) => `Tap ${k("dodge")} to slip a swing, then hit back`,
         need: 2,
         did: "riposte",
         show: "dodge",
@@ -261,7 +261,7 @@ export const STAGES = [
       {
         name: "Shockwave",
         text: (k) =>
-          `${k("spin")} is the shockwave. It spends power and hits all around you`,
+          `Shockwave: ${k("spin")}. It spends power and hits all around you`,
         need: 2,
         did: "spin",
         show: "spin",

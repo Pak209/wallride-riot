@@ -74,6 +74,12 @@ export class Town {
     this.spot = g ? { x: g.x, y: g.y + 1.5, z: g.z } : null;
   }
   event() {}
+  // Where auto-skate takes the player: the marked place, or the foot of what
+  // floats there.
+  ride() {
+    const s = this.spot;
+    return s && { x: s.x, y: groundAt(s.x, s.z, s.y), z: s.z };
+  }
   // Before anybody moves: at a door the weapon button opens it instead.
   before(sim) {
     const I = sim.player.intent;

@@ -91,11 +91,16 @@ export class CourseCard {
       "Stage " + (script.stage + 1) + "　/　" + STAGES[script.stage].name;
     this.name.textContent = s.name;
     this.text.innerHTML = s.text(kbd, modern || pad, !modern);
-    this.again.innerHTML = kbd("again") + "Show again";
+    const touch = pad === "touch"; // there the buttons themselves are tapped
+    this.again.innerHTML = touch
+      ? keyName("again", pad)
+      : kbd("again") + "Show again";
     // On a controller a drill is skipped from the pause screen.
-    this.skip.innerHTML = pad
-      ? "<kbd>Start</kbd>› " + kbd("heavy") + "Skip"
-      : "<kbd>Enter</kbd>Skip";
+    this.skip.innerHTML = touch
+      ? "Skip"
+      : pad
+        ? "<kbd>Start</kbd>› " + kbd("heavy") + "Skip"
+        : "<kbd>Enter</kbd>Skip";
     // Nothing to show again where nothing is shown: the exam.
     this.again.hidden = !!s.fight;
     this.name.dataset.again = keyName("again", pad) + " shows it again";
@@ -112,7 +117,8 @@ export class CourseCard {
     this.strip.hidden = !keys.length;
     this.chips = keys.map((c) => {
       const box = el("div", "k"),
-        stick = pad && (c.k === "move" ? "L" : CLICKS[c.k]),
+        stick =
+          pad && (c.k === "move" ? "L" : pad === "touch" ? "" : CLICKS[c.k]),
         cap = el("kbd", "", stick || c.k === "move" ? "" : this.nameOf(c.k)),
         n = script.taps[c.k] | 0,
         // On the street the guard is the brake; and a slide needs a turn.

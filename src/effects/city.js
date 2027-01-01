@@ -832,7 +832,7 @@ export function buildCity(root, map) {
     leave();
     scene.traverse((o) => {
       if (o.geometry) o.geometry.dispose();
-      if (o.isInstancedMesh) o.dispose();
+      if (o.isInstancedMesh || o.isBatchedMesh) o.dispose();
       const m = o.material;
       if (m) (m.map && m.map.dispose(), m.dispose());
     });
