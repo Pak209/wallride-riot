@@ -66,7 +66,8 @@ import {
   wards,
   streetside,
 } from "./wards.js";
-import { skyline, ribs } from "./themes.js";
+import { ribs } from "./themes.js";
+import { horizon } from "./horizon.js";
 import { Street } from "./street.js";
 import { Fittings, chance } from "./fittings.js";
 import { Ground } from "./ground.js";
@@ -1451,12 +1452,7 @@ const HERE = new Set([
 const GROUND = 4.3;
 function scenery(kit) {
   const { scene, solid, neon, pools, sights } = kit;
-  skyline(kit, {
-    near: 0x9aa6d8,
-    far: 0x5a68a8,
-    dark: 0x151a34,
-    neon: [HOT, CYAN, 0xff5a3c, VIOLET],
-  });
+  const yonder = horizon(scene);
   const flat = (map, o = {}) =>
       new T.MeshBasicMaterial({ map, side: T.DoubleSide, ...o }),
     shop = new Quads(),
@@ -2680,8 +2676,8 @@ function scenery(kit) {
   glass.mesh(train, new T.MeshBasicMaterial());
   scene.add(train);
   for (const s of [-1, 1]) {
-    solid.add(0x222a44, 0, 11.4, s * (LIMIT + 6), LIMIT * 2 + 94, 0.8, 3.6);
-    for (let x = -LIMIT - 36; x <= LIMIT + 36; x += 16)
+    solid.add(0x222a44, 0, 11.4, s * (LIMIT + 6), LIMIT * 2 + 280, 0.8, 3.6);
+    for (let x = -LIMIT - 136; x <= LIMIT + 136; x += 16)
       solid.add(0x222a44, x, 5.6, s * (LIMIT + 6), 0.9, 11.2, 0.9);
   }
   const marks = new Signs(scene),
@@ -2694,6 +2690,7 @@ function scenery(kit) {
     marks.update(clock, sim?.script?.town ? sim.script : null, eye);
     capsules.update(clock, sim?.script?.town ? sim.script : null, eye);
     outer(clock);
+    yonder(clock);
     for (const f of moving) f(clock, eye);
     for (const [i, [x, y, z, a]] of seeds.entries())
       where.setXYZ(
@@ -2722,7 +2719,7 @@ function scenery(kit) {
     // A tube that is about to go.
     const f = sin(clock * 23) + sin(clock * 7.3);
     blink.color.setScalar(f > 1.35 ? 0.3 : 1);
-    const way = LIMIT * 2 + 124,
+    const way = LIMIT * 2 + 224,
       lap = (clock * 24) % (way * 2);
     train.position.set(
       lap < way ? lap - way / 2 : way * 1.5 - lap,
@@ -2794,6 +2791,7 @@ const curtain = () =>
 
 export const town = {
   here: HERE,
+  horizon: true, // it brings the land beyond the wall itself
   neon: [GOLD, CYAN, HOT, VIOLET],
   sky: {
     background: 0x3a2f6a,

@@ -790,10 +790,11 @@ export function buildCity(root, map) {
   // Before whatever a theme paints over it.
   if (large) floor.renderOrder = -2;
   scene.add(floor);
-  const beyond = new T.Mesh(
-    new T.PlaneGeometry(LIMIT * 2 + 324, LIMIT * 2 + 324).rotateX(-PI / 2),
-    new T.MeshBasicMaterial({ color: theme.ground }),
-  );
+  const wide = LIMIT * 2 + (theme.horizon ? 0 : 324),
+    beyond = new T.Mesh(
+      new T.PlaneGeometry(wide, wide).rotateX(-PI / 2),
+      new T.MeshBasicMaterial({ color: theme.ground }),
+    );
   beyond.position.y = -0.15;
   if (large) beyond.renderOrder = -3;
   scene.add(beyond);
