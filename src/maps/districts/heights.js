@@ -151,6 +151,8 @@ export default {
     for (const t of LANDINGS) block(...t, "hLanding");
     for (const [x0, x1, z0, z1, y, h] of HOMES) {
       block(x0, x1, z0, z1, y + h, "hHome");
+      // The upper half of its roof.
+      if (h > 5) block(x0 + 2, x1 - 2, z0 + 2, z1 - 2, y + h + 1.5, "hAttic");
       // A garden wall towards the street, with a gate in it.
       const m = (x0 + x1) / 2;
       if ((z0 - 186) % 38 > 10) continue;
@@ -169,8 +171,8 @@ export default {
     wedge("z", 188, 196, 228, 296, 8, 1, "hRoad");
     wedge("z", 198, 206, 246, 336, 12, 1, "hRoad");
     // ------------------------------------------------------------ the temple
-    block(241, 269, 319, 345, HALL.floor, "hBase");
-    wedge("z", 250.5, 259.5, 263, 319, HALL.floor, 1, "hSteps");
+    block(240, 270, 318, 346, HALL.floor, "hBase");
+    wedge("z", 250.5, 259.5, 263, 318, HALL.floor, 1, "hSteps");
     block(244, 266, 324, 341, 22, "hHall");
     block(232, 240, 328, 340, 20.8, "hAnnex");
     ROOF.forEach(([hx, hz, top], i) =>

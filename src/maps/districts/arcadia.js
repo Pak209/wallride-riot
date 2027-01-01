@@ -139,6 +139,21 @@ export const STATUES = [
   ["snail", 264, 22, 3.2, 7],
   ["whale", 254, -82, 3.4, 7.6],
 ];
+// Little striped tents on corners of roofs: the middle, and the roof's height.
+export const CAPS = [
+  [155, 15, 10],
+  [163, 53, 9],
+  [155, 101, 10.4],
+  [291, 21, 6.4],
+  [333, 31, 7],
+  [341, 107, 8],
+  [289, 127, 9.6],
+  [155, -37, 11.6],
+  [179, -53, 10],
+  [155, -117, 8.2],
+  [333, -83, 8],
+  [341, -117, 9.8],
+];
 // What holds the track up, where there is room for it.
 const KEEP = [
   [-9999, 9999, -10.6, 10.6], // the avenue
@@ -289,6 +304,9 @@ export default {
     block(s0 + 6, s1 - 1, sz + 0.4, sz + 6.4, 6.2, "aRoof", 5.6);
     for (const x of [s0 + 7, s1 - 2])
       block(x - 0.2, x + 0.2, sz + 5, sz + 5.4, 5.6, "aPole");
+    block(s0 + 9, s1 - 3, sz + 2.6, sz + 4.6, 8, "aTrain");
+    for (const [x, z, y] of CAPS)
+      block(x - 1.5, x + 1.5, z - 1.5, z + 1.5, y + 3.4, "aCap");
     // ------------------------------------------------- the basin and the wheel
     block(226, 236, 34, 94, 1.5, "aDeck");
     wedge("z", 226, 236, 28, 34, 1.5, 1, "aRamp");
