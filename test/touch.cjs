@@ -484,6 +484,86 @@ async function course(browser, errors) {
   await press("#coach .again");
   await page.waitForTimeout(300);
   assert.equal(await page.evaluate(() => riot.script.at), 1);
+  // The card leaves the left thumb its stick, and every drill that wants more
+  // than one button is done by one sliding thumb.
+  const fits = async (what) => {
+    const card = await page.locator("#coach").boundingBox(),
+      stick = await page.evaluate(
+        () => riot.input.touch.rest.y - 62 * riot.input.touch.k,
+      );
+    assert.ok(
+      card.y + card.height <= stick + 4,
+      `${what}: the card ends at ${card.y + card.height}, the stick begins at ${stick}`,
+    );
+  };
+  await page.evaluate(() => {
+    riot.save.avatars[0].level = 8;
+    Object.assign(riot.save.story, { rook: 1, attic: 1, sump: 1 });
+  });
+  for (const [stage, name, path] of [
+    [2, "Launcher", ["guard", "attack", "jump", "attack"]],
+    [2, "Dive kick", ["jump", "attack"]],
+    [3, "Dodge", ["dash", "attack"]],
+  ]) {
+    await page.evaluate((stage) => riot.startLesson(stage), stage);
+    await reach(() => riot.state === "play" && riot.script, name);
+    await page.waitForTimeout(200);
+    for (let i = 0; i < 6; i++) {
+      if ((await page.textContent("#coach b")) === name) break;
+      const at = await page.evaluate(() => riot.script.at);
+      await press("#coach .skip");
+      await reach((at) => riot.script.at !== at, "skip", at);
+      await page.waitForTimeout(80);
+    }
+    await reach(
+      (name) => document.querySelector("#coach b").textContent === name,
+      name,
+      name,
+    );
+    await page.waitForTimeout(700);
+    await fits(name);
+    assert.ok(await page.isVisible("#touch .lead"), "the way is drawn");
+    await shot("lesson-" + name.replace(" ", "-"));
+    const at = await page.evaluate(() => riot.script.at);
+    let done = false;
+    for (let go = 0; go < 14 && !done; go++) {
+      // Near the hologram, looking at it; for the dodge, as it swings.
+      await page.evaluate(() => {
+        const [p, d] = riot.sim.team,
+          yaw = Math.atan2(d.x - p.x, d.z - p.z);
+        Object.assign(p, { x: d.x - Math.sin(yaw) * 1.7, yaw, power: 100 });
+        Object.assign(p, {
+          z: d.z - Math.cos(yaw) * 1.7,
+          y: d.y,
+          vx: 0,
+          vz: 0,
+        });
+        riot.chase.reset(yaw);
+      });
+      if (name === "Dodge")
+        await page
+          .waitForFunction(
+            () => {
+              const d = riot.sim.team[1];
+              return d.move && d.mt < d.move.w && d.mt > d.move.w * 0.35;
+            },
+            null,
+            { timeout: 5000, polling: 16 },
+          )
+          .catch(() => 0);
+      await hand.on(5, path[0]);
+      for (const b of path.slice(1)) await hand.to(5, b);
+      if (!go) await shot("slide-" + name.replace(" ", "-"));
+      await hand.off(5);
+      done = await page
+        .waitForFunction((at) => riot.script.at !== at, at, { timeout: 2200 })
+        .then(
+          () => true,
+          () => false,
+        );
+    }
+    assert.ok(done, name + " is done by one thumb");
+  }
 }
 (async () => {
   const browser = await launch(chromium),

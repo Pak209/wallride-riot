@@ -50,7 +50,8 @@ export const NAMES = { guide: "Dez", foe: "Hologram" };
 // `twice`, that the whole move is asked for twice; `fresh`, that speed brought
 // along from the drill before does not count; `fight`, the kind of foe that
 // fights back in the exam; `move`, the won move it is about (moves.js): who has
-// not won that skips it.
+// not won that skips it; `slide`, the buttons of a phone that one thumb slides
+// over for it, and `thumb`, the text that says so.
 export const STAGES = [
   {
     name: "Rolling",
@@ -101,6 +102,9 @@ export const STAGES = [
         name: "Boosted jump",
         text: (k) =>
           `Hold ${k("boost")} and ${k("jump")} together: a jump high enough for a roof`,
+        slide: ["dash", "jump"],
+        thumb: (k) =>
+          `Hold ${k("boost")}, then slide your thumb on to ${k("jump")}: a jump high enough for a roof`,
         need: 1,
         did: "leap",
         show: "leap",
@@ -177,6 +181,9 @@ export const STAGES = [
         name: "Launcher",
         text: (k) =>
           `Hold ${k("guard")} and press ${k("heavy")} to launch. Jump after it and hit it`,
+        slide: ["guard", "attack", "jump", "attack"],
+        thumb: (k) =>
+          `One thumb, no lifting. Slide ${k("guard")} to ${k("heavy")}, on to ${k("jump")}, back to ${k("light")}`,
         need: 2,
         did: "launch",
         show: "launch",
@@ -186,6 +193,9 @@ export const STAGES = [
         name: "Dive kick",
         text: (k) =>
           `${k("jump")}, then hold ${k("heavy")} in the air: a dive kick on to the hologram`,
+        slide: ["jump", "attack"],
+        thumb: (k) =>
+          `Slide from ${k("jump")} on to ${k("heavy")}: a dive kick on to the hologram`,
         need: 1,
         did: "dive",
         show: "dive",
@@ -242,6 +252,9 @@ export const STAGES = [
       {
         name: "Dodge",
         text: (k) => `Tap ${k("dodge")} to slip a swing, then hit back`,
+        slide: ["dash", "attack"],
+        thumb: (k) =>
+          `As it swings, flick from ${k("dodge")} on to ${k("light")}: slip the blow, then hit back`,
         need: 2,
         did: "riposte",
         show: "dodge",

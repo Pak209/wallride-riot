@@ -598,3 +598,120 @@
     left: 54%;
   }
 }
+
+/* ---- a thumb that slides from button to button ---- */
+#touch svg:has(> .trail) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#touch .trail {
+  stroke: #fff;
+  stroke-width: 7;
+  opacity: 0.55;
+  filter: drop-shadow(0 0 7px #ff4fa3);
+}
+#touch .route {
+  stroke: #ffe27a;
+  stroke-width: 4;
+  stroke-dasharray: 2 10;
+}
+#touch .lead {
+  display: none;
+  fill: #ffe27a;
+  filter: drop-shadow(0 0 6px #ffb31c);
+  animation: lead 2s ease-in-out infinite;
+}
+#touch .teach .lead {
+  display: block;
+}
+@keyframes lead {
+  0% {
+    offset-distance: 0%;
+    opacity: 1;
+  }
+  80%,
+  90% {
+    offset-distance: 100%;
+    opacity: 1;
+  }
+  100% {
+    offset-distance: 100%;
+    opacity: 0;
+  }
+}
+#touch b.show {
+  filter: brightness(1.8);
+  transform: translate(-50%, -50%) scale(0.9);
+}
+/* Where it comes in the slide, in front of the name. */
+.touch #hud:has(#coach:not([hidden])) #touch b[data-at]:after {
+  content: attr(data-at) "  " attr(data-n);
+  white-space: pre;
+  background: #ffe27a;
+  color: #101726;
+}
+#touch em {
+  position: absolute;
+  opacity: 0;
+  transform: translate(-50%, -50%);
+  padding: 2px 10px;
+  background: #101726e6;
+  color: #ffe27a;
+  font-style: inherit;
+  font-size: 15px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#touch em.a {
+  animation: worda 0.8s;
+}
+#touch em.b {
+  animation: wordb 0.8s;
+}
+@keyframes worda {
+  0%,
+  70% {
+    opacity: 1;
+  }
+}
+@keyframes wordb {
+  0%,
+  70% {
+    opacity: 1;
+  }
+}
+
+/* The card ends above the left thumb: the keys it would show are lit on the
+   glass itself. */
+.touch #coach {
+  top: calc(var(--t) + 84px);
+  width: 264px;
+  padding: 6px 12px 8px;
+}
+.touch #coach #keys {
+  display: none;
+}
+.touch #coach b {
+  font-size: 19px;
+}
+.touch #coach p {
+  font-size: 13px;
+  line-height: 1.22;
+  margin: 1px 0 5px;
+}
+.touch #coach .bar {
+  height: 5px;
+}
+.touch #coach button {
+  min-height: 30px;
+  margin-top: 5px;
+  padding: 3px 14px;
+  font-size: 13px;
+}

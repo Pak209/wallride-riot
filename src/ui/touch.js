@@ -4,6 +4,7 @@
 //   html.fit    the page is on a touch screen: menus keep clear of the notch
 //   html.touch  fingers are what is played with just now, not keys or a pad
 import { TouchPad, GLASS } from "../core/touch.js";
+import { TOUCH } from "../core/config.js";
 import { hypot } from "../core/math.js";
 import css from "./touch.css";
 // Their symbols, 24 by 24, drawn in lines.
@@ -28,6 +29,11 @@ const SIGNS = {
 const NAMES = { attack: "Attack", jump: "Jump", dash: "Dash", guard: "Guard" };
 Object.assign(NAMES, { special: "Special", gear: "Weapon", lock: "Lock" });
 NAMES.trick = "Trick";
+// Which button the guide of the training course has down, by what it does.
+const UNDER = {};
+for (const id in GLASS) for (const act of GLASS[id]) UNDER[act] ??= id;
+UNDER.parry = "guard";
+const SVG = "http://www.w3.org/2000/svg";
 const sign = (id) => `<svg viewBox="0 0 24 24">${SIGNS[id]}</svg>`;
 const root = document.documentElement,
   FIELD = "input,textarea";
@@ -41,6 +47,7 @@ export class TouchLayer extends TouchPad {
     this.hud = hud;
     // The iPhone app (ios/) shakes the phone where a controller would rumble.
     const buzz = window.webkit?.messageHandlers?.buzz;
+    this.buzz = buzz;
     if (buzz)
       this.pad.vibrationActuator = {
         playEffect: async (_, { strongMagnitude, weakMagnitude, duration }) =>
@@ -62,6 +69,18 @@ export class TouchLayer extends TouchPad {
       this.knob,
     );
     this.el.append(this.ring);
+    // The way of a sliding thumb, and the one the course asks for.
+    this.lines = document.createElementNS(SVG, "svg");
+    this.lines.innerHTML =
+      '<path class="route"/><circle class="lead" r="7"/><path class="trail"/>';
+    [this.route, this.lead, this.trail] = this.lines.children;
+    this.word = make("em");
+    this.word.addEventListener(
+      "animationend",
+      () => (this.word.className = ""),
+    );
+    this.el.append(this.word);
+    this.said = 0;
     this.keys = {};
     for (const id in GLASS) {
       const b = (this.keys[id] = make("b"));
@@ -70,6 +89,7 @@ export class TouchLayer extends TouchPad {
       if (NAMES[id]) b.dataset.n = NAMES[id];
       this.el.append(b);
     }
+    this.el.append(this.lines); // over the buttons
     hud.prepend(this.el);
     const turn = make("div", "", "Turn your phone sideways");
     turn.id = "turn";
@@ -190,6 +210,56 @@ export class TouchLayer extends TouchPad {
       });
     }
   }
+  // A line over these buttons, bent a little so that there and back are two.
+  line(path, x, y) {
+    const at = path.map((id) => this.spots[id]);
+    if (x != null) at.push({ x, y });
+    return at
+      .map((q, i) => {
+        if (!i) return `M${q.x.toFixed(1)} ${q.y.toFixed(1)}`;
+        const o = at[i - 1],
+          bend = x != null && i === at.length - 1 ? 0 : 0.16,
+          mx = (q.x + o.x) / 2 + (q.y - o.y) * bend,
+          my = (q.y + o.y) / 2 - (q.x - o.x) * bend;
+        return `Q${mx.toFixed(1)} ${my.toFixed(1)} ${q.x.toFixed(1)} ${q.y.toFixed(1)}`;
+      })
+      .join("");
+  }
+  // What the training course is about just now: the way to slide, if its drill
+  // has one, and what the guide presses.
+  teach(path, held, taps) {
+    if (this.lesson !== path || (path && this.drawn !== this.wide + this.k)) {
+      this.lesson = path;
+      this.drawn = this.wide + this.k;
+      const d = path ? this.line(path) : "";
+      this.route.setAttribute("d", d);
+      this.lead.style.offsetPath = d ? `path("${d}")` : "none";
+      this.lead.style.animationDuration = path ? path.length * 0.55 + "s" : "";
+      this.lines.classList.toggle("teach", !!path);
+      for (const id in this.keys) {
+        const at = path
+          ? path.flatMap((q, i) => (q === id ? [i + 1] : [])).join(" · ")
+          : "";
+        if (at) this.keys[id].dataset.at = at;
+        else delete this.keys[id].dataset.at;
+      }
+    }
+    const now = performance.now(),
+      lit = new Set();
+    this.seen ||= {};
+    if (held)
+      for (const act in UNDER) {
+        const n = taps[act] | 0;
+        if (n > (this.seen[act]?.n | 0))
+          this.seen[act] = { n, until: now + 220 };
+        else if (!n) delete this.seen[act];
+        if (held[act] || this.seen[act]?.until > now) lit.add(UNDER[act]);
+      }
+    for (const id in this.keys) {
+      const list = this.keys[id].classList;
+      if (list.contains("show") !== lit.has(id)) list.toggle("show");
+    }
+  }
   // There, or not there just now.
   offer(id, on) {
     if (this.off.has(id) !== on) return;
@@ -250,10 +320,33 @@ export class TouchLayer extends TouchPad {
   draw() {
     const held = new Set(),
       s = this.stick;
-    for (const f of this.fingers.values()) (held.add(f.b), held.add(f.also));
+    for (const f of this.fingers.values()) (held.add(f.b), held.add(f.keptOn));
     for (const id in this.keys) {
       const list = this.keys[id].classList;
       if (list.contains("on") !== held.has(id)) list.toggle("on");
+    }
+    let d = "";
+    for (const f of this.fingers.values())
+      if (
+        !f.turns &&
+        TOUCH.slides.includes(f.b) &&
+        (f.path.length > 1 || hypot(f.x - f.x0, f.y - f.y0) > TOUCH.slop)
+      )
+        d += this.line(f.path.slice(-4), f.x, f.y);
+    if (this.drag !== d) this.trail.setAttribute("d", (this.drag = d));
+    if (this.said !== this.call.n) {
+      this.said = this.call.n;
+      const { text } = this.call,
+        q = this.spots.special;
+      // A tick under the thumb for every button it comes to.
+      this.buzz?.postMessage([0.25, 0.6, 18]);
+      if (text) {
+        this.word.textContent = text;
+        // Always in one place, over Special, clear of the thumb.
+        this.word.style.left = q.x + "px";
+        this.word.style.top = q.y - q.r - 22 * this.k + "px";
+        this.word.className = this.word.className === "a" ? "b" : "a";
+      }
     }
     const at = `translate(${(s.on ? s.x : this.rest.x).toFixed(1)}px,${(s.on ? s.y : this.rest.y).toFixed(1)}px)`,
       tilt = s.on

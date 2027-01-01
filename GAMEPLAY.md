@@ -40,7 +40,7 @@ On a phone or tablet the game shows its own controls, for a screen held sideways
 | Action                                               | Touch                                                                                          |
 | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
 | Skate                                                | Left thumb: the stick is where it lands, on the left two fifths of the screen, and comes along |
-| Look                                                 | Drag on any empty place on the right, or on from a button (not from Dash or Guard)             |
+| Look                                                 | Drag on any empty place on the right, or on from a button, out to where there are none         |
 | Light and heavy blow                                 | Tap Attack (the big one), hold it for a heavy blow and on to charge                            |
 | Dodge, boost                                         | Tap Dash, hold it                                                                              |
 | Jump                                                 | Jump; press it again in the air to dash                                                        |
@@ -61,6 +61,26 @@ On a phone or tablet the game shows its own controls, for a screen held sideways
 | Training course: show the move again, skip the drill | Replay and Skip on the card                                                                    |
 
 Putting a weapon down (G) is in the bag on the pause screen. Codes for a room: Copy code copies; to paste, tap the field, tap it again and choose Paste. Sizes and timings are `TOUCH` in `src/core/config.js`.
+
+### Slides
+
+Without lifting, one thumb slides from button to button, and each one it comes to does its move. A step waits until the one before lets it (a blow lands first, a jump leaves the ground first), so a quick swipe loses nothing. Being hit ends the slide. A white line follows the thumb, and the move is named beside it. These are the same moves a controller has, with the same costs and timings.
+
+| Slide                       | What comes of it                                                                     |
+| --------------------------- | ------------------------------------------------------------------------------------ |
+| Guard, Attack               | Launcher                                                                             |
+| Guard, Attack, Jump, Attack | Launcher, up after them, and a blow in the air                                       |
+| Jump, Attack                | Dive kick                                                                            |
+| Attack, Jump                | A blow, and out of it with a hop; on to Attack for a dive kick                       |
+| Attack, Dash                | A blow, then a dodge away on the rocket                                              |
+| Attack, Special             | A blow, then the signature                                                           |
+| Dash, Attack                | Flicked: a dodge and a blow, a counter if something missed you. Held first: a charge |
+| Dash, Jump                  | Boosted jump, once it is won                                                         |
+| Jump, Dash                  | Air dash, once it is won                                                             |
+| Guard, Dash                 | A dodge out of the guard                                                             |
+| Jump, Trick                 | A trick as soon as there is air under the wheels                                     |
+
+Lock, Auto, Swap and Pause take no part. The training course draws the way over the buttons and numbers them.
 
 ## Earned moves
 

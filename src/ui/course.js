@@ -91,8 +91,9 @@ export class CourseCard {
       ? "Your new move"
       : "Stage " + (script.stage + 1) + "　/　" + STAGES[script.stage].name;
     this.name.textContent = s.name;
-    this.text.innerHTML = s.text(kbd, modern || pad, !modern);
-    const touch = pad === "touch"; // there the buttons themselves are tapped
+    const touch = pad === "touch", // there the buttons themselves are tapped
+      say = (touch && s.thumb) || s.text;
+    this.text.innerHTML = say(kbd, modern || pad, !modern);
     this.again.innerHTML = touch
       ? keyName("again", pad)
       : kbd("again") + "Show again";

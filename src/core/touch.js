@@ -37,6 +37,37 @@ export const GLASS = {
   pause: ["pause"],
 };
 const PARRY = 4;
+// A thumb slides from button to button without lifting: each one it comes to
+// does its move as soon as the one before lets it. Some stay down while the
+// thumb is on the next.
+const KEEPS = {
+  guard: ["attack"],
+  dash: ["jump", "attack"],
+  jump: ["attack", "trick", "special", "gear"],
+};
+// What is called out for a slide. The game names the other moves itself.
+const CALLS = {
+  "guard>attack": "Launcher",
+  "attack>jump": "Hop",
+  "attack>dash": "Hit and run",
+  "attack>special": "Finisher",
+  "jump>attack": "Dive kick",
+  "guard>dash": "Breakaway",
+};
+// When a step of a slide may come, by what the skater is doing. `a` is them.
+const GATES = {
+  // The parry that Guard began with would swallow the blow: it follows.
+  parried: (a, now, t) => now >= t.guardAt + TOUCH.follow * 1000,
+  // The blow before has landed, or there was nobody to land it on.
+  hit: (a) =>
+    !(a.buf && a.bufT > 0) &&
+    (!a.move || !a.tgt || (a.landed && a.mt > a.move.w + 0.03)),
+  free: (a) => !(a.buf && a.bufT > 0) && !a.move && !(a.cool > 0),
+  // The blow before has begun: what it is hangs on what is held till then.
+  seen: (a) => !(a.buf && a.bufT > 0),
+  slip: (a) => a.counter > 0 || !(a.dodgeT > 0),
+  air: (a) => a.mode !== "ground" && !(a.mode === "air" && a.airT < 0.12),
+};
 export class TouchPad {
   constructor() {
     this.pad = {
@@ -53,7 +84,10 @@ export class TouchPad {
     this.stick = { on: false, x: 0, y: 0, dx: 0, dy: 0 };
     this.steps = this.pad.buttons.map(() => []); // presses not yet read
     this.guardAt = 0;
-    this.after = {}; // when a press that has to wait may be read, by button
+    this.late = []; // fingers that are gone, with steps still to come
+    this.reads = 0;
+    this.skater = null; // whoever is played, for the steps of a slide
+    this.call = { n: 0, text: "" }; // the last slide with a name
     this.lay(844, TOUCH.high, {});
   }
   // The places for a screen of this size, with the notch and the home bar kept
@@ -74,9 +108,8 @@ export class TouchPad {
       y: h - bottom - TOUCH.stick.rest[1] * k,
     };
   }
-  at(x, y) {
-    let best = null,
-      near = TOUCH.grace;
+  at(x, y, near = TOUCH.grace) {
+    let best = null;
     for (const id in this.spots) {
       const s = this.spots[id],
         d = hypot(x - s.x, y - s.y) / s.r;
@@ -94,6 +127,36 @@ export class TouchPad {
     this.steps[PARRY].push(on);
     this.guardAt = on ? performance.now() : 0;
   }
+  // The same for a finger that slides: after whatever it still has to do, and
+  // not before `gate` (see GATES) lets it.
+  add(f, id, on, gate = "") {
+    if (!id) return;
+    f.queue.push({ id, on, gate, since: 0 });
+    this.run(f);
+  }
+  run(f) {
+    const now = performance.now(),
+      a = this.skater;
+    while (f.queue.length) {
+      const q = f.queue[0];
+      q.since ||= now;
+      if (q.gate) {
+        // The press before must have been seen first.
+        const seen = this.reads - f.read > 1 && now - f.at > TOUCH.pace * 1000,
+          open =
+            q.gate === "parried"
+              ? GATES.parried(a, now, this)
+              : seen && (!a?.mode || GATES[q.gate](a));
+        if (a && (a.stun > 0 || a.down > 0))
+          q.on = false; // knocked out of it
+        else if (!open && now - q.since < TOUCH.late * 1000) return;
+      }
+      f.queue.shift();
+      f.at = now;
+      f.read = this.reads;
+      this.set(q.id, q.on);
+    }
+  }
   // A finger comes down on a button. One that does two things waits to see
   // which is meant.
   press(f) {
@@ -101,13 +164,60 @@ export class TouchPad {
     f.wait = hold
       ? { tap, hold, until: performance.now() + TOUCH.hold * 1000 }
       : null;
-    if (!hold) this.set((f.act = tap), true);
+    if (!hold) this.add(f, (f.act = tap), true);
   }
   // It is held, then.
   settle(f) {
     if (!f.wait) return;
-    this.set((f.act = f.wait.hold), true);
+    this.add(f, (f.act = f.wait.hold), true);
     f.wait = null;
+  }
+  // Without lifting, on to the button `to`.
+  slide(f, to) {
+    const from = f.b,
+      tap = (id, gate) => (this.add(f, id, true, gate), this.add(f, id, false)),
+      hold = (id, gate) => this.add(f, (f.act = id), true, gate);
+    let quick = false;
+    if (f.kept) this.add(f, f.kept, false, "seen");
+    f.kept = f.keptOn = null;
+    if (f.wait && from === "dash" && to === "jump") this.settle(f);
+    if (f.wait) {
+      // It had only been touched, so that was a tap.
+      quick = true;
+      tap(f.wait.tap);
+      f.wait = f.act = null;
+    } else if (f.act && KEEPS[from]?.includes(to))
+      ((f.kept = f.act), (f.keptOn = from));
+    else this.add(f, f.act, false);
+    f.act = null;
+    f.b = to;
+    f.path.push(to);
+    const flying = from === "jump" || from === "trick",
+      after = from === "attack" || from === "gear" ? "hit" : "";
+    let text = CALLS[from + ">" + to] || "";
+    if (to === "attack") {
+      if (from === "guard") (hold("heavy", "parried"), (f.up = true));
+      else if (flying) {
+        // After a launcher, blows in the air; else down on to somebody.
+        if (f.up) text = "Air hit";
+        hold(f.up ? "light" : "heavy", "air");
+      } else if (from === "dash") {
+        text = quick ? "Slip strike" : "Charge";
+        hold("light", quick ? "slip" : "");
+      } else hold("light", "hit");
+    } else if (to === "jump") {
+      if (f.up) text = "Sky chase";
+      hold("jump", after || (from === "special" ? "hit" : ""));
+    } else if (to === "dash") {
+      if (flying) tap("jump", "air");
+      else tap("dodge", after);
+      hold("boost");
+    } else if (to === "guard") hold("guard", after && "free");
+    else if (to === "special") tap("special", "free");
+    else if (to === "gear") tap("gear", after);
+    else if (to === "trick") tap("trick", "air");
+    if (to !== "attack" && to !== "jump") f.up = false;
+    Object.assign(this.call, { n: this.call.n + 1, text });
   }
   down(id, x, y) {
     const b = this.at(x, y),
@@ -116,10 +226,16 @@ export class TouchPad {
         y,
         x0: x,
         y0: y,
-        b,
-        also: null,
-        act: null,
+        b, // the button it is on
+        path: b ? [b] : [], // and all it has been on
+        act: null, // what that one holds down
+        kept: null, // and what the one before still does, which is `keptOn`
+        keptOn: null,
+        up: false, // it has launched somebody
         wait: null,
+        queue: [],
+        at: 0,
+        read: 0,
         what: b ? "button" : "look",
       };
     if (!b && x < this.zone && !this.stick.on) {
@@ -127,7 +243,35 @@ export class TouchPad {
       Object.assign(this.stick, { on: true, x, y, dx: 0, dy: 0 });
     }
     this.fingers.set(id, f);
+    // What a finger before only had to let go of goes now, or the same button
+    // would be pressed while it is still down.
+    if (b)
+      for (const o of this.late)
+        if (!o.queue.some((q) => q.on))
+          for (const q of o.queue.splice(0)) this.set(q.id, false);
     if (b) this.press(f);
+  }
+  // The button a sliding thumb has come to: well on to it, not past its edge.
+  next(f, x, y) {
+    const b = this.at(x, y, TOUCH.enter);
+    return b &&
+      b !== f.b &&
+      TOUCH.slides.includes(b) &&
+      this.acts[b] === GLASS[b] // not a door
+      ? b
+      : null;
+  }
+  // Far from every button?
+  stray(x, y) {
+    for (const id in this.spots) {
+      const s = this.spots[id];
+      if (
+        !this.off.has(id) &&
+        hypot(x - s.x, y - s.y) < s.r + TOUCH.stray * this.k
+      )
+        return false;
+    }
+    return true;
   }
   move(id, x, y) {
     const f = this.fingers.get(id);
@@ -141,25 +285,15 @@ export class TouchPad {
         ((s.x = x + ((s.x - x) * far) / d), (s.y = y + ((s.y - y) * far) / d));
       s.dx = x - s.x;
       s.dy = y - s.y;
-    } else if (TOUCH.slides.includes(f.b)) {
-      // One thumb holds two: from this button on to another.
-      const b = this.at(x, y),
-        also = b === f.b ? null : b;
-      if (also !== f.also) {
-        this.set(f.does, false);
-        f.also = also;
-        f.does = null;
-        if (also) {
-          this.settle(f);
-          const [tap, hold] = this.acts[also];
-          // Out of a guard every blow is the launcher, and needs no holding.
-          f.does = f.b === "guard" && also === "attack" ? hold || tap : tap;
-          this.set(f.does, true);
-          // The parry that Guard began with would swallow the blow: it follows.
-          if (f.b === "guard")
-            this.after[BUTTONS[f.does]] = this.guardAt + TOUCH.follow * 1000;
-        }
-      }
+    } else if (
+      f.b &&
+      !f.turns &&
+      TOUCH.slides.includes(f.b) &&
+      this.acts[f.b] === GLASS[f.b] &&
+      !this.stray(x, y)
+    ) {
+      const to = this.next(f, x, y);
+      if (to) this.slide(f, to);
     } else if (
       f.what === "look" ||
       f.turns ||
@@ -178,16 +312,17 @@ export class TouchPad {
     if (!f) return;
     this.fingers.delete(id);
     if (f.what === "stick") this.stick.on = false;
-    this.set(f.does, false);
-    if (f.wait) this.set((f.act = f.wait.tap), true);
-    this.set(f.act, false);
+    if (f.wait) this.add(f, (f.act = f.wait.tap), true);
+    this.add(f, f.act, false);
+    this.add(f, f.kept, false, "seen");
+    if (f.queue.length) this.late.push(f);
   }
   // Everything is let go, whatever the fingers still do.
   reset() {
     this.fingers.clear();
     this.stick.on = false;
     this.lookX = this.lookY = 0;
-    this.after = {};
+    this.late.length = 0;
     for (const q of this.steps) q.length = 0;
     for (const b of this.pad.buttons) ((b.pressed = false), (b.value = 0));
   }
@@ -202,9 +337,12 @@ export class TouchPad {
     const now = performance.now();
     for (const f of this.fingers.values())
       if (f.wait && now >= f.wait.until) this.settle(f);
+    this.reads++;
+    for (const f of this.fingers.values()) this.run(f);
+    for (const f of this.late) this.run(f);
+    this.late = this.late.filter((f) => f.queue.length);
     pad.buttons.forEach((b, i) => {
-      if (this.steps[i].length && !(now < this.after[i]))
-        b.pressed = this.steps[i].shift();
+      if (this.steps[i].length) b.pressed = this.steps[i].shift();
       b.value = +b.pressed;
     });
     // While the other thumb steers it is a slide, and that cannot wait: the

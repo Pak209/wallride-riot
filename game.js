@@ -2067,6 +2067,18 @@ function drawBars() {
       y = 1 - edgeY(px, half * (1 - y), half * 1.6) / half;
     }
     if (b.off !== off) b.el.classList.toggle("off", (b.off = off));
+    // The guide's name goes over that of whoever stands where it would be.
+    if (a.holo === 2)
+      for (const o of bars)
+        if (
+          o !== b &&
+          !o.el.hidden &&
+          Math.abs(o.x - x) * innerWidth < 220 &&
+          Math.abs(o.y - y) * innerHeight < 60
+        )
+          y = o.y + 62 / innerHeight;
+    b.x = x;
+    b.y = y;
     b.el.style.left = 50 * (1 + x) + "%";
     b.el.style.top = 50 * (1 - y) + "%";
     if (a.holo === 2 || script?.town) continue;
@@ -3074,6 +3086,12 @@ function drawScript() {
       ")";
   }
   if (lesson) card.draw(script, input.held, input.modern);
+  if (touch.on)
+    touch.teach(
+      (lesson && script.step.slide) || null,
+      lesson && script.held,
+      lesson && script.taps,
+    );
 }
 
 // ---------------------------------------------------------------- friends

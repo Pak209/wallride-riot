@@ -123,6 +123,7 @@ export class Input {
   }
   // Fills `I` for this fixed step. `camYaw` makes the stick camera-relative.
   read(I, a, camYaw, now) {
+    if (this.touch) this.touch.skater = a;
     const k = this.keys,
       t = this.tap,
       h = (c) => k.has(c) && !this.mute.has(c),

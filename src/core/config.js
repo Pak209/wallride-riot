@@ -1675,9 +1675,13 @@ export const TOUCH = {
   },
   hold: 0.17, // seconds until a held button is more than a tap: see GLASS
   grace: 1.15, // a touch this far out, in radii, still counts
-  // Hold one of these and slide on to another button: both are down. Dash and
-  // Jump is the boosted jump, Guard and Attack the launcher.
-  slides: ["dash", "guard"],
+  // A thumb may slide from any of these on to the others without lifting, and
+  // each does its move in turn: see `slide` in touch.js.
+  slides: ["attack", "jump", "dash", "guard", "special", "gear", "trick"],
+  enter: 0.85, // how far on to the next it must be, in radii
+  stray: 42, // this far from every button it turns the view instead
+  pace: 0.05, // seconds at least between two steps of a slide
+  late: 0.7, // and at most, whatever the skater is doing
   stick: {
     zone: 0.42, // share of the width where the left thumb lands
     radius: 50, // it comes along if the thumb goes further

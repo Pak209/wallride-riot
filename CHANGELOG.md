@@ -1,5 +1,13 @@
 # Changelog
 
+## Slides
+
+- On a phone one thumb chains moves by sliding from button to button without lifting: Guard, Attack, Jump, Attack launches somebody, goes after them and hits them in the air. All slides are in GAMEPLAY.md. Before, only Dash and Guard could be slid from, and only to one more button.
+- The training course teaches Launcher, Dive kick, Dodge and Boosted jump as slides on a phone, with the way drawn over the buttons. The guide's presses light the buttons themselves, and the card no longer lies over the stick.
+- The guide's name no longer lies over that of the hologram.
+- A drag that starts on Attack or Jump turns the view only once it is well away from every button.
+- Timing, by touch only: a step of a slide waits for the one before, 0.05 s at least and 0.7 s at most (`TOUCH.pace`, `TOUCH.late`). Single buttons, keys, controllers and the rules are unchanged.
+
 ## The big city
 
 - Kagari is 720 m across (before 272 m). Around the old wards lie eight new districts: the Glass Mile, Lantern Row, Cedar Heights, Arcadia, the Campus, Harborside, the Foundry and Undercity. From the middle to a far corner takes about half a minute on auto-skate.
