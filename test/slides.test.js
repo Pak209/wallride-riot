@@ -37,6 +37,7 @@ function slide(
     wobble = 0,
     v = 0,
     foe,
+    also,
   } = {},
 ) {
   const s = new Stage(),
@@ -81,6 +82,7 @@ function slide(
       t.move(1, p.x + (q.x - p.x) * u + off, p.y + (q.y - p.y) * u - off);
       if (time >= end + 0.03) (t.up(1), (down = false));
     }
+    also?.(t, time);
     input.poll();
     for (let n = 0; n < 60 / fps; n++) {
       input.read(a.intent, a, 0, now / 1000);
@@ -193,6 +195,39 @@ test("Guard tapped right after a slide from it parries again", () => {
   frames(20);
   assert.equal(parries, 2);
   assert.ok(t.pad.buttons.every((b) => !b.pressed));
+});
+test("a launcher that hits nobody is not followed into the air", () => {
+  for (const leg of [0.06, 0.12]) {
+    const { did } = slide(["guard", "attack", "jump", "attack"], {
+      leg,
+      near: 30,
+    });
+    assert.deepEqual(did, ["upper"], `${leg}`);
+  }
+  // Slow enough to have seen it miss, Jump is a jump again.
+  order(
+    slide(["guard", "attack", "jump"], { near: 30, rest: 0.2, leg: 0.7 }).did,
+    ["upper", "up"],
+    "slow",
+  );
+});
+test("Dash or Guard under another finger ends a slide", () => {
+  for (const [way, sign] of [
+    ["dash", "dodge"],
+    ["guard", null],
+  ]) {
+    const all = [];
+    const { did } = slide(["guard", "attack", "jump", "attack"], {
+      leg: 0.06,
+      also: (t, time) => {
+        if (time > 0.24 && !all.length)
+          (all.push(1), t.down(2, t.spots[way].x, t.spots[way].y));
+        if (time > 0.3 && all.length === 1) (all.push(2), t.up(2));
+      },
+    });
+    assert.ok(!did.includes("up") && !did.includes("airLight"), did.join());
+    if (sign) assert.ok(did.includes(sign), did.join());
+  }
 });
 test("an edge that is only brushed is not a button", () => {
   const t = new TouchPad(),

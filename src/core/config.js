@@ -1681,6 +1681,8 @@ export const TOUCH = {
   enter: 0.85, // how far on to the next it must be, in radii
   stray: 42, // this far from every button it turns the view instead
   pace: 0.05, // seconds at least between two steps of a slide
+  sign: [10, 28], // room a name bar needs below its middle, and above it
+  names: 5, // matches for which the buttons bear their names
   late: 0.7, // and at most, whatever the skater is doing
   stick: {
     zone: 0.42, // share of the width where the left thumb lands

@@ -17,6 +17,7 @@ import {
   COMBAT,
   CALL,
   TURF,
+  TOUCH,
   TIERS,
   RUSH,
   STORY,
@@ -90,7 +91,7 @@ import { Hud } from "./src/ui/hud.js";
 import { CourseCard } from "./src/ui/course.js";
 import { keyName } from "./src/ui/keys.js";
 import { Bench } from "./src/ui/bench.js";
-import { clearEdges, edgeX, edgeY } from "./src/ui/edge.js";
+import { clearEdges, edgeX, edgeY, ROOM } from "./src/ui/edge.js";
 import { Host, Guest, cleanName } from "./src/net/room.js";
 import * as rtc from "./src/net/rtc.js";
 import * as Save from "./src/progress/save.js";
@@ -798,6 +799,20 @@ function drawReport() {
   if (r.gift) add(" gift", giftText(r.gift));
   if (r.move) add(" is yours　 /　 " + r.move.text, r.move.name);
   for (const m of r.risen || []) add(" is yours　 /　 " + m.text, m.name);
+  const next = Save.ahead(save, p.id);
+  if (next) {
+    const box = line("div", "", "ahead"),
+      bar = line("div", ""),
+      fill = line("u", "");
+    fill.style.width = 100 * next.share + "%";
+    bar.append(fill);
+    box.append(
+      "Next: " + next.name + ", level " + next.level,
+      bar,
+      next.left.toLocaleString("en-US") + " XP to go",
+    );
+    pay.append(box);
+  }
   if (!r.saved) add("This browser is blocking saves", "");
   $("#report").replaceChildren(
     r.war
@@ -2066,6 +2081,23 @@ function drawBars() {
       const px = innerWidth * 0.5 * (1 + x);
       y = 1 - edgeY(px, half * (1 - y), half * 1.6) / half;
     }
+    if (touch.on && a.holo !== 2 && !script?.town) {
+      // Not over a button: beside it.
+      const px = (innerWidth * (1 + x)) / 2,
+        to = touch.clear(
+          px,
+          (innerHeight * (1 - y)) / 2,
+          ROOM,
+          radar.el.hidden ? undefined : touch.dial,
+        ),
+        by = to - px;
+      // Out of the way at once, and back without a jump.
+      b.by =
+        b.by == null || by * b.by < 0 || Math.abs(by) > Math.abs(b.by)
+          ? by
+          : b.by + (by - b.by) * 0.3;
+      x += (2 * b.by) / innerWidth;
+    }
     if (b.off !== off) b.el.classList.toggle("off", (b.off = off));
     // The guide's name goes over that of whoever stands where it would be.
     if (a.holo === 2)
@@ -2139,6 +2171,8 @@ function drawHud() {
     tank: tank / FUEL.tank,
     mp: p.power / POWER.max,
   });
+  // Nobody fights in town: there is room for what one skates for.
+  hud.next(script?.town ? Save.ahead(save, p.id) : null);
   hud.streak(streak());
   touch.fuel(full, state);
   drawBagBar();
@@ -2233,6 +2267,7 @@ function drawHud() {
     touch.offer("lock", !town && !script?.calm);
     touch.offer("special", !script?.calm);
     touch.offer("gear", !town && (p.shot.live || !!p.gear));
+    touch.named(save.matches < TOUCH.names);
     touch.weapon(s ? ICONS[s.kind] : "");
     touch.dim("special", p.power < COMBAT.spinCost);
     touch.power(p.power / POWER.max);
@@ -2306,22 +2341,26 @@ function drawHud() {
                           : script?.town
                             ? p.auto
                               ? lockHint()
-                              : touch.on
-                                ? mapSeen
-                                  ? ""
-                                  : "Tap the round map to see the whole city"
-                                : "Skate at a wall and hold " +
-                                  key("jump") +
-                                  " to ride " +
-                                  (p.can.ride ? "up it" : "it") +
-                                  "　 /　 " +
-                                  key("boost") +
-                                  " for speed　 /　 " +
-                                  key("map") +
-                                  " for the map" +
-                                  (script.spot
-                                    ? "　 /　 " + key("auto") + " to the marker"
-                                    : "")
+                              : save.matches && save.avatars[p.id].points
+                                ? pointsText(save.avatars[p.id].points)
+                                : touch.on
+                                  ? mapSeen
+                                    ? ""
+                                    : "Tap the round map to see the whole city"
+                                  : "Skate at a wall and hold " +
+                                    key("jump") +
+                                    " to ride " +
+                                    (p.can.ride ? "up it" : "it") +
+                                    "　 /　 " +
+                                    key("boost") +
+                                    " for speed　 /　 " +
+                                    key("map") +
+                                    " for the map" +
+                                    (script.spot
+                                      ? "　 /　 " +
+                                        key("auto") +
+                                        " to the marker"
+                                      : "")
                             : touch.on
                               ? ""
                               : !p.can.leap
@@ -2339,6 +2378,19 @@ function drawHud() {
                                   " and turn to powerslide",
   );
 }
+// A point that waits is worth more than any other hint in town.
+const pointsText = (n) =>
+  n +
+  (n > 1 ? " skill points" : " skill point") +
+  " to spend　 /　 Pagoda of forms, " +
+  Math.round(
+    Math.hypot(
+      ...["x", "z"].map(
+        (k) => script.places.find((q) => q.id === "pagoda")[k] - p[k],
+      ),
+    ),
+  ) +
+  " m";
 // What the hint line says of a lock, and of the ride to it.
 const lockHint = () =>
   p.auto

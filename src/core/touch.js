@@ -65,6 +65,8 @@ const GATES = {
   free: (a) => !(a.buf && a.bufT > 0) && !a.move && !(a.cool > 0),
   // The blow before has begun: what it is hangs on what is held till then.
   seen: (a) => !(a.buf && a.bufT > 0),
+  // The launcher has landed, and there is somebody up there to go after.
+  chase: (a) => a.landed && !!a.move && a.mt > a.move.w + 0.03,
   slip: (a) => a.counter > 0 || !(a.dodgeT > 0),
   air: (a) => a.mode !== "ground" && !(a.mode === "air" && a.airT < 0.12),
 };
@@ -117,6 +119,24 @@ export class TouchPad {
     }
     return best;
   }
+  // Where a sign `half` wide goes that would stand at x, y: beside whatever is
+  // there for the thumbs, towards the middle. `more`: other round things.
+  clear(x, y, half, more = []) {
+    const { k, rest } = this,
+      all = [{ ...rest, r: 62 * k }, ...more];
+    for (const id in this.spots)
+      if (!this.off.has(id)) all.push(this.spots[id]);
+    const way = x > this.zone ? -1 : 1;
+    for (let n = 0; n < all.length; n++)
+      for (const s of all)
+        if (
+          Math.abs(x - s.x) < s.r + half - 0.01 &&
+          y > s.y - s.r - TOUCH.sign[0] &&
+          y < s.y + s.r + TOUCH.sign[1]
+        )
+          x = s.x + way * (s.r + half);
+    return x;
+  }
   // A quick tap may begin and end between two pictures: every change waits its
   // turn, so that none is lost.
   set(id, on) {
@@ -149,13 +169,22 @@ export class TouchPad {
               : seen && (!a?.mode || GATES[q.gate](a));
         if (a && (a.stun > 0 || a.down > 0))
           q.on = false; // knocked out of it
-        else if (!open && now - q.since < TOUCH.late * 1000) return;
+        else if (q.gate === "chase" && seen && a?.mode && GATES.free(a)) {
+          // It hit nobody: nobody is gone after.
+          this.drop(f);
+          continue;
+        } else if (!open && now - q.since < TOUCH.late * 1000) return;
       }
       f.queue.shift();
       f.at = now;
       f.read = this.reads;
       this.set(q.id, q.on);
     }
+  }
+  // Whatever this finger still had to do is not done. Letting go still is.
+  drop(f) {
+    for (const q of f.queue) ((q.on = false), (q.gate = ""));
+    f.up = false;
   }
   // A finger comes down on a button. One that does two things waits to see
   // which is meant.
@@ -206,8 +235,11 @@ export class TouchPad {
         hold("light", quick ? "slip" : "");
       } else hold("light", "hit");
     } else if (to === "jump") {
+      // If the launcher is over and hit nobody, this is a jump like any other.
+      if (f.up && !f.queue.length && this.skater?.mode && !this.skater.move)
+        f.up = false;
       if (f.up) text = "Sky chase";
-      hold("jump", after || (from === "special" ? "hit" : ""));
+      hold("jump", f.up ? "chase" : after || (from === "special" ? "hit" : ""));
     } else if (to === "dash") {
       if (flying) tap("jump", "air");
       else tap("dodge", after);
@@ -243,6 +275,10 @@ export class TouchPad {
       Object.assign(this.stick, { on: true, x, y, dx: 0, dy: 0 });
     }
     this.fingers.set(id, f);
+    // Guard and Dash are the ways out: they end what other fingers began.
+    if (b === "guard" || b === "dash")
+      for (const o of [...this.fingers.values(), ...this.late])
+        if (o !== f) this.drop(o);
     // What a finger before only had to let go of goes now, or the same button
     // would be pressed while it is still down.
     if (b)

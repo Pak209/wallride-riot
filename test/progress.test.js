@@ -215,3 +215,30 @@ test("the training course is kept as one number, stage by stage", () => {
   assert.equal(S.passLesson(s), 0);
   assert.deepEqual([s.lesson, s.volts], [1, volts + 300]);
 });
+test("what comes next, and how far it is", () => {
+  const s = S.newSave(),
+    a = s.avatars[0];
+  let q = S.ahead(s, 0);
+  assert.deepEqual([q.name, q.level, q.share], ["Wall launch", 2, 0]);
+  assert.equal(q.left, S.need(1));
+  a.xp = S.need(1) / 2;
+  assert.equal(S.ahead(s, 0).share, 0.5);
+  // Two levels to the next move: the bar runs over both.
+  Object.assign(a, { level: 5, xp: 0 });
+  q = S.ahead(s, 0);
+  assert.deepEqual([q.name, q.level], ["Highest speed", 6]);
+  assert.ok(q.share > 0.4 && q.share < 0.5);
+  assert.equal(q.left, S.need(5));
+  // Moves go by the best skater; another looks forward to a point.
+  assert.deepEqual(
+    [S.ahead(s, 1).name, S.ahead(s, 1).level],
+    ["Skill point", 2],
+  );
+  Object.assign(a, { level: 9 });
+  assert.deepEqual(
+    [S.ahead(s, 0).name, S.ahead(s, 0).level],
+    ["Skill point", 10],
+  );
+  a.level = S.LEVEL_MAX;
+  assert.equal(S.ahead(s, 0), null);
+});

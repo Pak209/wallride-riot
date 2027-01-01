@@ -5,7 +5,7 @@ import { WEAPON } from "../items/bag.js";
 import { COSMETICS, WEAPON_PRICE, UPGRADE, LOUD } from "./catalog.js";
 import { allOf, isOpen, status } from "./skills.js";
 import { combine } from "./mods.js";
-import { movesOf, held } from "./moves.js";
+import { movesOf, held, byLevel, EARNED } from "./moves.js";
 import { PARTS, SLOTS, WAS, COPIES, isPart } from "./parts.js";
 import { CHAPTERS } from "../story/chapters.js";
 import { LESSON, TOWN } from "../core/config.js";
@@ -25,6 +25,32 @@ export const REWARD = {
 };
 // XP from this level to the next. It stops growing at level 30.
 export const need = (level) => 260 + Math.min(level, 30) * 60;
+// What skater `id` gets next, and how far they have come since the last one: a
+// move that comes with a level, or else a skill point.
+export function ahead(s, id) {
+  const a = s.avatars[id],
+    best = Math.max(...s.avatars.map((q) => q.level)),
+    move = byLevel(best, LEVEL_MAX).sort((p, q) => p.level - q.level)[0];
+  if (a.level >= LEVEL_MAX) return null;
+  // Moves go by one's best skater. Another has only points to look forward to.
+  const m = a.level === best ? move : null,
+    from = m
+      ? Math.max(1, ...EARNED.map((q) => q.level || 1).filter((l) => l <= best))
+      : a.level,
+    to = m ? m.level : a.level + 1;
+  let all = 0,
+    got = a.xp;
+  for (let l = from; l < to; l++) {
+    all += need(l);
+    if (l < a.level) got += need(l);
+  }
+  return {
+    name: m ? m.name : "Skill point",
+    level: to,
+    share: got / all,
+    left: all - got,
+  };
+}
 export const REPATH = 300; // volts to leave a specialist path
 // Two loose parts, so that a newcomer has something to bet.
 const STARTER = { jets: 1, springs: 1 };

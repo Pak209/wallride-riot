@@ -64,7 +64,7 @@ Putting a weapon down (G) is in the bag on the pause screen. Codes for a room: C
 
 ### Slides
 
-Without lifting, one thumb slides from button to button, and each one it comes to does its move. A step waits until the one before lets it (a blow lands first, a jump leaves the ground first), so a quick swipe loses nothing. Being hit ends the slide. A white line follows the thumb, and the move is named beside it. These are the same moves a controller has, with the same costs and timings.
+Without lifting, one thumb slides from button to button, and each one it comes to does its move. A step waits until the one before lets it (a blow lands first, a jump leaves the ground first), so a quick swipe loses nothing. Being hit ends the slide, and so does Guard or Dash under another finger. After a launcher the jump comes only if it hit somebody. A white line follows the thumb, and the move is named beside it. These are the same moves a controller has, with the same costs and timings.
 
 | Slide                       | What comes of it                                                                     |
 | --------------------------- | ------------------------------------------------------------------------------------ |

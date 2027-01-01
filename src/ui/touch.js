@@ -29,6 +29,8 @@ const SIGNS = {
 const NAMES = { attack: "Attack", jump: "Jump", dash: "Dash", guard: "Guard" };
 Object.assign(NAMES, { special: "Special", gear: "Weapon", lock: "Lock" });
 NAMES.trick = "Trick";
+NAMES.auto = "Auto-skate";
+NAMES.swap = "Swap";
 // Which button the guide of the training course has down, by what it does.
 const UNDER = {};
 for (const id in GLASS) for (const act of GLASS[id]) UNDER[act] ??= id;
@@ -200,6 +202,14 @@ export class TouchLayer extends TouchPad {
       bottom: parseFloat(s.paddingBottom) || 0,
     });
     this.el.style.setProperty("--k", this.k);
+    // The round map in a match, as touch.css places it.
+    this.dial = [
+      {
+        x: (parseFloat(s.paddingLeft) || 0) + 62,
+        y: (parseFloat(s.paddingTop) || 0) + 152,
+        r: 52,
+      },
+    ];
     for (const id in this.keys) {
       const { x, y, r } = this.spots[id];
       Object.assign(this.keys[id].style, {
@@ -273,6 +283,12 @@ export class TouchLayer extends TouchPad {
     this.acts.attack = way ? ["gear"] : GLASS.attack;
     this.keys.attack.innerHTML = sign(way || "attack");
     this.keys.attack.classList.toggle("door", !!way);
+    this.keys.attack.dataset.n =
+      way === "talk" ? "Talk" : way ? "Enter" : NAMES.attack;
+  }
+  // Whether the buttons bear their names.
+  named(on) {
+    if (this.names !== on) root.classList.toggle("names", (this.names = on));
   }
   // Nothing comes of it just now.
   dim(id, on) {

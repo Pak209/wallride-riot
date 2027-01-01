@@ -70,7 +70,8 @@ export class Hud {
       "<div><b class=name></b><span class=hp></span></div>" +
       "<div><small class=level></small><div class='bar health' style='--n:5'><u></u><s></s></div></div>" +
       "<div><div class='bar gas'><u></u></div><small class=flow></small></div></div>" +
-      "<div class=power><u></u></div>";
+      "<div class=power><u></u></div>" +
+      "<div class=next hidden><b></b><span></span><div><u></u></div></div>";
     this.at = (q) => life.querySelector(q);
     this.clock = hud.querySelector("#clock");
     const chain = (this.chain = document.createElement("div"));
@@ -128,6 +129,17 @@ export class Hud {
       this.at(".gas").style.setProperty("--n", n),
     );
     this.fill(".power u", mp);
+  }
+  // What the next levels bring (`ahead` in save.js), or null to leave it out.
+  next(q) {
+    this.on("next", q ? q.name + q.level + q.left : "", () => {
+      const box = this.at(".next");
+      box.hidden = !q;
+      if (!q) return;
+      this.text(".next b", "Next: " + q.name);
+      this.text(".next span", "Lv. " + q.level);
+      this.fill(".next u", q.share);
+    });
   }
   // "3:54 / 4 rolling / Tags 0 of 5": the first stands in the middle.
   time(text) {

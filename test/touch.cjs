@@ -565,6 +565,98 @@ async function course(browser, errors) {
     assert.ok(done, name + " is done by one thumb");
   }
 }
+// A newcomer's first fight: the buttons say what they are, nothing lies over
+// them, and what comes next is there to be seen.
+async function newcomer(browser, errors) {
+  const { page, hand, reach, shot } = await phone(browser, errors),
+    read = (f, x) => page.evaluate(f, x),
+    label = (b) =>
+      read(
+        (b) =>
+          getComputedStyle(
+            document.querySelector(`#touch [data-b=${b}]`),
+            ":after",
+          ).content,
+        b,
+      );
+  await page.goto(file("Wallride-Riot-Debug.html"));
+  await read(() => riot.modelsReady.then(() => 0));
+  await intoTown(page, hand);
+  assert.match(await label("attack"), /Attack/, "named from the start");
+  assert.match(await label("auto"), /Auto-skate/);
+  assert.match(await page.textContent("#life .next"), /Next: Wall launch.*2/);
+  await shot("new-town");
+  await read(() => riot.startChapter(0));
+  for (let i = 0; i < 9 && (await page.isVisible("#talk")); i++) {
+    await page.tap("#talk .skip").catch(() => 0);
+    await page.waitForTimeout(150);
+  }
+  await reach(() => riot.state === "play" && riot.script?.chapter, "chapter 1");
+  await read(() => {
+    window.over = [];
+    window.looked = { bars: 0, off: 0, words: 0 };
+    const box = (e) => e.getBoundingClientRect(),
+      look = () => {
+        if (riot.state === "play") {
+          const keys = [...document.querySelectorAll("#touch b")].filter(
+              (b) => !b.hidden,
+            ),
+            signs = [...document.querySelectorAll("#bars i")].filter(
+              (b) => !b.hidden,
+            ),
+            msg = document.querySelector("#msg");
+          looked.bars += signs.length;
+          looked.off += signs.filter((b) => b.matches(".off")).length;
+          if (msg.textContent) (signs.push(msg), looked.words++);
+          for (const s of signs)
+            for (const k of keys) {
+              const a = box(s),
+                b = box(k),
+                w = Math.min(a.right, b.right) - Math.max(a.left, b.left),
+                h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+              // A bar on its way to the side may still touch an edge.
+              if (w > 12 && h > 5)
+                over.push((s.dataset.who || s.textContent) + " " + k.dataset.b);
+            }
+        }
+        requestAnimationFrame(look);
+      };
+    look();
+    // Nobody is beaten before all of them have been round the player.
+    riot.player.maxHp = riot.player.hp = 9999;
+  });
+  await shot("new-fight");
+  for (let i = 0; i < 24; i++) {
+    await hand.tap("attack");
+    await page.waitForTimeout(260);
+    // Look the other way now and then, so that they are out of view.
+    if (i % 6 === 3) await read(() => (riot.chase.yaw += 2.2));
+    if (i === 16) await shot("new-wave");
+  }
+  const { over, looked } = await read(() => ({ over, looked }));
+  assert.ok(looked.bars > 100 && looked.off > 20 && looked.words, looked);
+  assert.ok(
+    over.length <= looked.bars * 0.02,
+    `${over.length} of ${looked.bars}: ${[...new Set(over)].join(", ")}`,
+  );
+  console.log("names over buttons:", over.length, "of", JSON.stringify(looked));
+  await read(() => (riot.player.maxHp = riot.player.hp = 1));
+  await page.waitForSelector("#report .ahead", { timeout: 40000 });
+  assert.match(await page.textContent("#report .ahead"), /Next: .*XP to go/);
+  await page.waitForTimeout(500);
+  await shot("new-report");
+  await page.tap("#home");
+  await reach(() => riot.script?.town && riot.state === "play", "town");
+  await reach(
+    () =>
+      /skill point.*Pagoda/.test(document.querySelector("#hint").textContent),
+    "the point that waits is spoken of",
+  );
+  await shot("new-back");
+  // And the names go once one has played a little.
+  await read(() => (riot.save.matches = 5));
+  await reach(() => !document.documentElement.matches(".names"), "names go");
+}
 (async () => {
   const browser = await launch(chromium),
     errors = [];
@@ -575,6 +667,7 @@ async function course(browser, errors) {
       course(browser, errors),
       town(browser, errors),
     ]);
+    await newcomer(browser, errors);
     assert.deepEqual(errors, []);
     console.log(
       "Touch: town, map, auto-skate, menus, skating, camera, blows, charge, guard, parry, launcher, dodge, powers, lock, jump, boosted jump, wallride, launch, grind, slide, boomerang, bag, pause, course and handing over passed",

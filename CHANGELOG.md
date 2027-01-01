@@ -1,5 +1,14 @@
 # Changelog
 
+## First impressions
+
+- The names and health of foes, and what is called out, no longer lie over the buttons, the stick or the round map on a phone.
+- Guard and Dash end a slide that is still going. The jump after a launcher comes only if it hit somebody. Before, a slide ran to its end whatever happened.
+- What comes next is there to be seen: the next move or skill point with a bar under the portrait in town, and with the XP to go in the report. In town the hint line says when a skill point waits and how far it is to the Pagoda of forms.
+- On a phone the buttons bear their names for the first five matches.
+- Timing, by touch only: the jump of a launcher slide now waits for the blow to land (`chase` in `src/core/touch.js`). Single buttons, keys, controllers and the rules are unchanged.
+- STYLES.md: the plan for a fighting style of each skater's own.
+
 ## Slides
 
 - On a phone one thumb chains moves by sliding from button to button without lifting: Guard, Attack, Jump, Attack launches somebody, goes after them and hits them in the air. All slides are in GAMEPLAY.md. Before, only Dash and Guard could be slid from, and only to one more button.

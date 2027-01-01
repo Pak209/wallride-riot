@@ -194,3 +194,33 @@ test("clearing the input lets go of everything", async () => {
   const I = step();
   assert.ok(!I.heavyHeld && !I.heavy && I.aim === null);
 });
+test("the name over a foe is never on a button, the stick or the map", () => {
+  for (const [w, h, safe] of PHONES) {
+    const t = new TouchPad(),
+      half = 50,
+      dial = [{ x: (safe.left || 0) + 62, y: 152, r: 52 }];
+    t.lay(w, h, safe);
+    for (const off of [[], ["gear", "swap", "trick", "auto"]]) {
+      t.off = new Set(off);
+      const round = [
+        ...Object.keys(t.spots)
+          .filter((id) => !t.off.has(id))
+          .map((id) => t.spots[id]),
+        { ...t.rest, r: 62 * t.k },
+        ...dial,
+      ];
+      for (let x = half; x <= w - half; x += 7)
+        for (let y = 90; y < h * 0.8; y += 9) {
+          const at = t.clear(x, y, half, dial);
+          assert.ok(at >= half && at <= w - half, `${x}, ${y} goes to ${at}`);
+          for (const s of round)
+            assert.ok(
+              Math.abs(at - s.x) >= s.r + half - 0.1 ||
+                y <= s.y - s.r - TOUCH.sign[0] ||
+                y >= s.y + s.r + TOUCH.sign[1],
+              `${x}, ${y} at ${w} x ${h}`,
+            );
+        }
+    }
+  }
+});

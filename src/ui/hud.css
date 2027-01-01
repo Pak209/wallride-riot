@@ -426,6 +426,52 @@
   display: none;
 }
 
+/* What the next levels bring: under the plate, where nobody fights. */
+#life .next:not([hidden]) {
+  position: absolute;
+  left: 7em;
+  right: 2.6em;
+  top: 6.5em;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 0.15em 0.7em 0.35em;
+  background: #0b1026d9;
+  line-height: 1.25;
+}
+#life .next :is(b, span) {
+  font-size: 1.15em;
+}
+#life .next span {
+  color: #ffd23a;
+}
+#life .next div {
+  flex: 0 0 100%;
+  height: 0.4em;
+  background: #2c3658;
+}
+#life .next u {
+  display: block;
+  height: 100%;
+  background: #ffc43a;
+  transform-origin: left;
+}
+#report .ahead {
+  margin-top: 6px;
+  max-width: 300px;
+  font-size: 16px;
+}
+#report .ahead div {
+  height: 7px;
+  margin: 3px 0;
+  background: #2c3658;
+}
+#report .ahead u {
+  display: block;
+  height: 100%;
+  background: #ffc43a;
+}
+
 /* ---- over the others' heads ---- */
 #bars i:not(.guide) {
   width: 64px;

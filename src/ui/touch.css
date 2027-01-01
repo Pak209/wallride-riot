@@ -173,7 +173,8 @@
   filter: brightness(1.7);
 }
 /* Their names are there while the moves are learnt. */
-.touch #hud:has(#coach:not([hidden])) #touch b[data-n]:after {
+.touch #hud:has(#coach:not([hidden])) #touch b[data-n]:after,
+.touch.names #touch b[data-n]:after {
   content: attr(data-n);
   position: absolute;
   top: calc(100% - 9px);
@@ -556,8 +557,10 @@
 }
 
 /* What is called out stays small enough to leave the buttons in view. */
-.touch #msg:not(.call) {
+.touch #hud #msg:not(.call) {
+  top: calc(var(--t) + 98px) !important; /* under the bag, over the buttons */
   font-size: max(20px, 2.8vw);
+  line-height: 1.1;
 }
 
 /* ---- town: the radar is above the left thumb, and is tapped for the map ---- */
