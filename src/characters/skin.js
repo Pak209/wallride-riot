@@ -416,8 +416,10 @@ export function hang(mesh) {
   };
   return s;
 }
-export function soften(mesh) {
+// `change` may put other points into its geometry first.
+export function soften(mesh, change) {
   const s = hang(mesh);
+  change?.(mesh);
   const g = mesh.geometry,
     { position: P, skinIndex: J, skinWeight: W } = g.attributes,
     n = P.count,

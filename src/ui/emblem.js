@@ -1,6 +1,6 @@
 // What a conversation can show above its words: a crew with its sign, or the
 // skates when they are first seen.
-import { artOf } from "./part-art.js";
+import kc01 from "../../items/parts/kc-01.webp";
 import { MAPS } from "../maps/index.js";
 
 const el = (tag, cls = "", text = "") => {
@@ -40,20 +40,9 @@ export function crewCard(crew, move) {
 }
 export function coilsCard() {
   const card = el("div", "coilscard"),
-    row = el("div");
-  for (const [slot, name] of [
-    ["boots", "Boots"],
-    ["frame", "Frame"],
-    ["wheels", "Wheels"],
-    ["motor", "Rocket"],
-  ]) {
-    const box = el("figure"),
-      img = el("img");
-    img.src = artOf(slot, slot === "motor" ? "jets" : "");
-    img.alt = "";
-    box.append(img, el("figcaption", "", name));
-    row.append(box);
-  }
-  card.append(el("strong", "", "Kick Coils"), row);
+    img = el("img");
+  img.src = kc01;
+  img.alt = "";
+  card.append(el("strong", "", "Kick Coils"), img, el("span", "", "KC-01"));
   return card;
 }

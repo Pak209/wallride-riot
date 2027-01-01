@@ -4,6 +4,7 @@ import * as T from "three";
 import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { PARTS } from "../src/progress/parts.js";
+import { Skate } from "../src/characters/kicks.js";
 const { PI, sin, cos } = Math,
   V = (...a) => new T.Vector3(...a),
   INK = "#0a1022",
@@ -19,7 +20,14 @@ const steps = new T.DataTexture(
 );
 steps.magFilter = steps.minFilter = T.NearestFilter;
 steps.needsUpdate = true;
-const ink = new T.MeshBasicMaterial({ color: INK, side: T.BackSide });
+const ink = new T.MeshBasicMaterial({
+  color: INK,
+  side: T.BackSide,
+  // A little behind the shape, or it would show in creases.
+  polygonOffset: true,
+  polygonOffsetFactor: 2,
+  polygonOffsetUnits: 60000,
+});
 const paint = (color, more = {}) =>
   new T.MeshToonMaterial({ color, gradientMap: steps, ...more });
 const glow = (color) => new T.MeshBasicMaterial({ color });
@@ -90,7 +98,7 @@ const BOLT = (s) => {
 
 // ------------------------------------------------------------- wheels
 // Its axle is z, its radius 1.
-function wheel(to, { tyre, rim = DARK, hub = STEEL, wide = 0.62, core = 0.6 }) {
+function wheel(to, { tyre, rim = DARK, hub = STEEL, wide = 0.8, core = 0.6 }) {
   const w = wide / 2,
     side = [];
   for (let k = 0; k <= 14; k++) {
@@ -108,16 +116,21 @@ function wheel(to, { tyre, rim = DARK, hub = STEEL, wide = 0.62, core = 0.6 }) {
   );
   put(to, ring, tyre, [0, 0, 0], [PI / 2, 0, 0]);
   put(to, new T.TorusGeometry(core - 0.03, 0.06, 12, 48), rim, [0, 0, w]);
-  for (let k = 0; k < 5; k++) {
-    const t = (k / 5) * PI * 2 + 0.3;
+  // The ring of light, in three pieces.
+  put(to, rod(core, wide * 0.9), rim, [0, 0, 0], [PI / 2, 0, 0]);
+  for (const [from, long] of [
+    [0.5, 1.5],
+    [2.5, 1.1],
+    [4.2, 1.9],
+  ])
     put(
       to,
-      box(0.4, 0.17, wide * 0.7),
-      rim,
-      [cos(t) * 0.38, sin(t) * 0.38, 0],
-      [0, 0, t],
+      new T.RingGeometry(core * 0.62, core * 0.86, 20, 1, from, long),
+      glow("#5cf0ff"),
+      [0, 0, w * 0.94],
+      [0, 0, 0],
+      0,
     );
-  }
   put(to, rod(0.23, wide + 0.12), hub, [0, 0, 0.02], [PI / 2, 0, 0]);
   put(to, rod(0.1, 0.1), INK, [0, 0, w + 0.08], [PI / 2, 0, 0], 0);
 }
@@ -177,12 +190,12 @@ const WHEELS = {
 };
 
 // -------------------------------------------------------------- frames
-const AXLES = [-1.26, -0.42, 0.42, 1.26];
+const AXLES = [-0.9, 0.9];
 function runners(g, tyre, rim) {
   for (const x of AXLES) {
     const q = new T.Group();
-    wheel(q, { tyre, rim, wide: 0.9 });
-    q.scale.setScalar(0.4);
+    wheel(q, { tyre, rim, wide: 0.8 });
+    q.scale.setScalar(0.62);
     q.position.set(x, -0.42, 0);
     g.add(q);
   }
@@ -207,21 +220,17 @@ const hole = (s, list) => {
   s.holes.push(h);
 };
 const SIDE = [
-  [-1.2, 0.5],
-  [1.2, 0.5],
-  [1.44, -0.3],
-  [1.3, -0.52],
-  [1.1, -0.48],
-  [0.84, -0.1],
-  [0.56, -0.48],
-  [0.28, -0.48],
-  [0, -0.1],
-  [-0.28, -0.48],
-  [-0.56, -0.48],
-  [-0.84, -0.1],
-  [-1.1, -0.48],
-  [-1.3, -0.52],
-  [-1.44, -0.3],
+  [-1.3, 0.5],
+  [1.3, 0.5],
+  [1.24, 0.1],
+  [1.06, -0.5],
+  [0.74, -0.5],
+  [0.42, -0.1],
+  [0, 0],
+  [-0.42, -0.1],
+  [-0.74, -0.5],
+  [-1.06, -0.5],
+  [-1.24, 0.1],
 ];
 const FRAMES = {
   ""(g) {
@@ -229,10 +238,10 @@ const FRAMES = {
     plates(g, "#97a4c4", (s) => {
       poly(s, SIDE);
       hole(s, [
-        [-0.95, 0.32],
-        [-0.7, 0.06],
-        [0.7, 0.06],
-        [0.95, 0.32],
+        [-0.8, 0.34],
+        [-0.62, 0.14],
+        [0.62, 0.14],
+        [0.8, 0.34],
       ]);
     });
   },
@@ -312,8 +321,8 @@ const FRAMES = {
       0.02,
     );
     // The groove that sits on a rail, on its rail.
-    put(g, box(0.5, 0.16, 0.5), "#5b2a77", [0, -0.62, 0]);
-    put(g, rod(0.09, 3.5), STEEL, [0, -0.86, 0], [0, 0, PI / 2]);
+    put(g, box(0.5, 0.16, 0.5), "#5b2a77", [0, -0.2, 0]);
+    put(g, rod(0.09, 3.5), STEEL, [0, -1.13, 0], [0, 0, PI / 2]);
   },
 };
 
@@ -444,43 +453,48 @@ const MOTORS = {
 };
 
 // --------------------------------------------------------------- boots
-function boot(
-  g,
-  c,
-  { trim = DARK, sole = STEEL, buckle = PALE, toe = null } = {},
-) {
-  put(
-    g,
-    slab(
-      (s) => {
-        s.moveTo(-0.62, 1.12);
-        s.quadraticCurveTo(-0.78, 0.4, -0.72, -0.5);
-        s.lineTo(1.0, -0.5);
-        s.quadraticCurveTo(1.2, -0.12, 0.86, 0.06);
-        s.quadraticCurveTo(0.3, 0.14, 0.18, 0.55);
-        s.lineTo(0.16, 1.12);
-        s.closePath();
-      },
-      0.5,
-      0.12,
-    ),
-    c,
-  );
-  put(g, box(1.02, 0.2, 0.86, 0.09), trim, [-0.23, 1.14, 0]);
-  put(g, box(0.5, 0.95, 0.8, 0.12), trim, [-0.62, 0.16, 0]);
-  for (const [x, y, t] of [
-    [-0.18, 0.72, -0.08],
-    [0.0, 0.32, -0.25],
-    [0.38, 0.0, -0.75],
-  ]) {
-    put(g, box(0.95, 0.15, 0.84, 0.05), trim, [x, y, 0], [0, 0, t]);
-    put(g, box(0.24, 0.22, 0.1, 0.03), buckle, [x + 0.02, y, 0.45], [0, 0, t]);
+// The skate itself (src/characters/kicks.js), its toes to the right: one mesh for
+// each of its colours.
+function kick(g, plate, brace, rolls) {
+  const k = new Skate({ x: 0, z: -0.082, wide: 0.068, deep: 0.078 }, 1, {
+      plate,
+      brace,
+    }).build(rolls),
+    sets = new Map(),
+    c = new T.Color();
+  for (let i = 0; i < k.index.length; i += 3) {
+    const o = k.index[i] * 4,
+      key = k.color.slice(o, o + 4).join();
+    if (!sets.has(key)) sets.set(key, []);
+    sets.get(key).push(...k.index.slice(i, i + 3));
   }
-  if (toe) put(g, box(0.5, 0.42, 0.82, 0.14), toe, [0.92, -0.3, 0]);
-  put(g, box(2.0, 0.17, 0.8, 0.06), sole, [0.14, -0.66, 0]);
+  for (const [key, index] of sets) {
+    const q = new T.BufferGeometry(),
+      [r, gr, b, kind] = key.split(",").map(Number);
+    q.setAttribute("position", new T.Float32BufferAttribute(k.at, 3));
+    q.setAttribute("normal", new T.Float32BufferAttribute(k.normal, 3));
+    q.setIndex(index);
+    const flat = q.toNonIndexed();
+    flat
+      .rotateY(PI / 2)
+      .scale(4.9, 4.9, 4.9)
+      .translate(0.14, -0.95, 0);
+    c.setRGB(r, gr, b);
+    put(
+      g,
+      flat,
+      kind === 0.5 ? glow("#5cf0ff") : paint(c.clone()),
+      [0, 0, 0],
+      [0, 0, 0],
+      kind === 0.5 || index.length < 200 ? 0 : 0.024,
+    );
+  }
+}
+function boot(g, c, { trim = DARK } = {}) {
+  kick(g, c, trim, false);
 }
 const BOOTS = {
-  "": (g) => boot(g, "#8b97b6"),
+  "": (g) => boot(g, "#8b97b6", { trim: "#56628a" }),
   springs(g, c) {
     boot(g, c, { sole: DARK });
     for (const x of [-0.52, 0.78]) {
@@ -536,12 +550,20 @@ const BOOTS = {
       );
   },
 };
-const SET = { wheels: WHEELS, frame: FRAMES, motor: MOTORS, boots: BOOTS };
+const KC = { "01": (g) => kick(g, "#efe6d6", "#ff7a1a", true) };
+const SET = {
+  wheels: WHEELS,
+  frame: FRAMES,
+  motor: MOTORS,
+  boots: BOOTS,
+  kc: KC,
+};
 const VIEW = {
   wheels: [-0.6, 0.28],
   frame: [-0.42, 0.24],
   motor: [-0.5, 0.26],
   boots: [-0.5, 0.16],
+  kc: [-0.35, 0.14],
 };
 
 window.drawParts = (W, H) => {
@@ -556,7 +578,7 @@ window.drawParts = (W, H) => {
     for (const [id, make] of Object.entries(all)) {
       const scene = new T.Scene(),
         g = new T.Group();
-      make(g, id && PARTS[id].color);
+      make(g, PARTS[id]?.color);
       g.rotation.set(VIEW[slot][1], VIEW[slot][0], 0);
       scene.add(g, new T.AmbientLight("#b9c2ff", 0.75));
       const sun = new T.DirectionalLight("#fff6e6", 3.1);
@@ -577,9 +599,12 @@ window.drawParts = (W, H) => {
       cam.position.set(c.x, c.y, 20);
       renderer.render(scene, cam);
       const small = document.createElement("canvas");
-      small.width = W;
-      small.height = H;
+      // The whole skate is shown large.
+      const k = slot === "kc" ? 2.5 : 1;
+      small.width = W * k;
+      small.height = H * k;
       const pen = small.getContext("2d");
+      pen.scale(k, k);
       pen.imageSmoothingQuality = "high";
       pen.drawImage(renderer.domElement, 0, 0, W, H);
       // Shine from above and depth below, on what is drawn only.

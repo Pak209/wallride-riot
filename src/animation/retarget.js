@@ -4,6 +4,7 @@
 // (Mixamo, Meshy or SMPL style) and any T-pose or A-pose rest is corrected
 // automatically.
 import * as T from "three";
+import { footing } from "../characters/footing.js";
 import { Animator } from "./animator.js";
 import { HAND, HOLD, PARTS, closed, handFor, held, pastOf } from "./hands.js";
 import { Strands } from "./sway.js";
@@ -418,36 +419,17 @@ export class RetargetAnimator extends Animator {
       turn = new T.Quaternion();
     this.model.traverse((o) => {
       if (!o.isMesh) return;
-      for (let i = 0; i < o.geometry.attributes.position.count; i++) {
+      // The model's own points, without what was put on it.
+      const { userData, attributes } = o.geometry,
+        n = userData.body ?? attributes.position.count;
+      for (let i = 0; i < n; i++) {
         o.getVertexPosition(i, v1).applyMatrix4(o.matrixWorld);
         if (v1.y < ankle.y * 0.12 && v1.x * ankle.x > 0)
           low.push(v1.clone().sub(ankle));
       }
     });
     if (low.length < 8) return { turn, sole: new T.Vector3(0, -ankle.y, 0) };
-    const mean = (f) => low.reduce((s, p) => s + f(p), 0) / low.length,
-      x = mean((p) => p.x),
-      z = mean((p) => p.z),
-      xx = mean((p) => (p.x - x) ** 2),
-      zz = mean((p) => (p.z - z) ** 2),
-      xz = mean((p) => (p.x - x) * (p.z - z));
-    turn.setFromAxisAngle(Y, -0.5 * Math.atan2(2 * xz, zz - xx));
-    for (const p of low) p.applyQuaternion(turn);
-    // The first and the last wheel, where they touch the ground.
-    low.sort((a, b) => a.z - b.z);
-    const wheel = (low.at(-1).z - low[0].z) / 5,
-      touch = (l) => l.reduce((m, p) => (p.y < m.y ? p : m)),
-      back = touch(low.filter((p) => p.z < low[0].z + wheel)),
-      front = touch(low.filter((p) => p.z > low.at(-1).z - wheel)),
-      slope = Math.atan2(front.y - back.y, front.z - back.z);
-    turn.premultiply(q1.setFromAxisAngle(X, slope));
-    for (const p of low) p.applyQuaternion(q1);
-    const sole = new T.Vector3(
-      mean((p) => p.x),
-      touch(low).y,
-      (front.z + back.z) / 2,
-    );
-    return { turn, sole };
+    return footing(low);
   }
   // A frame in the palm: -y along the fingers, +z towards the thumb.
   palm(l, f) {

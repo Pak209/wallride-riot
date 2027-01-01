@@ -10,6 +10,7 @@ import { worn } from "../effects/veil.js";
 import { steps } from "./steps.js";
 import { lightOf, skinOf, fits } from "./fit.js";
 import { Worn, lidOf } from "./gear.js";
+import { refit, SOCKS, KNIT } from "./kicks.js";
 import { COSMETICS } from "../progress/catalog.js";
 import kiri from "../../models/kiri.glb";
 import bo from "../../models/bo.glb";
@@ -66,8 +67,11 @@ const paints = (id) => ({
   loud: { value: 0 },
   parts: { value: maskOf(id) },
   // A colour for each part, and how bright its cloth is by nature. 0: as it was.
-  tints: { value: PARTS.map(() => new T.Vector4()) },
+  tints: { value: PARTS.map(() => new T.Vector4(0, 0, 0, 0)) },
   tinted: { value: 0 },
+  sock: { value: SOCKS[id] },
+  knit: { value: new T.Color(KNIT) },
+  plain: { value: 0 }, // 1: old grey skates without light, as before the intro's end
   lid: { value: new T.Vector4(0, 0, 0, 1) }, // what of the head is under a hat
   // A stripe over the nose: its colour, and its height, half its width and where
   // the face begins.
@@ -105,9 +109,11 @@ function paint(id, u, look, color) {
 const PAINT = /* glsl */ `
   uniform sampler2D parts;
   uniform vec4 tints[4];
-  uniform float tinted;
+  uniform float tinted, plain, sock;
+  uniform vec3 knit;
   uniform vec4 lid, stripe, stripeAt, face;
   varying vec3 vRest; // the place on the resting body, in metres
+  flat varying vec4 vKick; // the paint of the Kick Coils and, in a, what it is (kicks.js)
   // Paint or cloth in another colour: the light and the dark of it stay.
   vec3 dyed(vec3 was, vec4 tint) {
     // Dark cloth has most of its picture in the shadows; it is opened up less.
@@ -123,6 +129,11 @@ const PAINT = /* glsl */ `
       * (1.0 - max(m.r, m.g));
   }
   vec3 dressed(vec3 c, vec2 at) {
+    // The brace and straps of the Kick Coils take the colour from the shop.
+    if (vKick.a > 0.25 && plain > 0.5) return vec3(dot(vKick.rgb, vec3(0.1, 0.2, 0.05)) + 0.02);
+    if (vKick.a > 0.25)
+      return tints[3].a > 0.0 && abs(vKick.a - 0.75) < 0.1 ? tints[3].rgb : vKick.rgb;
+    if (vRest.y < sock) return knit;
     if (lid.y > 0.5 && dot(vRest, lid.xyz) > lid.w) discard;
     if (tinted + stripe.a < 0.5) return c;
     vec3 m = texture2D(parts, at).rgb;
@@ -151,10 +162,13 @@ function celShade(map, color, u, light) {
     s.uniforms.glint = glint;
     guarded(s, light);
     s.vertexShader = bend(s.vertexShader)
-      .replace("#include <common>", "#include <common>\nvarying vec3 vRest;")
+      .replace(
+        "#include <common>",
+        "#include <common>\nvarying vec3 vRest;\nattribute vec4 kick;\nflat varying vec4 vKick;",
+      )
       .replace(
         "#include <begin_vertex>",
-        "#include <begin_vertex>\nvRest = (bindMatrix * vec4(position, 1.0)).xyz;",
+        "#include <begin_vertex>\nvRest = (bindMatrix * vec4(position, 1.0)).xyz;\nvKick = vec4(kick.rgb * kick.rgb, kick.a);",
       );
     s.fragmentShader = s.fragmentShader
       .replace(
@@ -213,6 +227,8 @@ function celShade(map, color, u, light) {
         // Louder finishes carry a band of light that sweeps up the body.
         float sweep = abs(fract(vViewPosition.y * 0.3 + vViewPosition.x * 0.12 + glint * 0.42) - 0.5);
         outgoingLight += (rim * 0.5 + 0.5) * smoothstep(0.45, 0.5, sweep) * 0.42 * loud;
+        // The rings in the wheels are light, whatever falls on them.
+        if (abs(vKick.a - 0.5) < 0.1 && plain < 0.5) outgoingLight = vKick.rgb * 1.15 + 0.06;
         #include <opaque_fragment>`,
       );
     worn(s); // right at the lens it thins out
@@ -234,7 +250,7 @@ export async function loadModel(id, color) {
   spares[id] = clone(gltf.scene);
   gltf.scene.traverse((o) => {
     if (!o.isMesh) return;
-    if (o.isSkinnedMesh) soften((skin = o));
+    if (o.isSkinnedMesh) soften((skin = o), (m) => refit(id, m, TURNS[id]));
     if (o.material.map) o.material.map.anisotropy = 4;
     o.material = celShade(o.material.map, color, u, lights[id].light);
     o.frustumCulled = false; // bones move it outside the rest-pose bounds
@@ -252,6 +268,9 @@ function dressing(id, model, skin, color, u, light) {
     skin,
     gear,
     height: MODELS[id].height,
+    plain(on) {
+      u.plain.value = on ? 1 : 0;
+    },
     put(look) {
       paint(id, u, look, color);
       gear.put(look);
@@ -266,7 +285,7 @@ function levelsOf(id, whole) {
   if (levels[id]) return levels[id];
   const far = lighter[["kiri", "bo", "juno", "vale"][id]];
   levels[id] = [whole];
-  if (far.points !== whole.attributes.position.count) {
+  if (far.points !== whole.userData.body) {
     console.warn("skaters-far.json is older than the models");
     return (levels[id] = [whole, whole, whole]);
   }
@@ -281,7 +300,7 @@ function levelsOf(id, whole) {
       Uint8Array.from(atob(data), (c) => c.charCodeAt(0)),
       "TRIANGLES",
     );
-    g.setIndex(new T.BufferAttribute(index, 1));
+    g.setIndex(whole.userData.shod(index, true));
     levels[id].push(g);
   }
   return levels[id];
