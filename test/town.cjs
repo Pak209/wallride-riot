@@ -295,6 +295,12 @@ const { chromium } = require("playwright"),
     await page.click("#home");
     // The next chapter waits before its own gate.
     assert.match(await door("chapter"), /Chapter 1, /);
+    // Who looked round the town first hears how it began, and can leave that.
+    assert.ok(await read(() => riot.state === "play" && riot.script.intro));
+    await keys.press("Escape");
+    await page.click("#home");
+    await read(() => (riot.save.intro = 1));
+    await door("chapter");
     assert.equal(await state(), "talk");
     assert.equal(await read(() => riot.script.index), 0);
     await keys.press("Escape");

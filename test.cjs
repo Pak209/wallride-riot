@@ -133,7 +133,15 @@ async function dropdowns(page) {
     await read(
       () => (
         (riot.save.avatars[0].level = 8),
-        Object.assign(riot.save.story, { rook: 1, attic: 1, sump: 1 })
+        Object.assign(riot.save.story, {
+          rook: 1,
+          attic: 1,
+          sump: 1,
+          vane: 1,
+          hopscotch: 1,
+          encore: 1,
+          crown: 1,
+        })
       ),
     );
     await read(() => (riot.setMap("district"), riot.start(true)));

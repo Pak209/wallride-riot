@@ -361,6 +361,31 @@ export const PRIZES = {
     show: "cling",
     spot: "wall",
   },
+  rail: {
+    name: "Rail speed",
+    text: (k) =>
+      `Jump on to the marked rail and ride it. It pulls you along now, and ${k("jump")} hops to the next`,
+    need: 1,
+    did: "grind",
+    show: "grind",
+    spot: "rail",
+  },
+  dash: STEPS.find((s) => s.move === "dash"),
+  top: {
+    name: "Highest speed",
+    text: (k) => `Hold ${k("boost")} and keep it up: the old limit is gone`,
+    need: 1.2,
+    did: "past",
+    show: "boost",
+    power: true,
+  },
+  second: {
+    name: "Second dash",
+    text: (k) => `${k("jump")}, and then twice more in the air`,
+    need: 1,
+    did: "twice",
+    show: "twice",
+  },
 };
 // The drills for a skater who can do `can`, each knowing its place among them.
 const drillsFor = (can) => {

@@ -6,6 +6,7 @@ import { LOOP_AT, HALF as DECK } from "../maps/skyloop.js";
 import { boxes, wedges, LIMIT, map, tags } from "../core/world.js";
 import { drawSpot, colorOf } from "./spots.js";
 import { RADAR } from "../core/config.js";
+import { holderOf } from "../story/crews.js";
 const { min, max, hypot, sin, cos, round, abs, PI } = Math;
 const SIZE = 1024,
   TOWN = 360; // metres from the middle of the city to the edge of the plan
@@ -189,6 +190,27 @@ export class Radar {
     // What is out of reach stays off the radar, but gates and the next
     // chapter show the way to them from its rim. The chapter goes on top.
     this.names = [];
+    if (wide && town)
+      for (const w of WARDS) {
+        const k = holderOf(w.id);
+        if (!k) continue;
+        // Whose ground it is: in their colour until they are beaten.
+        const [x0, x1, z0, z1] = w.at,
+          [u0, v0] = at(x1, z1),
+          [u1, v1] = at(x0, z0),
+          beaten = town.beaten.includes(k.id),
+          size = min(u1 - u0, v1 - v0, r * 9) * 0.62;
+        g.fillStyle = k.color;
+        g.globalAlpha = beaten ? 0 : 0.2;
+        g.fillRect(u0, v0, u1 - u0, v1 - v0);
+        g.globalAlpha = beaten ? 0.14 : 0.5;
+        g.save();
+        g.translate((u0 + u1 - size) / 2, (v0 + v1 - size) / 2);
+        g.scale(size / 100, size / 100);
+        g.fill((k.path ||= new Path2D(k.mark)), "evenodd");
+        g.restore();
+        g.globalAlpha = 1;
+      }
     if (wide)
       for (const d of DISTRICTS) {
         const [x0, x1, z0, z1] = d.at,

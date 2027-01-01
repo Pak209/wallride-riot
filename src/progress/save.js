@@ -5,7 +5,7 @@ import { WEAPON } from "../items/bag.js";
 import { COSMETICS, WEAPON_PRICE, UPGRADE, LOUD } from "./catalog.js";
 import { allOf, isOpen, status } from "./skills.js";
 import { combine } from "./mods.js";
-import { movesOf, held, byLevel, EARNED } from "./moves.js";
+import { movesOf, held, byLevel, keptBy, ONCE, EARNED } from "./moves.js";
 import { TIERS, openTier, styleName } from "./styles.js";
 import { PARTS, SLOTS, WAS, COPIES, isPart } from "./parts.js";
 import { CHAPTERS } from "../story/chapters.js";
@@ -106,7 +106,10 @@ const newAvatar = () => ({
   title: "rookie",
 });
 export const newSave = () => ({
-  version: 2, // 2: Level Zero's chapters are in the story
+  // 2: Level Zero's chapters are in the story. 3: those of the other three.
+  version: 3,
+  intro: 0, // 1: the intro was played or skipped
+  kept: [], // moves this save had before they were a crew's to give
   volts: 200,
   weapons: { BAT: 0 }, // owned weapons and their tier
   parts: { ...STARTER }, // skate parts, by the number of copies
@@ -138,7 +141,16 @@ const list = (v) =>
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 // Chapters put into the middle of the story later on. An older save that is past
 // them has them as done, without the gift, so that nobody is thrown back.
-const ADDED = ["floors", "attic"];
+const ADDED = {
+  floors: 2,
+  attic: 2,
+  platform: 3,
+  vane: 3,
+  recess: 3,
+  hopscotch: 3,
+  opening: 3,
+  encore: 3,
+};
 // Rebuilds a save from whatever was stored, dropping anything it doesn't know.
 export function clean(raw) {
   const s = newSave();
@@ -146,6 +158,7 @@ export function clean(raw) {
   s.volts = whole(raw.volts, 0, 1e9, s.volts);
   for (const k of ["matches", "wins", "best"]) s[k] = whole(raw[k], 0, 1e9, 0);
   s.lesson = whole(raw.lesson, 0, 7, 0);
+  s.intro = whole(raw.intro, 0, 1, 0);
   if (raw.jam && typeof raw.jam === "object")
     for (const m of MAPS) {
       const n = own(raw.jam, m.id) ? whole(raw.jam[m.id], 0, 1e9, 0) : 0;
@@ -154,7 +167,7 @@ export function clean(raw) {
   if (raw.story && typeof raw.story === "object")
     for (const [i, c] of CHAPTERS.entries()) {
       let n = own(raw.story, c.id) ? whole(raw.story[c.id], 0, 7, 0) : 0;
-      if (!(n & 1) && !(raw.version >= 2) && ADDED.includes(c.id))
+      if (!(n & 1) && own(ADDED, c.id) && !(raw.version >= ADDED[c.id]))
         n = CHAPTERS.slice(i).some(
           (q) => own(raw.story, q.id) && whole(raw.story[q.id], 0, 7, 0) & 1,
         )
@@ -219,6 +232,11 @@ export function clean(raw) {
     for (const k in COSMETICS)
       if (s.cosmetics.includes(k + ":" + r[k])) a[k] = r[k];
   });
+  s.kept = (
+    raw.version >= 3
+      ? list(raw.kept)
+      : keptBy(Math.max(...s.avatars.map((a) => a.level)))
+  ).filter((id, i, all) => own(ONCE, id) && all.indexOf(id) === i);
   return s;
 }
 // ------------------------------------------------------------------- parts
