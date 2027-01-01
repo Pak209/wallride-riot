@@ -83,6 +83,7 @@ export class TouchLayer extends TouchPad {
     );
     this.el.append(this.word);
     this.said = 0;
+    this.beat = 0;
     this.keys = {};
     for (const id in GLASS) {
       const b = (this.keys[id] = make("b"));
@@ -190,6 +191,11 @@ export class TouchLayer extends TouchPad {
     super.reset();
     if (this.on) this.place();
   }
+  setHand(left) {
+    super.setHand(left);
+    root.classList.toggle("left", left);
+    this.place();
+  }
   place() {
     if (!this.on) return;
     const s = getComputedStyle(this.el);
@@ -205,7 +211,9 @@ export class TouchLayer extends TouchPad {
     // The round map in a match, as touch.css places it.
     this.dial = [
       {
-        x: (parseFloat(s.paddingLeft) || 0) + 62,
+        x: this.left
+          ? root.clientWidth - (parseFloat(s.paddingRight) || 0) - 62
+          : (parseFloat(s.paddingLeft) || 0) + 62,
         y: (parseFloat(s.paddingTop) || 0) + 152,
         r: 52,
       },
@@ -350,6 +358,10 @@ export class TouchLayer extends TouchPad {
       )
         d += this.line(f.path.slice(-4), f.x, f.y);
     if (this.drag !== d) this.trail.setAttribute("d", (this.drag = d));
+    if (this.beat !== this.timed) {
+      this.beat = this.timed;
+      this.onBeat?.();
+    }
     if (this.said !== this.call.n) {
       this.said = this.call.n;
       const { text } = this.call,

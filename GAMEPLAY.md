@@ -80,6 +80,10 @@ Without lifting, one thumb slides from button to button, and each one it comes t
 | Guard, Dash                 | A dodge out of the guard                                                             |
 | Jump, Trick                 | A trick as soon as there is air under the wheels                                     |
 
+A button that is only shot across does not count: the thumb has to slow down, turn or stay on it for 0.035 s. While a slide runs the camera stays on whoever the blows are for. "Perfect" means that a step was asked for within 0.1 s of the moment it could come; it is praise and changes nothing. With a style of your own, Attack, Guard is its move and Attack once more its finisher (see Fighting styles).
+
+Settings on the pause screen, under Controls & credits: Buttons for the right or the left thumb, and Slides normal, easy (a shorter way is enough), strict or off. Music (on, quiet, off) is there on every device.
+
 Lock, Auto, Swap and Pause take no part. The training course draws the way over the buttons and numbers them.
 
 ## Earned moves
@@ -97,6 +101,27 @@ A new skater can skate, jump, fight, guard, do tricks and ride a wall for about 
 - Skills and parts that improve a move give nothing until it is won, and such a skill cannot be learnt before.
 - Crews know their own move and those of the crews before them. Rivals in open matches and Parts Wars know what you know.
 - Online everybody brings what they have won, also in rooms with even numbers. The lobby shows how many moves each player has.
+
+## Fighting styles
+
+Each skater has a move nobody else has, in three tiers. A level opens a tier, a challenge in a fight wins it; the challenge shows at the start of a fight and under the portrait in town. Any fight counts, online too.
+
+The move is **light blow, then Guard once it has landed**; the finisher is Attack after that. After a blow that missed, Guard is a parry as ever. A style move costs no power, can be parried, and does no more damage than the blows it stands in for.
+
+| Tier | Level | Challenge                                                | What it brings                     |
+| ---- | ----- | -------------------------------------------------------- | ---------------------------------- |
+| 1    | 5     | Launch a rival and hit them in the air, 3 times          | The move; double flips and spins   |
+| 2    | 12    | Land the style move 5 times without being hit in between | One of two paths; an own trick     |
+| 3    | 20    | Win a fight in which the style move landed 8 times       | The finisher; own trick off a wall |
+
+| Skater | Tier 1      | Tier 2: one of two         | Tier 3        | Own trick  |
+| ------ | ----------- | -------------------------- | ------------- | ---------- |
+| Kiri   | Slip behind | Lightning or Slip          | Short circuit | Live wire  |
+| Bo     | Shoulder in | Wrecking ball or Iron wall | Demolition    | Cannonball |
+| Juno   | Lift off    | Whirlwind or Feather       | Skyfall       | Moonwheel  |
+| Vale   | Fake out    | Showstopper or Smoke       | Curtain call  | Encore     |
+
+The path is chosen in the Skills tab; changing it after tier 2 is won costs 300 volts. For a double press the same trick again in the air, for the own trick the grab twice.
 
 ## Movement
 
@@ -162,6 +187,7 @@ Tricks build a line, shown under the score, multiplied by flow. It is banked aft
 ## Progress
 
 - A match pays 1 volt per 100 points, 25 per knockout and 120 for a win, plus XP for the skater you used. Practice pays nothing.
+- Level 2 comes after about one match, 5 after 6, 8 after 15 and 20 after 80.
 - Each level gives that skater one skill point. Skills open in order within a branch.
 - The shop sells weapons, weapon tiers, common skate parts, finishes, trails and knockout bursts. Some cosmetics come only from skills.
 - Rivals carry weapons near your own weapon's tier and gain a little health and damage as you level.
@@ -191,7 +217,7 @@ Footing is how hard you are to knock away.
 
 ## Training course
 
-A new player is asked once whether they want the course; it is also at the Training hall in town. It runs in the Night district, in six stages: Rolling, Street lines, Attack, Defence, Power and gear, and the Exam; 22 drills and three exam fights in all.
+A new player starts with a short fight, the first chapter, in which Dez says what to press ("Let them come"), or goes to town first. The full course is at the Training hall. It runs in the Night district, in six stages: Rolling, Street lines, Attack, Defence, Power and gear, and the Exam; 22 drills and three exam fights in all.
 
 A hologram guide, Dez, shows each move first, with the same controls a player has: in front of you for skating, at the marked wall, tag or rail, and on a hologram enemy for fighting. The card on the left lights each key or button as he presses it, named for whatever is held, and says whether to watch or whether it is your turn. While he shows a move the camera turns to him. It is yours at the first touch, and turns back once you have let go: after half a second while you are to watch, at his next showing when it is your turn. A small twitch of the mouse does not count. The wall or rail of a drill is lit in blue. H shows the move again (Select on a controller), and says so if there is no room for it where you stand. Air dash, Weapon and Parry are asked for twice; the card counts them. Dez passes through you and can neither hurt you nor be hurt, and doing the move yourself counts at any moment, also while he is still showing it.
 
@@ -237,6 +263,7 @@ Fourteen chapters for five crews, opened one after the other. The last of each c
 | Iron harbor    | Iron Crown  | three mixed waves; last 90 s; Magnus                                                       |
 
 - **Foes:** rookies; blockers, who guard until hit hard or from behind; slingers, who shoot and back off; flyers, who dive; brutes in plating; aces, who use everything. A crew never hurts its own, takes no pickups, leaves its own drones alone, and paints tags as one: a mate never takes a mate's tag, and their tags count together.
+- **They read jabs:** from the second chapter on, after four light blows in a row with nothing else between, foes guard against light blows from the front for about 3 s, and say so. A heavy, a launcher, a style move, a weapon or a blow from behind gets through and ends it. Rivals in open matches do not do this.
 - **Plating:** takes 40% off a blow and stops light hits from staggering. Heavies crack it twice as fast, a parry shatters it and stuns for 1.5 s. It grows back after 8 s without a hit. Until half of it is back it flakes off again without a stagger. Light hits it shrugs off do not add up to a burst-free.
 - **Harder each chapter:** reaction time 0.42 to 0.17 s, parries 2% to 20%, damage 45% to 66% of a player's, health 70% to 86%, windups 70% to full speed. From chapter 10 two foes press at once. Brutes always wind up slowly, so their blows can be read.
 - **Bosses** have about twice the health and change at set points: Rook speeds up and calls rookies, Sump calls help then rages, Kaze takes a shell and a stick, Magnus changes weapon three times.
@@ -258,7 +285,7 @@ Every side has pads or ramps up from the ring road, each corner has a landmark, 
 
 ## Playing with friends
 
-Choose Play with friends. The host invites each friend with a code and pastes the reply they send back. Up to four players; bots can fill open places. The host picks arena, bot level and Even match, which ignores skills and upgrades. The match goes on while someone pauses. Matches pay volts and XP as usual.
+Choose Play with friends. The host invites each friend with a code and pastes the reply they send back. Up to four players; bots can fill open places. The host picks arena, bot level and Even match, which ignores skills and upgrades. The match goes on while someone pauses. Whoever drops out is played by a bot; they cannot come back into the same match, since there is no server to find it again. Matches pay volts and XP as usual.
 
 ## Rushes
 

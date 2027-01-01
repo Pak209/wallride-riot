@@ -91,6 +91,7 @@ import { Hud } from "./src/ui/hud.js";
 import { CourseCard } from "./src/ui/course.js";
 import { keyName } from "./src/ui/keys.js";
 import { Bench } from "./src/ui/bench.js";
+import { Music } from "./src/effects/music.js";
 import { Coach } from "./src/story/coach.js";
 import {
   STYLES,
@@ -141,20 +142,34 @@ try {
   if (MAPS.some((m) => m.id === last)) arena = last;
 } catch {}
 // Steering and camera speed, remembered on this computer.
-const [steering, camSpeed] = document.querySelectorAll("#feel select");
+const [steering, camSpeed, tunes, thumb, slides] =
+  document.querySelectorAll("#feel select");
 try {
+  tunes.value = localStorage.getItem("wallride-riot-music") || "1";
+  thumb.value = localStorage.getItem("wallride-riot-thumb") || "right";
+  slides.value = localStorage.getItem("wallride-riot-slides") || "1";
   steering.value = localStorage.getItem("wallride-riot-steering") || "modern";
   camSpeed.value = localStorage.getItem("wallride-riot-camera") || "1";
 } catch {}
 if (steering.selectedIndex < 0) steering.selectedIndex = 0;
 if (camSpeed.selectedIndex < 0) camSpeed.selectedIndex = 1;
+for (const q of [tunes, thumb, slides])
+  if (q.selectedIndex < 0) q.selectedIndex = 0;
 const setFeel = () => {
   input.modern = steering.value === "modern";
   input.speed = +camSpeed.value;
+  music.setLevel(+tunes.value);
+  touch.reach = +slides.value;
+  touch.setHand(thumb.value === "left");
 };
-steering.onchange = camSpeed.onchange = () => {
+for (const q of [steering, camSpeed, tunes, thumb, slides])
+  q.onchange = () => changed();
+const changed = () => {
   setFeel();
   try {
+    localStorage.setItem("wallride-riot-music", tunes.value);
+    localStorage.setItem("wallride-riot-thumb", thumb.value);
+    localStorage.setItem("wallride-riot-slides", slides.value);
     localStorage.setItem("wallride-riot-steering", steering.value);
     localStorage.setItem("wallride-riot-camera", camSpeed.value);
   } catch {}
@@ -162,6 +177,9 @@ steering.onchange = camSpeed.onchange = () => {
 const drops = [
   dropdown(steering, { about: (o) => ({ note: o.dataset.note }) }),
   dropdown(camSpeed),
+  dropdown(tunes),
+  dropdown(thumb),
+  dropdown(slides, { about: (o) => ({ note: o.dataset.note }) }),
 ];
 const { sin, cos, max, min, floor, ceil } = Math;
 const disk = () => localStorage,
@@ -170,6 +188,7 @@ let earned = null;
 const sim = new Sim(),
   input = new Input(),
   sound = new Sound(),
+  music = new Music(sound),
   touch = (input.touch = new TouchLayer($("#hud"), input, {
     wake: () => sound.start(),
     pause: () => state === "play" && overlay("pause"),
@@ -1609,10 +1628,14 @@ const HANDLERS = {
         a.vz += a.wnz * off;
       }
     settleUp();
-    if (sim.won)
-      (sound.tone(523, 523, 0.14, 0.14),
-        sound.tone(659, 659, 0.14, 0.14, "sine", 0.12),
-        sound.tone(784, 784, 0.35, 0.16, "sine", 0.24));
+    music.ending(sim.won);
+    if (!sim.won) return;
+    // The winner's moment: everything slow for a breath, and light in the air.
+    stop(0.1, 0.35);
+    say(script?.index != null ? "Chapter clear!" : "You win!", 1.8, true);
+    fx.ring(p.x, p.y + 0.15, p.z, p.c, 9, 0.9);
+    fx.ring(p.x, p.y + 1, p.z, 0xfff3c0, 5, 0.6);
+    input.rumble(0.6, 1, 420);
   },
 };
 const feed = [];
@@ -1700,6 +1723,12 @@ function dust(a, n) {
     a.vz * 0.15,
   );
 }
+// A step of a slide that came right on the beat.
+touch.onBeat = () => {
+  say("Perfect", 0.5);
+  sound.tone(1320, 1760, 0.07, 0.1, "triangle");
+  input.rumble(0.1, 0.9, 30);
+};
 const handle = (e) => {
   HANDLERS[e.type]?.(e);
   coach?.event(e, p);
@@ -1867,6 +1896,7 @@ function render(dt, alpha) {
         p;
   const view = input.look(dt);
   if (script && practice && !sim.over) watchGuide(view, dt);
+  chase.hold = touch.on && touch.chaining;
   chase.update(eye, eye.rx, eye.ry, eye.rz, dt, view, input.modern);
   // Nothing may stand between the lens and him.
   camera.updateMatrixWorld();
@@ -1877,6 +1907,7 @@ function render(dt, alpha) {
   loot.update(sim, clock, camera);
   fx.update(freeze > 0 ? dt * 0.25 : dt, sim.team, p, camera, dt, anims);
   itemFx.update(freeze > 0 ? dt * 0.25 : dt, sim.team, loot.held, camera, dt);
+  cheer();
   drawMark();
   drawBars();
   drawEdge();
@@ -1885,6 +1916,42 @@ function render(dt, alpha) {
   renderer.render(scene, camera);
   drawHud();
   sound.ride(p, p.hp > 0 && state === "play");
+  score(false);
+}
+// Sparks in every colour round whoever has won, for a moment.
+let cheers = 0;
+function cheer() {
+  const t = clock - overAt;
+  if (!sim.over || !sim.won || practice || t > 2) return void (cheers = 0);
+  while (cheers < t / 0.09) {
+    const a = cheers * 2.4,
+      r = 1.5 + (cheers % 3) * 0.5,
+      c = party[cheers % party.length],
+      y = p.ry + 1.6 + (cheers % 4) * 0.35;
+    fx.burst(p.rx + sin(a) * r, y, p.rz + cos(a) * r, c, 14, 6, 0, 4, 0);
+    cheers++;
+  }
+}
+// What is played: calm in town and in a jam, more in a fight the more there is
+// going on. On other pages it goes on as it was, and it ends with the match.
+function score(still) {
+  const calm = !!script?.town || !!script?.calm || state === "title",
+    hot = still
+      ? 0
+      : max(
+          min(1, p.flow / 5),
+          min(1, (p.combo || 0) / 6),
+          p.hp < p.maxHp * 0.3 ? 0.8 : 0,
+          sim.team.some((a) => a.hp && a.side && a.build.foe?.boss)
+            ? 0.7
+            : 0.25,
+        ),
+    key = MAPS.findIndex((m) => m.id === map?.id);
+  music.tick(
+    sim.over ? "" : calm ? "town" : "fight",
+    hot,
+    [0, 3, -2, 5, 2, -4][max(0, key) % 6],
+  );
 }
 // While the guide shows a move, the camera turns until the player can see it.
 // It is theirs at the first touch. While they are to watch, it turns back when
@@ -2067,6 +2134,11 @@ function drawMark() {
       py = innerHeight * 0.5 * (1 - y);
     if (px < c.right + 70 && py > c.top - 22 && py < c.bottom + 22)
       x = ((c.right + 82) / innerWidth) * 2 - 1;
+  }
+  // Nor on a button, on whichever side they are.
+  if (touch.on) {
+    const px = Math.max(66, min(innerWidth - 66, innerWidth * 0.5 * (1 + x)));
+    x = (touch.clear(px, innerHeight * 0.5 * (1 - y), 46) / innerWidth) * 2 - 1;
   }
   // Whole on the screen, also at its edge.
   el.style.left = "clamp(66px," + 50 * (1 + x) + "%,100% - 66px)";

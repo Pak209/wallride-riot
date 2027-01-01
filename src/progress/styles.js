@@ -8,9 +8,9 @@ export const TIERS = [
   { level: 20, feat: "win", need: 8 },
 ];
 export const FEATS = {
-  chase: "Launch a rival and hit them in the air, 3 times in one fight",
-  clean: "Land your style move 5 times without being hit in between",
-  win: "Win a fight in which your style move lands 8 times",
+  chase: "Launch a rival and hit them in the air, 3 times",
+  clean: "Land your style move 5 times, unhurt",
+  win: "Win and land your style move 8 times",
 };
 // What a tier brings skater `id`, with the path that is chosen.
 export const styleName = (id, tier, way = 0) =>

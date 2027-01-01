@@ -1,5 +1,15 @@
 # Changelog
 
+## Styles, music and a first fight
+
+- Every skater has a fighting style of their own: a move, a choice of two forms of it, and a finisher, each opened by a level and won by a challenge (GAMEPLAY.md, Fighting styles). Double tricks, own tricks and wall tricks come with the tiers.
+- From the second chapter on, foes read a player who only jabs and guard. Chapter 8 is harder for it: an average bot wins 71% of tries, before 88%.
+- A new game begins with a short fight with prompts in place of a question about the course. Levels come more slowly: level 5 after about 6 matches, before after 3.
+- Music, made in code: calm in town, a beat in fights that grows with the action, an ending for a win and for a loss. Winning has slow motion, rings and sparks. Music can be quiet or off.
+- Touch: a button that is only shot across no longer counts in a slide; the camera stays on the target during a slide; "Perfect" for a step on the beat, as praise only. New settings: buttons under the left thumb, slides easy, strict or off.
+- On a phone the distance sign no longer lies over a button.
+- Timing: new moves in `src/combat/moves.js` and `STYLE`; foes guard for 3.2 s after 4 jabs (`wary`, `FOE.wise`); a slide at more than 1500 px/s takes a button only after 0.035 s on it or at a turn (`rush`, `dwell`, `corner` in `TOUCH`). Guard, parry, dodge, speed and the old blows are unchanged. `PROTOCOL` is 12: both sides of an online match need this version.
+
 ## First impressions
 
 - The names and health of foes, and what is called out, no longer lie over the buttons, the stick or the round map on a phone.

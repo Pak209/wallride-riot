@@ -257,10 +257,13 @@ export class ChaseCamera {
     // Fights are framed from the side so strikes are not hidden by backs.
     if (p.engaged && foe) want += this.side * 0.75;
     this.hands = view.used ? C.free : max(0, this.hands - dt);
-    if (own && p.lock && p.lock.hp) want = angle(p, p.lock);
+    // While a thumb slides from blow to blow it cannot steer the view: that
+    // stays on whoever the blows are for.
+    const held = p.lock?.hp ? p.lock : this.hold && p.tgt?.hp ? p.tgt : null;
+    if (own && held) want = angle(p, held);
     const off = wrap(want - this.yaw);
     const rate = own
-      ? p.lock && p.lock.hp
+      ? held
         ? C.lockOn
         : this.hands > 0 || abs(off) > C.behind || p.speed < 3
           ? 0

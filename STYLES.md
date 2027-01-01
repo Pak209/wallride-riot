@@ -1,6 +1,14 @@
-# Fighting styles: the plan
+# Fighting styles
 
-Nothing here is built yet. Decided with question cards on 1 January 2027:
+Built on 1 January 2027; how it plays is in GAMEPLAY.md. What came out otherwise than planned below:
+
+- The third challenge is to win a fight in which the style move landed 8 times, not to land it on every rival: in chapters foes come and go.
+- Levels are slower than the table says: 5 after about 6 matches, 20 after about 80.
+- Balance: bots with full styles won 47% of 216 matches, the same bots without 49%. `node tools/style-balance.mjs` measures it.
+- Not built: Dez showing a new move in a drill when it is won. The report names it and says how to do it.
+- Not tried by thumb on a phone yet: whether Guard after a blow that landed comes out when a parry was wanted.
+
+Decided with question cards on 1 January 2027:
 
 - **Own combo moves.** Each skater gets moves nobody else has, on the buttons that are there already.
 - **Three tiers with a path.** Tier 1 is a new move, tier 2 a choice of two forms of it, tier 3 its finisher. The paths are the two each skater has in the skill tree today.

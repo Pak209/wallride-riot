@@ -60,7 +60,8 @@ async function phone(browser, errors) {
     hand,
     reach: (f, why, arg = null) =>
       page
-        .waitForFunction(f, arg, { timeout: 6000, polling: 16 })
+        // At every picture, so that the next finger comes in time.
+        .waitForFunction(f, arg, { timeout: 6000, polling: "raf" })
         .catch(() => assert.fail(why)),
     shot: (n) =>
       process.env.SHOTS &&
@@ -688,11 +689,10 @@ async function newcomer(browser, errors) {
     errors = [];
   try {
     await shipped(browser, errors);
-    await Promise.all([
-      moves(browser, errors),
-      course(browser, errors),
-      town(browser, errors),
-    ]);
+    // By itself: to a page beside others the browser brings fingers a second
+    // late, and a combo is over by then.
+    await moves(browser, errors);
+    await Promise.all([course(browser, errors), town(browser, errors)]);
     await newcomer(browser, errors);
     assert.deepEqual(errors, []);
     console.log(

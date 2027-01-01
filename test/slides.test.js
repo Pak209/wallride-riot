@@ -238,3 +238,52 @@ test("an edge that is only brushed is not a button", () => {
   t.move(1, x + r * (TOUCH.enter - 0.08), y);
   assert.deepEqual(t.fingers.get(1).path, ["attack", "jump"]);
 });
+
+// From the middle of one button straight over another to a third.
+function cross(seconds, stay = 0) {
+  const t = new TouchPad(),
+    a = t.spots.guard,
+    b = t.spots.dash,
+    way = Math.hypot(b.x - a.x, b.y - a.y),
+    to = [a.x + (b.x - a.x) * 2.2, a.y + (b.y - a.y) * 2.2];
+  now = 5000;
+  t.down(1, a.x, a.y);
+  const steps = 12;
+  for (let i = 1; i <= steps; i++) {
+    now += (seconds * 1000) / steps;
+    const u = Math.min(i / steps, stay ? 1 / 2.2 : 1);
+    t.move(1, a.x + (to[0] - a.x) * u, a.y + (to[1] - a.y) * u);
+  }
+  if (stay) ((now += stay * 1000), t.read());
+  return { path: t.fingers.get(1).path, way };
+}
+test("a button that is shot across does not count, one that is stayed on does", () => {
+  assert.ok(!cross(0.08).path.includes("dash"), "straight over it");
+  assert.ok(cross(0.5).path.includes("dash"), "slowly");
+  assert.ok(cross(0.08, 0.05).path.includes("dash"), "and there it stays");
+});
+test("slides can be off, easy or strict, and the hands can change", () => {
+  const t = new TouchPad(),
+    { x, y, r } = t.spots.jump,
+    reach = (v, d) => {
+      t.reach = v;
+      t.fingers.clear();
+      t.down(1, t.spots.attack.x, t.spots.attack.y);
+      t.move(1, x + r * d, y);
+      return t.fingers.get(1).path.includes("jump");
+    };
+  assert.deepEqual([reach(1, 0.8), reach(1, 0.95)], [true, false]);
+  assert.deepEqual([reach(1.2, 0.95), reach(0.78, 0.8)], [true, false]);
+  assert.equal(reach(0, 0), false);
+  const was = { ...t.spots },
+    pause = t.spots.pause.x;
+  t.setHand(true);
+  assert.equal(t.spots.pause.x, pause);
+  for (const id of ["attack", "jump", "guard", "dash"])
+    assert.ok(Math.abs(t.spots[id].x + was[id].x - 844) < 1e-6, id);
+  t.fingers.clear();
+  t.down(2, 700, 300);
+  assert.equal(t.fingers.get(2).what, "stick");
+  t.down(3, 400, 100);
+  assert.equal(t.fingers.get(3).what, "look");
+});

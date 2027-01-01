@@ -26,7 +26,15 @@ import {
 } from "../core/world.js";
 import { route, way } from "../core/nav.js";
 import { rushGoal } from "../core/rush.js";
-import { COMBAT, BAG, TIERS, STUNTS, STUNT, JAM, STYLE } from "../core/config.js";
+import {
+  COMBAT,
+  BAG,
+  TIERS,
+  STUNTS,
+  STUNT,
+  JAM,
+  STYLE,
+} from "../core/config.js";
 import { WEAPON, isWeapon } from "../items/bag.js";
 import { tankOf } from "../movement/fuel.js";
 import { airLeft, moreOf } from "../movement/stunts.js";

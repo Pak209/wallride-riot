@@ -89,26 +89,44 @@ export class TouchPad {
     this.late = []; // fingers that are gone, with steps still to come
     this.reads = 0;
     this.skater = null; // whoever is played, for the steps of a slide
+    this.timed = 0; // steps of slides that came right on the beat
     this.call = { n: 0, text: "" }; // the last slide with a name
-    this.lay(844, TOUCH.high, {});
+    this.reach = 1; // how easily a slide reaches the next button; 0: no slides
+    this.left = false; // the buttons under the left thumb
+    this.size = [844, TOUCH.high, {}];
+    this.lay(...this.size);
+  }
+  setHand(left) {
+    this.left = left;
+    this.lay(...this.size);
   }
   // The places for a screen of this size, with the notch and the home bar kept
   // clear by `safe`.
-  lay(w, h, { left = 0, right = 0, top = 0, bottom = 0 }) {
+  lay(w, h, safe) {
+    this.size = [w, h, safe];
+    const { left = 0, right = 0, top = 0, bottom = 0 } = safe;
     const [least, most] = TOUCH.scale,
       k = (this.k = Math.max(least, Math.min(most, h / TOUCH.high)));
     for (const [id, [x, y, size]] of Object.entries(TOUCH.buttons))
       this.spots[id] = {
-        x: w - right - x * k,
+        // Pause stays in its corner, whichever thumb has the rest.
+        x: this.left && id !== "pause" ? left + x * k : w - right - x * k,
         // Counted from the top edge where it is negative.
         y: y < 0 ? top - y * k : h - bottom - y * k,
         r: (size * k) / 2,
       };
-    this.zone = left + (w - left - right) * TOUCH.stick.zone;
+    const wide = (w - left - right) * TOUCH.stick.zone;
+    this.zone = this.left ? w - right - wide : left + wide;
     this.rest = {
-      x: left + TOUCH.stick.rest[0] * k,
+      x: this.left
+        ? w - right - TOUCH.stick.rest[0] * k
+        : left + TOUCH.stick.rest[0] * k,
       y: h - bottom - TOUCH.stick.rest[1] * k,
     };
+  }
+  // On the side of the thumb that steers?
+  steers(x) {
+    return this.left ? x > this.zone : x < this.zone;
   }
   at(x, y, near = TOUCH.grace) {
     let best = null;
@@ -126,7 +144,7 @@ export class TouchPad {
       all = [{ ...rest, r: 62 * k }, ...more];
     for (const id in this.spots)
       if (!this.off.has(id)) all.push(this.spots[id]);
-    const way = x > this.zone ? -1 : 1;
+    const way = this.steers(x) === this.left ? -1 : 1;
     for (let n = 0; n < all.length; n++)
       for (const s of all)
         if (
@@ -174,6 +192,17 @@ export class TouchPad {
           this.drop(f);
           continue;
         } else if (!open && now - q.since < TOUCH.late * 1000) return;
+        // Asked for just as it could come: the thumb has the beat.
+        const waited = now - q.since;
+        if (
+          q.on &&
+          open &&
+          a?.mode &&
+          (q.gate === "hit" || q.gate === "chase") &&
+          waited > 0 &&
+          waited <= TOUCH.timed * 1000
+        )
+          this.timed++;
       }
       f.queue.shift();
       f.at = now;
@@ -220,6 +249,7 @@ export class TouchPad {
     else this.add(f, f.act, false);
     f.act = null;
     f.b = to;
+    f.over = null;
     f.path.push(to);
     const flying = from === "jump" || from === "trick",
       after = from === "attack" || from === "gear" ? "hit" : "";
@@ -279,7 +309,7 @@ export class TouchPad {
         read: 0,
         what: b ? "button" : "look",
       };
-    if (!b && x < this.zone && !this.stick.on) {
+    if (!b && this.steers(x) && !this.stick.on) {
       f.what = "stick";
       Object.assign(this.stick, { on: true, x, y, dx: 0, dy: 0 });
     }
@@ -298,13 +328,19 @@ export class TouchPad {
   }
   // The button a sliding thumb has come to: well on to it, not past its edge.
   next(f, x, y) {
-    const b = this.at(x, y, TOUCH.enter);
+    const b = this.reach && this.at(x, y, TOUCH.enter * this.reach);
     return b &&
       b !== f.b &&
       TOUCH.slides.includes(b) &&
       this.acts[b] === GLASS[b] // not a door
       ? b
       : null;
+  }
+  // Is a thumb in the middle of a chain?
+  get chaining() {
+    for (const f of this.fingers.values())
+      if (f.path.length > 1 && !f.turns) return true;
+    return false;
   }
   // Far from every button?
   stray(x, y) {
@@ -337,8 +373,23 @@ export class TouchPad {
       this.acts[f.b] === GLASS[f.b] &&
       !this.stray(x, y)
     ) {
-      const to = this.next(f, x, y);
-      if (to) this.slide(f, to);
+      const now = performance.now(),
+        passed = now - (f.moved ?? now),
+        go = Math.atan2(y - f.y, x - f.x),
+        far = hypot(x - f.x, y - f.y);
+      // One that is only crossed on the way to another is not meant; one where
+      // the thumb turns is.
+      if (f.over && far > 2) {
+        const turn = Math.abs(
+          Math.atan2(Math.sin(go - f.over.go), Math.cos(go - f.over.go)),
+        );
+        if (turn > TOUCH.corner) this.slide(f, f.over.b);
+      }
+      const to = this.next(f, x, y),
+        fast = passed > 0 && far * 1000 > TOUCH.rush * this.k * passed;
+      if (!to) f.over = null;
+      else if (!fast) this.slide(f, to);
+      else if (f.over?.b !== to) f.over = { b: to, at: now, go };
     } else if (
       f.what === "look" ||
       f.turns ||
@@ -351,6 +402,7 @@ export class TouchPad {
     }
     f.x = x;
     f.y = y;
+    f.moved = performance.now();
   }
   up(id) {
     const f = this.fingers.get(id);
@@ -381,7 +433,9 @@ export class TouchPad {
     pad.axes[1] = stick.dy * m;
     const now = performance.now();
     for (const f of this.fingers.values())
-      if (f.wait && now >= f.wait.until) this.settle(f);
+      if (f.over && now - f.over.at >= TOUCH.dwell * 1000)
+        this.slide(f, f.over.b);
+      else if (f.wait && now >= f.wait.until) this.settle(f);
     this.reads++;
     for (const f of this.fingers.values()) this.run(f);
     for (const f of this.late) this.run(f);

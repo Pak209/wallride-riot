@@ -718,3 +718,18 @@
   padding: 3px 14px;
   font-size: 13px;
 }
+
+/* Settings that are only for fingers, and the map over the other thumb. */
+html:not(.fit) #feel .glass {
+  display: none;
+}
+.touch.left canvas#radar:not(.wide) {
+  left: auto;
+  right: calc(var(--r) + 10px);
+}
+.touch.left #hint {
+  left: 60%;
+}
+.touch.left #chain {
+  left: 57%;
+}

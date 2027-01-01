@@ -1721,6 +1721,10 @@ export const TOUCH = {
   // each does its move in turn: see `slide` in touch.js.
   slides: ["attack", "jump", "dash", "guard", "special", "gear", "trick"],
   enter: 0.85, // how far on to the next it must be, in radii
+  rush: 1500, // CSS pixels a second: a button crossed faster than this counts
+  dwell: 0.035, // only when the thumb is still on it so many seconds later
+  corner: 0.6, // or has turned there by so many radians
+  timed: 0.1, // a step asked for so shortly before it may come is "Perfect"
   stray: 42, // this far from every button it turns the view instead
   pace: 0.05, // seconds at least between two steps of a slide
   sign: [10, 28], // room a name bar needs below its middle, and above it
