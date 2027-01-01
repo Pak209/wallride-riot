@@ -1031,12 +1031,27 @@ export const made = (name, ...how) => {
 };
 
 // Puts a shape of its own into the picture, its lit faces apart. Gives back both.
-export const shower = (scene) => {
+// `clear`: how much of the haze it is spared, for what shows the way from afar.
+export const shower = (scene, clear = 0) => {
   const skin = new T.MeshLambertMaterial({
       vertexColors: true,
       side: T.DoubleSide,
     }),
     shine = new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide });
+  if (clear) {
+    for (const m of [skin, shine]) {
+      m.onBeforeCompile = (s) => {
+        s.fragmentShader = s.fragmentShader.replace(
+          "#include <fog_fragment>",
+          T.ShaderChunk.fog_fragment.replace(
+            /fogFactor \)/g,
+            `fogFactor * ${(1 - clear).toFixed(2)} )`,
+          ),
+        );
+      };
+      m.customProgramCacheKey = () => "clear" + clear;
+    }
+  }
   return (g, x = 0, y = 0, z = 0) => {
     const lit = g.attributes.lit.array,
       [dull, bright] = [[], []];
@@ -1188,8 +1203,9 @@ export default {
     for (const qx of [0, 1])
       for (const qz of [0, 1]) show(made("hHill", qx, qz, wedges));
     show(made("hRoofs"));
-    show(made("hTemple"));
-    show(made("hOld"), ...[CEDAR[0], CEDAR[2], CEDAR[1]]);
+    const far = shower(scene, 0.5);
+    far(made("hTemple"));
+    far(made("hOld"), ...[CEDAR[0], CEDAR[2], CEDAR[1]]);
 
     // ------------------------------------------------- the ground up there
     const level = (y, draw) => {
@@ -1250,6 +1266,17 @@ export default {
           paved(on, 206, 346, 262, 268.6);
           road(on, 284, 324, 290.5, 300, "x");
           road(on, 312, 324, 252, 290.5, "z");
+          // A path of earth from the road to the tree.
+          on(1).rect("#8a7a58", 314.5, 321.5, 299.6, 316);
+          for (let z = 301; z < 316; z += 1.7)
+            on(4).rect(
+              "#b9b6a8",
+              316.4 + ((z * 10) % 7) / 9,
+              319 + ((z * 10) % 7) / 9,
+              z,
+              z + 1.1,
+            );
+          on(4).rect("#c9c6b6", 284, 324, 299.7, 300.2);
           on(1).disc("#8a7a58", CEDAR[0], CEDAR[1], 8);
           on(2).ring("#c9c6b6", CEDAR[0], CEDAR[1], 8, 0.7);
           on(3).ring("#a39e8e", CEDAR[0], CEDAR[1], 6.4, 0.16);
@@ -1578,6 +1605,24 @@ export default {
     halos.add(0xffb060, HALL.x, 20, near - 1, 26, 12, 1);
     halos.add(0xffa050, BELL[0], 19, BELL[1], 8, 8, 1);
 
+    // Lanterns on a ring of ropes about the old cedar, and light from below.
+    for (let k = 0; k < 20; k++) {
+      const a = (k / 20) * PI * 2,
+        y = CEDAR[2] + 5.6 - 0.5 * abs(sin(a * 2.5));
+      lantern(
+        CEDAR[0] + cos(a) * 6.4,
+        y,
+        CEDAR[1] + sin(a) * 6.4,
+        0xffb04a,
+        0.34,
+      );
+    }
+    for (let k = 0; k < 5; k++) {
+      const a = (k / 5) * PI * 2,
+        [x, z] = [CEDAR[0] + cos(a) * 6.4, CEDAR[1] + sin(a) * 6.4];
+      solid.add(RAILING, x, CEDAR[2] + 2.9, z, 0.16, 5.8, 0.16);
+    }
+    halos.add(0xffb060, CEDAR[0], CEDAR[2] + 20, CEDAR[1], 30, 34, 1);
     // The playground.
     street.put("hTower", 305, 8, 238, 0);
     street.put("hDome", 313, 8, 234);

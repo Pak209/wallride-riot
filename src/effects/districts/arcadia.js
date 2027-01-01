@@ -823,6 +823,11 @@ learn({
       m.add(box(0.14, 2.2, 2.4, 0), color, [s * 2, 2.2, -0.2]);
       m.add(rod(0.09, 2.2, 8), MILK, [s * 2, 2.2, 1.3]);
     }
+    // Its back is painted as well.
+    for (let k = 0; k < 7; k++)
+      m.add(box(0.3, 3.2, 0.05, 0), MILK, [-1.8 + k * 0.6, 1.65, -1.44]);
+    m.add(rod(0.95, 0.06, 20), PLUM, [0, 1.8, -1.48], [PI / 2, 0, 0]);
+    m.add(star(0.75, 0.08), SUN, [0, 1.8, -1.52], null, 0.3);
     // What is on show.
     for (let r = 0; r < 2; r++) {
       m.add(box(3.8, 0.08, 0.5, 0), 0xf0c080, [0, 1.55 + r * 0.75, -1.05]);
@@ -831,10 +836,10 @@ learn({
           y = 1.6 + r * 0.75,
           c = GAY[(k * 2 + r + form) % 5];
         if (form === 0) {
-          m.add(ball(0.24, 9), c, [x, y + 0.22, -1], null, 0.15);
-          m.add(ball(0.17, 8), c, [x, y + 0.5, -0.98], null, 0.15);
+          m.add(ball(0.24, 7), c, [x, y + 0.22, -1], null, 0.15);
+          m.add(ball(0.17, 6), c, [x, y + 0.5, -0.98], null, 0.15);
           for (const e of [-1, 1])
-            m.add(ball(0.07, 6), c, [x + e * 0.13, y + 0.64, -1], null, 0.15);
+            m.add(bulb, c, [x + e * 0.13, y + 0.64, -1], null, 0.15, 0.08);
         } else if (form === 1) {
           m.add(rod(0.16, 0.42, 9, 0.2), c, [x, y + 0.22, -1], null, 0.15);
           m.add(ball(0.24, 8), 0xfff0f6, [x, y + 0.52, -1], null, 0.25);
@@ -1433,6 +1438,49 @@ export default {
           max(s * 9.2, s * 10.6),
         );
     }
+    // Paving in big diamonds, every third one a little lighter.
+    for (const s of [-1, 1])
+      for (let i = 0; i < 33; i++)
+        for (let j = 0; j < 40; j++) {
+          if ((i + j) % 2 || (i * 2 + j) % 3) continue;
+          const [x, z] = [151 + i * 6, s * (14 + j * 2.9)];
+          on(1).shape(
+            s > 0 ? "#9f80b8" : "#c87c80",
+            [x - 5.6, z],
+            [x, z - 2.6],
+            [x + 5.6, z],
+            [x, z + 2.6],
+          );
+        }
+    // Painted stars here and there.
+    for (let i = 0; i < 44; i++) {
+      const x = 181 + ((i * 53) % 132),
+        z = (i % 2 ? 1 : -1) * (26 + ((i * 37) % 92)),
+        r = 1 + (i % 3) * 0.5,
+        c =
+          z > 0
+            ? ["#ffd27a", "#f6b0d0", "#9ae0e0"]
+            : ["#ffd27a", "#ffe8d0", "#8ab0f0"];
+      for (let k = 0; k < 5; k++) {
+        const at = (t, q) => [x + sin(t + i) * q, z + cos(t + i) * q],
+          a = (k / 5) * PI * 2;
+        on(1).shape(
+          c[i % 3],
+          [x, z],
+          at(a - PI / 5, r * 0.48),
+          at(a, r),
+          at(a + PI / 5, r * 0.48),
+        );
+      }
+    }
+    // Ways that lead to the rides.
+    on(2).rect("#f4e2c8", 199, 226, 56, 61);
+    on(2).rect("#f4e2c8", 199, 236, 108, 112);
+    on(2).rect("#f4e2c8", 293, 312, 58, 64);
+    rays(218, 110, 7, 16, "#ffc86a", "#7a5ab0");
+    rays(304, 104, 5.5, 14, "#7ad8c8", "#fff0dc");
+    rays(214, -48, 5.5, 14, "#ffc86a", "#fff0dc");
+    rays(300, -36, 6, 16, "#7ab8f0", "#fff0dc");
     // North: a checkered lane past the arcades, the basin, planks of stone.
     checks(167, 176, 12, 124, "#f4e2c8", "#4fb0a8");
     checks(148.4, 151.6, 26, 122, "#f4e2c8", "#e87a94", 1.6);
@@ -1517,7 +1565,7 @@ export default {
     wheel.position.set(W.x, W.y, W.z);
     scene.add(wheel);
     const cabins = new T.InstancedMesh(
-        made("aCabin").translate(0, -UP, 0),
+        made("aCabin").translate(0, -UP, 0).scale(1.55, 1.55, 1.55),
         new T.MeshLambertMaterial({
           vertexColors: true,
           side: T.DoubleSide,
@@ -1892,6 +1940,12 @@ export default {
       [214, -38],
       [226, -40],
       [238, -38],
+      [214, 107],
+      [222, 107],
+      [214, 113],
+      [222, 113],
+      [300, 104],
+      [307, 101],
     ].forEach(
       ([x, z], i) =>
         open(x, z, 0, 1.4) &&
@@ -1959,6 +2013,16 @@ export default {
       [188, -126],
       [308, -128],
       [306, 124],
+      [209, 104],
+      [227, 104],
+      [209, 116],
+      [227, 116],
+      [204, 96],
+      [232, 112],
+      [207, -48],
+      [222, -48],
+      [306, -42],
+      [296, 106],
     ].forEach(([x, z], i) => {
       if (!open(x, z, 0, 1)) return;
       street.put(
