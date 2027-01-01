@@ -4,6 +4,7 @@
 import * as T from "three";
 import { boxes, wedges, groundAt, collide } from "../core/world.js";
 import { PLACES, VENUES } from "../maps/town.js";
+import { PARKED } from "../maps/wards.js";
 import {
   INK,
   GOLD,
@@ -937,6 +938,16 @@ export function streetside({ street, fit }, pen) {
         x + (cos(yaw) * wide) / 2,
         z - (sin(yaw) * wide) / 2,
       );
+  PARKED.forEach(([x, z, along, form], i) =>
+    put(
+      "car",
+      x,
+      z,
+      (along ? PI / 2 : 0) + (i % 2 ? PI : 0),
+      form,
+      form === 4 ? 0xe8b02a : PAINTS[(i * 3) % 8],
+    ),
+  );
   // ------------------------------------------------------------- paint
   const slow = kana() ? "徐行" : "SLOW",
     stop = kana() ? "止まれ" : "STOP";
@@ -1044,22 +1055,6 @@ export function streetside({ street, fit }, pen) {
       const [a, b] = to(s * 51.2, 51.2 - 0.6);
       if (s > 0 && fit.free(a, b, 0.1)) put("mirror", a, b, yaw + PI * 0.75);
     }
-    // Cars, nose to tail along the far side of the ring road, by the lamps.
-    for (const s of [-1, 1])
-      for (let u = 18; u < 112; u += 5.3) {
-        const k = round(u * 7 + q * 31 + s);
-        if (chance(k, 5) < 0.58) continue;
-        const [x, z] = to(s * u, 130.35);
-        if (!fit.free(x, z, 0.7)) continue;
-        put(
-          "car",
-          x,
-          z,
-          yaw + (s > 0 ? -PI / 2 : PI / 2),
-          k % 5,
-          k % 5 === 4 ? 0xe8b02a : PAINTS[k % 8],
-        );
-      }
     // Menders in two of the four corners, out of everybody's way.
     if (q % 2) {
       const [x, z] = to(128.4, 128.4),
@@ -1146,10 +1141,10 @@ export function wards(kit, parts) {
               f,
               0xa8aaa8,
               (from + to) / 2,
-              y + 0.55,
+              y + 0.4,
               -0.12,
               to - from,
-              1.1,
+              0.8,
               0.24,
             );
             stick(
@@ -1157,7 +1152,7 @@ export function wards(kit, parts) {
               f,
               SIGNAL[q],
               (from + to) / 2,
-              y + 0.72,
+              y + 0.5,
               0.02,
               to - from,
               0.3,
@@ -1168,7 +1163,7 @@ export function wards(kit, parts) {
               f,
               0xd0d2ce,
               (from + to) / 2,
-              y + 1.14,
+              y + 0.84,
               -0.12,
               to - from,
               0.08,

@@ -1439,6 +1439,7 @@ const HERE = new Set([
   "shelter",
   "stairs",
   "van",
+  "car",
   "vend",
   ...KINDS,
   ...ROAD,

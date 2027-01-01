@@ -1,5 +1,17 @@
 # Changelog
 
+## The big city
+
+- Kagari is 720 m across (before 272 m). Around the old wards lie eight new districts: the Glass Mile, Lantern Row, Cedar Heights, Arcadia, the Campus, Harborside, the Foundry and Undercity. From the middle to a far corner takes about half a minute on auto-skate.
+- The Skyloop, an expressway on stilts, runs all the way round between old and new, with ramps up to it.
+- 135 capsules (before 60). Found ones stay found.
+- Buildings have real depth: windows set into the walls, balconies, ledges, pipes, shop fronts with goods behind the glass. The Dome, the Playhouse, the Underground and the car park are modelled; cars are cars, not pictures.
+- Billboards on scaffolds, stacks of signs, railings, road signs, parked cars to hop onto, road lettering, a dusk sky.
+- The open map names the districts.
+- Speed: solids and the route map are looked up by squares of the floor, and the town is drawn in squares. The route map of the larger city takes less memory than that of the old one.
+- Auto-skate no longer steers round the launch pad it is heading for on an arena that was loaded before.
+- Timing: no blow, guard, parry, dodge or speed changed.
+
 ## A new display
 
 - New look for everything on the screen in play: a plate with your portrait, level, health and rocket in segments, a clock plate with tags and rivals beside it, points as a pill, item slots, framed health bars over rivals and a ring round the one you are locked on to.

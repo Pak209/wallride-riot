@@ -2263,7 +2263,7 @@ function drawHud() {
                                 ? mapSeen
                                   ? "Hold Jump at a wall to ride " +
                                     (p.can.ride ? "up it" : "it")
-                                  : "Tap the round map to see the whole ward"
+                                  : "Tap the round map to see the whole city"
                                 : "Skate at a wall and hold " +
                                   key("jump") +
                                   " to ride " +

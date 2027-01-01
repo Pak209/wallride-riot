@@ -13,7 +13,7 @@ let HALF = TOWN; // the same of the plan that is drawn just now
 // North (+z) is up; +x is then on the left, as it is for whoever looks north.
 const px = (x) => ((HALF - x) / (2 * HALF)) * SIZE,
   pz = (z) => ((HALF - z) / (2 * HALF)) * SIZE;
-// The ground of each ward, and where its name stands on the open map.
+// The ground of each old ward, and its middle.
 const GROUND = {
   silk: ["#4a4040", 91, 118],
   park: ["#2c6244", 0, 101],
@@ -63,6 +63,11 @@ function plan() {
   box("#6b5a78", -47, -23, 24, 47); // the shrine's terrace
   box("#b8485a", -40, -26, 36, 45.5);
   box("#b8485a", -20, -11, 33.5, 42.5); // the pagoda
+  // Ramps, decks and other large things of the new districts.
+  const outer = (b) => max(abs(b.x), abs(b.z)) > 146 && b.hx * b.hz > 6;
+  for (const b of [...boxes, ...wedges])
+    if (outer(b))
+      box("#ffffff24", b.x - b.hx, b.x + b.hx, b.z - b.hz, b.z + b.hz);
   for (const [x0, x1, z0, z1] of [...BUILDINGS, ...TOWERS])
     box("#54648c", x0, x1, z0, z1);
   for (const id in VENUES) {
@@ -166,7 +171,7 @@ export class Radar {
       2 * HALF * one,
     );
     g.restore();
-    const r = max(7, W * (wide ? 0.017 : 0.055)),
+    const r = max(7, W * (wide ? 0.0155 : 0.055)),
       rim = R * 0.96 - r;
     for (const a of team) {
       if (a === p || (!town && !a.hp)) continue;
@@ -185,14 +190,17 @@ export class Radar {
     // chapter show the way to them from its rim. The chapter goes on top.
     this.names = [];
     if (wide)
-      for (const w of WARDS) {
-        if (!GROUND[w.id]) continue;
-        const [, x, z] = GROUND[w.id],
-          [u, v] = at(x, z);
-        g.font = "italic " + round(r * 1.5) + "px race, sans-serif";
+      for (const d of DISTRICTS) {
+        const [x0, x1, z0, z1] = d.at,
+          [u, v] = at((x0 + x1) / 2, (z0 + z1) / 2);
+        g.font = "italic " + round(r * 2) + "px race, sans-serif";
         g.textAlign = "center";
-        g.fillStyle = "rgba(255,241,207,.85)";
-        const t = w.name.replace(/^the /, "").toUpperCase();
+        g.lineWidth = r * 0.6;
+        g.lineJoin = "round";
+        g.strokeStyle = "#101726";
+        g.fillStyle = "#fff1cf";
+        const t = d.name.replace(/^the /, "").toUpperCase();
+        g.strokeText(t, u, v);
         g.fillText(t, u, v);
         this.names.push({ x: u, v, w: g.measureText(t).width / 2 });
       }
@@ -260,7 +268,8 @@ export class Radar {
       ((x *= rim / far), (y *= rim / far));
     }
     drawSpot(g, q, x, y, q.act === "vend" ? r * 0.65 : r);
-    if (!wide || q.act === "vend") return;
+    // Only what stands apart has room for its name.
+    if (!wide || (q.act !== "chapter" && q.act !== "arena")) return;
     // Names below their signs, kept on the map at its edges.
     g.font = "italic " + round(r * 1.25) + "px race, sans-serif";
     g.textAlign = "center";

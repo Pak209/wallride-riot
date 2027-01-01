@@ -1,5 +1,6 @@
 // node tools/city-shots.cjs OUT.jpg name:x,z,yaw[,y] ...   views of the town at phone
-// size from the debug build, and what each costs to draw. HUD=1 keeps the display.
+// size from the debug build, and what each costs to draw. HUD=1 keeps the
+// display, MAP=1 opens the map as well.
 const R = process.cwd() + "/";
 const { chromium } = require(R + "node_modules/playwright"),
   launch = require(R + "test/browser.cjs"),
@@ -29,6 +30,7 @@ const [, , out, ...views] = process.argv;
   if (!process.env.HUD)
     await page.addStyleTag({ content: "#hud,#touch{display:none!important}" });
   const pics = [];
+  if (process.env.MAP) await page.evaluate(() => (riot.radar.wide = true));
   for (const v of views) {
     const [n, c] = v.split(":"),
       [x, z, yaw, y = 0] = c.split(",").map(Number);
