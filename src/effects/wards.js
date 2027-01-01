@@ -952,7 +952,7 @@ export function streetside({ street, fit }, pen) {
     // The side at +x for q = 0: one skates along it with `yaw`.
     for (const s of [-1, 1]) {
       const way = yaw + (s > 0 ? 0 : PI),
-        v = 56 - s * 2.5;
+        v = 56 + s * 2.5;
       across(white, ...to(-s * 11.5, v), way, 4.4);
       pen.word(stop, ...to(-s * 14.4, v), 2, white, way);
       arrow(...to(-s * 19, v), way);
@@ -960,7 +960,7 @@ export function streetside({ street, fit }, pen) {
       pen.word(slow, ...to(s * 22, v), 2, yellow, way);
       pen.word("30", ...to(-s * 40, v), 2.4, yellow, way);
       // The ring road.
-      const o = 125.5 - s * 2.1;
+      const o = 125.5 + s * 2.1;
       arrow(...to(s * 52, o), way, 0);
       pen.word("KAGARI", ...to(-s * 30, o), 2.2, white, way);
       arrow(...to(-s * 74, o), way, 0);

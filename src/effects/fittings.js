@@ -30,20 +30,10 @@
 import * as T from "three";
 import { boxes, rails, collide, groundAt } from "../core/world.js";
 import { PLACES, CAPSULES } from "../maps/town.js";
-import { Quads, css } from "./paint.js";
+import { Quads } from "./paint.js";
 import { sheer } from "./veil.js";
 import { FACE, spot } from "./town-parts.js";
-import {
-  box,
-  rod,
-  slab,
-  pipe,
-  turned,
-  limb,
-  wheel,
-  round,
-  learn,
-} from "./street.js";
+import { box, rod, slab, pipe, turned, wheel, round, learn } from "./street.js";
 import {
   adverts,
   artUv,
@@ -59,8 +49,7 @@ const INK = 0x17161f,
   STEEL = 0x8f98ac,
   IRON = 0x2c3342,
   GALV = 0xa9b2c0,
-  CREAM = 0xffefcc,
-  RUST = 0x8a4a34;
+  CREAM = 0xffefcc;
 // The same number between 0 and 1 for the same house, whatever else is drawn.
 export const chance = (i, n = 0) => {
   const v = sin(i * 127.1 + n * 311.7 + 7.3) * 43758.5453;
@@ -176,6 +165,10 @@ learn({
       back = -1.15,
       n = max(2, Math.round(w / 2));
     m.add(flat(w, h, 0.12), INK, [0, y0 + h / 2, 0]);
+    // From behind: sheets of steel on ribs, not a black hole.
+    m.add(flat(w, h, 0.03), 0x77839a, [0, y0 + h / 2, -0.075]);
+    for (let y = y0 + 0.35; y < y1; y += 0.7)
+      m.add(flat(w, 0.1, 0.05), 0x98a4ba, [0, y, -0.11]);
     for (const s of [-1, 1]) {
       m.add(flat(0.16, h + 0.32, 0.3), GALV, [
         s * (w / 2 + 0.08),
@@ -1035,6 +1028,7 @@ const along = () =>
   }));
 export class Fittings {
   constructor(street) {
+    this.hung = 0;
     beads = null;
     this.street = street;
     this.art = new Quads();
@@ -1411,8 +1405,8 @@ export class Fittings {
         w = long ? min(8, floor(f[6] - 1.6)) : 4.5,
         h = long ? w / 2 : w,
         name = long
-          ? WIDES[(i * 4 + 1) % WIDES.length]
-          : SQUARES[(i * 5) % SQUARES.length];
+          ? WIDES[(this.hung * 4) % WIDES.length]
+          : SQUARES[(this.hung * 5) % SQUARES.length];
       if (w > f[6] - 1) continue;
       for (const t of [0.5, 0.42, 0.58]) {
         const u = min(f[6] - w / 2 - 0.5, max(w / 2 + 0.5, f[6] * t));
@@ -1429,6 +1423,7 @@ export class Fittings {
           }
         if (!ok) continue;
         const [x, z] = spot(f, u, -0.42);
+        this.hung++; // the next one shows something else
         this.billboard(name, x, b.top, z, atan2(f[4], f[5]), w);
         return side;
       }
@@ -1443,4 +1438,3 @@ export class Fittings {
     );
   }
 }
-export { css, RUST };

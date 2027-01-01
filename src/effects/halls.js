@@ -928,7 +928,7 @@ export function hall(id, b, kit, { street, facades, fit, goodsOf }, side, u) {
   stick(solid, f, GREEN, u, 5.92, 0.02, 8.7, 0.34, 0.16);
   door(0x2fd0a8, TILE);
   put("marquee", f, u, 0);
-  fit.letters(NAME[id], f, u, 4.64, 0.82, 0xfff8e0, 2.78, 0x17463f);
+  fit.letters(NAME[id], f, u, 4.64, 0.66, 0xfff8e0, 2.78, 0x17463f);
   for (const s of [-1, 1]) put("clock", f, u + s * 6.5, 5.6, 0.2);
   const [px, pz] = spot(f, u, 4);
   pools.add(0xffd890, px, 0.055, pz, 9, 1, 4);
