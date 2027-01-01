@@ -33,6 +33,7 @@ import {
 } from "./town-parts.js";
 import { PAINTS } from "./street.js";
 import { sheer } from "./veil.js";
+import { hall, shell } from "./halls.js";
 const { sin, cos, max, min, PI, round, abs, hypot, atan2 } = Math;
 
 // ------------------------------------------------------------------ shops
@@ -502,323 +503,327 @@ export const moreUpper = (style) =>
 // ------------------------------------------------------------------- ground
 const pick = (list) => list[(rnd() * list.length) | 0];
 export const outskirts = () =>
-  floorPlan((d) => {
-    const { g, k, X } = d,
-      tiles = (x0, x1, z0, z1, step, list, gap = 0.05, chance = 1) => {
-        for (let x = x0; x < x1; x += step)
-          for (let z = z0; z < z1; z += step)
-            if (rnd() < chance)
-              d.rect(
-                pick(list),
-                x + gap / 2,
-                min(x1, x + step - gap / 2),
-                z + gap / 2,
-                min(z1, z + step - gap / 2),
-              );
-      },
-      path = (color, width, ...points) => {
-        g.strokeStyle = color;
-        g.lineWidth = width * k;
-        g.lineCap = g.lineJoin = "round";
+  floorPlan(
+    (d) => {
+      const { g, k, X } = d,
+        tiles = (x0, x1, z0, z1, step, list, gap = 0.05, chance = 1) => {
+          for (let x = x0; x < x1; x += step)
+            for (let z = z0; z < z1; z += step)
+              if (rnd() < chance)
+                d.rect(
+                  pick(list),
+                  x + gap / 2,
+                  min(x1, x + step - gap / 2),
+                  z + gap / 2,
+                  min(z1, z + step - gap / 2),
+                );
+        },
+        path = (color, width, ...points) => {
+          g.strokeStyle = color;
+          g.lineWidth = width * k;
+          g.lineCap = g.lineJoin = "round";
+          g.beginPath();
+          points.forEach(([x, z], i) =>
+            i ? g.lineTo(X(x), X(z)) : g.moveTo(X(x), X(z)),
+          );
+          g.stroke();
+          g.lineCap = "butt";
+        },
+        oval = (color, x, z, a, b) => {
+          g.fillStyle = color;
+          g.beginPath();
+          g.ellipse(X(x), X(z), a * k, b * k, 0, 0, 7);
+          g.fill();
+        };
+      d.fill("#2b3048");
+      d.speckle(9000, "rgba(200,215,255,.05)", "rgba(0,0,10,.13)");
+      const white = "rgba(235,238,255,.82)",
+        yellow = "rgba(255,205,90,.85)";
+      // The ring street, the ring road and the avenues out to the gates.
+      for (const s of [-1, 1]) {
+        d.line(yellow, 0.18, -121, s * 56, 121, s * 56, 2);
+        d.line(yellow, 0.18, s * 56, -121, s * 56, 121, 2);
+        d.line(white, 0.2, -128, s * 125.5, 128, s * 125.5, 3);
+        d.line(white, 0.2, s * 125.5, -128, s * 125.5, 128, 3);
+        for (const o of [121.6, 129.6]) {
+          d.line(white, 0.16, -o, s * o, o, s * o);
+          d.line(white, 0.16, s * o, -o, s * o, o);
+        }
+        d.line(white, 0.18, 0, s * 62, 0, s * 116, 2);
+        d.line(white, 0.18, s * 62, 0, s * 116, 0, 2);
+        for (const o of [-8.2, 8.2]) {
+          d.line(white, 0.16, o, s * 62, o, s * 120);
+          d.line(white, 0.16, s * 62, o, s * 120, o);
+        }
+        for (let i = -6; i <= 6; i++) {
+          d.rect(
+            white,
+            i * 1.25 - 0.32,
+            i * 1.25 + 0.32,
+            s * 63.4 - 1.5,
+            s * 63.4 + 1.5,
+          );
+          d.rect(
+            white,
+            s * 63.4 - 1.5,
+            s * 63.4 + 1.5,
+            i * 1.25 - 0.32,
+            i * 1.25 + 0.32,
+          );
+        }
+      }
+      // Silk Lanes: old flags, darker in the lanes.
+      d.rect("#8f8a82", 60.8, 121.2, 60.8, 121.2);
+      tiles(
+        61,
+        121,
+        61,
+        121,
+        1,
+        ["#5c5654", "#6a625c", "#746a60", "#54504f", "#665c58"],
+        0.08,
+      );
+      // Hanami Park.
+      d.rect("#a8a08a", -51.2, 51.2, 60.8, 121.2);
+      for (const s of [-1, 1]) {
+        const [a, b] = s < 0 ? [-51, -9.4] : [9.4, 51];
+        d.rect("#3f7a48", a, b, 61, 121);
+        for (let i = 0; i < 2600; i++) {
+          const x = a + rnd() * (b - a - 0.9),
+            z = 61 + rnd() * 59;
+          d.rect(
+            pick(["#478550", "#3a7044", "#54935a", "#336740"]),
+            x,
+            x + 0.3 + rnd() * 0.6,
+            z,
+            z + 0.2 + rnd() * 0.5,
+          );
+        }
+      }
+      const sand = "#cbb78e",
+        edge = "#8f7f60";
+      for (const [c, w] of [
+        [edge, 3.4],
+        [sand, 2.9],
+      ]) {
+        path(
+          c,
+          w,
+          [-9, 75],
+          [-24, 75],
+          [-48, 74],
+          [-48.6, 104],
+          [-26, 103.4],
+          [-9, 103],
+        );
+        path(c, w, [-18, 75], [-17.4, 90], [-18, 103]);
+        path(
+          c,
+          w,
+          [9, 73],
+          [30, 73.6],
+          [49, 74],
+          [49, 106],
+          [30, 106.4],
+          [9, 105],
+        );
+        path(c, w, [9, 91], [17, 91]);
+        path(c, w, [45, 91], [49, 91]);
+        path(c, w, [42, 107], [42, 104]);
+        path(c, w, [17, 72], [17, 60]);
+      }
+      d.rect("#d8c48e", -45, -22, 61.6, 73); // the sand of the playground
+      d.rect("#9aa0a8", -47, -19, 103.6, 120.6);
+      // The pond, its bank of stones, deeper in the middle.
+      oval("#8a8c84", 31, 91, 15.4, 13.6);
+      oval("#2a6a80", 31, 91, 14.6, 12.8);
+      oval("#1f5570", 31, 91, 11, 9.2);
+      for (let i = 0; i < 70; i++) {
+        const a = (i / 70) * PI * 2;
+        d.disc(
+          pick(["#a4a69c", "#7c7e78", "#94968c"]),
+          31 + cos(a) * 15,
+          91 + sin(a) * 13.2,
+          0.3 + rnd() * 0.45,
+        );
+      }
+      for (let i = 0; i < 900; i++)
+        d.disc(
+          "rgba(255,190,214,.75)",
+          rnd() * 102 - 51,
+          61 + rnd() * 60,
+          0.09 + rnd() * 0.08,
+        );
+      // Candy Hill: checks of cream and pink, dots, a pinwheel.
+      d.rect("#ffffff", -121.2, -60.8, 60.8, 121.2);
+      for (let x = -121; x < -61; x += 2)
+        for (let z = 61; z < 121; z += 2)
+          d.rect(((x + z) / 2) % 2 ? "#ecc2d0" : "#f4e4cc", x, x + 2, z, z + 2);
+      for (let i = 0; i < 90; i++)
+        d.disc(
+          pick(["#f08ab0", "#8accdc", "#f0c860", "#a894e0", "#94d0a0"]),
+          -119 + rnd() * 56,
+          63 + rnd() * 56,
+          0.35 + rnd() * 0.5,
+        );
+      for (let i = 0; i < 16; i++) {
+        g.fillStyle = ["#ff7aa8", "#fff4e0", "#5ac4e0", "#ffd25a"][i % 4];
         g.beginPath();
-        points.forEach(([x, z], i) =>
-          i ? g.lineTo(X(x), X(z)) : g.moveTo(X(x), X(z)),
+        g.moveTo(X(-89), X(79));
+        g.arc(X(-89), X(79), 3.4 * k, (i * PI) / 8, ((i + 1) * PI) / 8);
+        g.fill();
+      }
+      // The Stadium Quarter: pale stone, a blue track, two courts.
+      d.rect("#f4f8fc", -121.2, -60.8, -51.2, 51.2);
+      d.rect("#aeb9c8", -121, -61, -51, 51);
+      tiles(-121, -61, -51, 51, 3, ["#b8c3d0", "#a6b2c2", "#b0bccb"], 0.1);
+      d.rect("#8e9bb0", -121, -61, -9, 9);
+      d.line(white, 0.18, -62, 0, -120, 0, 2);
+      const track = (c, o) => {
+        g.strokeStyle = c;
+        g.lineWidth = o[1] * k;
+        g.beginPath();
+        g.roundRect(
+          X(-93 - o[0]),
+          X(31 - o[0]),
+          2 * o[0] * k,
+          2 * o[0] * k,
+          7 * k,
         );
         g.stroke();
-        g.lineCap = "butt";
-      },
-      oval = (color, x, z, a, b) => {
-        g.fillStyle = color;
-        g.beginPath();
-        g.ellipse(X(x), X(z), a * k, b * k, 0, 0, 7);
-        g.fill();
       };
-    d.fill("#2b3048");
-    d.speckle(9000, "rgba(200,215,255,.05)", "rgba(0,0,10,.13)");
-    const white = "rgba(235,238,255,.82)",
-      yellow = "rgba(255,205,90,.85)";
-    // The ring street, the ring road and the avenues out to the gates.
-    for (const s of [-1, 1]) {
-      d.line(yellow, 0.18, -121, s * 56, 121, s * 56, 2);
-      d.line(yellow, 0.18, s * 56, -121, s * 56, 121, 2);
-      d.line(white, 0.2, -128, s * 125.5, 128, s * 125.5, 3);
-      d.line(white, 0.2, s * 125.5, -128, s * 125.5, 128, 3);
-      for (const o of [121.6, 129.6]) {
-        d.line(white, 0.16, -o, s * o, o, s * o);
-        d.line(white, 0.16, s * o, -o, s * o, o);
+      track("#1f62c0", [19.6, 4.2]);
+      for (const o of [18, 19, 20, 21])
+        track("rgba(255,255,255,.75)", [o + 0.1, 0.1]);
+      for (const [z, a, b] of [
+        [-39, "#d8642a", "#2f6fc8"],
+        [-22, "#2f8f6a", "#d8a02a"],
+      ]) {
+        d.rect(a, -98, -84, z - 7.4, z + 7.4);
+        d.rect(b, -96, -86, z - 5.6, z + 5.6);
+        for (const [x0, z0, x1, z1] of [
+          [-96, -5.6, -86, -5.6],
+          [-96, 5.6, -86, 5.6],
+          [-96, -5.6, -96, 5.6],
+          [-86, -5.6, -86, 5.6],
+          [-96, 0, -86, 0],
+        ])
+          d.line("#ffffff", 0.14, x0, z + z0, x1, z + z1);
       }
-      d.line(white, 0.18, 0, s * 62, 0, s * 116, 2);
-      d.line(white, 0.18, s * 62, 0, s * 116, 0, 2);
-      for (const o of [-8.2, 8.2]) {
-        d.line(white, 0.16, o, s * 62, o, s * 120);
-        d.line(white, 0.16, s * 62, o, s * 120, o);
-      }
-      for (let i = -6; i <= 6; i++) {
-        d.rect(
-          white,
-          i * 1.25 - 0.32,
-          i * 1.25 + 0.32,
-          s * 63.4 - 1.5,
-          s * 63.4 + 1.5,
-        );
-        d.rect(
-          white,
-          s * 63.4 - 1.5,
-          s * 63.4 + 1.5,
-          i * 1.25 - 0.32,
-          i * 1.25 + 0.32,
-        );
-      }
-    }
-    // Silk Lanes: old flags, darker in the lanes.
-    d.rect("#8f8a82", 60.8, 121.2, 60.8, 121.2);
-    tiles(
-      61,
-      121,
-      61,
-      121,
-      1,
-      ["#5c5654", "#6a625c", "#746a60", "#54504f", "#665c58"],
-      0.08,
-    );
-    // Hanami Park.
-    d.rect("#a8a08a", -51.2, 51.2, 60.8, 121.2);
-    for (const s of [-1, 1]) {
-      const [a, b] = s < 0 ? [-51, -9.4] : [9.4, 51];
-      d.rect("#3f7a48", a, b, 61, 121);
-      for (let i = 0; i < 2600; i++) {
-        const x = a + rnd() * (b - a - 0.9),
-          z = 61 + rnd() * 59;
-        d.rect(
-          pick(["#478550", "#3a7044", "#54935a", "#336740"]),
-          x,
-          x + 0.3 + rnd() * 0.6,
-          z,
-          z + 0.2 + rnd() * 0.5,
-        );
-      }
-    }
-    const sand = "#cbb78e",
-      edge = "#8f7f60";
-    for (const [c, w] of [
-      [edge, 3.4],
-      [sand, 2.9],
-    ]) {
-      path(
-        c,
-        w,
-        [-9, 75],
-        [-24, 75],
-        [-48, 74],
-        [-48.6, 104],
-        [-26, 103.4],
-        [-9, 103],
-      );
-      path(c, w, [-18, 75], [-17.4, 90], [-18, 103]);
-      path(
-        c,
-        w,
-        [9, 73],
-        [30, 73.6],
-        [49, 74],
-        [49, 106],
-        [30, 106.4],
-        [9, 105],
-      );
-      path(c, w, [9, 91], [17, 91]);
-      path(c, w, [45, 91], [49, 91]);
-      path(c, w, [42, 107], [42, 104]);
-      path(c, w, [17, 72], [17, 60]);
-    }
-    d.rect("#d8c48e", -45, -22, 61.6, 73); // the sand of the playground
-    d.rect("#9aa0a8", -47, -19, 103.6, 120.6);
-    // The pond, its bank of stones, deeper in the middle.
-    oval("#8a8c84", 31, 91, 15.4, 13.6);
-    oval("#2a6a80", 31, 91, 14.6, 12.8);
-    oval("#1f5570", 31, 91, 11, 9.2);
-    for (let i = 0; i < 70; i++) {
-      const a = (i / 70) * PI * 2;
-      d.disc(
-        pick(["#a4a69c", "#7c7e78", "#94968c"]),
-        31 + cos(a) * 15,
-        91 + sin(a) * 13.2,
-        0.3 + rnd() * 0.45,
-      );
-    }
-    for (let i = 0; i < 900; i++)
-      d.disc(
-        "rgba(255,190,214,.75)",
-        rnd() * 102 - 51,
-        61 + rnd() * 60,
-        0.09 + rnd() * 0.08,
-      );
-    // Candy Hill: checks of cream and pink, dots, a pinwheel.
-    d.rect("#ffffff", -121.2, -60.8, 60.8, 121.2);
-    for (let x = -121; x < -61; x += 2)
-      for (let z = 61; z < 121; z += 2)
-        d.rect(((x + z) / 2) % 2 ? "#ecc2d0" : "#f4e4cc", x, x + 2, z, z + 2);
-    for (let i = 0; i < 90; i++)
-      d.disc(
-        pick(["#f08ab0", "#8accdc", "#f0c860", "#a894e0", "#94d0a0"]),
-        -119 + rnd() * 56,
-        63 + rnd() * 56,
-        0.35 + rnd() * 0.5,
-      );
-    for (let i = 0; i < 16; i++) {
-      g.fillStyle = ["#ff7aa8", "#fff4e0", "#5ac4e0", "#ffd25a"][i % 4];
-      g.beginPath();
-      g.moveTo(X(-89), X(79));
-      g.arc(X(-89), X(79), 3.4 * k, (i * PI) / 8, ((i + 1) * PI) / 8);
-      g.fill();
-    }
-    // The Stadium Quarter: pale stone, a blue track, two courts.
-    d.rect("#f4f8fc", -121.2, -60.8, -51.2, 51.2);
-    d.rect("#aeb9c8", -121, -61, -51, 51);
-    tiles(-121, -61, -51, 51, 3, ["#b8c3d0", "#a6b2c2", "#b0bccb"], 0.1);
-    d.rect("#8e9bb0", -121, -61, -9, 9);
-    d.line(white, 0.18, -62, 0, -120, 0, 2);
-    const track = (c, o) => {
-      g.strokeStyle = c;
-      g.lineWidth = o[1] * k;
-      g.beginPath();
-      g.roundRect(
-        X(-93 - o[0]),
-        X(31 - o[0]),
-        2 * o[0] * k,
-        2 * o[0] * k,
-        7 * k,
-      );
-      g.stroke();
-    };
-    track("#1f62c0", [19.6, 4.2]);
-    for (const o of [18, 19, 20, 21])
-      track("rgba(255,255,255,.75)", [o + 0.1, 0.1]);
-    for (const [z, a, b] of [
-      [-39, "#d8642a", "#2f6fc8"],
-      [-22, "#2f8f6a", "#d8a02a"],
-    ]) {
-      d.rect(a, -98, -84, z - 7.4, z + 7.4);
-      d.rect(b, -96, -86, z - 5.6, z + 5.6);
-      for (const [x0, z0, x1, z1] of [
-        [-96, -5.6, -86, -5.6],
-        [-96, 5.6, -86, 5.6],
-        [-96, -5.6, -96, 5.6],
-        [-86, -5.6, -86, 5.6],
-        [-96, 0, -86, 0],
-      ])
-        d.line("#ffffff", 0.14, x0, z + z0, x1, z + z1);
-    }
-    // Neon Core: black glass with light in the joints.
-    d.rect("#19e3f2", -121.3, -60.7, -121.3, -60.7);
-    d.rect("#10142a", -121, -61, -121, -61);
-    tiles(
-      -121,
-      -61,
-      -121,
-      -61,
-      2,
-      ["#141a34", "#10152c", "#182040", "#12182e"],
-      0.07,
-    );
-    for (let i = 0; i < 46; i++) {
-      // Paths of a circuit, always square.
-      let x = round(-119 + rnd() * 56),
-        z = round(-119 + rnd() * 56);
-      const c = pick([
-        "rgba(25,227,242,.8)",
-        "rgba(255,47,157,.75)",
-        "rgba(122,90,255,.85)",
-      ]);
-      for (let n = 0; n < 3; n++) {
-        const l = (2 + ((rnd() * 5) | 0)) * (rnd() < 0.5 ? 1 : -1),
-          [u, v] =
-            n % 2
-              ? [x, max(-120, min(-62, z + l))]
-              : [max(-120, min(-62, x + l)), z];
-        d.line(c, 0.12, x, z, u, v);
-        ((x = u), (z = v));
-      }
-      d.disc(c, x, z, 0.26);
-    }
-    for (const [r, c] of [
-      [7.2, "#19e3f2"],
-      [6.9, "#10142a"],
-      [5.8, "#ff2f9d"],
-      [5.6, "#10142a"],
-    ])
-      d.disc(c, -91, -91, r);
-    // The Concrete Yards: slabs with wide joints and numbers sprayed on them.
-    d.rect("#6c6c66", -51.2, 51.2, -121.2, -60.8);
-    for (const s of [-1, 1]) {
-      const [a, b] = s < 0 ? [-51, -9.4] : [9.4, 51];
+      // Neon Core: black glass with light in the joints.
+      d.rect("#19e3f2", -121.3, -60.7, -121.3, -60.7);
+      d.rect("#10142a", -121, -61, -121, -61);
       tiles(
-        a,
-        b,
         -121,
         -61,
-        4,
-        ["#8d8c85", "#84837c", "#96958d", "#7c7b75"],
-        0.16,
+        -121,
+        -61,
+        2,
+        ["#141a34", "#10152c", "#182040", "#12182e"],
+        0.07,
       );
-    }
-    d.rect("#4a4d55", -9.2, 9.2, -121, -61);
-    d.line(white, 0.18, 0, -62, 0, -116, 2);
-    for (const [s, x, z] of [
-      ["07", -30, -120],
-      ["12", 31, -107],
-      ["K4", 18, -76],
-      ["09", -44, -75.4],
-    ])
-      d.text(s, x, z, 3, "rgba(240,170,40,.85)", "rgba(0,0,0,0)");
-    for (let i = 0; i < 30; i++)
-      d.disc(
-        "rgba(30,30,32,.14)",
-        rnd() * 102 - 51,
-        -61 - rnd() * 60,
-        0.6 + rnd() * 2,
-      );
-    // Rust Docks: oil, rails and warning stripes.
-    d.rect("#3c3a3c", 60.8, 121.2, -121.2, -60.8);
-    for (let i = 0; i < 260; i++)
-      d.disc(
-        pick([
-          "rgba(150,74,34,.13)",
-          "rgba(10,10,14,.2)",
-          "rgba(190,110,60,.09)",
-        ]),
-        61 + rnd() * 60,
-        -61 - rnd() * 60,
-        0.4 + rnd() * 2.4,
-      );
-    for (const x of [80, 102])
-      for (const o of [-0.7, 0.7])
-        d.line("#9a8a80", 0.14, x + o, -120, x + o, -62);
-    for (let x = 81; x < 102; x += 1.4)
-      for (const z of [-91.6, -84.6]) {
-        g.fillStyle = "#e8a81a";
-        g.beginPath();
-        g.moveTo(X(x), X(z));
-        g.lineTo(X(x + 0.7), X(z));
-        g.lineTo(X(x + 1.2), X(z + 0.8));
-        g.lineTo(X(x + 0.5), X(z + 0.8));
-        g.fill();
+      for (let i = 0; i < 46; i++) {
+        // Paths of a circuit, always square.
+        let x = round(-119 + rnd() * 56),
+          z = round(-119 + rnd() * 56);
+        const c = pick([
+          "rgba(25,227,242,.8)",
+          "rgba(255,47,157,.75)",
+          "rgba(122,90,255,.85)",
+        ]);
+        for (let n = 0; n < 3; n++) {
+          const l = (2 + ((rnd() * 5) | 0)) * (rnd() < 0.5 ? 1 : -1),
+            [u, v] =
+              n % 2
+                ? [x, max(-120, min(-62, z + l))]
+                : [max(-120, min(-62, x + l)), z];
+          d.line(c, 0.12, x, z, u, v);
+          ((x = u), (z = v));
+        }
+        d.disc(c, x, z, 0.26);
       }
-    // The Canal Market: bricks laid in a zigzag; the bed of the canal.
-    d.rect("#d8c8a4", 60.8, 121.2, -51.2, 51.2);
-    for (let x = 61; x < 121; x += 1)
-      for (let z = -51; z < 51; z += 0.5)
-        d.rect(
-          pick(["#a86a50", "#b87a5c", "#9a6048", "#c08a6a"]),
-          x + 0.03,
-          x + 0.97,
-          z + 0.03,
-          z + 0.47,
+      for (const [r, c] of [
+        [7.2, "#19e3f2"],
+        [6.9, "#10142a"],
+        [5.8, "#ff2f9d"],
+        [5.6, "#10142a"],
+      ])
+        d.disc(c, -91, -91, r);
+      // The Concrete Yards: slabs with wide joints and numbers sprayed on them.
+      d.rect("#6c6c66", -51.2, 51.2, -121.2, -60.8);
+      for (const s of [-1, 1]) {
+        const [a, b] = s < 0 ? [-51, -9.4] : [9.4, 51];
+        tiles(
+          a,
+          b,
+          -121,
+          -61,
+          4,
+          ["#8d8c85", "#84837c", "#96958d", "#7c7b75"],
+          0.16,
         );
-    d.rect("#8a6a5a", 61, 121, -9, 9);
-    d.line(white, 0.18, 62, 0, 120, 0, 2);
-    d.rect("#e4dcc4", 61, 121, 27.2, 34.8);
-    d.rect("#1f5a68", 61, 121, 28, 34);
-  }, 4096, 136);
+      }
+      d.rect("#4a4d55", -9.2, 9.2, -121, -61);
+      d.line(white, 0.18, 0, -62, 0, -116, 2);
+      for (const [s, x, z] of [
+        ["07", -30, -120],
+        ["12", 31, -107],
+        ["K4", 18, -76],
+        ["09", -44, -75.4],
+      ])
+        d.text(s, x, z, 3, "rgba(240,170,40,.85)", "rgba(0,0,0,0)");
+      for (let i = 0; i < 30; i++)
+        d.disc(
+          "rgba(30,30,32,.14)",
+          rnd() * 102 - 51,
+          -61 - rnd() * 60,
+          0.6 + rnd() * 2,
+        );
+      // Rust Docks: oil, rails and warning stripes.
+      d.rect("#3c3a3c", 60.8, 121.2, -121.2, -60.8);
+      for (let i = 0; i < 260; i++)
+        d.disc(
+          pick([
+            "rgba(150,74,34,.13)",
+            "rgba(10,10,14,.2)",
+            "rgba(190,110,60,.09)",
+          ]),
+          61 + rnd() * 60,
+          -61 - rnd() * 60,
+          0.4 + rnd() * 2.4,
+        );
+      for (const x of [80, 102])
+        for (const o of [-0.7, 0.7])
+          d.line("#9a8a80", 0.14, x + o, -120, x + o, -62);
+      for (let x = 81; x < 102; x += 1.4)
+        for (const z of [-91.6, -84.6]) {
+          g.fillStyle = "#e8a81a";
+          g.beginPath();
+          g.moveTo(X(x), X(z));
+          g.lineTo(X(x + 0.7), X(z));
+          g.lineTo(X(x + 1.2), X(z + 0.8));
+          g.lineTo(X(x + 0.5), X(z + 0.8));
+          g.fill();
+        }
+      // The Canal Market: bricks laid in a zigzag; the bed of the canal.
+      d.rect("#d8c8a4", 60.8, 121.2, -51.2, 51.2);
+      for (let x = 61; x < 121; x += 1)
+        for (let z = -51; z < 51; z += 0.5)
+          d.rect(
+            pick(["#a86a50", "#b87a5c", "#9a6048", "#c08a6a"]),
+            x + 0.03,
+            x + 0.97,
+            z + 0.03,
+            z + 0.47,
+          );
+      d.rect("#8a6a5a", 61, 121, -9, 9);
+      d.line(white, 0.18, 62, 0, 120, 0, 2);
+      d.rect("#e4dcc4", 61, 121, 27.2, 34.8);
+      d.rect("#1f5a68", 61, 121, 28, 34);
+    },
+    4096,
+    136,
+  );
 
 // ------------------------------------------------------------------- halls
 const boardsOf = [
@@ -866,114 +871,6 @@ const plateUv = (id) => {
   return [0, 1 - ((i + 1) * 78) / 1024, 1, 78 / 1024];
 };
 export const hueOf = (id) => boardsOf.find((b) => b[0] === id)[3];
-// Walls of the halls: 16 m wide, and as high as the building.
-const hallWall = {
-  dome: () =>
-    paint(1024, 576, (g, W, H) => {
-      const k = g.createLinearGradient(0, 0, 0, H);
-      k.addColorStop(0, "#f8fbff");
-      k.addColorStop(1, "#c4d6ea");
-      g.fillStyle = k;
-      g.fillRect(0, 0, W, H);
-      // Glass between slanting ribs, a ring of light above.
-      for (let i = 0; i < 4; i++) {
-        const x = i * 256,
-          q = g.createLinearGradient(0, 130, 0, H - 40);
-        q.addColorStop(0, "#1f4a9a");
-        q.addColorStop(1, "#7fd0ff");
-        g.fillStyle = q;
-        g.beginPath();
-        g.moveTo(x + 30, H - 40);
-        g.lineTo(x + 70, 150);
-        g.lineTo(x + 186, 150);
-        g.lineTo(x + 226, H - 40);
-        g.fill();
-        g.strokeStyle = "#eaf4ff";
-        g.lineWidth = 6;
-        for (let y = 210; y < H - 40; y += 64) {
-          g.beginPath();
-          g.moveTo(x + 40, y);
-          g.lineTo(x + 216, y);
-          g.stroke();
-        }
-      }
-      g.fillStyle = "#19b7ff";
-      g.fillRect(0, 74, W, 24);
-      g.fillStyle = "#ff7a2a";
-      g.fillRect(0, 106, W, 10);
-    }),
-  playhouse: () =>
-    paint(1024, 640, (g, W, H) => {
-      const c = ["#ff5a6e", "#ffc23a", "#3ac4a0", "#4a9af0"];
-      for (let i = 0; i < 4; i++) {
-        const x = i * 256;
-        g.fillStyle = c[i];
-        g.fillRect(x, 0, 256, H);
-        g.fillStyle = "rgba(255,255,255,.2)";
-        for (let y = 0; y < H; y += 80) g.fillRect(x, y, 256, 40);
-        for (const [y, r] of [
-          [180, 78],
-          [430, 78],
-        ]) {
-          g.fillStyle = "#fff";
-          g.beginPath();
-          if ((i + (y > 300)) % 2) g.arc(x + 128, y, r, 0, 7);
-          else g.roundRect(x + 56, y - 72, 144, 144, 26);
-          g.fill();
-          g.fillStyle = "#ffe89a";
-          g.beginPath();
-          if ((i + (y > 300)) % 2) g.arc(x + 128, y, r - 16, 0, 7);
-          else g.roundRect(x + 72, y - 56, 112, 112, 16);
-          g.fill();
-          // Somebody small looks out.
-          g.fillStyle = "rgba(120,60,80,.65)";
-          g.beginPath();
-          g.arc(x + 128, y + 14, 22, 0, 7);
-          g.arc(x + 128, y + 70, 36, PI, 0);
-          g.fill();
-        }
-      }
-      g.fillStyle = "#fff";
-      for (let x = 0; x < W; x += 64) {
-        g.beginPath();
-        g.arc(x + 32, 0, 32, 0, PI);
-        g.fill();
-      }
-      g.fillRect(0, H - 30, W, 30);
-    }),
-  metro: () =>
-    paint(1024, 448, (g, W, H) => {
-      for (let y = 0; y < H; y += 28)
-        for (let x = 0; x < W; x += 28) {
-          const v = 214 + rnd() * 26;
-          g.fillStyle = `rgb(${v - 20},${v + 2},${v - 8})`;
-          g.fillRect(x + 1, y + 1, 26, 26);
-        }
-      g.fillStyle = "#17463f";
-      g.fillRect(0, H - 60, W, 60);
-      g.fillStyle = "#2fd0a8";
-      g.fillRect(0, 26, W, 40);
-      for (let i = 0; i < 4; i++) {
-        const x = i * 256 + 40;
-        g.fillStyle = "#17463f";
-        g.beginPath();
-        g.arc(x + 88, 216, 96, PI, 0);
-        g.rect(x - 8, 216, 192, H - 276);
-        g.fill();
-        const k = g.createLinearGradient(0, 130, 0, H - 60);
-        k.addColorStop(0, "#fff8dc");
-        k.addColorStop(1, "#ffc870");
-        g.fillStyle = k;
-        g.beginPath();
-        g.arc(x + 88, 216, 82, PI, 0);
-        g.rect(x + 6, 216, 164, H - 276);
-        g.fill();
-        g.fillStyle = "#17463f";
-        for (const a of [58, 112]) g.fillRect(x + a, 136, 6, H - 196);
-        g.fillRect(x + 6, 216, 164, 7);
-      }
-    }),
-};
 const TOP = {
   dome: 0xe4eef8,
   dome2: 0xeef6ff,
@@ -1008,12 +905,10 @@ export function wards(kit, parts) {
     flat = (map, o = {}) =>
       new T.MeshBasicMaterial({ map, side: T.DoubleSide, ...o }),
     names = new Quads(),
-    halls = {},
     grass = new Quads(),
     balls = new Cubes(),
     cones = new Cubes(),
     sweet = [0xff5a94, 0x3ab8e0, 0xffc23a, 0x8a6af0, 0x5ac48a];
-  for (const k in hallWall) halls[k] = new Quads();
   const block = (b, c, grow = 0) =>
       solid.add(
         c,
@@ -1028,22 +923,6 @@ export function wards(kit, parts) {
       for (const s of [-1, 1]) {
         cubes.add(c, b.x + s * (b.hx + out), y, b.z, 0.08, h, b.hz * 2 + 0.16);
         cubes.add(c, b.x, y, b.z + s * (b.hz + out), b.hx * 2 + 0.16, h, 0.08);
-      }
-    },
-    dress = (b, id, y0, y1, tall = y1 - y0) => {
-      for (const side of "nswe") {
-        const f = FACE[side](b);
-        sheet(
-          halls[id],
-          f,
-          0,
-          f[6],
-          y0,
-          y1,
-          0.02,
-          [0, 0, max(1, round(f[6] / 16)), (y1 - y0) / tall],
-          grey(SHADE[side]),
-        );
       }
     },
     // Is there nothing solid here, at the height of the street?
@@ -1164,47 +1043,26 @@ export function wards(kit, parts) {
     const { kind } = b;
     if (!(kind in TOP) && kind !== "trunk") continue;
     if (kind !== "trunk" && kind !== "stall") lid(b, TOP[kind]);
-    if (kind === "dome" || kind === "dome2") {
-      block(b, 0xf4f8ff, -0.06);
-      if (kind === "dome") dress(b, "dome", 0, b.top);
-      else {
-        // The shell: white steps with ribs that run on upwards.
-        const y0 = b.top - 4 < 9 ? 9 : b.top - 3;
-        for (const side of "nswe") {
-          const f = FACE[side](b),
-            n = round(f[6] / 3);
-          for (let i = 0; i <= n; i++)
-            stick(
-              solid,
-              f,
-              i % 2 ? 0xffffff : 0x9ac8f0,
-              (i * f[6]) / n,
-              (y0 + b.top) / 2,
-              0.1,
-              0.34,
-              b.top - y0,
-              0.26,
-            );
-          stick(
-            neon,
-            f,
-            0x7fd8ff,
-            f[6] / 2,
-            b.top - 0.5,
-            0.05,
-            f[6],
-            0.3,
-            0.06,
-          );
-        }
-      }
-      ring(neon, b, kind === "dome" ? 0x19b7ff : 0xffffff, b.top - 0.06);
-    } else if (kind === "parking" || kind === "playhouse" || kind === "metro") {
+    if (kind === "dome2") {
+      const low = b.top > 14 ? 13 : 9;
+      solid.add(
+        0xcfdcec,
+        b.x,
+        (low + b.top) / 2,
+        b.z,
+        b.hx * 2 - 0.1,
+        b.top - low,
+        b.hz * 2 - 0.1,
+      );
+      shell(b, low, parts);
+      ring(neon, b, 0xffffff, b.top - 0.06);
+    } else if (kind in VENUES) {
+      // The halls: their doors are where PLACES has them.
+      const q = PLACES.find((p) => p.id === kind),
+        f = FACE[q.face](b),
+        u = abs(q.at[0] - f[0]) * abs(f[2]) + abs(q.at[1] - f[1]) * abs(f[3]);
       if (kind === "parking") garage(b);
-      else {
-        block(b, 0x4a4c50, -0.06);
-        dress(b, kind, 0, b.top);
-      }
+      hall(kind, b, kit, parts, q.face, u);
       ring(neon, b, hueOf(kind), b.top - 0.06);
       if (kind === "parking")
         for (const s of [-1, 1])
@@ -1455,7 +1313,7 @@ export function wards(kit, parts) {
   // ---------------------------------------------------------- hall doors
   for (const q of PLACES) {
     if (!q.venue) continue;
-    const [x0, x1, z0, z1, top] = VENUES[q.id],
+    const [x0, x1, z0, z1] = VENUES[q.id],
       b = {
         x: (x0 + x1) / 2,
         z: (z0 + z1) / 2,
@@ -1465,38 +1323,27 @@ export function wards(kit, parts) {
       f = FACE[q.face](b),
       u = abs(q.at[0] - f[0]) * abs(f[2]) + abs(q.at[1] - f[1]) * abs(f[3]),
       hue = hueOf(q.id);
-    // A lit hall behind glass doors, a frame of light, a canopy, the name.
-    stick(solid, f, 0x10141e, u, 2, 0.06, 8.6, 4.1, 0.1);
-    stick(
-      neon,
-      f,
-      new T.Color(hue).lerp(new T.Color(0xffffff), 0.72).getHex(),
-      u,
-      1.7,
-      0.12,
-      7.6,
-      3.2,
-      0.04,
-    );
-    for (let i = -4; i <= 4; i++)
-      stick(
-        solid,
-        f,
-        0x1c222e,
-        u + i * 0.95,
-        1.7,
-        0.16,
-        i % 2 ? 0.08 : 0.16,
-        3.3,
-        0.06,
-      );
-    stick(solid, f, 0x1c222e, u, 2.5, 0.16, 7.7, 0.1, 0.06);
-    for (const s of [-1, 1])
-      stick(neon, f, hue, u + s * 4.4, 2.1, 0.2, 0.18, 4.2, 0.2);
-    stick(neon, f, hue, u, 4.2, 0.2, 9, 0.18, 0.2);
-    const y = min(top - 1.6, 5.6);
-    stick(solid, f, INK, u, y, 0.3, 14.4, 1.4, 0.4);
-    sheet(names, f, u - 7, u + 7, y - 0.56, y + 0.56, 0.53, plateUv(q.id));
+    if (q.id === "parking") {
+      // The way in through the car park: a lit hall, a frame of light.
+      stick(solid, f, 0x10141e, u, 2, 0.06, 8.6, 4.1, 0.1);
+      stick(neon, f, 0xfff0c0, u, 1.7, 0.12, 7.6, 3.2, 0.04);
+      for (let i = -4; i <= 4; i++)
+        stick(
+          solid,
+          f,
+          0x1c222e,
+          u + i * 0.95,
+          1.7,
+          0.16,
+          i % 2 ? 0.08 : 0.16,
+          3.3,
+          0.06,
+        );
+      stick(solid, f, 0x1c222e, u, 2.5, 0.16, 7.7, 0.1, 0.06);
+      for (const s of [-1, 1])
+        stick(neon, f, hue, u + s * 4.4, 2.1, 0.2, 0.18, 4.2, 0.2);
+      stick(neon, f, hue, u, 4.2, 0.2, 9, 0.18, 0.2);
+    }
     const [px, pz] = spot(f, u, 2.6);
     pools.add(hue, px, 0.06, pz, 6, 1, 3.4);
     halos.add(hue, px, 3, pz, 13, 8, 1);
@@ -1970,7 +1817,6 @@ export function wards(kit, parts) {
 
   // ----------------------------------------------------------------- meshes
   names.mesh(scene, flat(plates(), { fog: false }));
-  for (const k in halls) halls[k].mesh(scene, flat(hallWall[k]()));
   grass.mesh(scene, new T.MeshBasicMaterial({ side: T.DoubleSide }));
   // Small ones get by with fewer corners.
   const shine = sheer(new T.MeshStandardMaterial({ roughness: 0.5 })),

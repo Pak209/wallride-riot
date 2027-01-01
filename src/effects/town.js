@@ -2,7 +2,15 @@
 // the shrine, the railway, people on the pavements and the hidden capsules.
 // Nothing here affects play; the layout is in src/maps/town.js.
 import * as T from "three";
-import { boxes, wedges, rails, map, LIMIT, collide, groundAt } from "../core/world.js";
+import {
+  boxes,
+  wedges,
+  rails,
+  map,
+  LIMIT,
+  collide,
+  groundAt,
+} from "../core/world.js";
 import {
   BUILDINGS,
   TOWERS,
@@ -60,6 +68,7 @@ import {
 } from "./wards.js";
 import { skyline, ribs } from "./themes.js";
 import { Street } from "./street.js";
+import { Fittings, chance } from "./fittings.js";
 import { Ground } from "./ground.js";
 import { ROAD, streets as roads, skyloop } from "./skyloop.js";
 import { LOOKS as LOOKS_OF } from "./districts/index.js";
@@ -1409,6 +1418,7 @@ function scenery(kit) {
     halos = new Cubes(),
     leaves = new Cubes(),
     street = new Street(),
+    fit = new Fittings(street),
     parts = new Facades(),
     nameplates = new Quads(), // the boards over the shops
     wires = [];
@@ -2432,6 +2442,8 @@ function scenery(kit) {
     roofs,
     spill,
     facades: parts,
+    fit,
+    goodsOf: (key) => KEYS.indexOf(key),
   };
   const outer = wards(kit, tools);
   skyloop(kit, tools);
@@ -2520,6 +2532,7 @@ function scenery(kit) {
     tuft = new T.IcosahedronGeometry(0.5, 1);
   for (const c of leaves.cells(CELL)) c.mesh(scene, leaf, tuft);
   const near = street.mesh(scene);
+  fit.mesh(scene);
   // Halos turn to the lens by themselves: points, one size for each.
   const at = [],
     tint = [],
