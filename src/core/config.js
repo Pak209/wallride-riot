@@ -980,6 +980,16 @@ export const NET = {
   timeout: 8, // silence before a player counts as gone
   snap: 4, // metres: bigger corrections are shown at once
   settle: 9, // how fast smaller ones are smoothed away
+  away: 90, // seconds a seat in a quick match is kept for whoever dropped out
+};
+// Quick matches, which the server in server/ runs.
+export const QUICK = {
+  blip: 2, // seconds somebody is gone before the others are told
+  two: 10, // seconds until the match once there are two
+  four: 3, // and once the room is full
+  late: 5, // at least so many after somebody has come in
+  report: 20, // after a match, for those who are still reading the report
+  address: "", // of the server, for pages that do not come from it
 };
 // The training course's holograms: how they look and how long they take to
 // come and go. `cells` is one period of the pattern each kind is cut into, in

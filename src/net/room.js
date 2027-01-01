@@ -25,7 +25,7 @@ import {
 
 export const PROTOCOL = 12; // raise when packets or rules change
 const OTHER = " has a different version of the game";
-const parse = (m) => {
+export const parse = (m) => {
   try {
     const o = JSON.parse(m);
     return o && typeof o === "object" ? o : {};
@@ -65,7 +65,10 @@ export class Host {
     return id === this.seat ? this : this.peers.find((q) => q.seat === id);
   }
   get people() {
-    return 1 + this.peers.filter((q) => q.seat >= 0).length;
+    // A server has no skater of its own, see public.js.
+    return (
+      (this.seat < 0 ? 0 : 1) + this.peers.filter((q) => q.seat >= 0).length
+    );
   }
   get lobby() {
     return {
@@ -172,7 +175,9 @@ export class Host {
     const { map, level, even, bots } = this.settings,
       seats = [this.seat, 0, 1, 2, 3].filter(
         (id, i, all) =>
-          all.indexOf(id) === i && (bots || this.people < 2 || this.owner(id)),
+          id >= 0 &&
+          all.indexOf(id) === i &&
+          (bots || this.people < 2 || this.owner(id)),
       ),
       fresh = Save.newSave();
     const team = seats.map((id) => {
@@ -251,7 +256,7 @@ export class Host {
   // One step of the match. `read` fills the host's own buttons.
   tick(dt, read) {
     const { sim } = this;
-    read(sim.player.intent);
+    read?.(sim.player.intent);
     for (const q of [...this.peers])
       if (q.actor && !q.actor.bot) this.feed(q, dt);
     sim.tick(dt);
@@ -307,7 +312,8 @@ const AHEAD = new Set(
 );
 export class Guest {
   // `on` takes: lobby(), start(plan, you), event(e), closed(why)
-  constructor(sim, save, name, on, link, seat) {
+  // `key`: what a server gave for coming back to the seat one had.
+  constructor(sim, save, name, on, link, seat, key) {
     Object.assign(this, { sim, save, on, link });
     this.name = cleanName(name);
     this.hosting = false;
@@ -321,7 +327,7 @@ export class Guest {
     this.late = 0;
     link.onmessage = (m) => this.hear(m);
     link.onfast = (m) => this.packet(m);
-    link.onclose = () => this.end("The connection was lost");
+    link.onclose = () => this.end("The connection was lost", true);
     link.send(
       JSON.stringify({
         t: "hello",
@@ -329,6 +335,7 @@ export class Guest {
         name: this.name,
         save: card(save),
         seat,
+        key,
       }),
     );
   }
@@ -340,14 +347,17 @@ export class Guest {
       this.lobby = m.lobby;
       this.seat = m.you;
       this.on.lobby();
-    } else if (m.t === "start") {
+    } else if (m.t === "pass") this.on.pass?.(m);
+    else if (m.t === "count") this.on.count?.(m.left);
+    else if (m.t === "left") this.on.left?.(cleanName(m.name), m.back);
+    else if (m.t === "start") {
       this.playing = true;
       this.seq = 0;
       this.pending.length = 0;
       this.next = null;
       this.newest = -1;
       this.last = false;
-      this.on.start(m.plan, m.you); // starts this.sim
+      this.on.start(m.plan, m.you, m.live); // starts this.sim
       this.sim.remote = true;
       this.me = this.sim.team[m.you];
       this.good = pack(this.sim); // the last state that could be read
@@ -414,7 +424,8 @@ export class Guest {
     const { sim, me, pending } = this;
     if (!this.playing) return;
     this.late += dt;
-    if (this.late > NET.timeout) return this.end("The connection was lost");
+    if (this.late > NET.timeout)
+      return this.end("The connection was lost", true);
     if (this.next) this.correct(dt);
     if (this.dead) return;
     if (sim.over) {
@@ -448,14 +459,20 @@ export class Guest {
     list.forEach((q, i) => f.set(q.f, 1 + i * INTENT_SIZE));
     this.link.fast(new Uint8Array(f.buffer));
   }
-  end(why) {
+  // For a server: back from the report, and not waiting for anybody.
+  ask(t) {
+    this.link.send(JSON.stringify({ t }));
+  }
+  // `lost`: nobody has ended it, the line has gone.
+  end(why, lost = false) {
     if (this.dead) return;
     this.dead = true;
+    const live = this.playing;
     this.playing = false;
     this.sim.remote = false;
     this.link.onclose = NOTHING;
     this.link.close();
-    if (why) this.on.closed(why);
+    if (why) this.on.closed(why, lost && live);
   }
   close() {
     if (!this.dead) this.link.send(JSON.stringify({ t: "bye" }));

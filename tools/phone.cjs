@@ -1,4 +1,5 @@
-// Hands the built demo, and nothing else, to a phone in the same Wi-Fi:
+// Hands the built demo to a phone in the same Wi-Fi, and runs quick matches for
+// everybody who has opened it (server/rooms.js):
 //   npm run phone            builds, then prints the address to open
 //   node tools/phone.cjs --local   only this computer (a simulator)
 // /test?others=20 opens the test build instead (npm run build -- --debug), which
@@ -25,9 +26,29 @@ const game = (file) => {
     .data;
 };
 const test = path.join(__dirname, "..", "Wallride-Riot-Debug.html");
-http
+let quick = null; // the rooms, once they are loaded
+const server = http
   .createServer((req, res) => {
     const url = req.url.split("?")[0];
+    if (url === "/online" && req.method === "POST") {
+      let text = "";
+      req.on("data", (d) => {
+        if ((text += d).length > 500) req.destroy();
+      });
+      req.on("end", () => {
+        let pass = {};
+        try {
+          pass = JSON.parse(text) || {};
+        } catch {}
+        if (!quick) return res.writeHead(503).end();
+        res.writeHead(200, {
+          "content-type": "application/json",
+          "cache-control": "no-store",
+        });
+        res.end(JSON.stringify(quick.about(pass)));
+      });
+      return;
+    }
     if (url === "/report" && req.method === "POST") {
       let text = "";
       req.on("data", (d) => {
@@ -68,3 +89,6 @@ http
       console.log(`Open on the phone: http://${h}:${port}`);
     console.log("Same Wi-Fi, phone held sideways. Ctrl+C stops it.");
   });
+import("../server/rooms.js").then(({ online }) => {
+  quick = online(server, { log: console.log });
+});

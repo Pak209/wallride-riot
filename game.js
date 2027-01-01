@@ -14,6 +14,7 @@ import {
   ANIM,
   DIFFICULTY,
   MATCH,
+  NET,
   COMBAT,
   CALL,
   TURF,
@@ -102,6 +103,7 @@ import {
 } from "./src/progress/styles.js";
 import { clearEdges, edgeX, edgeY, ROOM } from "./src/ui/edge.js";
 import { Host, Guest, cleanName } from "./src/net/room.js";
+import * as online from "./src/net/online.js";
 import * as rtc from "./src/net/rtc.js";
 import * as Save from "./src/progress/save.js";
 import { COSMETICS } from "./src/progress/catalog.js";
@@ -461,7 +463,13 @@ function overlay(m) {
                 ? card.clock + "　 /　 " + script.step.name
                 : "Last skater standing　 /　 or hold five tags";
   $("#play").textContent =
-    m === "pause" ? "Resume" : room ? "Back to the room" : "Rematch";
+    m === "pause"
+      ? "Resume"
+      : room?.lobby?.quick
+        ? "Next match"
+        : room
+          ? "Back to the room"
+          : "Rematch";
   if (scripted && m === "result") drawEnding();
 }
 function start(training, quiet = false) {
@@ -2783,6 +2791,7 @@ function setOff() {
   sound.start();
   overlay("play");
   invite(greet);
+  kept();
 }
 function greet() {
   if (save.town.seen) return go("Kagari Ward");
@@ -3375,8 +3384,63 @@ const lobby = new Lobby($("#lobby"), {
   join: (code, fail) => rtc.join(code, enter, fail),
   start: () => room.start(),
   leave,
+  quick: () => quick(),
+  ask: () => online.ask(),
+  stop() {
+    tries++;
+    keepPass(null);
+  },
 });
-function enter(link) {
+// The seat in a quick match, kept on the device: after a closed app or a new
+// page one can still come back to it.
+let pass = null,
+  tries = 0; // a newer search ends the one before
+function keepPass(o) {
+  pass = o;
+  try {
+    if (o) localStorage.setItem("wallride-riot-seat", JSON.stringify(o));
+    else localStorage.removeItem("wallride-riot-seat");
+  } catch {}
+}
+// To the server and into a room. With `back` into the seat one had, again and
+// again while the server keeps it.
+async function quick(back = null) {
+  const mine = ++tries,
+    until = performance.now() + NET.away * 1000;
+  lobby.search(back ? "Getting you back into the match" : "Finding a match");
+  for (let wait = 500; ; wait = min(wait * 2, 4000)) {
+    try {
+      const link = await online.connect(back);
+      if (mine !== tries) return link.close();
+      return enter(link, back?.key || "", true);
+    } catch (e) {
+      if (mine !== tries) return;
+      if (e.final || !back || performance.now() > until) {
+        keepPass(null);
+        return lobby.stuck(e.message);
+      }
+    }
+    await new Promise((go) => setTimeout(go, wait));
+    if (mine !== tries) return;
+  }
+}
+// A match that one was thrown out of, by a new page or a closed app.
+async function kept() {
+  let old = null;
+  try {
+    old = JSON.parse(localStorage.getItem("wallride-riot-seat"));
+  } catch {}
+  if (!old?.key) return;
+  const o = await online.ask(old);
+  if (!o) return; // no word: it may still be there next time
+  if (!o.seat) return keepPass(null);
+  if (room || state === "lobby") return;
+  // Not in the middle of something else.
+  if (state !== "title" && !script?.town) return;
+  openLobby();
+  lobby.offer(() => quick(old));
+}
+function enter(link, key = "", server = false) {
   room = new Guest(
     sim,
     save,
@@ -3385,8 +3449,17 @@ function enter(link) {
       lobby: redraw,
       start: startOnline,
       event: handle,
-      closed(why) {
+      pass: (m) => keepPass({ room: m.room, key: m.key }),
+      count: (n) => lobby.count(n),
+      left: (who, back) =>
+        say(who + (back ? " is back" : " dropped out. A bot takes over"), 1.6),
+      closed(why, lost) {
         room = null;
+        if (lost && pass) {
+          overlay("lobby");
+          return quick(pass);
+        }
+        keepPass(null);
         if (script?.town || state === "hub") return;
         overlay("lobby");
         lobby.open();
@@ -3395,8 +3468,9 @@ function enter(link) {
     },
     link,
     me,
+    key,
   );
-  lobby.entered();
+  lobby.entered(server);
 }
 function redraw() {
   if (state === "lobby") lobby.draw();
@@ -3405,15 +3479,19 @@ function openLobby() {
   if (script) endScript(); // the match to come is not the town's
   overlay("lobby");
   lobby.open();
+  if (room?.lobby?.quick) room.ask("ready");
 }
 function leave() {
   if (room) room.close();
   room = null;
+  tries++;
+  keepPass(null);
   sim.remote = false;
   openTown("arcade");
 }
 // Both the host and the guests build the match from the host's plan.
-function startOnline(plan, you) {
+function startOnline(plan, you, live = false) {
+  lobby.left = null; // the count that led here is over
   setMap(plan.map);
   const team = plan.team.map((t) => {
     const a = roster[t.id];
@@ -3426,7 +3504,7 @@ function startOnline(plan, you) {
   begin(team, false);
   sim.player = p;
   team.forEach((a, i) => (a.bot = plan.team[i].bot));
-  go("Go!");
+  go(live ? "Back in!" : "Go!");
 }
 // Browsers stop drawing hidden tabs. A worker keeps an online match running,
 // so a host who looks away does not freeze everyone.

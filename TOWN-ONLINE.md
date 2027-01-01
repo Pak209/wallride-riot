@@ -4,7 +4,7 @@ Nothing of this is built. Written on 31 December 2026; the choices marked "sugge
 
 ## What exists
 
-- Online matches for four, one of them the host. Players join by swapping long codes by chat; there is no server.
+- Online matches for four, one of them the host. Players join by swapping long codes by chat; there is a server for quick matches on the home network since 1 January 2027 (`server/`), none on the internet.
 - The town is a match script for one player, where nobody can be hurt.
 - Looks: finishes (paints), trails, auras, knockout effects, titles. There are no clothes to change: each skater is one model.
 - Saves live in the browser or the app. Anybody can edit them, so nothing bought with money may live only there.

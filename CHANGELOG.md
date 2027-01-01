@@ -1,5 +1,13 @@
 # Changelog
 
+## Quick match
+
+- With the game server behind the page (`npm run phone`), Play with friends becomes Play online: Find a match brings together whoever is looking. The match starts 10 s after the second player, bots fill the rest, and whoever is alone may play bots at once.
+- The server runs the match, not a player, so it goes on whoever leaves. Players do not connect to each other and see no addresses.
+- Whoever drops out gets back in by itself, or through Rejoin after the page or the app was closed. Until then a bot plays for them; the seat is kept for 90 seconds.
+- Only on the home network so far. The iPhone app has no server address yet and shows no quick match.
+- Timing: no blow, guard, parry or speed changed. A match no longer ends while the last player still in it has only lost the connection.
+
 ## Styles, music and a first fight
 
 - Every skater has a fighting style of their own: a move, a choice of two forms of it, and a finisher, each opened by a level and won by a challenge (GAMEPLAY.md, Fighting styles). Double tricks, own tricks and wall tricks come with the tiers.

@@ -410,10 +410,12 @@ export class Sim {
       played = 0,
       best = null;
     for (const a of this.team) {
-      if (!a.bot) played++;
+      // Someone who dropped out of a quick match may yet come back to it.
+      const person = !a.bot || a.away;
+      if (person) played++;
       if (!a.hp) continue;
       left++;
-      if (!a.bot) people++;
+      if (person) people++;
       if (!best || a.score > best.score) best = a;
     }
     if (turf) {
