@@ -124,7 +124,7 @@ class Part {
     return this;
   }
   // A pane. The room behind it reaches from wall to wall of the bay.
-  glass([x0, x1, y0, y1], z, room) {
+  glass([x0, x1, y0, y1], z, room, tone = 0) {
     return this.quad(
       [x0, y0, z],
       [x1, y0, z],
@@ -132,7 +132,7 @@ class Part {
       [x0, y1, z],
       0xffffff,
       ROOM,
-      0,
+      tone,
       1,
       room,
     );
@@ -363,41 +363,38 @@ const PARTS = {
       p.box(x - 0.04, x + 0.04, 0, o[3], -0.16, 0.13, 0xffffff, TRIM, 0, "tb");
     p.box(-W, W, 2.1, 2.15, -0.16, -0.05, 0xffffff, TRIM, 0, "lr");
   },
-  // Neon Core: glass behind a cage, a tube of light along every floor.
+  // Neon Core: a pane between two blades, closed panels below, light along
+  // the floor. The rooms are lit in colours (tone 1).
   cyber: (p) => {
-    p.glass([-W, W, 0.5, H - 0.3], -0.28, [-W, W, 0.02, H - 0.05]);
-    p.box(-W, W, 0, 0.5, -0.28, 0, 0xffffff, WALL, 0, "lr");
-    p.box(-W, W, H - 0.3, H, -0.28, 0.06, 0xffffff, WALL, 0, "lr");
-    p.box(-W, W, H - 0.2, H - 0.12, 0.06, 0.1, 0xffffff, TRIM, 1, "lr");
-    p.box(-W, -W + 0.3, 0.5, H - 0.3, -0.28, 0.16, 0xffffff, WALL, 0, "tb");
-    p.box(
-      -W + 0.12,
-      -W + 0.18,
-      0.1,
-      H - 0.34,
-      0.16,
-      0.19,
-      0xffffff,
-      TRIM,
-      1,
-      "tb",
-    );
-    for (const x of [0.05, 0.68])
-      p.box(
-        x - 0.03,
-        x + 0.03,
-        0.5,
-        H - 0.3,
-        -0.28,
-        -0.14,
-        0x39435e,
-        OWN,
-        0,
-        "tb",
-      );
-    p.box(-0.9, -0.1, 0.62, 1.5, -0.28, 0.1, 0xffffff, WALL);
-    p.box(-0.8, -0.2, 0.74, 0.82, 0.1, 0.12, 0x7ff4ff, OWN, 1, "lrtb");
-    p.box(-0.8, -0.2, 0.96, 1.38, 0.1, 0.11, 0x0a0e1c, OWN, 0, "lrtb");
+    p.glass([-W + 0.3, W, 0.9, H - 0.4], -0.3, [-W, W, 0.02, H - 0.05], 1);
+    p.box(-W, W, 0, 0.9, -0.3, 0, 0xffffff, WALL, 0, "lr");
+    for (const x of [-0.56, 0.68])
+      p.box(x - 0.5, x + 0.5, 0.18, 0.72, 0, 0.05, 0xc8d0ec, WALL);
+    p.box(-W, W, H - 0.4, H, -0.3, 0.08, 0xffffff, WALL, 0, "lr");
+    p.box(-W, W, H - 0.24, H - 0.14, 0.08, 0.13, 0xffffff, TRIM, 1, "lr");
+    p.box(-W, -W + 0.3, 0, H - 0.4, -0.3, 0.3, 0xffffff, WALL, 0, "b");
+    p.box(0.22, 0.28, 0.9, H - 0.4, -0.3, -0.16, 0x39435e, OWN, 0, "tb");
+    p.box(-W + 0.3, W, 2.2, 2.25, -0.3, -0.18, 0x39435e, OWN, 0, "lr");
+  },
+  // The same house, a bay that stands out with light round its window.
+  cyberbay: (p) => {
+    const o = [-0.85, 0.85, 0.8, H - 0.75];
+    p.box(-W, W, 0, H, -0.3, 0, 0xffffff, WALL, 0, "lr");
+    p.glass(o, 0.1, [-W, W, 0.02, H - 0.05], 1);
+    p.frame([-1, 1, 0.65, H - 0.6], 0, 0.15, 0.19, 0xc8d0ec, WALL);
+    p.frame([-0.85, 0.85, 0.8, H - 0.75], 0.1, 0.05, 0.05, 0xffffff, TRIM);
+    p.box(-0.95, 0.95, 0.52, 0.6, 0, 0.17, 0xffffff, TRIM, 1);
+    p.box(-W, W, H - 0.24, H - 0.14, 0, 0.05, 0xffffff, TRIM, 1, "lr");
+  },
+  // And a closed one: panels with a seam of light and slits for air.
+  cyberwall: (p) => {
+    p.box(-W, W, 0, H, -0.3, 0, 0xffffff, WALL, 0, "lr");
+    p.box(-1.16, 0.3, 0.3, H - 0.5, 0, 0.1, 0xc8d0ec, WALL);
+    p.box(0.44, 1.16, 1.5, H - 0.5, 0, 0.06, 0xc8d0ec, WALL);
+    p.box(0.35, 0.4, 0.3, H - 0.5, 0, 0.05, 0xffffff, TRIM, 1);
+    for (let i = 0; i < 4; i++)
+      p.box(0.5, 1.1, 0.4 + i * 0.24, 0.52 + i * 0.24, 0, 0.1, STEEL);
+    p.box(-W, W, H - 0.24, H - 0.14, 0, 0.05, 0xffffff, TRIM, 1, "lr");
   },
   // Offices: a strip of windows behind slats.
   strip: (p) => {
@@ -755,6 +752,26 @@ const PARTS = {
       );
     }
     p.box(-1.2, 1.2, 3, 3.36, -0.02, 0.2, 0xffffff, TRIM);
+    // Rails at both sides, a bar with stripes at the foot, a handle, a lamp.
+    for (const x of [-1.16, 1.16])
+      p.box(x - 0.06, x + 0.06, 0, 3, -0.1, 0.07, STEEL, OWN, 0, "b");
+    p.box(-1.1, 1.1, 0.05, 0.27, -0.24, -0.12, 0x2a2c38, OWN, 0, "lrb");
+    for (let i = 0; i < 6; i++)
+      p.box(
+        -1 + i * 0.36,
+        -0.82 + i * 0.36,
+        0.07,
+        0.25,
+        -0.12,
+        -0.11,
+        0xffc02a,
+        OWN,
+        0,
+        "lrtb",
+      );
+    p.box(-0.18, 0.18, 0.44, 0.5, -0.22, -0.13, STEEL);
+    p.box(-0.3, 0.3, 3.62, 3.7, 0, 0.34, 0xffffff, TRIM);
+    p.box(-0.22, 0.22, 3.57, 3.62, 0.06, 0.3, 0xffe2a0, LAMP, 1);
     foot(p);
   },
   vents: (p) => {
@@ -977,7 +994,13 @@ const PIXEL = /* glsl */ `
       high = (q.y - vRoom.z) / (vRoom.w - vRoom.z),
       along = (q.x - vRoom.x) / (vRoom.y - vRoom.x),
       on = shop ? 1.0 : step(pick(1.0), 0.58);
-    vec3 warm = mix(vec3(1.0, 0.78, 0.46), vec3(0.72, 0.9, 1.0), step(0.78, pick(2.0))),
+    vec3 warm = mix(vec3(1.0, 0.78, 0.46), vec3(0.72, 0.9, 1.0), step(0.78, pick(2.0)));
+    if (vKind.y > 0.5) {
+      // Rooms of Neon Core: cyan, pink, violet, and now and then plain.
+      float k = pick(2.0);
+      warm = k < 0.34 ? vec3(0.3, 0.95, 1.1) : k < 0.62 ? vec3(1.1, 0.4, 0.8) : k < 0.84 ? vec3(0.66, 0.5, 1.2) : warm;
+    }
+    vec3
       paper = mix(vec3(0.86, 0.72, 0.6), vec3(0.58, 0.68, 0.74), pick(3.0)),
       c;
     if (t3.z <= t) {

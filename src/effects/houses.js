@@ -49,7 +49,7 @@ const LOOK = {
   cyber: {
     wall: [0x1a2340, 0x241c44, 0x14303e],
     trim: [0x19e3f2, 0xff2f9d, 0x7a5aff, 0xffbb19],
-    rows: ["Y"],
+    rows: ["YYU", "UYV", "YUYV"],
   },
   brutal: {
     wall: [0xaeaca2, 0xa09a90, 0xb8b4a8],
@@ -79,6 +79,8 @@ const PART = {
     O: "round",
     W: "ribbon",
     Y: "cyber",
+    U: "cyberbay",
+    V: "cyberwall",
     D: "hood",
     I: "iron",
     F: "plate",

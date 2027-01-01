@@ -6,7 +6,6 @@ import { boxes, wedges, groundAt, collide } from "../core/world.js";
 import { PLACES, VENUES } from "../maps/town.js";
 import {
   INK,
-  CREAM,
   GOLD,
   HOT,
   CYAN,
@@ -33,7 +32,9 @@ import {
 } from "./town-parts.js";
 import { PAINTS } from "./street.js";
 import { sheer } from "./veil.js";
-const { sin, cos, max, min, PI, round, abs, hypot, atan2 } = Math;
+import { hall, shell } from "./halls.js";
+import { TALLS, chance } from "./fittings.js";
+const { sin, cos, max, min, PI, round, abs, hypot, atan2, floor } = Math;
 
 // ------------------------------------------------------------------ shops
 // As SHOPS in town.js: names, wall, light, sign, goods.
@@ -380,27 +381,39 @@ export const moreUpper = (style) =>
       }
       streaks(24, "#5a7090");
     } else if (style === "cyber") {
-      // As it is modelled near by: a wide pane in every bay, a cage round it, a
-      // tube of light along each floor.
-      box("#141b34", 0, 0, W, H);
-      for (let f = 0; f < 2; f++) {
-        const y = f * F;
+      // Strips of glass in the light of one room each, closed panels between.
+      box("#121936", 0, 0, W, H);
+      const rooms = [
+        ["#7ff4ff", "#1f7ab0"],
+        ["#ff8ad0", "#8a2a8a"],
+        ["#b49aff", "#4a3ab8"],
+        ["#ffdca0", "#c8783a"],
+      ];
+      for (let f = 0; f < 2; f++)
         for (let i = 0; i < 4; i++) {
-          const x = i * 192 + 26,
-            r = rnd();
-          light(
-            x,
-            y + 48,
-            150,
-            206,
-            r < 0.62,
-            r < 0.34 ? "#ffcf8a" : r < 0.52 ? "#7fd8f0" : "#f08ac8",
-            "#2a3864",
-          );
-          box("#141b34", x + 72, y + 48, 6, 206);
-          box("#0d1226", x + 8, y + 176, 60, 52);
+          const x = i * 192 + 16,
+            y = f * F + 40,
+            on = rnd() < 0.62,
+            [hi, lo] = rooms[(rnd() * 4) | 0],
+            k = g.createLinearGradient(0, y, 0, y + 190);
+          k.addColorStop(0, on ? hi : "#26325e");
+          k.addColorStop(1, on ? lo : "#0c1024");
+          g.fillStyle = k;
+          g.fillRect(x, y, 160, 190);
+          if (on) {
+            box("rgba(255,255,255,.6)", x + 8, y + 8, 144, 7);
+            box("rgba(10,10,30,.5)", x + 20 + rnd() * 60, y + 110, 50, 80);
+            box("rgba(10,10,30,.35)", x + 90 + rnd() * 30, y + 70, 24, 120);
+          }
+          for (let a = 1; a < 4; a++) box("#0c1124", x + a * 40 - 3, y, 6, 190);
+          box("#0c1124", x, y + 62, 160, 5);
+          for (let a = 0; a < 4; a++)
+            box("#1e2850", x + 6, y + 206 + a * 13, 148, 6);
+          box("#232e5c", x - 16, y - 40, 15, F);
         }
-        box(f ? "#ff2f9d" : "#19e3f2", 0, y + 16, W, 8);
+      for (const y of [0, F]) {
+        box("#0a0e1c", 0, y, W, 26);
+        box("#5a3aff", 0, y + 10, W, 6);
       }
     } else if (style === "brutal") {
       // Raw concrete: the marks of the boards, deep windows, tie holes.
@@ -496,323 +509,327 @@ export const moreUpper = (style) =>
 // ------------------------------------------------------------------- ground
 const pick = (list) => list[(rnd() * list.length) | 0];
 export const outskirts = () =>
-  floorPlan((d) => {
-    const { g, k, X } = d,
-      tiles = (x0, x1, z0, z1, step, list, gap = 0.05, chance = 1) => {
-        for (let x = x0; x < x1; x += step)
-          for (let z = z0; z < z1; z += step)
-            if (rnd() < chance)
-              d.rect(
-                pick(list),
-                x + gap / 2,
-                min(x1, x + step - gap / 2),
-                z + gap / 2,
-                min(z1, z + step - gap / 2),
-              );
-      },
-      path = (color, width, ...points) => {
-        g.strokeStyle = color;
-        g.lineWidth = width * k;
-        g.lineCap = g.lineJoin = "round";
+  floorPlan(
+    (d) => {
+      const { g, k, X } = d,
+        tiles = (x0, x1, z0, z1, step, list, gap = 0.05, chance = 1) => {
+          for (let x = x0; x < x1; x += step)
+            for (let z = z0; z < z1; z += step)
+              if (rnd() < chance)
+                d.rect(
+                  pick(list),
+                  x + gap / 2,
+                  min(x1, x + step - gap / 2),
+                  z + gap / 2,
+                  min(z1, z + step - gap / 2),
+                );
+        },
+        path = (color, width, ...points) => {
+          g.strokeStyle = color;
+          g.lineWidth = width * k;
+          g.lineCap = g.lineJoin = "round";
+          g.beginPath();
+          points.forEach(([x, z], i) =>
+            i ? g.lineTo(X(x), X(z)) : g.moveTo(X(x), X(z)),
+          );
+          g.stroke();
+          g.lineCap = "butt";
+        },
+        oval = (color, x, z, a, b) => {
+          g.fillStyle = color;
+          g.beginPath();
+          g.ellipse(X(x), X(z), a * k, b * k, 0, 0, 7);
+          g.fill();
+        };
+      d.fill("#2b3048");
+      d.speckle(9000, "rgba(200,215,255,.05)", "rgba(0,0,10,.13)");
+      const white = "rgba(235,238,255,.82)",
+        yellow = "rgba(255,205,90,.85)";
+      // The ring street, the ring road and the avenues out to the gates.
+      for (const s of [-1, 1]) {
+        d.line(yellow, 0.18, -121, s * 56, 121, s * 56, 2);
+        d.line(yellow, 0.18, s * 56, -121, s * 56, 121, 2);
+        d.line(white, 0.2, -128, s * 125.5, 128, s * 125.5, 3);
+        d.line(white, 0.2, s * 125.5, -128, s * 125.5, 128, 3);
+        for (const o of [121.6, 129.6]) {
+          d.line(white, 0.16, -o, s * o, o, s * o);
+          d.line(white, 0.16, s * o, -o, s * o, o);
+        }
+        d.line(white, 0.18, 0, s * 62, 0, s * 116, 2);
+        d.line(white, 0.18, s * 62, 0, s * 116, 0, 2);
+        for (const o of [-8.2, 8.2]) {
+          d.line(white, 0.16, o, s * 62, o, s * 120);
+          d.line(white, 0.16, s * 62, o, s * 120, o);
+        }
+        for (let i = -6; i <= 6; i++) {
+          d.rect(
+            white,
+            i * 1.25 - 0.32,
+            i * 1.25 + 0.32,
+            s * 63.4 - 1.5,
+            s * 63.4 + 1.5,
+          );
+          d.rect(
+            white,
+            s * 63.4 - 1.5,
+            s * 63.4 + 1.5,
+            i * 1.25 - 0.32,
+            i * 1.25 + 0.32,
+          );
+        }
+      }
+      // Silk Lanes: old flags, darker in the lanes.
+      d.rect("#8f8a82", 60.8, 121.2, 60.8, 121.2);
+      tiles(
+        61,
+        121,
+        61,
+        121,
+        1,
+        ["#5c5654", "#6a625c", "#746a60", "#54504f", "#665c58"],
+        0.08,
+      );
+      // Hanami Park.
+      d.rect("#a8a08a", -51.2, 51.2, 60.8, 121.2);
+      for (const s of [-1, 1]) {
+        const [a, b] = s < 0 ? [-51, -9.4] : [9.4, 51];
+        d.rect("#3f7a48", a, b, 61, 121);
+        for (let i = 0; i < 2600; i++) {
+          const x = a + rnd() * (b - a - 0.9),
+            z = 61 + rnd() * 59;
+          d.rect(
+            pick(["#478550", "#3a7044", "#54935a", "#336740"]),
+            x,
+            x + 0.3 + rnd() * 0.6,
+            z,
+            z + 0.2 + rnd() * 0.5,
+          );
+        }
+      }
+      const sand = "#cbb78e",
+        edge = "#8f7f60";
+      for (const [c, w] of [
+        [edge, 3.4],
+        [sand, 2.9],
+      ]) {
+        path(
+          c,
+          w,
+          [-9, 75],
+          [-24, 75],
+          [-48, 74],
+          [-48.6, 104],
+          [-26, 103.4],
+          [-9, 103],
+        );
+        path(c, w, [-18, 75], [-17.4, 90], [-18, 103]);
+        path(
+          c,
+          w,
+          [9, 73],
+          [30, 73.6],
+          [49, 74],
+          [49, 106],
+          [30, 106.4],
+          [9, 105],
+        );
+        path(c, w, [9, 91], [17, 91]);
+        path(c, w, [45, 91], [49, 91]);
+        path(c, w, [42, 107], [42, 104]);
+        path(c, w, [17, 72], [17, 60]);
+      }
+      d.rect("#d8c48e", -45, -22, 61.6, 73); // the sand of the playground
+      d.rect("#9aa0a8", -47, -19, 103.6, 120.6);
+      // The pond, its bank of stones, deeper in the middle.
+      oval("#8a8c84", 31, 91, 15.4, 13.6);
+      oval("#2a6a80", 31, 91, 14.6, 12.8);
+      oval("#1f5570", 31, 91, 11, 9.2);
+      for (let i = 0; i < 70; i++) {
+        const a = (i / 70) * PI * 2;
+        d.disc(
+          pick(["#a4a69c", "#7c7e78", "#94968c"]),
+          31 + cos(a) * 15,
+          91 + sin(a) * 13.2,
+          0.3 + rnd() * 0.45,
+        );
+      }
+      for (let i = 0; i < 900; i++)
+        d.disc(
+          "rgba(255,190,214,.75)",
+          rnd() * 102 - 51,
+          61 + rnd() * 60,
+          0.09 + rnd() * 0.08,
+        );
+      // Candy Hill: checks of cream and pink, dots, a pinwheel.
+      d.rect("#ffffff", -121.2, -60.8, 60.8, 121.2);
+      for (let x = -121; x < -61; x += 2)
+        for (let z = 61; z < 121; z += 2)
+          d.rect(((x + z) / 2) % 2 ? "#ecc2d0" : "#f4e4cc", x, x + 2, z, z + 2);
+      for (let i = 0; i < 90; i++)
+        d.disc(
+          pick(["#f08ab0", "#8accdc", "#f0c860", "#a894e0", "#94d0a0"]),
+          -119 + rnd() * 56,
+          63 + rnd() * 56,
+          0.35 + rnd() * 0.5,
+        );
+      for (let i = 0; i < 16; i++) {
+        g.fillStyle = ["#ff7aa8", "#fff4e0", "#5ac4e0", "#ffd25a"][i % 4];
         g.beginPath();
-        points.forEach(([x, z], i) =>
-          i ? g.lineTo(X(x), X(z)) : g.moveTo(X(x), X(z)),
+        g.moveTo(X(-89), X(79));
+        g.arc(X(-89), X(79), 3.4 * k, (i * PI) / 8, ((i + 1) * PI) / 8);
+        g.fill();
+      }
+      // The Stadium Quarter: pale stone, a blue track, two courts.
+      d.rect("#f4f8fc", -121.2, -60.8, -51.2, 51.2);
+      d.rect("#aeb9c8", -121, -61, -51, 51);
+      tiles(-121, -61, -51, 51, 3, ["#b8c3d0", "#a6b2c2", "#b0bccb"], 0.1);
+      d.rect("#8e9bb0", -121, -61, -9, 9);
+      d.line(white, 0.18, -62, 0, -120, 0, 2);
+      const track = (c, o) => {
+        g.strokeStyle = c;
+        g.lineWidth = o[1] * k;
+        g.beginPath();
+        g.roundRect(
+          X(-93 - o[0]),
+          X(31 - o[0]),
+          2 * o[0] * k,
+          2 * o[0] * k,
+          7 * k,
         );
         g.stroke();
-        g.lineCap = "butt";
-      },
-      oval = (color, x, z, a, b) => {
-        g.fillStyle = color;
-        g.beginPath();
-        g.ellipse(X(x), X(z), a * k, b * k, 0, 0, 7);
-        g.fill();
       };
-    d.fill("#2b3048");
-    d.speckle(9000, "rgba(200,215,255,.05)", "rgba(0,0,10,.13)");
-    const white = "rgba(235,238,255,.82)",
-      yellow = "rgba(255,205,90,.85)";
-    // The ring street, the ring road and the avenues out to the gates.
-    for (const s of [-1, 1]) {
-      d.line(yellow, 0.18, -121, s * 56, 121, s * 56, 2);
-      d.line(yellow, 0.18, s * 56, -121, s * 56, 121, 2);
-      d.line(white, 0.2, -128, s * 125.5, 128, s * 125.5, 3);
-      d.line(white, 0.2, s * 125.5, -128, s * 125.5, 128, 3);
-      for (const o of [121.6, 129.6]) {
-        d.line(white, 0.16, -o, s * o, o, s * o);
-        d.line(white, 0.16, s * o, -o, s * o, o);
+      track("#1f62c0", [19.6, 4.2]);
+      for (const o of [18, 19, 20, 21])
+        track("rgba(255,255,255,.75)", [o + 0.1, 0.1]);
+      for (const [z, a, b] of [
+        [-39, "#d8642a", "#2f6fc8"],
+        [-22, "#2f8f6a", "#d8a02a"],
+      ]) {
+        d.rect(a, -98, -84, z - 7.4, z + 7.4);
+        d.rect(b, -96, -86, z - 5.6, z + 5.6);
+        for (const [x0, z0, x1, z1] of [
+          [-96, -5.6, -86, -5.6],
+          [-96, 5.6, -86, 5.6],
+          [-96, -5.6, -96, 5.6],
+          [-86, -5.6, -86, 5.6],
+          [-96, 0, -86, 0],
+        ])
+          d.line("#ffffff", 0.14, x0, z + z0, x1, z + z1);
       }
-      d.line(white, 0.18, 0, s * 62, 0, s * 116, 2);
-      d.line(white, 0.18, s * 62, 0, s * 116, 0, 2);
-      for (const o of [-8.2, 8.2]) {
-        d.line(white, 0.16, o, s * 62, o, s * 120);
-        d.line(white, 0.16, s * 62, o, s * 120, o);
-      }
-      for (let i = -6; i <= 6; i++) {
-        d.rect(
-          white,
-          i * 1.25 - 0.32,
-          i * 1.25 + 0.32,
-          s * 63.4 - 1.5,
-          s * 63.4 + 1.5,
-        );
-        d.rect(
-          white,
-          s * 63.4 - 1.5,
-          s * 63.4 + 1.5,
-          i * 1.25 - 0.32,
-          i * 1.25 + 0.32,
-        );
-      }
-    }
-    // Silk Lanes: old flags, darker in the lanes.
-    d.rect("#8f8a82", 60.8, 121.2, 60.8, 121.2);
-    tiles(
-      61,
-      121,
-      61,
-      121,
-      1,
-      ["#5c5654", "#6a625c", "#746a60", "#54504f", "#665c58"],
-      0.08,
-    );
-    // Hanami Park.
-    d.rect("#a8a08a", -51.2, 51.2, 60.8, 121.2);
-    for (const s of [-1, 1]) {
-      const [a, b] = s < 0 ? [-51, -9.4] : [9.4, 51];
-      d.rect("#3f7a48", a, b, 61, 121);
-      for (let i = 0; i < 2600; i++) {
-        const x = a + rnd() * (b - a - 0.9),
-          z = 61 + rnd() * 59;
-        d.rect(
-          pick(["#478550", "#3a7044", "#54935a", "#336740"]),
-          x,
-          x + 0.3 + rnd() * 0.6,
-          z,
-          z + 0.2 + rnd() * 0.5,
-        );
-      }
-    }
-    const sand = "#cbb78e",
-      edge = "#8f7f60";
-    for (const [c, w] of [
-      [edge, 3.4],
-      [sand, 2.9],
-    ]) {
-      path(
-        c,
-        w,
-        [-9, 75],
-        [-24, 75],
-        [-48, 74],
-        [-48.6, 104],
-        [-26, 103.4],
-        [-9, 103],
-      );
-      path(c, w, [-18, 75], [-17.4, 90], [-18, 103]);
-      path(
-        c,
-        w,
-        [9, 73],
-        [30, 73.6],
-        [49, 74],
-        [49, 106],
-        [30, 106.4],
-        [9, 105],
-      );
-      path(c, w, [9, 91], [17, 91]);
-      path(c, w, [45, 91], [49, 91]);
-      path(c, w, [42, 107], [42, 104]);
-      path(c, w, [17, 72], [17, 60]);
-    }
-    d.rect("#d8c48e", -45, -22, 61.6, 73); // the sand of the playground
-    d.rect("#9aa0a8", -47, -19, 103.6, 120.6);
-    // The pond, its bank of stones, deeper in the middle.
-    oval("#8a8c84", 31, 91, 15.4, 13.6);
-    oval("#2a6a80", 31, 91, 14.6, 12.8);
-    oval("#1f5570", 31, 91, 11, 9.2);
-    for (let i = 0; i < 70; i++) {
-      const a = (i / 70) * PI * 2;
-      d.disc(
-        pick(["#a4a69c", "#7c7e78", "#94968c"]),
-        31 + cos(a) * 15,
-        91 + sin(a) * 13.2,
-        0.3 + rnd() * 0.45,
-      );
-    }
-    for (let i = 0; i < 900; i++)
-      d.disc(
-        "rgba(255,190,214,.75)",
-        rnd() * 102 - 51,
-        61 + rnd() * 60,
-        0.09 + rnd() * 0.08,
-      );
-    // Candy Hill: checks of cream and pink, dots, a pinwheel.
-    d.rect("#ffffff", -121.2, -60.8, 60.8, 121.2);
-    for (let x = -121; x < -61; x += 2)
-      for (let z = 61; z < 121; z += 2)
-        d.rect(((x + z) / 2) % 2 ? "#ecc2d0" : "#f4e4cc", x, x + 2, z, z + 2);
-    for (let i = 0; i < 90; i++)
-      d.disc(
-        pick(["#f08ab0", "#8accdc", "#f0c860", "#a894e0", "#94d0a0"]),
-        -119 + rnd() * 56,
-        63 + rnd() * 56,
-        0.35 + rnd() * 0.5,
-      );
-    for (let i = 0; i < 16; i++) {
-      g.fillStyle = ["#ff7aa8", "#fff4e0", "#5ac4e0", "#ffd25a"][i % 4];
-      g.beginPath();
-      g.moveTo(X(-89), X(79));
-      g.arc(X(-89), X(79), 3.4 * k, (i * PI) / 8, ((i + 1) * PI) / 8);
-      g.fill();
-    }
-    // The Stadium Quarter: pale stone, a blue track, two courts.
-    d.rect("#f4f8fc", -121.2, -60.8, -51.2, 51.2);
-    d.rect("#aeb9c8", -121, -61, -51, 51);
-    tiles(-121, -61, -51, 51, 3, ["#b8c3d0", "#a6b2c2", "#b0bccb"], 0.1);
-    d.rect("#8e9bb0", -121, -61, -9, 9);
-    d.line(white, 0.18, -62, 0, -120, 0, 2);
-    const track = (c, o) => {
-      g.strokeStyle = c;
-      g.lineWidth = o[1] * k;
-      g.beginPath();
-      g.roundRect(
-        X(-93 - o[0]),
-        X(31 - o[0]),
-        2 * o[0] * k,
-        2 * o[0] * k,
-        7 * k,
-      );
-      g.stroke();
-    };
-    track("#1f62c0", [19.6, 4.2]);
-    for (const o of [18, 19, 20, 21])
-      track("rgba(255,255,255,.75)", [o + 0.1, 0.1]);
-    for (const [z, a, b] of [
-      [-39, "#d8642a", "#2f6fc8"],
-      [-22, "#2f8f6a", "#d8a02a"],
-    ]) {
-      d.rect(a, -98, -84, z - 7.4, z + 7.4);
-      d.rect(b, -96, -86, z - 5.6, z + 5.6);
-      for (const [x0, z0, x1, z1] of [
-        [-96, -5.6, -86, -5.6],
-        [-96, 5.6, -86, 5.6],
-        [-96, -5.6, -96, 5.6],
-        [-86, -5.6, -86, 5.6],
-        [-96, 0, -86, 0],
-      ])
-        d.line("#ffffff", 0.14, x0, z + z0, x1, z + z1);
-    }
-    // Neon Core: black glass with light in the joints.
-    d.rect("#19e3f2", -121.3, -60.7, -121.3, -60.7);
-    d.rect("#10142a", -121, -61, -121, -61);
-    tiles(
-      -121,
-      -61,
-      -121,
-      -61,
-      2,
-      ["#141a34", "#10152c", "#182040", "#12182e"],
-      0.07,
-    );
-    for (let i = 0; i < 46; i++) {
-      // Paths of a circuit, always square.
-      let x = round(-119 + rnd() * 56),
-        z = round(-119 + rnd() * 56);
-      const c = pick([
-        "rgba(25,227,242,.8)",
-        "rgba(255,47,157,.75)",
-        "rgba(122,90,255,.85)",
-      ]);
-      for (let n = 0; n < 3; n++) {
-        const l = (2 + ((rnd() * 5) | 0)) * (rnd() < 0.5 ? 1 : -1),
-          [u, v] =
-            n % 2
-              ? [x, max(-120, min(-62, z + l))]
-              : [max(-120, min(-62, x + l)), z];
-        d.line(c, 0.12, x, z, u, v);
-        ((x = u), (z = v));
-      }
-      d.disc(c, x, z, 0.26);
-    }
-    for (const [r, c] of [
-      [7.2, "#19e3f2"],
-      [6.9, "#10142a"],
-      [5.8, "#ff2f9d"],
-      [5.6, "#10142a"],
-    ])
-      d.disc(c, -91, -91, r);
-    // The Concrete Yards: slabs with wide joints and numbers sprayed on them.
-    d.rect("#6c6c66", -51.2, 51.2, -121.2, -60.8);
-    for (const s of [-1, 1]) {
-      const [a, b] = s < 0 ? [-51, -9.4] : [9.4, 51];
+      // Neon Core: black glass with light in the joints.
+      d.rect("#19e3f2", -121.3, -60.7, -121.3, -60.7);
+      d.rect("#10142a", -121, -61, -121, -61);
       tiles(
-        a,
-        b,
         -121,
         -61,
-        4,
-        ["#8d8c85", "#84837c", "#96958d", "#7c7b75"],
-        0.16,
+        -121,
+        -61,
+        2,
+        ["#141a34", "#10152c", "#182040", "#12182e"],
+        0.07,
       );
-    }
-    d.rect("#4a4d55", -9.2, 9.2, -121, -61);
-    d.line(white, 0.18, 0, -62, 0, -116, 2);
-    for (const [s, x, z] of [
-      ["07", -30, -120],
-      ["12", 31, -107],
-      ["K4", 18, -76],
-      ["09", -44, -75.4],
-    ])
-      d.text(s, x, z, 3, "rgba(240,170,40,.85)", "rgba(0,0,0,0)");
-    for (let i = 0; i < 30; i++)
-      d.disc(
-        "rgba(30,30,32,.14)",
-        rnd() * 102 - 51,
-        -61 - rnd() * 60,
-        0.6 + rnd() * 2,
-      );
-    // Rust Docks: oil, rails and warning stripes.
-    d.rect("#3c3a3c", 60.8, 121.2, -121.2, -60.8);
-    for (let i = 0; i < 260; i++)
-      d.disc(
-        pick([
-          "rgba(150,74,34,.13)",
-          "rgba(10,10,14,.2)",
-          "rgba(190,110,60,.09)",
-        ]),
-        61 + rnd() * 60,
-        -61 - rnd() * 60,
-        0.4 + rnd() * 2.4,
-      );
-    for (const x of [80, 102])
-      for (const o of [-0.7, 0.7])
-        d.line("#9a8a80", 0.14, x + o, -120, x + o, -62);
-    for (let x = 81; x < 102; x += 1.4)
-      for (const z of [-91.6, -84.6]) {
-        g.fillStyle = "#e8a81a";
-        g.beginPath();
-        g.moveTo(X(x), X(z));
-        g.lineTo(X(x + 0.7), X(z));
-        g.lineTo(X(x + 1.2), X(z + 0.8));
-        g.lineTo(X(x + 0.5), X(z + 0.8));
-        g.fill();
+      for (let i = 0; i < 46; i++) {
+        // Paths of a circuit, always square.
+        let x = round(-119 + rnd() * 56),
+          z = round(-119 + rnd() * 56);
+        const c = pick([
+          "rgba(25,227,242,.8)",
+          "rgba(255,47,157,.75)",
+          "rgba(122,90,255,.85)",
+        ]);
+        for (let n = 0; n < 3; n++) {
+          const l = (2 + ((rnd() * 5) | 0)) * (rnd() < 0.5 ? 1 : -1),
+            [u, v] =
+              n % 2
+                ? [x, max(-120, min(-62, z + l))]
+                : [max(-120, min(-62, x + l)), z];
+          d.line(c, 0.12, x, z, u, v);
+          ((x = u), (z = v));
+        }
+        d.disc(c, x, z, 0.26);
       }
-    // The Canal Market: bricks laid in a zigzag; the bed of the canal.
-    d.rect("#d8c8a4", 60.8, 121.2, -51.2, 51.2);
-    for (let x = 61; x < 121; x += 1)
-      for (let z = -51; z < 51; z += 0.5)
-        d.rect(
-          pick(["#a86a50", "#b87a5c", "#9a6048", "#c08a6a"]),
-          x + 0.03,
-          x + 0.97,
-          z + 0.03,
-          z + 0.47,
+      for (const [r, c] of [
+        [7.2, "#19e3f2"],
+        [6.9, "#10142a"],
+        [5.8, "#ff2f9d"],
+        [5.6, "#10142a"],
+      ])
+        d.disc(c, -91, -91, r);
+      // The Concrete Yards: slabs with wide joints and numbers sprayed on them.
+      d.rect("#6c6c66", -51.2, 51.2, -121.2, -60.8);
+      for (const s of [-1, 1]) {
+        const [a, b] = s < 0 ? [-51, -9.4] : [9.4, 51];
+        tiles(
+          a,
+          b,
+          -121,
+          -61,
+          4,
+          ["#8d8c85", "#84837c", "#96958d", "#7c7b75"],
+          0.16,
         );
-    d.rect("#8a6a5a", 61, 121, -9, 9);
-    d.line(white, 0.18, 62, 0, 120, 0, 2);
-    d.rect("#e4dcc4", 61, 121, 27.2, 34.8);
-    d.rect("#1f5a68", 61, 121, 28, 34);
-  }, 4096, 136);
+      }
+      d.rect("#4a4d55", -9.2, 9.2, -121, -61);
+      d.line(white, 0.18, 0, -62, 0, -116, 2);
+      for (const [s, x, z] of [
+        ["07", -30, -120],
+        ["12", 31, -107],
+        ["K4", 18, -76],
+        ["09", -44, -75.4],
+      ])
+        d.text(s, x, z, 3, "rgba(240,170,40,.85)", "rgba(0,0,0,0)");
+      for (let i = 0; i < 30; i++)
+        d.disc(
+          "rgba(30,30,32,.14)",
+          rnd() * 102 - 51,
+          -61 - rnd() * 60,
+          0.6 + rnd() * 2,
+        );
+      // Rust Docks: oil, rails and warning stripes.
+      d.rect("#3c3a3c", 60.8, 121.2, -121.2, -60.8);
+      for (let i = 0; i < 260; i++)
+        d.disc(
+          pick([
+            "rgba(150,74,34,.13)",
+            "rgba(10,10,14,.2)",
+            "rgba(190,110,60,.09)",
+          ]),
+          61 + rnd() * 60,
+          -61 - rnd() * 60,
+          0.4 + rnd() * 2.4,
+        );
+      for (const x of [80, 102])
+        for (const o of [-0.7, 0.7])
+          d.line("#9a8a80", 0.14, x + o, -120, x + o, -62);
+      for (let x = 81; x < 102; x += 1.4)
+        for (const z of [-91.6, -84.6]) {
+          g.fillStyle = "#e8a81a";
+          g.beginPath();
+          g.moveTo(X(x), X(z));
+          g.lineTo(X(x + 0.7), X(z));
+          g.lineTo(X(x + 1.2), X(z + 0.8));
+          g.lineTo(X(x + 0.5), X(z + 0.8));
+          g.fill();
+        }
+      // The Canal Market: bricks laid in a zigzag; the bed of the canal.
+      d.rect("#d8c8a4", 60.8, 121.2, -51.2, 51.2);
+      for (let x = 61; x < 121; x += 1)
+        for (let z = -51; z < 51; z += 0.5)
+          d.rect(
+            pick(["#a86a50", "#b87a5c", "#9a6048", "#c08a6a"]),
+            x + 0.03,
+            x + 0.97,
+            z + 0.03,
+            z + 0.47,
+          );
+      d.rect("#8a6a5a", 61, 121, -9, 9);
+      d.line(white, 0.18, 62, 0, 120, 0, 2);
+      d.rect("#e4dcc4", 61, 121, 27.2, 34.8);
+      d.rect("#1f5a68", 61, 121, 28, 34);
+    },
+    4096,
+    136,
+  );
 
 // ------------------------------------------------------------------- halls
 const boardsOf = [
@@ -860,114 +877,6 @@ const plateUv = (id) => {
   return [0, 1 - ((i + 1) * 78) / 1024, 1, 78 / 1024];
 };
 export const hueOf = (id) => boardsOf.find((b) => b[0] === id)[3];
-// Walls of the halls: 16 m wide, and as high as the building.
-const hallWall = {
-  dome: () =>
-    paint(1024, 576, (g, W, H) => {
-      const k = g.createLinearGradient(0, 0, 0, H);
-      k.addColorStop(0, "#f8fbff");
-      k.addColorStop(1, "#c4d6ea");
-      g.fillStyle = k;
-      g.fillRect(0, 0, W, H);
-      // Glass between slanting ribs, a ring of light above.
-      for (let i = 0; i < 4; i++) {
-        const x = i * 256,
-          q = g.createLinearGradient(0, 130, 0, H - 40);
-        q.addColorStop(0, "#1f4a9a");
-        q.addColorStop(1, "#7fd0ff");
-        g.fillStyle = q;
-        g.beginPath();
-        g.moveTo(x + 30, H - 40);
-        g.lineTo(x + 70, 150);
-        g.lineTo(x + 186, 150);
-        g.lineTo(x + 226, H - 40);
-        g.fill();
-        g.strokeStyle = "#eaf4ff";
-        g.lineWidth = 6;
-        for (let y = 210; y < H - 40; y += 64) {
-          g.beginPath();
-          g.moveTo(x + 40, y);
-          g.lineTo(x + 216, y);
-          g.stroke();
-        }
-      }
-      g.fillStyle = "#19b7ff";
-      g.fillRect(0, 74, W, 24);
-      g.fillStyle = "#ff7a2a";
-      g.fillRect(0, 106, W, 10);
-    }),
-  playhouse: () =>
-    paint(1024, 640, (g, W, H) => {
-      const c = ["#ff5a6e", "#ffc23a", "#3ac4a0", "#4a9af0"];
-      for (let i = 0; i < 4; i++) {
-        const x = i * 256;
-        g.fillStyle = c[i];
-        g.fillRect(x, 0, 256, H);
-        g.fillStyle = "rgba(255,255,255,.2)";
-        for (let y = 0; y < H; y += 80) g.fillRect(x, y, 256, 40);
-        for (const [y, r] of [
-          [180, 78],
-          [430, 78],
-        ]) {
-          g.fillStyle = "#fff";
-          g.beginPath();
-          if ((i + (y > 300)) % 2) g.arc(x + 128, y, r, 0, 7);
-          else g.roundRect(x + 56, y - 72, 144, 144, 26);
-          g.fill();
-          g.fillStyle = "#ffe89a";
-          g.beginPath();
-          if ((i + (y > 300)) % 2) g.arc(x + 128, y, r - 16, 0, 7);
-          else g.roundRect(x + 72, y - 56, 112, 112, 16);
-          g.fill();
-          // Somebody small looks out.
-          g.fillStyle = "rgba(120,60,80,.65)";
-          g.beginPath();
-          g.arc(x + 128, y + 14, 22, 0, 7);
-          g.arc(x + 128, y + 70, 36, PI, 0);
-          g.fill();
-        }
-      }
-      g.fillStyle = "#fff";
-      for (let x = 0; x < W; x += 64) {
-        g.beginPath();
-        g.arc(x + 32, 0, 32, 0, PI);
-        g.fill();
-      }
-      g.fillRect(0, H - 30, W, 30);
-    }),
-  metro: () =>
-    paint(1024, 448, (g, W, H) => {
-      for (let y = 0; y < H; y += 28)
-        for (let x = 0; x < W; x += 28) {
-          const v = 214 + rnd() * 26;
-          g.fillStyle = `rgb(${v - 20},${v + 2},${v - 8})`;
-          g.fillRect(x + 1, y + 1, 26, 26);
-        }
-      g.fillStyle = "#17463f";
-      g.fillRect(0, H - 60, W, 60);
-      g.fillStyle = "#2fd0a8";
-      g.fillRect(0, 26, W, 40);
-      for (let i = 0; i < 4; i++) {
-        const x = i * 256 + 40;
-        g.fillStyle = "#17463f";
-        g.beginPath();
-        g.arc(x + 88, 216, 96, PI, 0);
-        g.rect(x - 8, 216, 192, H - 276);
-        g.fill();
-        const k = g.createLinearGradient(0, 130, 0, H - 60);
-        k.addColorStop(0, "#fff8dc");
-        k.addColorStop(1, "#ffc870");
-        g.fillStyle = k;
-        g.beginPath();
-        g.arc(x + 88, 216, 82, PI, 0);
-        g.rect(x + 6, 216, 164, H - 276);
-        g.fill();
-        g.fillStyle = "#17463f";
-        for (const a of [58, 112]) g.fillRect(x + a, 136, 6, H - 196);
-        g.fillRect(x + 6, 216, 164, 7);
-      }
-    }),
-};
 const TOP = {
   dome: 0xe4eef8,
   dome2: 0xeef6ff,
@@ -994,20 +903,200 @@ const TOP = {
 export const KINDS = [...Object.keys(TOP), "trunk", "grass", "slide", "bench"];
 
 // ------------------------------------------------------------------ things
+// What stands at the kerbs of the old wards and is painted on their streets.
+// `pen` is the one of ground.js.
+export function streetside({ street, fit }, pen) {
+  const white = "#dfe3f2",
+    yellow = "#f0b83a",
+    put = (name, x, z, yaw = 0, ...how) =>
+      street.put(name, x, 0, z, yaw, 1, ...how),
+    // An arrow for whoever skates along `yaw`; `bend` -1 or 1: to one side.
+    arrow = (x, z, yaw, bend = 0, c = white) => {
+      const at = (u, v) => [
+        x - u * cos(yaw) + v * sin(yaw),
+        z + u * sin(yaw) + v * cos(yaw),
+      ];
+      pen.shape(c, at(-0.16, -2), at(0.16, -2), at(0.16, 1), at(-0.16, 1));
+      if (!bend) pen.shape(c, at(-0.6, 0.9), at(0.6, 0.9), at(0, 2.3));
+      else {
+        pen.shape(c, at(0, 0.68), at(0, 1), at(bend, 1), at(bend, 0.68));
+        pen.shape(
+          c,
+          at(bend * 0.95, 0.2),
+          at(bend * 0.95, 1.5),
+          at(bend * 2, 0.85),
+        );
+      }
+    },
+    across = (c, x, z, yaw, wide, thick = 0.45) =>
+      pen.line(
+        c,
+        thick,
+        x - (cos(yaw) * wide) / 2,
+        z + (sin(yaw) * wide) / 2,
+        x + (cos(yaw) * wide) / 2,
+        z - (sin(yaw) * wide) / 2,
+      );
+  // ------------------------------------------------------------- paint
+  const slow = kana() ? "徐行" : "SLOW",
+    stop = kana() ? "止まれ" : "STOP";
+  // Four quarters of the ring street and of the ring road, each turned on.
+  for (let q = 0; q < 4; q++) {
+    const yaw = (q * PI) / 2,
+      // `u` along the street, `v` out from the middle of town.
+      to = (u, v) => [
+        round((v * cos(yaw) + u * sin(yaw)) * 100) / 100,
+        round((u * cos(yaw) - v * sin(yaw)) * 100) / 100,
+      ];
+    // The side at +x for q = 0: one skates along it with `yaw`.
+    for (const s of [-1, 1]) {
+      const way = yaw + (s > 0 ? 0 : PI),
+        v = 56 + s * 2.5;
+      across(white, ...to(-s * 11.5, v), way, 4.4);
+      pen.word(stop, ...to(-s * 14.4, v), 2, white, way);
+      arrow(...to(-s * 19, v), way);
+      arrow(...to(s * 30, v), way, s);
+      pen.word(slow, ...to(s * 22, v), 2, yellow, way);
+      pen.word("30", ...to(-s * 40, v), 2.4, yellow, way);
+      // The ring road.
+      const o = 125.5 + s * 2.1;
+      arrow(...to(s * 52, o), way, 0);
+      pen.word("KAGARI", ...to(-s * 30, o), 2.2, white, way);
+      arrow(...to(-s * 74, o), way, 0);
+      pen.word("40", ...to(s * 70, o), 2.4, yellow, way);
+      // The avenues, on the way out and back in.
+      const [a, b] = [to(-s * 3.9, 88), to(-s * 3.9, 42)],
+        out = yaw + (s > 0 ? PI / 2 : -PI / 2);
+      arrow(...a, out);
+      arrow(...b, out, s > 0 ? 1 : 0);
+      across(white, ...to(-s * 3.9, s > 0 ? 48.6 : 66.4), out, 7.2);
+    }
+    // Hatched ground where nobody may stand, at the corners of the ring.
+    for (let k = 0; k < 5; k++) {
+      const [x0, z0] = to(122.4 + k * 1.3, 129.3),
+        [x1, z1] = to(129.3, 122.4 + k * 1.3);
+      pen.line(yellow, 0.2, x0, z0, x1, z1);
+    }
+    // -------------------------------------------------------- iron lids
+    for (let u = -104; u <= 104; u += 26) {
+      const [x, z] = to(u + 5, u % 52 ? 53.2 : 58.6);
+      if (abs(u) < 60 && clearAt(x, z, 0.3))
+        put("manhole", x, z, u, abs(u / 26) % 2);
+      const [a, b] = to(u - 7, 123.2);
+      if (clearAt(a, b, 0.3)) put("manhole", a, b, u, 1);
+      const [c, e] = to(5.6, abs(u) + 14);
+      if (u > 0 && clearAt(c, e, 0.3)) put("manhole", c, e, u, 0);
+    }
+    // ------------------------------------------------------- at the kerbs
+    // Inner and outer edge of the ring street, inner edge of the ring road.
+    const KERB = [
+      "guard",
+      "roadsign",
+      "guard",
+      "rack",
+      "guard",
+      "bins",
+      "roadsign",
+      "guard",
+      "trough",
+      "cabinet",
+    ];
+    let n = q * 3;
+    for (const [v, from, step, face] of [
+      [50.55, 11, 5.3, 0],
+      [61.1, 11, 6.1, PI],
+      [120.75, 11, 8.3, 0],
+    ])
+      for (const s of [-1, 1])
+        for (let u = from; u < (v > 100 ? 118 : 49); u += step) {
+          const [x, z] = to(s * u, v),
+            what = KERB[n++ % KERB.length],
+            wide = what === "guard" || what === "rack",
+            r = what === "roadsign" ? 0.12 : 0.3;
+          if (!fit.free(x, z, r)) continue;
+          if (
+            wide &&
+            [-1.4, 1.4].some((d) => !fit.free(...to(s * u + d, v), 0.1))
+          )
+            continue;
+          // Its back to the houses.
+          const turn = yaw + PI / 2 + face;
+          if (what === "roadsign")
+            put(what, x, z, yaw + (s > 0 ? PI : 0), n % 5);
+          else if (what === "trough")
+            put(what, x, z, turn, 0x8a92a0, [HOT, 0xffc23a, 0xffffff]);
+          else if (what === "rack") {
+            put(what, x, z, turn);
+            for (const d of [-0.75, 0.75])
+              put(
+                "bike",
+                ...to(s * u + d, v),
+                turn + PI / 2 + 0.05,
+                [CYAN, HOT, 0xffc23a, 0x7dff9a][(n + (d > 0)) % 4],
+              );
+          } else put(what, x, z, turn);
+        }
+    // A blue board over the kerb before each crossing of ring and avenue.
+    for (const s of [-1, 1]) {
+      const [x, z] = to(s * 9.6, 49.2);
+      if (fit.free(x, z, 0.1)) put("roadsign", x, z, yaw + PI / 2 + PI, 5);
+      // Mirrors look round the corners of the quarters.
+      const [a, b] = to(s * 51.2, 51.2 - 0.6);
+      if (s > 0 && fit.free(a, b, 0.1)) put("mirror", a, b, yaw + PI * 0.75);
+    }
+    // Cars, nose to tail along the far side of the ring road, by the lamps.
+    for (const s of [-1, 1])
+      for (let u = 18; u < 112; u += 5.3) {
+        const k = round(u * 7 + q * 31 + s);
+        if (chance(k, 5) < 0.58) continue;
+        const [x, z] = to(s * u, 130.35);
+        if (!fit.free(x, z, 0.7)) continue;
+        put(
+          "car",
+          x,
+          z,
+          yaw + (s > 0 ? -PI / 2 : PI / 2),
+          k % 5,
+          k % 5 === 4 ? 0xe8b02a : PAINTS[k % 8],
+        );
+      }
+    // Menders in two of the four corners, out of everybody's way.
+    if (q % 2) {
+      const [x, z] = to(128.4, 128.4),
+        t = yaw + PI * 1.25;
+      put("beacon", x, z, t);
+      for (const d of [-1, 1]) {
+        put(
+          "works",
+          x + cos(t) * d * 2.5 + sin(t) * 0.6,
+          z - sin(t) * d * 2.5 + cos(t) * 0.6,
+          t + d * 0.3,
+        );
+        put(
+          "cone",
+          x + cos(t) * d * 4.4 + sin(t),
+          z - sin(t) * d * 4.4 + cos(t),
+        );
+      }
+      put("drum", x - sin(t) * 1.2, z - cos(t) * 1.2, 1, 0xd8a02a);
+    }
+  }
+}
+const clearAt = (x, z, r) =>
+  !collide({ x, y: 0, z }, r).touch && groundAt(x, z, 0.4) < 0.05;
+
 // `parts`: what town.js shares: over (walls by style), roofs, lamps, halos,
 // leaves, wires, lantern(), eaves(), lid(), pole(), wire().
 export function wards(kit, parts) {
   const { scene, solid, neon, pools } = kit,
-    { over, lid, eaves, halos, lantern, pole, wire, street } = parts,
+    { over, lid, eaves, halos, lantern, pole, wire, street, fit } = parts,
     flat = (map, o = {}) =>
       new T.MeshBasicMaterial({ map, side: T.DoubleSide, ...o }),
     names = new Quads(),
-    halls = {},
     grass = new Quads(),
     balls = new Cubes(),
     cones = new Cubes(),
     sweet = [0xff5a94, 0x3ab8e0, 0xffc23a, 0x8a6af0, 0x5ac48a];
-  for (const k in hallWall) halls[k] = new Quads();
   const block = (b, c, grow = 0) =>
       solid.add(
         c,
@@ -1022,22 +1111,6 @@ export function wards(kit, parts) {
       for (const s of [-1, 1]) {
         cubes.add(c, b.x + s * (b.hx + out), y, b.z, 0.08, h, b.hz * 2 + 0.16);
         cubes.add(c, b.x, y, b.z + s * (b.hz + out), b.hx * 2 + 0.16, h, 0.08);
-      }
-    },
-    dress = (b, id, y0, y1, tall = y1 - y0) => {
-      for (const side of "nswe") {
-        const f = FACE[side](b);
-        sheet(
-          halls[id],
-          f,
-          0,
-          f[6],
-          y0,
-          y1,
-          0.02,
-          [0, 0, max(1, round(f[6] / 16)), (y1 - y0) / tall],
-          grey(SHADE[side]),
-        );
       }
     },
     // Is there nothing solid here, at the height of the street?
@@ -1153,52 +1226,146 @@ export function wards(kit, parts) {
       }
     }
   };
+  // The towers of Neon Core stand on their houses, from 9 m on: a cage of
+  // columns and belts round the glass, a shaft up one side, steps at the top.
+  const spire = (b, i) => {
+    const low = 9,
+      tall = b.top - low,
+      light = [CYAN, HOT, VIOLET, GOLD][i % 4],
+      other = [HOT, VIOLET, CYAN, CYAN][i % 4],
+      skin = [0x222c50, 0x2e2350, 0x1c3446][i % 3],
+      // The side that looks at the plaza, and the one beside it.
+      a = b.x < -95 ? "w" : b.x > -87 ? "e" : b.z < -91 ? "n" : "s",
+      c = b.z < -91 ? (a === "n" ? "w" : "n") : a === "s" ? "e" : "s",
+      belts = round(tall / 6.4);
+    for (const side of "nswe") {
+      const f = FACE[side](b),
+        w = f[6];
+      sheet(
+        over.cyber,
+        f,
+        0,
+        w,
+        low,
+        b.top,
+        0.02,
+        [0, 0, 1, tall / 6.4],
+        grey(SHADE[side]),
+      );
+      for (let k = 0; k <= belts; k++) {
+        const y = low + (tall * k) / belts;
+        stick(solid, f, skin, w / 2, y - 0.1, 0.22, w + 0.5, 0.9, 0.5);
+        stick(solid, f, 0x3c4a78, w / 2, y + 0.38, 0.26, w + 0.6, 0.1, 0.62);
+        if (k % 2 === i % 2)
+          stick(neon, f, light, w / 2, y - 0.1, 0.49, w - 1, 0.14, 0.05);
+      }
+      // A thin blade between the columns, boxes that breathe.
+      for (const u of [w * 0.34, w * 0.66])
+        stick(solid, f, skin, u, low + tall / 2, 0.14, 0.16, tall, 0.28);
+      for (let k = 0; k < belts; k++) {
+        const u = [0.17, 0.5, 0.83][floor(chance(i * 9 + k, 1) * 3)] * w,
+          y = low + (tall * (k + 0.3)) / belts;
+        if (side === a || side === c) continue;
+        stick(solid, f, 0x3a4670, u, y, 0.36, 1.7, 1.3, 0.7);
+        stick(solid, f, 0x10152c, u, y, 0.73, 1.4, 1, 0.04);
+        stick(neon, f, other, u, y - 0.78, 0.5, 1.5, 0.06, 0.3);
+      }
+    }
+    for (const x of [-1, 1])
+      for (const z of [-1, 1]) {
+        const u = b.x + x * b.hx,
+          v = b.z + z * b.hz;
+        solid.add(skin, u, low + tall / 2 + 0.5, v, 0.9, tall + 1, 0.9);
+        neon.add(
+          x * z > 0 ? light : other,
+          u + x * 0.46,
+          low + tall / 2,
+          v + z * 0.46,
+          0.1,
+          tall,
+          0.1,
+        );
+      }
+    // The shaft goes up over the edge; one sees the lift in it.
+    const g = FACE[{ n: "s", s: "n", w: "e", e: "w" }[a]](b);
+    stick(solid, g, skin, 4, low + tall / 2 + 1.6, 0.8, 2.6, tall + 3.2, 1.6);
+    stick(solid, g, 0x0c1124, 4, low + tall / 2, 1.62, 1.5, tall - 1, 0.06);
+    for (let y = low + 1.5; y < b.top; y += 3.2)
+      stick(neon, g, other, 4, y, 1.66, 1.5, 0.08, 0.04);
+    stick(
+      neon,
+      g,
+      0xfff0c0,
+      4,
+      low + tall * (0.3 + 0.1 * (i % 5)),
+      1.68,
+      1.3,
+      2,
+      0.05,
+    );
+    // Steps, a ring of light and a mast.
+    for (const [q, h, y] of [
+      [6.4, 1.8, 0.9],
+      [4.6, 1.8, 2.7],
+      [2.6, 1.6, 4.4],
+    ]) {
+      solid.add(skin, b.x, b.top + y, b.z, q, h, q);
+      neon.add(
+        q > 5 ? light : other,
+        b.x,
+        b.top + y + h / 2,
+        b.z,
+        q + 0.16,
+        0.14,
+        q + 0.16,
+      );
+    }
+    solid.add(0x4a5680, b.x, b.top + 8, b.z, 0.3, 6, 0.3);
+    solid.add(0x4a5680, b.x, b.top + 7, b.z, 1.8, 0.12, 0.12);
+    solid.add(0x4a5680, b.x, b.top + 8.4, b.z, 0.12, 0.12, 1.2);
+    neon.add(0xff3a3a, b.x, b.top + 11.1, b.z, 0.4, 0.4, 0.4);
+    halos.add(light, b.x, b.top, b.z, 16, 16, 1);
+    // Pictures as high as four floors.
+    const h = min(12, tall - 4.5);
+    for (const [side, k] of [
+      [a, 0],
+      [c, 3],
+    ])
+      fit.poster(
+        TALLS[(i * 2 + k) % TALLS.length],
+        FACE[side](b),
+        4,
+        b.top - h - 1.6,
+        h * 0.375,
+        0x3c4a78,
+      );
+  };
+  let spires = 0;
   // ---------------------------------------------------- the solid things
   for (const b of boxes) {
     const { kind } = b;
     if (!(kind in TOP) && kind !== "trunk") continue;
     if (kind !== "trunk" && kind !== "stall") lid(b, TOP[kind]);
-    if (kind === "dome" || kind === "dome2") {
-      block(b, 0xf4f8ff, -0.06);
-      if (kind === "dome") dress(b, "dome", 0, b.top);
-      else {
-        // The shell: white steps with ribs that run on upwards.
-        const y0 = b.top - 4 < 9 ? 9 : b.top - 3;
-        for (const side of "nswe") {
-          const f = FACE[side](b),
-            n = round(f[6] / 3);
-          for (let i = 0; i <= n; i++)
-            stick(
-              solid,
-              f,
-              i % 2 ? 0xffffff : 0x9ac8f0,
-              (i * f[6]) / n,
-              (y0 + b.top) / 2,
-              0.1,
-              0.34,
-              b.top - y0,
-              0.26,
-            );
-          stick(
-            neon,
-            f,
-            0x7fd8ff,
-            f[6] / 2,
-            b.top - 0.5,
-            0.05,
-            f[6],
-            0.3,
-            0.06,
-          );
-        }
-      }
-      ring(neon, b, kind === "dome" ? 0x19b7ff : 0xffffff, b.top - 0.06);
-    } else if (kind === "parking" || kind === "playhouse" || kind === "metro") {
+    if (kind === "dome2") {
+      const low = b.top > 14 ? 13 : 9;
+      solid.add(
+        0xcfdcec,
+        b.x,
+        (low + b.top) / 2,
+        b.z,
+        b.hx * 2 - 0.1,
+        b.top - low,
+        b.hz * 2 - 0.1,
+      );
+      shell(b, low, parts);
+      ring(neon, b, 0xffffff, b.top - 0.06);
+    } else if (kind in VENUES) {
+      // The halls: their doors are where PLACES has them.
+      const q = PLACES.find((p) => p.id === kind),
+        f = FACE[q.face](b),
+        u = abs(q.at[0] - f[0]) * abs(f[2]) + abs(q.at[1] - f[1]) * abs(f[3]);
       if (kind === "parking") garage(b);
-      else {
-        block(b, 0x4a4c50, -0.06);
-        dress(b, kind, 0, b.top);
-      }
+      hall(kind, b, kit, parts, q.face, u);
       ring(neon, b, hueOf(kind), b.top - 0.06);
       if (kind === "parking")
         for (const s of [-1, 1])
@@ -1229,38 +1396,7 @@ export function wards(kit, parts) {
       for (let y = 0.4, i = 0; y < b.top; y += 0.8, i++)
         solid.add(sweet[i % 5], b.x, y, b.z, 2.06, 0.76, 2.06);
     } else if (kind === "spire") {
-      const n = round(b.hx / 2);
-      for (const side of "nswe") {
-        const f = FACE[side](b);
-        sheet(
-          over.cyber,
-          f,
-          0,
-          f[6],
-          9,
-          b.top,
-          0.02,
-          [0, 0, n || 1, (b.top - 9) / 6.4],
-          grey(SHADE[side]),
-        );
-        for (const u of [0.05, f[6] - 0.05])
-          stick(
-            neon,
-            f,
-            b.top % 4 ? CYAN : HOT,
-            u,
-            (b.top + 9) / 2,
-            0.05,
-            0.12,
-            b.top - 9,
-            0.12,
-          );
-      }
-      for (const y of [b.top - 0.1, b.top - 1.2, b.top * 0.7])
-        ring(neon, b, b.top % 4 ? HOT : VIOLET, y, 0.22);
-      solid.add(0x2a3050, b.x, b.top + 3, b.z, 0.3, 6, 0.3);
-      neon.add(0xff3a3a, b.x, b.top + 6, b.z, 0.5, 0.5, 0.5);
-      halos.add(b.top % 4 ? CYAN : HOT, b.x, b.top, b.z, 16, 16, 1);
+      spire(b, spires++);
     } else if (kind === "sky") {
       block(b, 0x18203e);
       ring(neon, b, CYAN, b.base + 0.06, 0.1);
@@ -1449,7 +1585,7 @@ export function wards(kit, parts) {
   // ---------------------------------------------------------- hall doors
   for (const q of PLACES) {
     if (!q.venue) continue;
-    const [x0, x1, z0, z1, top] = VENUES[q.id],
+    const [x0, x1, z0, z1] = VENUES[q.id],
       b = {
         x: (x0 + x1) / 2,
         z: (z0 + z1) / 2,
@@ -1459,38 +1595,27 @@ export function wards(kit, parts) {
       f = FACE[q.face](b),
       u = abs(q.at[0] - f[0]) * abs(f[2]) + abs(q.at[1] - f[1]) * abs(f[3]),
       hue = hueOf(q.id);
-    // A lit hall behind glass doors, a frame of light, a canopy, the name.
-    stick(solid, f, 0x10141e, u, 2, 0.06, 8.6, 4.1, 0.1);
-    stick(
-      neon,
-      f,
-      new T.Color(hue).lerp(new T.Color(0xffffff), 0.72).getHex(),
-      u,
-      1.7,
-      0.12,
-      7.6,
-      3.2,
-      0.04,
-    );
-    for (let i = -4; i <= 4; i++)
-      stick(
-        solid,
-        f,
-        0x1c222e,
-        u + i * 0.95,
-        1.7,
-        0.16,
-        i % 2 ? 0.08 : 0.16,
-        3.3,
-        0.06,
-      );
-    stick(solid, f, 0x1c222e, u, 2.5, 0.16, 7.7, 0.1, 0.06);
-    for (const s of [-1, 1])
-      stick(neon, f, hue, u + s * 4.4, 2.1, 0.2, 0.18, 4.2, 0.2);
-    stick(neon, f, hue, u, 4.2, 0.2, 9, 0.18, 0.2);
-    const y = min(top - 1.6, 5.6);
-    stick(solid, f, INK, u, y, 0.3, 14.4, 1.4, 0.4);
-    sheet(names, f, u - 7, u + 7, y - 0.56, y + 0.56, 0.53, plateUv(q.id));
+    if (q.id === "parking") {
+      // The way in through the car park: a lit hall, a frame of light.
+      stick(solid, f, 0x10141e, u, 2, 0.06, 8.6, 4.1, 0.1);
+      stick(neon, f, 0xfff0c0, u, 1.7, 0.12, 7.6, 3.2, 0.04);
+      for (let i = -4; i <= 4; i++)
+        stick(
+          solid,
+          f,
+          0x1c222e,
+          u + i * 0.95,
+          1.7,
+          0.16,
+          i % 2 ? 0.08 : 0.16,
+          3.3,
+          0.06,
+        );
+      stick(solid, f, 0x1c222e, u, 2.5, 0.16, 7.7, 0.1, 0.06);
+      for (const s of [-1, 1])
+        stick(neon, f, hue, u + s * 4.4, 2.1, 0.2, 0.18, 4.2, 0.2);
+      stick(neon, f, hue, u, 4.2, 0.2, 9, 0.18, 0.2);
+    }
     const [px, pz] = spot(f, u, 2.6);
     pools.add(hue, px, 0.06, pz, 6, 1, 3.4);
     halos.add(hue, px, 3, pz, 13, 8, 1);
@@ -1964,7 +2089,6 @@ export function wards(kit, parts) {
 
   // ----------------------------------------------------------------- meshes
   names.mesh(scene, flat(plates(), { fog: false }));
-  for (const k in halls) halls[k].mesh(scene, flat(hallWall[k]()));
   grass.mesh(scene, new T.MeshBasicMaterial({ side: T.DoubleSide }));
   // Small ones get by with fewer corners.
   const shine = sheer(new T.MeshStandardMaterial({ roughness: 0.5 })),
