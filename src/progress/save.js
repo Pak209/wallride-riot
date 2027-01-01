@@ -268,7 +268,8 @@ export function buyPart(s, id) {
 export function buyCosmetic(s, kind, id) {
   const c = COSMETICS[kind][id],
     key = kind + ":" + id;
-  if (c.skill || s.cosmetics.includes(key) || !pay(s, c.price)) return false;
+  if (c.skill || c.found || s.cosmetics.includes(key) || !pay(s, c.price))
+    return false;
   s.cosmetics.push(key);
   return true;
 }
@@ -428,12 +429,25 @@ export function passLesson(s) {
 }
 
 // -------------------------------------------------------------------- town
+// What lies on a spire, besides volts: "part:id" or "kind:value". Or nothing.
+export const rareOf = (i) =>
+  CAPSULES[i]?.[2] === 3
+    ? TOWN.rare[i - CAPSULES.findIndex((c) => c[2] === 3)]
+    : "";
 // Opens capsule `i` once. Returns what was in it, or null.
 export function openCapsule(s, i) {
   const c = CAPSULES[i];
   if (!c || s.town.found.includes(i)) return null;
   s.town.found.push(i);
-  const g = { volts: TOWN.volts[c[2]], part: TOWN.parts[i] || null, all: null };
+  const [kind, id] = (rareOf(i) || "").split(":"),
+    g = {
+      volts: TOWN.volts[c[2]],
+      part: kind === "part" ? id : TOWN.parts[i] || null,
+      look: "", // kind:value of a cosmetic that lies only here
+      all: null,
+    };
+  if (id && kind !== "part" && !s.cosmetics.includes(kind + ":" + id))
+    s.cosmetics.push((g.look = kind + ":" + id));
   if (g.part && !gainPart(s, g.part)) ((g.part = null), (g.volts *= 2));
   s.volts += g.volts;
   if (s.town.found.length === CAPSULES.length) {

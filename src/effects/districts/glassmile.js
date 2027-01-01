@@ -1071,18 +1071,14 @@ function dress(kit, parts, { boxes, wedges }) {
   });
   // Tall pictures down their sides: which office, which side, which picture.
   for (const [i, side, k, y] of [
-    [0, "s", 2, 20],
-    [0, "e", 0, 22],
-    [1, "e", 1, 24],
-    [2, "n", 0, 26],
-    [2, "e", 3, 26],
-    [4, "s", 3, 24],
-    [4, "e", 1, 24],
-    [5, "s", 0, 24],
-    [5, "w", 3, 26],
-    [6, "w", 2, 18],
-    [3, "s", 1, 20],
-    [7, "s", 2, 22],
+    [0, "e", 1, 24],
+    [2, "s", 3, 24],
+    [2, "e", 1, 24],
+    [3, "s", 0, 24],
+    [3, "w", 3, 26],
+    [4, "w", 2, 18],
+    [1, "s", 1, 20],
+    [5, "s", 2, 22],
   ]) {
     const [x0, x1, z0, z1] = OFFICES[i],
       f = FACE[side]({

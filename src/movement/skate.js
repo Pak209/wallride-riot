@@ -82,7 +82,10 @@ const gain = (a, n, dt) => {
 // What the skater has won (progress/moves.js) decides these.
 export const pushOf = (a) => (a.can.boost ? MOVE.push : START.push);
 export const capOf = (a) => (a.can.top ? MOVE.maxSpeed : START.maxSpeed);
-const wallTime = (a) => (a.can.ride ? WALL.time : START.wall) * a.prof.wall;
+// The long ride: for who has won it while there is fuel for the climb, and for
+// anybody on Lift.
+const rides = (a) => a.lifted || (a.can.ride && !a.dry);
+const wallTime = (a) => (rides(a) ? WALL.time : START.wall) * a.prof.wall;
 export const dashesOf = (a) =>
   a.can.dash ? (a.can.second ? a.prof.dashes : min(1, a.prof.dashes)) : 0;
 const topSpeed = (a) =>
@@ -92,6 +95,14 @@ const topSpeed = (a) =>
 // it; only momentum opposing the skates is really lost.
 // A direction from the stick or the keys, if the skater is steered that way.
 const aimed = (I) => I.aim != null;
+// A body at full speed has more to turn than one that rolls: from `slow`, kept
+// up to MOVE.carveSlow, to `fast`, kept from the speed of a push on.
+const byWeight = (sp, slow, fast) =>
+  lerp(
+    slow,
+    fast,
+    clamp((sp - MOVE.carveSlow) / (MOVE.push - MOVE.carveSlow), 0, 1),
+  );
 function applyGrip(a, grip, dt) {
   const sp = hypot(a.vx, a.vz);
   if (sp < 0.05) return;
@@ -102,7 +113,8 @@ function applyGrip(a, grip, dt) {
   const nx = a.vx + (fx * sp - a.vx) * k,
     nz = a.vz + (fz * sp - a.vz) * k;
   const ns = hypot(nx, nz);
-  const kept = dot > 0 ? lerp(ns, sp, MOVE.carveKeep) : ns;
+  const kept =
+    dot > 0 ? lerp(ns, sp, byWeight(sp, MOVE.carveKeep, MOVE.carveFast)) : ns;
   const m = ns > 0.01 ? kept / ns : 0;
   a.vx = nx * m;
   a.vz = nz * m;
@@ -205,6 +217,7 @@ function attach(a, c, I, sim, corner) {
   a.wallTop = c.top;
   a.wallBox = c.box;
   if (!corner) {
+    a.lifted = a.lift > 0 ? 1 : 0;
     if (!same && a.airWalls) {
       a.wt += sign(a.wt || 1) * (abs(a.wt) > 3 ? WALL.chainSpeed : 0);
       a.vy = min(WALL.climbMax, a.vy + 1.2);
@@ -227,6 +240,9 @@ function detach(a, push) {
   a.vx = -a.wnz * a.wt + a.wnx * push;
   a.vz = a.wnx * a.wt + a.wnz * push;
   a.wall = 0;
+  // Lift is spent by a ride that was one, not by brushing a wall.
+  if (a.lifted && a.wallAge > 0.35) a.lift = 0;
+  a.lifted = 0;
   a.wallCool = WALL.cooldown;
   if (hypot(a.vx, a.vz) > 2) a.yaw = atan2(a.vx, a.vz);
 }
@@ -265,16 +281,17 @@ function wallMove(a, I, dt, sim) {
   a.wallAge += dt;
   const boost = I.boost && canBoost(a);
   // Turning rotates momentum on the wall: steer into it to climb.
-  const th = -a.turn * (a.can.ride ? WALL.steer : START.steer) * dt,
+  const th = -a.turn * (rides(a) ? WALL.steer : START.steer) * dt,
     c = cos(th),
     s = sin(th);
   const wt = a.wt * c - a.vy * s;
   a.vy = a.vy * c + a.wt * s;
   a.wt = wt;
-  if (!a.can.ride) a.vy = min(a.vy, START.climb);
+  if (!rides(a))
+    a.vy = min(a.vy, START.climb * START.again ** max(0, a.airWalls - 1));
   const life = clamp(a.wallAge / wallTime(a), 0, 1);
   const g =
-    (a.can.ride
+    (rides(a)
       ? lerp(WALL.gravityStart, WALL.gravityEnd, life * life)
       : START.wallPull) *
     (boost ? 0.6 : 1) *
@@ -283,10 +300,14 @@ function wallMove(a, I, dt, sim) {
   const goal = WALL.speed * topSpeed(a) + (boost ? 7 : 0);
   if (abs(a.wt) > 2.5 && abs(a.wt) < goal)
     a.wt += sign(a.wt) * min(goal - abs(a.wt), WALL.accel * dt);
-  if (boost && abs(a.wt) <= 2.5) a.vy = min(WALL.climbMax, a.vy + 14 * dt);
+  if (boost && rides(a) && abs(a.wt) <= 2.5)
+    a.vy = min(WALL.climbMax, a.vy + 14 * dt);
   a.x += tx * a.wt * dt;
   a.z += tz * a.wt * dt;
   a.y += a.vy * dt;
+  // Up costs fuel. On Lift it is free.
+  if (a.vy > 0 && rides(a) && !a.lifted && !(a.turboT > 0))
+    burn(a, FUEL.climb * a.prof.boostCost * a.vy * dt, sim);
   // The side of a ramp that leans on this wall ends the ride.
   if (slopeTop(a.x, a.z) > max(oy, a.y) + 0.6) {
     a.x -= tx * a.wt * dt;
@@ -306,7 +327,10 @@ function wallMove(a, I, dt, sim) {
     a.jumpBuf = 0;
     return kick(a, sim, I);
   }
-  if (a.wall <= 0) return detach(a, 3.5);
+  if (a.wall <= 0) {
+    if (!a.can.ride && !a.lifted) sim.emit("shut", a, null, "ride");
+    return detach(a, 3.5);
+  }
   const solid = a.wallBox;
   if (solid && solid.wedge) {
     a.wallTop = topOf(solid, a.x, a.z);
@@ -566,7 +590,21 @@ export function touchDown(a, sim, impact) {
   a.skyUsed = false;
   if (impact > AIR.softFall && !a.tumble)
     a.power = min(POWER.max, a.power + a.mods.landPower);
-  const clean = a.tumble || a.stun || landStunts(a, sim, addFlow);
+  // The weight of a fall, unless a trick rolled it off.
+  const rolled = a.owed || (a.stunt && a.stuntT <= STUNT.slack),
+    weight =
+      a.tumble || a.stun || a.auto
+        ? 0
+        : clamp((impact - AIR.hard) / (AIR.crash - AIR.hard), 0, 1);
+  if (weight) {
+    const k = 1 - weight * AIR.jolt * (rolled ? AIR.rolled : 1);
+    a.vx *= k;
+    a.vz *= k;
+  }
+  const clean =
+    a.tumble ||
+    a.stun ||
+    (landStunts(a, sim, addFlow) && (weight < 1 || rolled));
   sim.emit("land", a, null, impact);
   if (a.tumble) sim.knockDown(a);
   else if (!clean) {
@@ -616,7 +654,7 @@ function groundMove(a, I, dt, sim, control) {
       abs(wrap(I.aim - atan2(a.vx, a.vz))) > MOVE.cut
     ) {
       a.yaw = I.aim;
-      sp *= MOVE.cutKeep;
+      sp *= byWeight(sp, MOVE.cutKeep, MOVE.cutFast);
       setHeading(a, sp);
       a.reverseT = MOVE.cutRest;
       sim.emit("reverse", a);
@@ -800,6 +838,8 @@ function airMove(a, I, dt, sim, control) {
     if (a.jumpBuf) {
       if (a.coyote > 0) jump(a, sim);
       else if (a.dashes > 0 && a.airT > 0.06) airDash(a, I, sim);
+      else if (I.jump && !a.can.dash && a.airT > 0.2)
+        sim.emit("shut", a, null, "dash");
     }
   }
   const g =
@@ -838,7 +878,7 @@ function airMove(a, I, dt, sim, control) {
     }
     a.y = h;
     a.vy = 0;
-    touchDown(a, sim, impact);
+    touchDown(a, sim, ahead < h - 0.02 ? impact * AIR.sloped : impact);
   }
 }
 
@@ -986,7 +1026,7 @@ export function moveActor(a, I, dt, sim) {
           a.vx += c.nx * into;
           a.vz += c.nz * into;
           const s2 = hypot(a.vx, a.vz);
-          if (s2 > 1 && control) {
+          if (s2 > 0.3 && control) {
             const n = lerp(s2, total, 0.75 * min(1, s2 / total + 0.25));
             a.vx *= n / s2;
             a.vz *= n / s2;

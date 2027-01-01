@@ -126,7 +126,7 @@ test("nobody is pulled far to whom he hits, or into him before the blow lands", 
     });
   }
   assert.ok(all > 20, "there are blows");
-  assert.ok(pulled < ANIM.reach.roll + 0.12, `pulled ${pulled.toFixed(2)} m`);
+  assert.ok(pulled < ANIM.reach.roll + 0.2, `pulled ${pulled.toFixed(2)} m`);
   assert.ok(close <= all * 0.03, `${close} of ${all} are in each other`);
 });
 

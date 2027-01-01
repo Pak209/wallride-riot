@@ -16,7 +16,7 @@ const aura = (name, price, colors, rise, spread) => ({
   rise,
   spread,
 });
-// `skill` marks things only a skill can unlock.
+// `skill` marks things only a skill can unlock, `found` those that lie on a spire.
 export const COSMETICS = {
   finish: {
     none: { name: "Original", price: 0 },
@@ -42,6 +42,7 @@ export const COSMETICS = {
     void: { name: "Void", price: 500, colors: [0x2a0f4a, 0xb04aff] },
     prism: { name: "Prism", price: 800, colors: "prism" },
     comet: { name: "Comet", skill: true, colors: [0xffffff, 0x7a5cff] },
+    aurora: { name: "Aurora", found: true, colors: [0x3dffc0, 0xff5ad0] },
   },
   ko: {
     pop: { name: "Pop", price: 0 },
@@ -62,6 +63,10 @@ export const COSMETICS = {
     stardust: aura("Stardust", 800, [0xfff3b0, 0xc9a6ff], 0.5, 0.5),
     shadow: aura("Shadow smoke", 800, [0x1a1030, 0x3d2466], 1.1, 0.5),
     royal: aura("Royal", 2000, [0xffc62b, 0xfff0b0], 1.2, 0.3),
+    skyline: {
+      ...aura("Skyline", 0, [0x19e3f2, 0xff3d9a], 1.5, 0.6),
+      found: true,
+    },
   },
   // Colours of the burst where your hits land.
   spark: {

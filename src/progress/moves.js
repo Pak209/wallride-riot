@@ -2,8 +2,8 @@
 // carries a switch for each in `can`; movement/skate.js asks it, and what a
 // skater without the move does instead is START in core/config.js.
 //
-// `chapter`: the one whose boss gives the move. A move without one has no
-// master in the game yet, so everybody has it: nobody misses what cannot be won.
+// `chapter`: the one whose boss gives the move. `level`: a move without a master
+// in the game yet comes with this level of one's best skater.
 export const EARNED = [
   {
     id: "boost",
@@ -26,11 +26,41 @@ export const EARNED = [
     crew: "Low Tide",
     text: "Hold on to a wall all the way up to the roof",
   },
-  { id: "rail", name: "Rail speed and hops", chapter: "", text: "" },
-  { id: "launch", name: "Wall launch", chapter: "", text: "" },
-  { id: "dash", name: "Air dash", chapter: "", text: "" },
-  { id: "top", name: "Highest speed", chapter: "", text: "" },
-  { id: "second", name: "Second dash", chapter: "", text: "" },
+  {
+    id: "rail",
+    name: "Rail speed and hops",
+    chapter: "",
+    level: 3,
+    text: "Faster on rails, and a hop from one to the next",
+  },
+  {
+    id: "launch",
+    name: "Wall launch",
+    chapter: "",
+    level: 2,
+    text: "Jump off a wall, far and high, to the next one",
+  },
+  {
+    id: "dash",
+    name: "Air dash",
+    chapter: "",
+    level: 4,
+    text: "Press jump once more in the air",
+  },
+  {
+    id: "top",
+    name: "Highest speed",
+    chapter: "",
+    level: 6,
+    text: "Slopes, pads and tricks carry you past 80 km/h",
+  },
+  {
+    id: "second",
+    name: "Second dash",
+    chapter: "",
+    level: 8,
+    text: "Two air dashes in one jump",
+  },
 ];
 export const WINNABLE = EARNED.filter((m) => m.chapter);
 const set = (test) =>
@@ -39,7 +69,13 @@ export const ALL = set(() => true);
 export const NONE = set(() => false); // for tests: not even what nobody gives yet
 // What a save has won. Worked out from its chapters, so the two cannot disagree.
 export const movesOf = (s) =>
-  set((m) => !m.chapter || (s.story[m.chapter] || 0) & 1);
+  set((m) =>
+    m.chapter ? (s.story[m.chapter] || 0) & 1 : bestLevel(s) >= m.level,
+  );
+const bestLevel = (s) => Math.max(...s.avatars.map((a) => a.level));
+// The moves that come with the levels from `from` (without it) to `to`.
+export const byLevel = (from, to) =>
+  EARNED.filter((m) => m.level > from && m.level <= to);
 export const wonOf = (can) => WINNABLE.filter((m) => can[m.id]).length;
 export const moveOf = (id) => EARNED.find((m) => m.id === id) || null;
 // The move that the boss of this chapter gives.

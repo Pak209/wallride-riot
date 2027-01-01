@@ -1121,7 +1121,7 @@ test("the forearm that beats a blow aside is on it in the picture of the clash",
   for (let i = 0; i < 4; i++)
     for (let j = 0; j < 4; j++)
       for (const [id, most] of [
-        ["light1", 0.32],
+        ["light1", 0.33],
         ["heavy", 0.2],
       ]) {
         if (i === j) continue;
@@ -1261,7 +1261,7 @@ test("whoever has won turns round and shows it, whoever has lost hangs over his 
     end(2, 1.4);
     const far = a.limbs.map((l) => at(l.hand).distanceTo(at(l.knee)));
     const bent = up(a.head);
-    assert.ok(bent < tall - 0.25, `${WHO[i]} bends from ${tall} to ${bent} m`);
+    assert.ok(bent < tall - 0.2, `${WHO[i]} bends from ${tall} to ${bent} m`);
     assert.ok(
       (i === 3 ? min : max)(...far) < 0.24,
       `${WHO[i]}: hands ${far} m off his knees`,

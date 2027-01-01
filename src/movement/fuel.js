@@ -23,8 +23,9 @@ export function burn(a, n, sim) {
 // Once a tick, after the skater has moved. `lit`: the rocket was on.
 export function fuelTick(a, lit, dt, sim) {
   if (lit && !(a.turboT > 0)) burn(a, FUEL.burn * a.prof.boostCost * dt, sim);
+  if (a.lift > 0) a.lift = max(0, a.lift - dt);
   const line =
-    a.mode === "wall"
+    a.mode === "wall" && a.vy < 2
       ? FUEL.wall * a.mods.linePower
       : a.mode === "grind"
         ? FUEL.grind * a.mods.linePower

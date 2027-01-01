@@ -228,3 +228,41 @@ test("a Trick Jam runs its time, hurts nobody and goes to the best score", () =>
   assert.ok(!Save.noteJam(save, "district", 800));
   assert.equal(Save.clean(JSON.parse(JSON.stringify(save))).jam.district, 900);
 });
+
+test("three different tricks in a row give Lift, and a wall ride uses it up", () => {
+  const { s, p } = game({ moves: NONE });
+  p.chain = STUNT.lift - 2;
+  p.did1 = 6;
+  p.owed = 0;
+  const land = (trick) => {
+    up(p, 6);
+    s.run(1, {}, { trick });
+    s.run(90);
+  };
+  land(3);
+  assert.equal(p.lift, 0, "two are not enough");
+  land(4);
+  assert.equal(s.did("lift").length, 1);
+  assert.ok(p.lift > STUNT.liftTime - 2);
+  s.run(60 * (STUNT.liftTime + 1));
+  assert.equal(p.lift, 0, "it does not wait for ever");
+});
+test("a high fall takes speed, a clean trick rolls it off, and a fall from a tower floors", () => {
+  const fall = (y, trick) => {
+    const { s, p } = game();
+    up(p, y);
+    p.vy = 0;
+    p.vz = 12;
+    if (trick) s.run(1, {}, { trick: 1 });
+    for (let i = 0; i < 300 && p.mode === "air"; i++) s.run(1);
+    return [Math.hypot(p.vx, p.vz), s.did("wipeout").length];
+  };
+  const [low] = fall(2),
+    [high, down] = fall(14),
+    [rolled] = fall(14, true);
+  assert.ok(high < low - 2, `${high} after 14 m, ${low} after 2 m`);
+  assert.ok(rolled > high + 1, `${rolled} with a trick`);
+  assert.equal(down, 0, "a roof is no tower");
+  assert.equal(fall(30)[1], 1, "a tower is");
+  assert.equal(fall(30, true)[1], 0, "unless a trick rolls it off");
+});

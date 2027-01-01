@@ -76,6 +76,10 @@ export function landStunts(a, sim, addFlow) {
     const links = a.chain - 1,
       n = a.owed;
     refuel(a, n * (STUNT.fuel + STUNT.fuelChain * links));
+    if (a.chain >= STUNT.lift) {
+      if (!(a.lift > 0)) sim.emit("lift", a);
+      a.lift = STUNT.liftTime;
+    }
     const was = a.hp;
     // A crew in the story gets its breath back, not its health: fights with one
     // went on half as long again.

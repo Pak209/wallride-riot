@@ -19,9 +19,7 @@ export const LENS = {
 };
 // Offices on the roofs: x0, x1, z0, z1, from, to, walls, head of the tower.
 export const OFFICES = [
-  [23, 36, 161, 175, 9, 46, "glass", "blade"],
   [80, 92, 162, 174, 11, 54, "white", "fins"],
-  [80, 96, 198, 213, 10, 60, "glass", "mast"],
   [107, 120, 258, 276, 8, 48, "metal", "fins"],
   [22, 36, 303, 317, 10, 52, "white", "blade"],
   [-94, -80, 162, 177, 9, 58, "glass", "fins"],

@@ -22,7 +22,8 @@ import {
 } from "./wards.js";
 import { DISTRICTS } from "./districts/index.js";
 import { buildSkyloop } from "./skyloop.js";
-export { VENUES, DISTRICTS };
+import { SPIRES, buildSpires, topOf } from "./spires.js";
+export { VENUES, DISTRICTS, SPIRES };
 const all = (what) => DISTRICTS.flatMap((d) => d[what]);
 
 // [x0, x1, z0, z1, top, style, front, shop]. `front` lists the faces with a shop
@@ -210,7 +211,7 @@ export const MACHINES = PLACES.filter((q) => q.act === "vend").map((q) => {
     d = (BACK[q.id] ?? 1.45) - 0.12;
   return { x: q.at[0] - ox * d, z: q.at[1] - oz * d, ox, oz };
 });
-// Hidden capsules: x, z, grade 0 to 2, and a height for those that are not on
+// Hidden capsules: x, z, grade 0 to 2 (3: rare), and a height for those that are not on
 // the topmost surface there. Their number is what a save remembers, so new ones
 // go at the end.
 export const CAPSULES = [
@@ -251,6 +252,11 @@ export const CAPSULES = [
   [0, -29.7, 0, 0], // under the deck, in the middle of the avenue
   ...OUTER_CAPSULES,
   ...all("capsules"),
+  // The rare ones, each on top of a spire.
+  ...SPIRES.map((s) => {
+    const [x, z, y] = topOf(s);
+    return [x, z, 3, y];
+  }),
 ];
 
 // Where friends stand, and the streets the one who never stands still skates.
@@ -407,6 +413,7 @@ export default {
     buildOuter({ block, wedge, rail, pad });
     buildSkyloop({ block, wedge, rail, pad });
     for (const d of DISTRICTS) d.build({ block, wedge, rail, pad });
+    buildSpires({ block, rail });
   },
   tags: [],
   loot: [],

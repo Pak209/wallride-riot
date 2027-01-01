@@ -31,7 +31,30 @@ const [, , out, ...views] = process.argv;
     await page.addStyleTag({ content: "#hud,#touch{display:none!important}" });
   const pics = [];
   if (process.env.MAP) await page.evaluate(() => (riot.radar.wide = true));
-  for (const v of views) {
+  // LENS=1: name:x,y,z,tx,ty,tz, a lens anywhere that looks at a point, with
+  // the skater put under it.
+  if (process.env.LENS)
+    await page.evaluate(() => {
+      const r = riot.renderer,
+        draw = r.render.bind(r);
+      r.render = (scene, c) => {
+        const q = window.lens;
+        if (q && c === riot.camera) {
+          c.position.set(q[0], q[1], q[2]);
+          c.lookAt(q[3], q[4], q[5]);
+          c.updateMatrixWorld();
+        }
+        return draw(scene, c);
+      };
+    });
+  for (let v of views) {
+    if (process.env.LENS) {
+      const [n, c] = v.split(":"),
+        q = c.split(",").map(Number);
+      await page.evaluate((q) => (window.lens = q), q);
+      const yaw = Math.atan2(q[3] - q[0], q[5] - q[2]);
+      v = `${n}:${q[0]},${q[2]},${yaw}`;
+    }
     const [n, c] = v.split(":"),
       [x, z, yaw, y = 0] = c.split(",").map(Number);
     await page.evaluate(

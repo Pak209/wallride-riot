@@ -71,6 +71,7 @@ import { Street } from "./street.js";
 import { Fittings, chance } from "./fittings.js";
 import { Ground } from "./ground.js";
 import { ROAD, streets as roads, skyloop } from "./skyloop.js";
+import { spires } from "./spires.js";
 import { LOOKS as LOOKS_OF } from "./districts/index.js";
 import { Facades, afar } from "./facade.js";
 import { house } from "./houses.js";
@@ -1311,7 +1312,7 @@ class People {
 }
 
 // ----------------------------------------------------------------- capsules
-const SHELL = [0xf4f0ff, 0x19e3f2, 0xffbb19],
+const SHELL = [0xf4f0ff, 0x19e3f2, 0xffbb19, 0xff3d9a],
   GLINT = 150; // metres from the lens beyond which none is drawn
 class Capsules {
   constructor(scene) {
@@ -1441,6 +1442,7 @@ const HERE = new Set([
   "van",
   "car",
   "vend",
+  "storey",
   ...KINDS,
   ...ROAD,
   ...DISTRICTS.flatMap(({ id }) => LOOKS_OF[id].kinds),
@@ -2501,6 +2503,7 @@ function scenery(kit) {
   };
   const outer = wards(kit, tools);
   skyloop(kit, tools);
+  spires(kit, tools);
   const pen = new Ground();
   roads(pen);
   streetside(tools, pen);

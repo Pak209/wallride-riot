@@ -3,12 +3,12 @@ export const MOVE = {
   coast: 12, // no input: always rolling
   push: 15.5, // W
   boost: 23, // Shift
-  accel: 42, // below target speed
-  accelLow: 1.5, // extra push below `lowSpeed`
+  accel: 32, // below target speed: a body that has to be set going
+  accelLow: 1.8, // extra push below `lowSpeed`
   lowSpeed: 10,
   glide: 1.5, // no direction held: rate of rolling out to a stop
   glideStop: 3, // slower than this, stop at once
-  igniteKick: 6, // instant speed when boost starts
+  igniteKick: 4.5, // instant speed when boost starts
   overspeedDrag: 0.5, // per second, only on speed above target: tricks stay fast
   maxSpeed: 36,
   brake: 7, // exponential rate, stops in about half a second
@@ -19,13 +19,16 @@ export const MOVE = {
   aimGrip: 24,
   aimSlide: 7,
   cut: 2.1, // a stick pulled further back than this plants and turns at once
-  cutKeep: 0.86,
+  cutKeep: 0.86, // of the speed below `carveSlow`, and at full speed
+  cutFast: 0.66,
   cutRest: 0.22,
   turnSlow: 4.4,
   turnFast: 2.7,
   steerResponse: 24,
   grip: 12, // how fast momentum follows the skates
-  carveKeep: 0.94, // share of speed kept when momentum is redirected
+  carveKeep: 0.94, // share of speed kept when momentum is redirected, up to
+  carveSlow: 11, // this speed; a body at full speed has more to turn, and keeps
+  carveFast: 0.86,
   slideGrip: 2.1,
   slideTurn: 4.5,
   slideDrag: 0.22,
@@ -35,11 +38,11 @@ export const MOVE = {
   slideBurst: 3.5,
   slideBurstMax: 8,
   reverseTap: 0.28, // double-tap window
-  reverseKeep: 0.92,
+  reverseKeep: 0.72,
   pinned: 1.5, // slower than this against a wall for `pinTime` turns you round
   pinTime: 0.3,
   pinPush: 7,
-  slopePull: 13, // downhill gain, uphill cost
+  slopePull: 16, // downhill gain, uphill cost
   stunFriction: 2.4,
 };
 // What a skater does who has not won the move yet: see progress/moves.js.
@@ -52,6 +55,7 @@ export const START = {
   wall: 1, // seconds on a wall, and
   wallPull: 10, // how hard it is pulled down there,
   climb: 6, // the fastest it goes up, and
+  again: 0.55, // so much of that from each further wall without a landing, and
   steer: 0.4, // how well it steers: some 3 m up and no more
   kick: 5, // off a wall: a plain hop
   kickUp: 4.5,
@@ -65,10 +69,11 @@ export const AIR = {
   cut: 0.48, // vertical speed kept when jump is released early
   coyote: 0.13,
   buffer: 0.16,
-  steer: 3.6,
-  grip: 4.2,
-  aim: 8, // turn rate toward the stick
-  aimGrip: 6.5,
+  // In the air one goes where one jumped: a little can be bent, no more.
+  steer: 3,
+  grip: 2.8,
+  aim: 7, // turn rate toward the stick
+  aimGrip: 3.4,
   dash: 9, // added to current speed
   dashMin: 20,
   dashLift: 2.4,
@@ -76,6 +81,14 @@ export const AIR = {
   terminal: 34,
   glide: 0.42, // share of gravity while gliding with the Glide skill
   softFall: 13, // landing speed that counts as a height
+  // A fall is felt in the knees: from `hard` on a landing takes speed, at `crash`
+  // `jolt` of it and the skater's footing as well. Tricks that are landed clean
+  // roll it off, down a slope most of it is kept.
+  hard: 16,
+  crash: 33, // about 17 m, more than any roof but a tower's
+  jolt: 0.5,
+  rolled: 0.35, // share of that which is left after a clean trick
+  sloped: 0.5, // share of the landing speed that counts on a slope down
   // A ramp throws at slope x speed x this: rampPop up to push speed, easing to
   // rampPopFast at boost speed. Speed x pop must keep rising, so that a faster
   // skater is never thrown lower.
@@ -152,7 +165,8 @@ export const FUEL = {
   rest: 0.7, // seconds after the last flame before that begins
   dry: 15, // an empty tank must be this full again before it lights
   leap: 15, // for a boosted jump
-  wall: 6, // a second on walls, rails and in a slide, even while it burns
+  climb: 3.4, // for each metre up a wall on a long ride: about 11 m from a full tank
+  wall: 6, // a second along walls, on rails and in a slide, even while it burns
   grind: 6,
   slide: 8,
   pad: 15,
@@ -187,6 +201,10 @@ export const STUNT = {
   fuelChain: 3, // and for each link of the chain before it
   heal: 0.4, // health for each trick and link: none for the first
   hurt: 5, // seconds after a hit before tricks heal again
+  // So many different ones in a row are worth Lift: the next wall ride goes all
+  // the way up and costs no fuel, whoever rides it. It waits for so many seconds.
+  lift: 3,
+  liftTime: 9,
 };
 export const FLOW = { max: 5, time: 3.2, speed: 0.035, power: 0.15 };
 // The ring that warns of a heavy blow. Metres; its timing is COMBAT.perfect and
@@ -1598,10 +1616,19 @@ export const TOWN = {
   high: 2.5, // and so far above or below it at most
   grab: 1.7, // metres from the middle of a capsule at which it opens
   power: 14, // power a second: nobody runs out of it
-  fuel: 6, // rocket fuel a second on top of the usual: a longer tour, not an endless one
+  fuel: 2, // rocket fuel a second on top of the usual
   arrive: 0.7, // seconds in another part of town before its name comes up
   friend: 9, // metres at which a friend turns to look at the player
-  volts: [40, 80, 160], // in a capsule, by grade
+  volts: [40, 80, 160, 750], // in a capsule, by grade
+  // On top of the spires, one after the other as in maps/spires.js: a look that
+  // no shop has, or one of the best parts.
+  rare: [
+    "aura:skyline",
+    "part:cloudstep",
+    "trail:aurora",
+    "part:storm",
+    "part:tramline",
+  ],
   parts: { 6: "coolers", 15: "climbers", 20: "hammers" }, // capsules with a part too
   all: { volts: 1500, cosmetic: "trail:prism" }, // for every capsule there is
   drink: 10, // volts for a can: turbo wheels for a while

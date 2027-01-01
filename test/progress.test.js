@@ -41,7 +41,8 @@ test("skills open in order, cost points and reach the build", () => {
   assert.equal(S.buildFor(s, 0).mods.accel, 1.12);
   assert.equal(S.buildFor(s, 1).mods.accel, 1);
   s.avatars[0].points = 99;
-  s.story.attic = s.story.sump = 1; // the moves that two of them improve
+  s.story.attic = s.story.sump = 1; // the moves that some of them improve
+  s.avatars[0].level = 8;
   for (let i = 1; i < ride.skills.length; i++)
     assert.ok(S.learn(s, 0, ride, i));
   assert.ok(s.cosmetics.includes("trail:comet"));

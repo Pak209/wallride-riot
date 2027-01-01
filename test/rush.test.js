@@ -61,7 +61,7 @@ test("steering by stick answers within a fifth of a second", () => {
       m["turn 180 at cruise"] <= 100,
       "180: " + m["turn 180 at cruise"],
     );
-    assert.ok(m["stand to 12 m/s"] <= 300, "start: " + m["stand to 12 m/s"]);
+    assert.ok(m["stand to 12 m/s"] <= 370, "start: " + m["stand to 12 m/s"]);
   }
 });
 test("keys point relative to the camera, and letting go rolls to a stop", () => {

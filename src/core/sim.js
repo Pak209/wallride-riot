@@ -291,6 +291,8 @@ export class Sim {
       did1: 0,
       did2: 0,
       chain: 0,
+      lift: 0, // seconds the Lift of a trick combo still waits
+      lifted: 0, // on a wall ride that uses it
       owed: 0,
       skyUsed: false,
       score: 0,

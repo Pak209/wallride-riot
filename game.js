@@ -77,7 +77,13 @@ import { COOK, FRIEND_LINES, NOODLES, WELCOME } from "./src/story/townsfolk.js";
 import { foeBuild } from "./src/story/foes.js";
 import { WarPage, partPic, listed } from "./src/ui/war.js";
 import { openWar, closeWar, foeOf } from "./src/progress/wars.js";
-import { movesOf, moveOf, prizeOf, WINNABLE } from "./src/progress/moves.js";
+import {
+  movesOf,
+  moveOf,
+  prizeOf,
+  byLevel,
+  WINNABLE,
+} from "./src/progress/moves.js";
 import { Lesson, STAGES, NAMES } from "./src/story/lesson.js";
 import { Radar } from "./src/ui/radar.js";
 import { Hud } from "./src/ui/hud.js";
@@ -729,6 +735,8 @@ function settleUp() {
     return void Save.store(disk, save);
   }
   if (practice || earned) return;
+  const best = () => max(...save.avatars.map((a) => a.level)),
+    was = best();
   // A lost chapter pays for what was done in it, not for turning up.
   earned = Save.reward(save, p.id, {
     score: p.score * (script?.jam ? JAM.pay : 1),
@@ -746,6 +754,7 @@ function settleUp() {
     if (earned.gift) earned.move = prizeOf(script.chapter);
     Save.noteTry(save, script.chapter, sim.won);
   }
+  earned.risen = byLevel(was, best());
   earned.saved = Save.store(disk, save);
 }
 function drawReport() {
@@ -788,6 +797,7 @@ function drawReport() {
     );
   if (r.gift) add(" gift", giftText(r.gift));
   if (r.move) add(" is yours　 /　 " + r.move.text, r.move.name);
+  for (const m of r.risen || []) add(" is yours　 /　 " + m.text, m.name);
   if (!r.saved) add("This browser is blocking saves", "");
   $("#report").replaceChildren(
     r.war
@@ -903,13 +913,21 @@ const HANDLERS = {
     const g = Save.openCapsule(save, c.i);
     if (!g) return;
     Save.store(disk, save);
-    say(g.part ? PARTS[g.part].name : "+" + g.volts + " volts", 1.8);
+    const [kind, look] = g.look.split(":"),
+      prize = look ? COSMETICS[kind][look].name + " " + kind : "";
+    say(
+      prize || (g.part ? PARTS[g.part].name : "+" + g.volts + " volts"),
+      c.grade > 2 ? 3 : 1.8,
+    );
     tip =
       "Capsule " +
       n +
       " of " +
       script.capsules.length +
-      (g.part ? "　 /　 a skate part and " + g.volts + " volts" : "") +
+      (c.grade > 2 ? "　 /　 rare loot from the top of a spire" : "") +
+      (g.part || prize
+        ? "　 /　 " + (prize || "a skate part") + " and " + g.volts + " volts"
+        : "") +
       (g.all
         ? "　 /　 all of them! +" + g.all.volts + " volts and a trail"
         : "");
@@ -1430,13 +1448,7 @@ const HANDLERS = {
     if (a !== p) return;
     if (data === "on") sound.tone(520, 780, 0.1, 0.07, "triangle");
     const text =
-      data === "on"
-        ? "Auto-skate"
-        : data === "stuck"
-          ? "No way through"
-          : data === "power"
-            ? "No fuel for the climb"
-            : "";
+      data === "on" ? "Auto-skate" : data === "stuck" ? "No way through" : "";
     if (text) say(text, 0.7);
   },
   // A move that is not won yet was tried. Told now and then, not each time.
@@ -1444,7 +1456,20 @@ const HANDLERS = {
     if (a !== p || clock < shutTill || practice) return;
     shutTill = clock + TOWN.tell;
     const m = moveOf(data);
-    say(m.name + ": beat " + m.crew, 1.6);
+    say(m.name + (m.crew ? ": beat " + m.crew : ": level " + m.level), 1.6);
+    if (data !== "ride") return;
+    tip =
+      "Or land three different tricks in a row: that is Lift, a ride to the roof";
+    tipT = 7;
+  },
+  // Three different tricks landed: the next wall can be ridden to the top.
+  lift({ a }) {
+    fx.ring(a.x, a.y + 0.1, a.z, 0xffc029, 4, 0.5);
+    if (a !== p) return;
+    say("Lift! Ride a wall", 1.2);
+    sound.tone(392, 784, 0.16, 0.12, "triangle");
+    sound.tone(784, 1568, 0.22, 0.12, "triangle", 0.1);
+    input.rumble(0.3, 0.7, 120);
   },
   leap({ a }) {
     fx.ring(a.x, a.y + 0.2, a.z, a.c, 4.2, 0.45);
@@ -2130,7 +2155,14 @@ function drawHud() {
         ? sim.rush.left / RUSH.time[sim.rush.kind]
         : 0,
   );
-  put("#hype", p.hypeT > 0 ? "Points x2　 " + ceil(p.hypeT) : "");
+  put(
+    "#hype",
+    p.hypeT > 0
+      ? "Points x2　 " + ceil(p.hypeT)
+      : p.lift > 0
+        ? "Lift: next wall　 " + ceil(p.lift)
+        : "",
+  );
   $("#hud").classList.toggle("hyped", p.hypeT > 0);
   while (feed.length && clock - feed[feed.length - 1].at > 2.6)
     (feed.pop(), drawFeed());

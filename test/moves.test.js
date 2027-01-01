@@ -144,7 +144,18 @@ function full() {
 test("a boss gives the move of its crew, and the build carries it", () => {
   const s = S.newSave();
   assert.equal(M.wonOf(M.movesOf(s)), 0);
-  for (const m of M.EARNED) assert.equal(M.movesOf(s)[m.id], !m.chapter, m.id);
+  for (const m of M.EARNED) {
+    assert.ok(!M.movesOf(s)[m.id], m.id + " is not there from the start");
+    assert.ok(!m.chapter !== !m.level, m.id + " comes one way");
+  }
+  for (const m of M.EARNED.filter((m) => m.level)) {
+    const at = S.newSave();
+    at.avatars[2].level = m.level - 1;
+    assert.ok(!M.movesOf(at)[m.id], m.id + " early");
+    at.avatars[2].level = m.level;
+    assert.ok(M.movesOf(at)[m.id], m.id + " with any skater's level");
+    assert.ok(M.byLevel(m.level - 1, m.level).includes(m));
+  }
   for (const m of M.WINNABLE) {
     const c = CHAPTERS.find((c) => c.id === m.chapter);
     assert.ok(c && isBoss(c) && CREWS[c.arena] === m.crew, m.id);
@@ -155,7 +166,9 @@ test("a boss gives the move of its crew, and the build carries it", () => {
     assert.ok(S.buildFor(s, 0).moves[m.id], m.id);
     assert.ok(S.rivalBuild(s, 0, () => 0).moves[m.id], "rivals too");
   }
-  assert.deepEqual(M.movesOf(full()), M.ALL);
+  const all = full();
+  all.avatars[0].level = 8;
+  assert.deepEqual(M.movesOf(all), M.ALL);
 });
 
 test("an old save keeps its place and the moves of what it has won", () => {
@@ -166,7 +179,7 @@ test("an old save keeps its place and the moves of what it has won", () => {
     });
   const far = old("wheels", "post", "rook", "couriers", "concrete", "sump");
   assert.ok(far.story.sump & 1 && far.story.attic & 1, "not thrown back");
-  assert.deepEqual(M.movesOf(far), M.ALL);
+  for (const m of M.WINNABLE) assert.ok(M.movesOf(far)[m.id], m.id);
   const near = old("wheels", "post", "rook");
   assert.ok(!near.story.attic && M.movesOf(near).boost);
   assert.ok(!M.movesOf(near).leap, "Level Zero is next");
@@ -289,7 +302,10 @@ test("the race chapters can be won with the moves one has by then", () => {
 test("the course leaves out what is not won, and a won move has a drill", () => {
   const few = new Lesson({ can: M.movesOf(S.newSave()) }).steps;
   assert.ok(!few.some((s) => s.move === "leap"));
-  assert.equal(few.length, STEPS.length - 1);
+  assert.equal(
+    few.length,
+    STEPS.filter((s) => !s.move || M.movesOf(S.newSave())[s.move]).length,
+  );
   for (const s of few) {
     const all = few.filter((q) => q.stage === s.stage);
     assert.ok(s.parts === all.length && all[s.part] === s, s.name);
