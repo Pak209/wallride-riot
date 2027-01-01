@@ -14,7 +14,7 @@ export const CHAPTERS = [
   {
     id: "wheels",
     arena: "district",
-    name: "New wheels",
+    name: "New Coils",
     goal: { kind: "waves" },
     task: "Beat the Night Shift rookies",
     par: 75,
@@ -26,13 +26,13 @@ export const CHAPTERS = [
     before: [
       [
         "dez",
-        "You hear me? Good. Dez here. I fix wheels, and tonight I fix your name.",
+        "You hear me? Good. Dez here. I fix Kick Coils, and tonight I fix your name.",
       ],
       [
         "dez",
         "Five crews hold this city. Beat all five and nobody tells us where to skate again.",
       ],
-      ["Pim", "This is Night Shift ground. Turn around, new wheels."],
+      ["Pim", "This is Night Shift ground. Turn around, new Coils."],
       ["you", "I just got here."],
     ],
     after: [["dez", "They ran. They will tell the others. That is the idea."]],
@@ -119,7 +119,7 @@ export const CHAPTERS = [
         "dez",
         "Level Zero. They live in the car park, and they never take the ramp.",
       ],
-      ["Spare", "You came on wheels? Up here we jump."],
+      ["Spare", "Kick Coils, and you take the ramp? Up here we jump."],
       ["dez", "Then take the ramps, and take them fast. The clock is theirs."],
     ],
     after: [
@@ -428,7 +428,7 @@ export const CHAPTERS = [
         "Magnus",
         "Four crews without a leader. I should pay you. Kneel, and I will.",
       ],
-      ["you", "I do not kneel. It is bad for the wheels."],
+      ["you", "I do not kneel. It is bad for the Coils."],
       ["dez", "Everything you have learned. All of it. Go!"],
     ],
     after: [
@@ -436,7 +436,7 @@ export const CHAPTERS = [
       ["you", "Skate."],
       [
         "dez",
-        "You hear that? No sirens. No crews. Just wheels. Come home, there is cake.",
+        "You hear that? No sirens. No crews. Just Coils. Come home, there is cake.",
       ],
     ],
     gift: { volts: 1500, cosmetic: "finish:gold" },

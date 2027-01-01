@@ -16,7 +16,7 @@ export const RIVALS = [
     look: { finish: "neon", trail: "dusk" },
     bodies: [0, 2, 3, 1],
     fit: { wheels: "slicks", motor: "jets" },
-    say: "Nice skates. They will look better on me.",
+    say: "Nice Coils. They will look better on me.",
   },
   {
     name: "Mudlark",

@@ -1,5 +1,9 @@
 # Changelog
 
+## Kick Coils
+
+- The skates have a name: Kick Coils. Dez, the crews, the shop, the workshop and Parts Wars use it. Coil boots are now Spring boots, so the two are not mixed up. Saves and parts are unchanged.
+
 ## Quick match
 
 - With the game server behind the page (`npm run phone`), Play with friends becomes Play online: Find a match brings together whoever is looking. The match starts 10 s after the second player, bots fill the rest, and whoever is alone may play bots at once.

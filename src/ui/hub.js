@@ -43,7 +43,7 @@ const SWATCH = {
 };
 const ONE = {
   finish: "Changes your whole look",
-  trail: "Light behind your wheels",
+  trail: "Light behind your Coils",
   ko: "Shown when you knock someone out",
   aura: "Drifts around you all match",
   spark: "Colour of the burst when you land a hit",
@@ -431,7 +431,7 @@ export class Hub {
       );
     }
     if (shop) {
-      g = row("Skate parts");
+      g = row("Kick Coils parts");
       for (const id in PARTS) {
         const q = PARTS[id],
           n = s.parts[id] || 0;
@@ -498,7 +498,7 @@ export class Hub {
     const s = this.host.save,
       { fit } = this.avatar,
       sum = el("div", "sum");
-    sum.append(el("b", "", "On these skates"));
+    sum.append(el("b", "", "On these Kick Coils"));
     const all = chips(S.partMods(s, this.id));
     if (!all.childNodes.length) all.append(el("i", "", "Balanced"));
     sum.append(all);

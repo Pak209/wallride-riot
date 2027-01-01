@@ -114,7 +114,7 @@ export class WarPage {
         el("small", "", r.crew + " · " + arenaOf(d)),
       );
       who.append(img, name);
-      on.append(el("small", "", "Skates on"));
+      on.append(el("small", "", "Coils fitted with"));
       for (const id of Object.values(r.fit)) {
         const pic = partPic(id);
         pic.title = nameOfPart(id);
@@ -161,7 +161,7 @@ export class WarPage {
             : free
               ? (free > 1 ? free + " spare" : "Spare") +
                 (PARTS[id].worth > 1 ? " · rare" : "")
-              : "On " + names[on].split(" ")[0] + "'s skates",
+              : "On " + names[on].split(" ")[0] + "'s Coils",
         ),
       );
       b.append(partPic(id), text);
@@ -185,7 +185,7 @@ export class WarPage {
           "span",
           "",
           ids.length
-            ? "Every part you have is on somebody's skates. Take one off, or buy one."
+            ? "Every part you have is on somebody's Coils. Take one off, or buy one."
             : "You have no parts to bet. Buy one with volts from any match.",
         ),
         shop,

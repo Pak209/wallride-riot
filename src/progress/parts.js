@@ -1,4 +1,4 @@
-// Skate parts. A pair has four slots; every part but the plain street one
+// Parts of Kick Coils, as the skates are called. A pair has four slots; every part but the plain street one
 // trades one strength for another. Parts are things, not licences: one copy
 // fits one skater, a second skater needs a second copy.
 export const SLOTS = {
@@ -88,7 +88,7 @@ export const PARTS = {
   },
   springs: {
     slot: "boots",
-    name: "Coil boots",
+    name: "Spring boots",
     worth: 1,
     price: 600,
     color: "#a8ff1e",

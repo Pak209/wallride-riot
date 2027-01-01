@@ -186,7 +186,7 @@ const SHOPS = {
   ],
   wheels: [
     "車輪工房",
-    "Wheel workshop",
+    "Coil workshop",
     "#34404e",
     "#ffe0a8",
     "#19e3f2",

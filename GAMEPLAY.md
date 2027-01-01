@@ -2,6 +2,8 @@
 
 All numbers are in `src/core/config.js`; per-skater multipliers are in `src/characters/profiles.js`; attack timing is in `src/combat/moves.js`.
 
+The skates are called **Kick Coils**: boots with a frame, wheels and a small rocket motor in the heel. On screen, "Coils" for short.
+
 ## Controls
 
 | Action                                                | Keyboard / mouse                                                                                           | Gamepad (standard layout)                                          |
@@ -189,7 +191,7 @@ Tricks build a line, shown under the score, multiplied by flow. It is banked aft
 - A match pays 1 volt per 100 points, 25 per knockout and 120 for a win, plus XP for the skater you used. Practice pays nothing.
 - Level 2 comes after about one match, 5 after 6, 8 after 15 and 20 after 80.
 - Each level gives that skater one skill point. Skills open in order within a branch.
-- The shop sells weapons, weapon tiers, common skate parts, finishes, trails and knockout bursts. Some cosmetics come only from skills.
+- The shop sells weapons, weapon tiers, common Kick Coils parts, finishes, trails and knockout bursts. Some cosmetics come only from skills.
 - Rivals carry weapons near your own weapon's tier and gain a little health and damage as you level.
 
 - After the third skill, each branch splits into two specialist paths. A skater follows one of the two; leaving it costs 300 volts and returns its points. Ride: Skywalker or Rail runner. Fight: Breaker or Counter. Gear: Arsenal or Chemist. Each skater's own branch has two as well. The top level is 100.
@@ -204,7 +206,7 @@ Skates have four slots: wheels, frame, motor and boots. Street parts fill them a
 | Wheels | **Glass slicks** top speed +5%, grip −18%. **Gecko wheels** wall ride +25%, push +6%, top speed −2%                                        | **Black tar** grip +30%, push +15%, top speed −3%                                      |
 | Frame  | **Bird bone** push +12%, boosted jump +5%, health −8. **Girder** health +6, footing +15%, push −15%, top speed −3%                         | **Tramline** rail speed +15%, rail and line power +30%, footing +10%, boosted jump −4% |
 | Motor  | **Jet motor** boost speed +7%, tank +20%, fuel burnt +30%. **Cold motor** boost rests 0.8 s less, tank refills 35% faster, boost speed −3% | **Thunderhead** boost speed +12%, tank +25%, boost rests 0.4 s less, grip −10%         |
-| Boots  | **Coil boots** boosted jump +10%, footing −12%. **Anvil boots** air damage +20%, footing +12%, boosted jump −6%                            | **Cloudstep** one more air dash, air damage +10%, footing −15%                         |
+| Boots  | **Spring boots** boosted jump +10%, footing −12%. **Anvil boots** air damage +20%, footing +12%, boosted jump −6%                          | **Cloudstep** one more air dash, air damage +10%, footing −15%                         |
 
 Footing is how hard you are to knock away.
 
@@ -212,7 +214,7 @@ Footing is how hard you are to knock away.
 - **Your bet:** spare parts only, two at most. A rare part asks for a rare one or two common ones.
 - **The war:** one against one on the rival's ground, first to two rounds. Both start each round fresh. A round lasts 90 s; then whoever has the larger share of health left takes it. The ring closes from 15 s on.
 - **After it:** the winner has all the parts. Giving up or closing the game loses the bet. Score, volts and XP are paid as in any match.
-- A new save has two spare parts, Jet motor and Coil boots. Frames bought before have become parts: Jet, Spring, Cool and Climber frames are now Jet motor, Coil boots, Cold motor and Gecko wheels.
+- A new save has two spare parts, Jet motor and Spring boots. Frames bought before have become parts: Jet, Spring, Cool and Climber frames are now Jet motor, Spring boots, Cold motor and Gecko wheels.
 - Parts work in matches, the story and online, unless a room is set to even. Bets are against bots only.
 
 ## Training course
@@ -237,14 +239,14 @@ The game opens in the town, and there is no menu: whatever there is to do is a p
 | Practice yard                                                                                               | a sparring partner and the gate tour, in the arena of the last open match |
 | A friend on the street                                                                                      | a word, or changing places: that is how to change skater                  |
 | Dez's garage, Parts Wars den, Training hall, Friends' arcade                                                | story map, Parts Wars, training course, rooms                             |
-| All-night store, Wheel workshop, Boutique, Pagoda of forms                                                  | shop, skate parts, looks and loadout, skills                              |
+| All-night store, Coil workshop, Boutique, Pagoda of forms                                                   | shop, Kick Coils parts, looks and loadout, skills                         |
 | Lantern noodles                                                                                             | 25 volts: the marker leads to a capsule you have not found                |
 | Drinks machines                                                                                             | 10 volts: turbo wheels for 10 s                                           |
 
 - **Getting up:** a wall throws a new skater off after a second, some 3 m up. There are two ways to a roof. **Win the moves:** with the long wall ride a full tank climbs about 11 m, and the boosted jump saves fuel. **Or land a combo:** three different tricks in a row give **Lift** for 9 seconds, and the next wall can be ridden to the top of anything up to about 9 m, for free. Roofs step up from one to the next and cables join them. Some of the 140 capsules need neither.
 - **Five spires:** the Needle and the Crown (the Glass Mile), the Beacon (the Campus), Comet Tower (Arcadia) and the Stack (the Foundry). Terraces wind up round each, 7 m apart. With Lift on every terrace a new skater can get to the top; with the moves it takes fuel. On top lies rare loot, once: 750 volts and the Skyline aura, the Aurora trail, or Cloudstep, Thunderhead or Tramline. Mind the way down: from a spire only a clean trick saves you from a fall.
 - **Wards:** the old town lies in the middle; eight more surround it, joined by the avenues, a ring street and a ring road along the outer wall. A cable, bridge or pad leads up to most of what is high.
-- **Capsules:** 60, mostly on roofs, a few in odd corners. White pays 40 volts, blue 80, gold 160; three also hold a skate part (twice the volts if you cannot take it). Each opens once per save. All 60 pay 1500 volts and the Prism trail.
+- **Capsules:** 60, mostly on roofs, a few in odd corners. White pays 40 volts, blue 80, gold 160; three also hold a Kick Coils part (twice the volts if you cannot take it). Each opens once per save. All 60 pay 1500 volts and the Prism trail.
 - **Finding things:** each place has a sign over it. The radar shows what is within 42 m, with the next chapter and arenas nearer than 110 m at its rim; M (Select) opens the whole map, and the town goes on behind it.
 - Esc pauses: bag, steering, camera and the list of controls.
 - The marker shows the way to the next chapter, and the way to a capsule after a bowl of noodles.

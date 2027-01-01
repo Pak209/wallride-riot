@@ -1017,7 +1017,11 @@ const HANDLERS = {
       script.capsules.length +
       (c.grade > 2 ? "　 /　 rare loot from the top of a spire" : "") +
       (g.part || prize
-        ? "　 /　 " + (prize || "a skate part") + " and " + g.volts + " volts"
+        ? "　 /　 " +
+          (prize || "a Kick Coils part") +
+          " and " +
+          g.volts +
+          " volts"
         : "") +
       (g.all
         ? "　 /　 all of them! +" + g.all.volts + " volts and a trail"
@@ -2741,7 +2745,7 @@ function invite(then) {
     voices([
       [
         "dez",
-        "New wheels? I am Dez. Three Night Shift rookies want this street. I talk, you skate.",
+        "New Kick Coils? I am Dez. Three Night Shift rookies want this street. I talk, you skate.",
       ],
     ]),
     null,

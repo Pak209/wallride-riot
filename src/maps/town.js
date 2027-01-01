@@ -132,7 +132,7 @@ export const PLACES = [
   {
     id: "wheels",
     act: "workshop",
-    name: "Wheel workshop",
+    name: "Coil workshop",
     at: [31.5, -9.4],
     face: "n",
   },
