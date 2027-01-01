@@ -189,6 +189,11 @@ async function moves(browser, errors) {
   await read(() => riot.modelsReady.then(() => 0));
   await intoTown(page, hand);
   // Every button of the pause screen is there without scrolling.
+  // With every move won.
+  await read(() => {
+    riot.save.avatars[0].level = 8;
+    Object.assign(riot.save.story, { rook: 1, attic: 1, sump: 1 });
+  });
   await read(() => riot.start(false));
   await hand.tap("pause");
   for (const q of "play home".split(" ")) {

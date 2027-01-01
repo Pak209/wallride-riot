@@ -64,7 +64,7 @@ Putting a weapon down (G) is in the bag on the pause screen. Codes for a room: C
 
 ## Earned moves
 
-Three moves are won from rival crews in the story. Beat the boss and the move is yours, with a short drill to try it.
+A new skater can skate, jump, fight, guard, do tricks and ride a wall for about a second. Three moves are won from rival crews in the story. Beat the boss and the move is yours, with a short drill to try it.
 
 | Move           | Won from           | Before                            | After                       |
 | -------------- | ------------------ | --------------------------------- | --------------------------- |
@@ -72,7 +72,8 @@ Three moves are won from rival crews in the story. Beat the boss and the move is
 | Boosted jump   | Level Zero, Attic  | none                              | about 8 m up                |
 | Long wall ride | Low Tide, Old Sump | 1 s, some 3 m up, little steering | 1.6 s, up to the roof       |
 
-- Everything else a skater can do is free from the start.
+- Five more come with the level of your best skater: **Wall launch** at level 2, **Rail speed and hops** 3, **Air dash** 4, **Highest speed** 6 and **Second dash** 8.
+- A press for a move you lack says how to get it.
 - Skills and parts that improve a move give nothing until it is won, and such a skill cannot be learnt before.
 - Crews know their own move and those of the crews before them. Rivals in open matches and Parts Wars know what you know.
 - Online everybody brings what they have won, also in rooms with even numbers. The lobby shows how many moves each player has.
@@ -91,6 +92,8 @@ Velocity is stored separately from heading. Grip pulls one toward the other, so 
 - **Flow (x1 to x5):** each different trick raises top speed and power gain. Repeating the same trick does not. It fades on flat ground.
 - **Forgiveness:** 0.13 s coyote time, 0.16 s jump buffer, variable jump height.
 
+- **Weight:** a skater takes a moment to get going, and at full speed a hard turn or an about-turn costs a part of it. In the air you go where you jumped, and can bend that only a little. A landing from more than about 4 m takes speed, up to half of it; a clean trick rolls most of that off, and so does a slope down. From 23 m and more it floors you, unless a trick rolls it off.
+- **Lift:** three different tricks landed in a row (left and right count as one). See Getting up.
 - **Rocket fuel:** boost and the boosted jump burn it; the blue bar under your health, and the ring round Dash on a phone. A new skater has 2.1 s of boost, 3 s once Night Shift is beaten, and the skill Bigger tank (+50%) and motors add more. It comes back by itself 0.7 s after boosting, and at once from wall rides, grinds, slides, pads and tricks. Run it dry and the rocket is off until a quarter is back. Power is for specials, dodges and the shockwave only.
 - **Tricks:** in the air press Trick with a direction. None is a skate grab, forward a front flip, back a backflip, left and right a 360 spin, and the corners are corkscrews (forward) and side flips (back). All but the corkscrew fit into a plain hop. An attack or a dash breaks one off safely; land in the middle of one and you fall and lose the line.
 - **Chains:** different tricks without touching the ground, or from one jump to the next while your flow lasts, count as a chain. Landing one pays fuel for each trick, and from the third trick on health as well, except within 5 s of being hit.
@@ -100,7 +103,7 @@ Velocity is stored separately from heading. Grip pulls one toward the other, so 
 
 Locked on, press T (on a controller, hold the right stick down for 0.3 s) and the skater rides to the foe by itself. With nobody locked it takes the nearest foe within 25 m first. It is there for playing with few fingers, on a phone later: the skating is done for you and everything else stays yours.
 
-- **The way.** It follows the route map of the bots at push speed and never boosts along it. It jumps where the way crosses a gap, as high as the gap needs, rolls off a roof where the way leads down, slowing first if it would fly past, and makes a boosted jump only where the way goes up the face of a building. That costs power as always; with too little, the ride ends and says so. A launch pad on its way it uses, the others it goes round.
+- **The way.** It follows the route map of the bots at push speed and never boosts along it. It jumps where the way crosses a gap, as high as the gap needs, rolls off a roof where the way leads down, slowing first if it would fly past, and makes a boosted jump only where the way goes up the face of a building. That costs fuel as always; with too little it waits at the foot of the wall for more. A launch pad on its way it uses, the others it goes round.
 - **Not a trick.** It takes no rail and no banked wall and starts no trick. It rides a wall only on a climb that the way needs: a boosted jump, or the throw of a launch pad on its route. A wall that a fall or a hop carries it into is glanced off, unless you hold the jump down yourself. Switched on in the middle of a grind, it steps off the rail. Skating by hand stays faster: to within reach of a foe 20 m away it takes 1.13 s from a standing start (pushing by hand 1.08 s), where a hard bot takes 0.75 s and a player who boosts 0.73 s.
 - **Yours while it rides:** light and heavy blows, parry, dodge, jump, boost, the weapon and the bag. Holding boost makes it as fast as boosting by hand.
 - **It ends** within 4.5 m of the foe and no more than 1.6 m above or below, where a blow closes the rest. It comes in at 6 m/s, so that it rolls out about 2 m short of the foe if you press nothing; a foe who skates off is followed at full speed. It also ends when the lock is lost or let go; with T again; and at once when you steer, brake or hold the guard, or are staggered or knocked down. A direction that was held already when it went on does not count until you let it go or change it.
@@ -192,7 +195,8 @@ The game opens in the town, and there is no menu: whatever there is to do is a p
 | Lantern noodles                                                                                             | 25 volts: the marker leads to a capsule you have not found                |
 | Drinks machines                                                                                             | 10 volts: turbo wheels for 10 s                                           |
 
-- **Getting up:** skate at a wall with boost and hold jump. With the long wall ride every building's roof can be reached that way from the street; some of the 135 capsules need no won move. Roofs step up from one to the next, cables join them, and alleys are narrow enough to kick from wall to wall.
+- **Getting up:** a wall throws a new skater off after a second, some 3 m up. There are two ways to a roof. **Win the moves:** with the long wall ride a full tank climbs about 11 m, and the boosted jump saves fuel. **Or land a combo:** three different tricks in a row give **Lift** for 9 seconds, and the next wall can be ridden to the top of anything up to about 9 m, for free. Roofs step up from one to the next and cables join them. Some of the 140 capsules need neither.
+- **Five spires:** the Needle and the Crown (the Glass Mile), the Beacon (the Campus), Comet Tower (Arcadia) and the Stack (the Foundry). Terraces wind up round each, 7 m apart. With Lift on every terrace a new skater can get to the top; with the moves it takes fuel. On top lies rare loot, once: 750 volts and the Skyline aura, the Aurora trail, or Cloudstep, Thunderhead or Tramline. Mind the way down: from a spire only a clean trick saves you from a fall.
 - **Wards:** the old town lies in the middle; eight more surround it, joined by the avenues, a ring street and a ring road along the outer wall. A cable, bridge or pad leads up to most of what is high.
 - **Capsules:** 60, mostly on roofs, a few in odd corners. White pays 40 volts, blue 80, gold 160; three also hold a skate part (twice the volts if you cannot take it). Each opens once per save. All 60 pay 1500 volts and the Prism trail.
 - **Finding things:** each place has a sign over it. The radar shows what is within 42 m, with the next chapter and arenas nearer than 110 m at its rim; M (Select) opens the whole map, and the town goes on behind it.

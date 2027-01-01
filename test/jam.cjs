@@ -73,7 +73,7 @@ const { chromium } = require("playwright"),
     await page.keyboard.up("w");
     // High up, several in a row.
     await read(() =>
-      Object.assign(riot.player, { x: 0, z: -8, y: 28, vy: 6, mode: "air" }),
+      Object.assign(riot.player, { x: 0, z: -8, y: 36, vy: 6, mode: "air" }),
     );
     for (const k of ["a", "s", "d"]) {
       await page.keyboard.down(k);

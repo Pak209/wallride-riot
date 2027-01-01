@@ -25,7 +25,8 @@ These are first guesses, to be tuned by playing. They are `START` in `src/core/c
 ## What differs from the plan
 
 - **The short wall ride climbs less.** With jump held, nearly every ride reached the top of its wall within a second, so a shorter time alone took nothing away. A beginner now gets some 3 m up; the long ride goes up to the roof.
-- **Only moves that can be won are locked.** Full boost, Boosted jump and Long wall ride have their crews. The other five moves stay free for everybody until their crews are in the game: set `chapter` in `src/progress/moves.js` then.
+- **The moves without a crew come with levels.** Wall launch at level 2, Rail speed and hops 3, Air dash 4, Highest speed 6, Second dash 8: the level of one's best skater counts. When a crew for one is in the game, give it a `chapter` in `src/progress/moves.js` in place of its `level`.
+- **Lift is the way round a lock.** Three different tricks landed in a row, and the next wall is ridden as with the long wall ride, at no fuel. It makes every roof a matter of skill or of progress. Numbers: `STUNT.lift` and `liftTime`.
 - **Saves hold no list of moves.** What is won follows from the chapters that are done, so the two cannot disagree. An old save past Level Zero counts its two chapters as done.
 - **Level Zero** has a race of 12 gates up the car park, and its boss, Attic. That makes 14 chapters.
 

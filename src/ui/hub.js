@@ -400,10 +400,12 @@ export class Hub {
             sub:
               q.skill && !has
                 ? "Unlocked in the skill tree"
-                : ONE[kind] +
-                  (S.loudness(s, key)
-                    ? " · " + LOUD.names[S.loudness(s, key)]
-                    : ""),
+                : q.found && !has
+                  ? "Lies on top of a spire in the town"
+                  : ONE[kind] +
+                    (S.loudness(s, key)
+                      ? " · " + LOUD.names[S.loudness(s, key)]
+                      : ""),
             art: pattern(kind, k, q),
             more: has && this.louder(key, q.name),
             look: { [kind]: k },
@@ -411,11 +413,13 @@ export class Hub {
               ? wear(kind, k, q.name)
               : q.skill
                 ? { short: "Skill tree", label: "Skill tree only", off: " " }
-                : buy(q.price, "Buy", () => {
-                    if (S.buyCosmetic(s, kind, k))
-                      (S.wear(s, this.id, kind, k),
-                        this.commit(q.name + " bought and equipped"));
-                  }),
+                : q.found
+                  ? { short: "Spire", label: "On top of a spire", off: " " }
+                  : buy(q.price, "Buy", () => {
+                      if (S.buyCosmetic(s, kind, k))
+                        (S.wear(s, this.id, kind, k),
+                          this.commit(q.name + " bought and equipped"));
+                    }),
             worn: a[kind] === k,
           }),
         );

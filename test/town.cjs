@@ -126,10 +126,27 @@ const { chromium } = require("playwright"),
       "a capsule on the roof",
     );
     for (const k of ["Space", "ShiftLeft", "KeyW"]) await keys.up(k);
-    assert.ok(await read(() => riot.player.y > 7), "up on the roof");
-    assert.equal(await read(() => riot.save.volts), volts + 80);
-    await page.waitForTimeout(100);
-    assert.match(await page.textContent("#clock"), /Capsules 1 of \d+/);
+    // (The way on may lead off the roof again by now.)
+    assert.ok(
+      await read(() => riot.script.capsules[2].y > 6),
+      "up on the roof",
+    );
+    // At that speed the next roof's capsule may come along too. Then stand still.
+    await stand(0, -14, 0);
+    await page.waitForTimeout(150);
+    const [paid, found, grades] = await read(() => [
+      riot.save.volts,
+      riot.save.town.found,
+      riot.save.town.found.map((i) => riot.script.capsules[i].grade),
+    ]);
+    assert.equal(
+      paid,
+      grades.reduce((n, g) => n + [40, 80, 160][g], volts),
+    );
+    assert.match(
+      await page.textContent("#clock"),
+      new RegExp("Capsules " + grades.length + " of \\d+"),
+    );
     await shot("town-roof");
 
     // Shops open the locker at their own page and lead back to their door.
@@ -318,7 +335,7 @@ const { chromium } = require("playwright"),
     // All of it is still there after a reload.
     await page.reload();
     await ready();
-    assert.deepEqual(await read(() => riot.save.town), { seen: 1, found: [2] });
+    assert.deepEqual(await read(() => riot.save.town), { seen: 1, found });
     // This time with a (made-up) controller: any button, then Select.
     await read(() => {
       window.fake = {

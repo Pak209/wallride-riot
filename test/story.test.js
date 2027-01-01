@@ -758,6 +758,8 @@ function obey(s, i) {
       return s.go(1, { push: true }, { jump: i % 60 === 0 || i % 60 === 14 });
     case "Boosted jump": {
       const k = i % 200;
+      // On the street, with nothing near: not where the drill before it ended.
+      if (!k) put(p, 0, 0, -20, 0);
       return s.go(
         1,
         { push: true, boost: k > 20 && k < 60, jumpHeld: k > 30 && k < 60 },

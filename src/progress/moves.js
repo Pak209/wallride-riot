@@ -72,7 +72,7 @@ export const movesOf = (s) =>
   set((m) =>
     m.chapter ? (s.story[m.chapter] || 0) & 1 : bestLevel(s) >= m.level,
   );
-const bestLevel = (s) => Math.max(...s.avatars.map((a) => a.level));
+const bestLevel = (s) => Math.max(...(s.avatars || []).map((a) => a.level));
 // The moves that come with the levels from `from` (without it) to `to`.
 export const byLevel = (from, to) =>
   EARNED.filter((m) => m.level > from && m.level <= to);

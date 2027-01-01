@@ -176,9 +176,9 @@ export const CHAPTERS = [
     id: "couriers",
     arena: "drain",
     name: "Courier down",
-    goal: { kind: "drones", need: 5, time: 150 },
+    goal: { kind: "drones", need: 5, time: 185 },
     task: "Smash 5 courier drones",
-    par: 100,
+    par: 110,
     waves: [[f("slinger", "Newt"), f("rookie", "Silt")]],
     before: [
       [

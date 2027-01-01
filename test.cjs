@@ -130,8 +130,11 @@ async function dropdowns(page) {
         p.vz = Math.cos(p.yaw) * o.speed;
       }, o);
     // With every move won.
-    await read(() =>
-      Object.assign(riot.save.story, { rook: 1, attic: 1, sump: 1 }),
+    await read(
+      () => (
+        (riot.save.avatars[0].level = 8),
+        Object.assign(riot.save.story, { rook: 1, attic: 1, sump: 1 })
+      ),
     );
     await read(() => (riot.setMap("district"), riot.start(true)));
     await page.keyboard.down("w");

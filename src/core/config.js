@@ -78,14 +78,14 @@ export const AIR = {
   dashMin: 20,
   dashLift: 2.4,
   dashTime: 0.17,
-  terminal: 34,
+  terminal: 42,
   glide: 0.42, // share of gravity while gliding with the Glide skill
   softFall: 13, // landing speed that counts as a height
   // A fall is felt in the knees: from `hard` on a landing takes speed, at `crash`
   // `jolt` of it and the skater's footing as well. Tricks that are landed clean
   // roll it off, down a slope most of it is kept.
   hard: 16,
-  crash: 33, // about 17 m, more than any roof but a tower's
+  crash: 38, // 23 m: no roof of an arena, but any spire
   jolt: 0.5,
   rolled: 0.35, // share of that which is left after a clean trick
   sloped: 0.5, // share of the landing speed that counts on a slope down

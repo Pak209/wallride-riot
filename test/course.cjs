@@ -147,8 +147,11 @@ async function keys(browser) {
     text = (q) => page.textContent(q);
   // A newcomer goes straight in.
   // With the moves won that have a drill in the course.
-  await read(() =>
-    Object.assign(riot.save.story, { rook: 1, attic: 1, sump: 1 }),
+  await read(
+    () => (
+      (riot.save.avatars[0].level = 8),
+      Object.assign(riot.save.story, { rook: 1, attic: 1, sump: 1 })
+    ),
   );
   await read(() => riot.openCourse());
   await run(3);
@@ -684,8 +687,11 @@ async function pad(browser) {
     },
     state = () => read(() => riot.state);
   // With the moves won that have a drill in the course.
-  await read(() =>
-    Object.assign(riot.save.story, { rook: 1, attic: 1, sump: 1 }),
+  await read(
+    () => (
+      (riot.save.avatars[0].level = 8),
+      Object.assign(riot.save.story, { rook: 1, attic: 1, sump: 1 })
+    ),
   );
   await read(() => (riot.save.lesson = 4));
   await read(() => riot.openCourse());

@@ -10,6 +10,7 @@ import { CHAPTERS, rankOf } from "../src/story/chapters.js";
 import { Story } from "../src/story/story.js";
 import { combine } from "../src/progress/mods.js";
 import { movesOf } from "../src/progress/moves.js";
+import { need } from "../src/progress/save.js";
 const [tries = 24, only, ease = 0] = process.argv.slice(2),
   rng = (seed) => () =>
     (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
@@ -22,13 +23,23 @@ const person = (rank) => ({
   damage: 1,
   attackers: 1,
 });
+// The level somebody has who has come this far, at 450 XP for every chapter: bots
+// made 460 to 660 in a match.
+const levelBy = (i) => {
+  let level = 1,
+    xp = i * 450;
+  while (xp >= need(level)) xp -= need(level++);
+  return level;
+};
 CHAPTERS.forEach((c, i) => {
   if (only && c.id !== only) return;
   if (["race", "turf"].includes(c.goal.kind)) return;
   useMap(c.arena);
   const rank = rankOf(i),
     story = Object.fromEntries(CHAPTERS.slice(0, i).map((q) => [q.id, 1])),
-    moves = process.env.ALL_MOVES ? undefined : movesOf({ story });
+    moves = process.env.ALL_MOVES
+      ? undefined
+      : movesOf({ story, avatars: [{ level: levelBy(i) }] });
   let won = 0,
     time = 0,
     hp = 0,

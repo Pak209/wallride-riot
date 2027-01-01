@@ -5,6 +5,8 @@
 - [ ] **Dial in movement.** Keep playtesting and note what feels off: speed, turning, jump height, wallrides, rails, camera. Every number is in `src/core/config.js`, so changes are quick.
 - [ ] **Play a Trick Jam** (skate garden in Hanami Park) and say if the small tank at the start feels like strategy or like a brake, and if chains pay enough.
 - [ ] Say if turning is now too sharp or still too slow, and if the camera speed feels right.
+- [ ] **Does it feel heavy enough, and not too heavy?** Turns at full speed, landings, and getting up to speed are new. The numbers are `MOVE` and `AIR` in `src/core/config.js`.
+- [ ] **Climb a spire with a new skater.** Three different tricks, then the wall, on every terrace. Is a combo on a terrace fair on a phone?
 - [ ] **Explore Kagari Ward.** It is the menu now: do you find everything without help, and is getting to a match quick enough? It is 720 m across now, with eight new districts round the old wards. Is it too far to a match, are the roofs fun to get onto, and are 135 capsules too easy or too hard to find? Nobody has played it by hand.
 - [ ] **Play a few Parts Wars.** Are Easy, Even and Hard what they say? Do you feel the difference between parts, and does losing one sting the right amount?
 - [ ] Try all three rushes. Too many, too few, or the right prizes?
