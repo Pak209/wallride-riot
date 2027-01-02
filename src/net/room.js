@@ -8,6 +8,8 @@ import { NET, DIFFICULTY } from "../core/config.js";
 import { newIntent } from "../core/sim.js";
 import { MAPS } from "../core/world.js";
 import * as Save from "../progress/save.js";
+import { combine } from "../progress/mods.js";
+import { filled, noStats, statMods } from "../progress/stats.js";
 import { movesOf, wonOf } from "../progress/moves.js";
 import {
   pack,
@@ -23,7 +25,7 @@ import {
   INTENT_SIZE,
 } from "./wire.js";
 
-export const PROTOCOL = 16; // raise when packets or rules change
+export const PROTOCOL = 17; // raise when packets or rules change
 const OTHER = " has a different version of the game";
 export const parse = (m) => {
   try {
@@ -186,18 +188,23 @@ export class Host {
         id,
         name: o ? o.name : "",
         bot: !o,
-        // Even numbers for all, but everybody brings the moves they have won.
+        // Even numbers for all, but everybody brings the moves they have won and
+        // lays out their stats as they like. The sheet is full for everybody, so
+        // nobody has more points than another.
         build: even
           ? {
               ...Save.buildFor(fresh, id),
+              mods: combine(
+                statMods(filled(o ? o.save.avatars[id].stats : noStats())),
+              ),
               moves: movesOf((o || this).save),
               style: o ? o.save.avatars[id].style : 0,
               way: o ? o.save.avatars[id].way : 0,
               wise: o ? 0 : 5,
             }
           : o
-            ? Save.buildFor(o.save, id)
-            : Save.rivalBuild(this.save, this.seat, this.sim.random),
+            ? Save.buildFor(o.save, id, true)
+            : Save.rivalBuild(this.save, this.seat, this.sim.random, true),
         look: Save.lookFor(o ? o.save : fresh, id),
       };
     });

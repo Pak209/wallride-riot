@@ -1,5 +1,14 @@
 # Changelog
 
+## The stat sheet
+
+- Health, Speed, Attack and Defense for each skater, in a new Stats page of the locker and at the Pagoda of forms. Each level from 2 on gives a point, 20 at most, ten at most in one stat. Moving points is free.
+- Saves from before get the points for the levels they have.
+- Online everybody has the full 20 points, laid out as each likes.
+- Rivals in open matches and Coil Duels get as many points as your level does. Story crews do not, so the story is a little easier than before for those who level up.
+- Damage from the sheet keeps fractions for the next blow, so a single point counts on light blows too.
+- Timing: no blow, guard or parry changed. Speed points raise top speed and push. Online `PROTOCOL` is 17.
+
 ## Everybody stands for themselves
 
 - Losing a story fight makes you tougher for the next try, up to three times: 13% more health and 7% harder blows each. Before, the crew got weaker.

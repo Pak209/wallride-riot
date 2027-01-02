@@ -2,6 +2,8 @@
 // tests and bots without a build play exactly as the base game.
 export const BASE = {
   damage: 1,
+  force: 1, // of every blow, from the stat sheet: fractions are kept, see hit()
+  armor: 1, // share of a blow that is felt
   hp: 0,
   top: 1,
   grip: 1,

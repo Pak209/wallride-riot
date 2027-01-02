@@ -5,6 +5,7 @@ import { combine } from "./mods.js";
 import { MAPS } from "../maps/index.js";
 import { PARTS, STOCK, isPart, COPIES } from "./parts.js";
 import { spare, gainPart } from "./save.js";
+import { filled, noStats, pointsAt, statMods } from "./stats.js";
 
 // The regulars. `fit` is what they skate on; what they bet comes off it.
 export const RIVALS = [
@@ -128,6 +129,8 @@ export function offers(s, id) {
         needs: PARTS[part].worth,
         rank: Math.min(1, Math.max(0, base + WAR.steps[i])),
         level: WAR.names[i],
+        // As many points as your skater has, one to each in turn.
+        stats: filled(noStats(), pointsAt(s.avatars[id].level)),
       };
     },
   );
@@ -166,13 +169,13 @@ export function closeWar(s, won) {
   return { won, got: kept ? [w.theirs] : [], lost: [], volts };
 }
 // The foe that the simulation is given for a dare.
-export const foeOf = ({ rival: r }) => ({
+export const foeOf = ({ rival: r, stats = noStats() }) => ({
   kind: r.kind,
   name: r.name,
   bodies: r.bodies,
   look: r.look,
   hp: WAR.hp,
-  mods: combine([...modsOf(r.fit), { damage: WAR.damage }]),
+  mods: combine([...modsOf(r.fit), ...statMods(stats), { damage: WAR.damage }]),
 });
 export const modsOf = (fit) => Object.values(fit).map((id) => PARTS[id].mod);
 export const arenaOf = (o) => MAPS.find((m) => m.id === o.rival.arena).name;

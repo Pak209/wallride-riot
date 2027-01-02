@@ -22,10 +22,18 @@ import {
   WINNABLE,
 } from "./moves.js";
 import { TIERS, openTier, styleName } from "./styles.js";
+import {
+  noStats,
+  cleanStats,
+  statMods,
+  filled,
+  dealt,
+  pointsAt,
+} from "./stats.js";
 import { PARTS, SLOTS, WAS, COPIES, isPart } from "./parts.js";
 import { CHAPTERS, chaptersOf, bossOf } from "../story/chapters.js";
 import { CREW_LIST } from "../story/crews.js";
-import { GANGS, LESSON, TOWN } from "../core/config.js";
+import { GANGS, LESSON, STATS, TOWN } from "../core/config.js";
 import { MAPS } from "../maps/index.js";
 import { CAPSULES } from "../maps/town.js";
 import { newCross, cleanCross } from "./crossover.js";
@@ -113,6 +121,7 @@ const newAvatar = () => ({
   way: 0,
   xp: 0,
   points: 1,
+  stats: noStats(), // points in each stat, see stats.js
   skills: [],
   weapon: "BAT",
   fit: {}, // the part in each slot of the skates; none is the street one
@@ -244,6 +253,7 @@ export function clean(raw) {
     const r = Array.isArray(raw.avatars) && raw.avatars[i];
     if (!r || typeof r !== "object") return;
     a.level = whole(r.level, 1, LEVEL_MAX, 1);
+    a.stats = cleanStats(r.stats, a.level);
     a.xp = whole(r.xp, 0, need(a.level) - 1, 0);
     a.style = whole(r.style, 0, TIERS.length, 0);
     while (a.style && a.level < TIERS[a.style - 1].level) a.style--;
@@ -452,11 +462,15 @@ export function wear(s, id, kind, value) {
 // What the parts on a skater's skates do together.
 export const partMods = (s, id) =>
   combine(Object.values(s.avatars[id].fit).map((k) => PARTS[k].mod));
-// What a skater takes into the simulation.
-export function buildFor(s, id) {
+// What a skater takes into the simulation. `equal`: with a full stat sheet, as
+// everybody has online.
+export function buildFor(s, id, equal = false) {
   const a = s.avatars[id],
     moves = movesOf(s),
-    mods = Object.values(a.fit).map((k) => PARTS[k].mod);
+    mods = [
+      ...Object.values(a.fit).map((k) => PARTS[k].mod),
+      ...statMods(equal ? filled(a.stats) : a.stats),
+    ];
   for (const b of allOf(id))
     for (const q of b.skills)
       if (q.mod && a.skills.includes(b.id + "." + q.id)) mods.push(q.mod);
@@ -470,14 +484,18 @@ export function buildFor(s, id) {
 }
 // Rivals bring a weapon of about the player's standard, and some extra health
 // and damage as the player's skater levels up. They know the moves the player
-// knows.
-export function rivalBuild(s, id, random) {
+// knows, and have as many points in their stats, in other places.
+export function rivalBuild(s, id, random, equal = false) {
   const a = s.avatars[id],
     kinds = Object.keys(WEAPON),
     skill = Math.min(1, (a.level - 1) / 25),
-    tier = Math.max(0, s.weapons[a.weapon] - (random() < 0.5 ? 1 : 0));
+    tier = Math.max(0, s.weapons[a.weapon] - (random() < 0.5 ? 1 : 0)),
+    stats = dealt(equal ? STATS.points : pointsAt(a.level), random);
   return {
-    mods: combine([{ hp: Math.round(12 * skill), damage: 1 + 0.06 * skill }]),
+    mods: combine([
+      { hp: Math.round(12 * skill), damage: 1 + 0.06 * skill },
+      ...statMods(stats),
+    ]),
     moves: movesOf(s),
     wise: 5,
     // As far on in their style as the player's own skater.

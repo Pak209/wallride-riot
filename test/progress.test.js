@@ -16,6 +16,7 @@ import {
   UPGRADE,
   LOUD,
 } from "../src/progress/catalog.js";
+import { STATS } from "../src/core/config.js";
 import { PARTS } from "../src/progress/parts.js";
 import { BASE } from "../src/progress/mods.js";
 import { WEAPON } from "../src/items/bag.js";
@@ -65,6 +66,7 @@ test("every tree is affordable, valid and uses each modifier somewhere", () => {
     assert.ok(cost <= S.LEVEL_MAX && cost > 80, "tree costs " + cost);
   }
   for (const k in PARTS) for (const m in PARTS[k].mod) used.add(m);
+  for (const k in STATS.gives) for (const m in STATS.gives[k]) used.add(m);
   assert.deepEqual(
     Object.keys(BASE).filter((k) => !used.has(k)),
     [],

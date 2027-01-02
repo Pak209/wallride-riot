@@ -1,5 +1,6 @@
 // Are the skate parts fair, and how hard are the three dares? Bots skate it.
 //   node tools/war-balance.mjs parts [duels]   each part against street parts
+//   node tools/war-balance.mjs stats [duels]   full stat sheets against an even one
 //   node tools/war-balance.mjs dares [duels]   a stand-in for a person
 // Both take one part, or one level, as the last word: several can run at once.
 // Bots do not use every strength (rails, walls), so read it as a check that no
@@ -11,6 +12,13 @@ import { MAPS } from "../src/maps/index.js";
 import { War } from "../src/story/war.js";
 import { foeBuild } from "../src/story/foes.js";
 import { combine } from "../src/progress/mods.js";
+import {
+  noStats,
+  filled,
+  statMods,
+  pointsAt,
+  KEYS,
+} from "../src/progress/stats.js";
 import { PARTS } from "../src/progress/parts.js";
 import * as Save from "../src/progress/save.js";
 import { offers, foeOf } from "../src/progress/wars.js";
@@ -41,10 +49,27 @@ function duel(seed, map, one, two) {
     timeouts: war.clock <= 0,
   };
 }
+// An even sheet of somebody of this level.
+const spread = (level) => filled(noStats(), pointsAt(level));
 const pct = (x) => Math.round(x * 100) + "%";
-if (what === "parts")
-  for (const id of ["", ...Object.keys(PARTS)]) {
-    if (only && only !== (id || "street")) continue;
+// What is tried, by name: a part against none, or a sheet against an even one.
+const even = statMods(filled(noStats())),
+  sheets = { even };
+for (const [i, k] of KEYS.entries())
+  for (const q of KEYS.slice(i + 1))
+    sheets[k + " + " + q] = statMods({ ...noStats(), [k]: 10, [q]: 10 });
+const stats = what === "stats",
+  tries = stats
+    ? sheets
+    : {
+        street: [],
+        ...Object.fromEntries(
+          Object.keys(PARTS).map((k) => [k, [PARTS[k].mod]]),
+        ),
+      };
+if (what !== "dares")
+  for (const [id, mine] of Object.entries(tries)) {
+    if (only && only !== id) continue;
     let won = 0;
     for (let i = 0; i < +n; i++) {
       const who = i % 4,
@@ -53,11 +78,15 @@ if (what === "parts")
           loadout: { kind: "BAT", tier: 0 },
           wits,
         }),
-        a = { id: who, build: build(id ? [PARTS[id].mod] : []) },
+        a = { id: who, build: build(mine) },
         // The other side is a different body; both ends are played.
         b = {
           id: (who + 1 + ((i >> 2) % 3)) % 4,
-          build: { ...build([]), side: 1, foe: { name: "", kind: "ace" } },
+          build: {
+            ...build(stats ? even : []),
+            side: 1,
+            foe: { name: "", kind: "ace" },
+          },
         },
         c = { id: b.id, build: a.build },
         d = { id: a.id, build: b.build };
@@ -65,7 +94,7 @@ if (what === "parts")
       if (duel(i * 77 + 3, map, a, b).won) won++;
       if (duel(i * 77 + 3, map, c, d).won) won++;
     }
-    console.log((id || "street only").padEnd(12), pct(won / n / 2));
+    console.log(id.padEnd(18), pct(won / n / 2));
   }
 else
   for (const [level, wars] of [
@@ -95,7 +124,10 @@ else
           {
             id: who,
             build: {
-              mods: combine([{ damage: 1 + 0.1 * skill, hp: 15 * skill }]),
+              mods: combine([
+                { damage: 1 + 0.1 * skill, hp: 15 * skill },
+                ...(process.env.NO_STATS ? [] : statMods(spread(level))),
+              ]),
               loadout: { kind: "BAT", tier: Math.round(skill * 2) },
               wits: {
                 ...wits,

@@ -196,6 +196,17 @@ Tricks build a line, shown under the score, multiplied by flow. It is banked aft
 - A match pays 1 volt per 100 points, 25 per knockout and 120 for a win, plus XP for the skater you used. Practice pays nothing.
 - Level 2 comes after about one match, 5 after 6, 8 after 15 and 20 after 80.
 - Each level gives that skater one skill point. Skills open in order within a branch.
+- From level 2 each level also gives that skater one stat point, 20 in all at level 21. A stat holds ten, so the points fill half of the sheet. Points can be taken back and moved between matches as often as you like, for nothing:
+
+| Stat    | One point                                       | Ten points                    |
+| ------- | ----------------------------------------------- | ----------------------------- |
+| Health  | 2 more health                                   | 20 more health                |
+| Speed   | 0.8% more top speed, 2% more push               | 8% and 20%                    |
+| Attack  | 2.5% more damage                                | 25% more damage               |
+| Defense | 1.8% less damage taken, 2% harder to knock away | 18% less, 20% harder to shift |
+
+- Online everybody has all 20 points, in even rooms and others. Your own lie where you put them; those you have not got or used yet go round evenly. Bots there have 20 as well.
+- Rivals in open matches and Coil Duels have as many points as your skater has by level, not where you put yours. Crews in the story have none.
 - The shop sells weapons, weapon tiers, common Kick Coils parts, finishes, trails and knockout bursts. Some cosmetics come only from skills.
 - Rivals carry weapons near your own weapon's tier and gain a little health and damage as you level.
 
@@ -305,7 +316,7 @@ Where there is a game server: Find a match, in the same place. Four skaters, eve
 
 ### With codes
 
-Choose Play with friends. The host invites each friend with a code and pastes the reply they send back. Up to four players; bots can fill open places. The host picks arena, bot level and Even match, which ignores skills and upgrades. The match goes on while someone pauses. Whoever drops out is played by a bot; they cannot come back into the same match; in a quick match they can. Matches pay volts and XP as usual.
+Choose Play with friends. The host invites each friend with a code and pastes the reply they send back. Up to four players; bots can fill open places. The host picks arena, bot level and Even match, which ignores skills and upgrades but not where you put your stat points. The match goes on while someone pauses. Whoever drops out is played by a bot; they cannot come back into the same match; in a quick match they can. Matches pay volts and XP as usual.
 
 ## Rushes
 

@@ -320,6 +320,7 @@ export class Sim {
       soft: build.soft ?? 1, // share of a light hit its plating feels
       cover: !!build.cover, // light hits from the front meet its guard even as it swings
       wise: build.wise ?? 0, // light blows in a row before it guards, 0: never
+      carry: 0, // fraction of a point of damage that waits for the next blow
       jabs: 0, // light blows in a row at one of them, with nothing else between
       jabbed: -1, // and at whom
       // Only team matches use these: seconds until one who is down is out for good

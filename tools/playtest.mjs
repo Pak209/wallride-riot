@@ -13,6 +13,7 @@ import {
   POWER,
   FUEL,
   RUSH,
+  STATS,
 } from "../src/core/config.js";
 import {
   boxes,
@@ -30,6 +31,7 @@ import { rushGoal, ringCount, KINDS } from "../src/core/rush.js";
 import { route, way } from "../src/core/nav.js";
 import { botIntent } from "../src/ai/ai.js";
 import { tankOf } from "../src/movement/fuel.js";
+import { dealt, statMods } from "../src/progress/stats.js";
 import { treeOf, pathsOf } from "../src/progress/skills.js";
 import { combine } from "../src/progress/mods.js";
 import { NONE } from "../src/progress/moves.js";
@@ -480,12 +482,13 @@ export function newReport() {
   };
 }
 // Everything learnt, with one of the two paths in each branch.
-const everySkill = (id, side) =>
-  combine(
-    treeOf(id)
+const everySkill = (id, side, stats) =>
+  combine([
+    ...statMods(stats),
+    ...treeOf(id)
       .flatMap((b) => [b, pathsOf(id, b)[side]])
       .flatMap((b) => b.skills.filter((q) => q.mod).map((q) => q.mod)),
-  );
+  ]);
 export function playMatch(style, seed, report, save, arena) {
   arena ||= MAPS[(seed >> 1) % MAPS.length].id;
   useMap(arena);
@@ -509,7 +512,8 @@ export function playMatch(style, seed, report, save, arena) {
       },
     }));
   if (full)
-    for (const a of team) a.build.mods = everySkill(a.id, (seed >> 3) & 1);
+    for (const a of team)
+      a.build.mods = everySkill(a.id, (seed >> 3) & 1, dealt(STATS.points, r));
   const ref = new Referee(sim, `${style} #${seed} ${arena}`, report);
   ref.watch(team);
   sim.start(team, false);

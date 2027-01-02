@@ -231,6 +231,16 @@ async function dropdowns(page) {
     await page.click('[data-tab="skills"]');
     await page.click('[data-key="ride.wheels"]');
     await page.click(".go");
+    // Stats: a point goes in, comes out and is used up.
+    await page.evaluate(() => (riot.save.avatars[0].level = 2));
+    await page.click('[data-tab="stats"]');
+    const stat = (key, sign) => `[data-key="stat:${key}:${sign}"]`;
+    await page.click(stat("speed", "+"));
+    assert.ok(await page.locator(stat("attack", "+")).isDisabled(), "used up");
+    await page.click(stat("speed", "−"));
+    await page.click(stat("attack", "+"));
+    assert.match(await page.textContent('[data-stat="attack"]'), /Damage \+/);
+    assert.ok(await read(() => riot.player.mods.force > 1), "on the skater");
     await page.click('[data-tab="shop"]');
     await page.click('[data-key="weapon:STICK"]');
     await page.click(".go");
@@ -248,8 +258,14 @@ async function dropdowns(page) {
       volts: riot.save.volts,
       gear: riot.player.gear,
       accel: riot.player.mods.accel,
+      attack: riot.save.avatars[0].stats.attack,
     }));
-    assert.deepEqual(kept, { volts: 500, gear: "STICK", accel: 1.12 });
+    assert.deepEqual(kept, {
+      volts: 500,
+      gear: "STICK",
+      accel: 1.12,
+      attack: 1,
+    });
     await page.waitForTimeout(1500);
     assert.equal(await read(() => riot.state), "play");
     // Winning pays out and shows the report.

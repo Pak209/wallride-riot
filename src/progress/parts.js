@@ -138,6 +138,8 @@ const READ = {
   airDamage: ["Air damage"],
   weight: ["Footing"],
   hp: ["Health", true, "", 1],
+  force: ["Damage"],
+  armor: ["Damage taken", false],
 };
 // What a set of modifiers does, as lines for the screen: { text, good },
 // the strengths first.

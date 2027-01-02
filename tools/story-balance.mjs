@@ -3,6 +3,7 @@
 // easier or harder, not as how often a person would win.
 //   node tools/story-balance.mjs [tries] [chapter]
 // Goals a bot does not chase by itself (the race, turf) are left out.
+import { filled, noStats, pointsAt, statMods } from "../src/progress/stats.js";
 import { Sim } from "../src/core/sim.js";
 import { useMap } from "../src/core/world.js";
 import { COMBAT } from "../src/core/config.js";
@@ -55,6 +56,9 @@ CHAPTERS.forEach((c, i) => {
         build: {
           mods: combine([
             { damage: 1 + 0.1 * rank, hp: Math.round(15 * rank) },
+            ...(process.env.NO_STATS
+              ? []
+              : statMods(filled(noStats(), pointsAt(levelBy(i))))),
           ]),
           loadout: { kind: "BAT", tier: Math.round(rank * 2) },
           wits: person(rank),

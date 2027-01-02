@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Sim, newIntent } from "../src/core/sim.js";
 import { useMap, MAPS, boxes, wedges } from "../src/core/world.js";
-import { NET } from "../src/core/config.js";
+import { NET, STATS } from "../src/core/config.js";
 import * as Save from "../src/progress/save.js";
 import { Host, Guest, pair, cleanName } from "../src/net/room.js";
 import { pack, unpack, writeIntent, readIntent } from "../src/net/wire.js";
@@ -295,6 +295,24 @@ test("an even match ignores skills, and a made-up save is cut to size", () => {
   own.host.start();
   assert.ok(own.host.peers[0].save.avatars[1].level <= Save.LEVEL_MAX);
   assert.deepEqual(own.host.peers[0].save.avatars[1].skills, ["ride.wheels"]);
+});
+test("online the stat sheets are full for all, and each lays out their own", () => {
+  const mine = Save.newSave(),
+    sum = (m) =>
+      m.hp / STATS.gives.health.hp +
+      (m.top - 1) / STATS.gives.speed.top +
+      (m.force - 1) / STATS.gives.attack.force +
+      (m.armor - 1) / STATS.gives.defense.armor;
+  Object.assign(mine.avatars[1], { level: 9, stats: { attack: 8 } });
+  for (const even of [true, false]) {
+    const { host, hs } = room({ saves: [mine], settings: { even } });
+    host.start();
+    const [a, b] = hs.team;
+    assert.ok(b.mods.force > a.mods.force, "a guest's choice counts");
+    if (even)
+      for (const q of hs.team)
+        assert.ok(Math.abs(sum(q.mods) - STATS.points) < 1e-6);
+  }
 });
 test("junk from a guest does not stop the host", () => {
   const { host, hs, list, run } = room();

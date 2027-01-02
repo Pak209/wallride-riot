@@ -357,6 +357,14 @@ export function hit(a, b, mv, sim, opt) {
     guarded && !b.mods.guard ? 0 : 1,
     Math.round(dmg * (guarded ? COMBAT.guardChip * m.chip * b.mods.guard : 1)),
   );
+  // The stat sheets. A point is worth less than one of damage on a light blow, so
+  // what rounding leaves over goes into the next one.
+  const share = m.force * b.mods.armor;
+  if (dmg && share !== 1) {
+    const raw = dmg * share + a.carry;
+    dmg = max(1, Math.round(raw));
+    a.carry = clamp(raw - dmg, -0.5, 0.5);
+  }
   // Plating takes the sting out of blows until it cracks. It only grows back
   // once its wearer has been left alone.
   if (b.plateMax && !guarded) b.plateT = FOE.rest;

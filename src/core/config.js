@@ -446,6 +446,17 @@ export const STORY = {
   starHealth: 0.5, // share of health left for the third star
 };
 // Coil Duels: one against one for a skate part. See src/progress/wars.js.
+// The stat sheet (src/progress/stats.js). `gives`: what one point adds.
+export const STATS = {
+  max: 10, // points in one stat at most
+  points: 20, // and in all, one a level: half of the sheet
+  gives: {
+    health: { hp: 2 },
+    speed: { top: 0.008, accel: 0.02 },
+    attack: { force: 0.025 },
+    defense: { armor: -0.018, weight: 0.02 },
+  },
+};
 export const WAR = {
   need: 2, // rounds to win
   time: 90, // seconds a round may take; then the healthier one has it

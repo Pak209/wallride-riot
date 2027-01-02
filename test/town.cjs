@@ -179,7 +179,7 @@ const { chromium } = require("playwright"),
         await page.$$eval("#hub nav [data-tab]", (l) =>
           l.map((b) => b.dataset.tab),
         ),
-        [tab],
+        tab === "skills" ? [tab, "stats"] : [tab],
         "a shop sells its own things only",
       );
       await page.waitForTimeout(150);

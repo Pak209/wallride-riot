@@ -2,6 +2,7 @@
 // game to repaint the skater; it knows nothing about the match itself.
 import * as S from "../progress/save.js";
 import { treeOf, pathsOf, taken, status, FORK } from "../progress/skills.js";
+import * as Stats from "../progress/stats.js";
 import { STYLES, TIERS as STEPS, FEATS } from "../progress/styles.js";
 import { movesOf, moveOf } from "../progress/moves.js";
 import {
@@ -17,7 +18,7 @@ import { artOf } from "./part-art.js";
 import { wornArt } from "./gear-art.js";
 import { chips } from "./war.js";
 import { WEAPON } from "../items/bag.js";
-import { TIERS } from "../core/config.js";
+import { STATS, TIERS } from "../core/config.js";
 import { hex } from "../effects/loot.js";
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -90,6 +91,8 @@ const JUMPS = [
   ["trail", "Effects"],
 ];
 
+// The pagoda in town teaches both, so either page leads to the other.
+const TAUGHT = ["skills", "stats"];
 const points = (n) => n + (n === 1 ? " point" : " points");
 const pattern = (kind, id, q, who) =>
   DYES.includes(kind)
@@ -189,14 +192,21 @@ export class Hub {
       el("div", "volts", s.volts.toLocaleString("en-US") + " volts"),
     );
 
-    const tabs = el("nav");
+    const tabs = el("nav"),
+      left = Stats.leftOf(a);
     for (const [t, label] of [
       ["loadout", "Loadout"],
       ["workshop", "Workshop"],
       ["skills", "Skills" + (a.points ? " (" + a.points + ")" : "")],
+      ["stats", "Stats" + (left ? " (" + left + ")" : "")],
       ["shop", "Shop"],
     ]) {
-      if (this.only && t !== this.tab) continue;
+      if (
+        this.only &&
+        t !== this.tab &&
+        !(TAUGHT.includes(t) && TAUGHT.includes(this.tab))
+      )
+        continue;
       const b = el("button", this.tab === t ? "on" : "", label);
       b.dataset.tab = t;
       b.onclick = () => this.open(this.id, t);
@@ -209,9 +219,11 @@ export class Hub {
     const body = el("div", "body " + this.tab);
     this.tab === "skills"
       ? this.skills(body)
-      : this.tab === "workshop"
-        ? this.bench(body)
-        : this.goods(body, this.tab === "shop");
+      : this.tab === "stats"
+        ? this.sheet(body)
+        : this.tab === "workshop"
+          ? this.bench(body)
+          : this.goods(body, this.tab === "shop");
     const foot = el("footer");
     this.detail(foot);
     this.root.replaceChildren(head, tabs, body, foot);
@@ -222,6 +234,64 @@ export class Hub {
     this.note = "";
     this.host.preview(c.look || {});
     this.draw();
+  }
+  // The stat sheet: points go in and come out again as often as one likes.
+  sheet(body) {
+    const a = this.avatar,
+      left = Stats.leftOf(a),
+      all = Stats.pointsAt(a.level),
+      press = (key, sign, by, off) => {
+        const b = el("button", "step", sign);
+        b.dataset.key = "stat:" + key + ":" + sign;
+        b.ariaLabel =
+          (by > 0 ? "More " : "Less ") + Stats.SHEET[key].name.toLowerCase();
+        b.disabled = off;
+        b.onclick = () => {
+          if (!Stats.addStat(a, key, by)) return;
+          this.commit("");
+          this.root.querySelector(`[data-key="${b.dataset.key}"]`).focus();
+        };
+        return b;
+      };
+    const sum = el("div", "sum"),
+      clear = el("button", "", "Start over");
+    clear.disabled = left === all;
+    clear.onclick = () => {
+      a.stats = Stats.noStats();
+      this.commit("All points are back");
+    };
+    sum.append(
+      el("b", "", left ? points(left) + " to give out" : "All points used"),
+      el(
+        "span",
+        "",
+        all < STATS.points
+          ? "The next one comes with level " + (a.level + 1)
+          : "That is all " + STATS.points,
+      ),
+      clear,
+    );
+    body.append(sum);
+    for (const key of Stats.KEYS) {
+      const n = a.stats[key],
+        row = el("section", "stat"),
+        pips = el("div", "pips");
+      row.dataset.stat = key;
+      for (let i = 0; i < STATS.max; i++)
+        pips.append(el("i", i < n ? "on" : ""));
+      const top = el("div", "top");
+      top.append(
+        press(key, "−", -1, !n),
+        el("b", "", Stats.SHEET[key].name + " " + n),
+        press(key, "+", 1, !left || n >= STATS.max),
+      );
+      row.append(
+        top,
+        pips,
+        n ? chips(Stats.modOf(key, n)) : el("span", "", Stats.SHEET[key].text),
+      );
+      body.append(row);
+    }
   }
   // The fighting style: three tiers, and the two paths of the second.
   style(body) {
@@ -651,11 +721,15 @@ export class Hub {
           this.note ||
             (this.tab === "skills"
               ? "Each level gives one skill point"
-              : this.tab === "workshop"
-                ? "Win rare parts in Coil Duels"
-                : this.tab === "shop"
-                  ? "Earn volts by playing matches"
-                  : "Choose what you bring to a match"),
+              : this.tab === "stats"
+                ? "Online everybody has all " +
+                  STATS.points +
+                  " points. Those you have not used are spread evenly"
+                : this.tab === "workshop"
+                  ? "Win rare parts in Coil Duels"
+                  : this.tab === "shop"
+                    ? "Earn volts by playing matches"
+                    : "Choose what you bring to a match"),
         ),
       );
       return;

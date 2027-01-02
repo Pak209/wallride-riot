@@ -8,6 +8,7 @@
 - [ ] **Does it feel heavy enough, and not too heavy?** Turns at full speed, landings, and getting up to speed are new. The numbers are `MOVE` and `AIR` in `src/core/config.js`.
 - [ ] **Climb a spire with a new skater.** Three different tricks, then the wall, on every terrace. Is a combo on a terrace fair on a phone?
 - [ ] **Explore Kagari Ward.** It is the menu now: do you find everything without help, and is getting to a match quick enough? It is 720 m across now, with eight new districts round the old wards. Is it too far to a match, are the roofs fun to get onto, and are 135 capsules too easy or too hard to find? Nobody has played it by hand.
+- [ ] **Try two different stat sheets** (locker, Stats): all Speed and Attack, then all Health and Defense. Do they feel like two ways to play? Bots make little of Speed, so only you can say what it is worth.
 - [ ] **Play a few Coil Duels.** Are Easy, Even and Hard what they say? Do you feel the difference between parts, and does losing one sting the right amount?
 - [ ] Try all three rushes. Too many, too few, or the right prizes?
 - [ ] Try a real gamepad. Only simulated pads have been tested.
@@ -26,6 +27,7 @@
 
 ## Done
 
+- [x] Stat sheet: Health, Speed, Attack and Defense, equal sums online
 - [x] Kagari Ward: a town between the matches, with shops, people, gates and hidden capsules
 - [x] Touch controls for a phone held sideways
 - [x] Coil Duels, first version: twelve skate parts, a workshop, bets and duels against bots

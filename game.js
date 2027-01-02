@@ -99,6 +99,7 @@ import { Town, outside, SIDE } from "./src/story/town.js";
 import { COOK, FRIEND_LINES, NOODLES, WELCOME } from "./src/story/townsfolk.js";
 import { foeBuild } from "./src/story/foes.js";
 import { WarPage, partPic, listed } from "./src/ui/war.js";
+import { leftOf, pointsAt } from "./src/progress/stats.js";
 import { openWar, closeWar, foeOf } from "./src/progress/wars.js";
 import {
   movesOf,
@@ -1019,7 +1020,9 @@ function drawReport() {
       " / " +
         r.levels +
         (r.levels > 1 ? " skill points" : " skill point") +
-        " to spend",
+        (pointsAt(a.level) > pointsAt(a.level - r.levels)
+          ? ", and as many for your stats"
+          : " to spend"),
       "Level " + a.level,
     );
   if (r.gift) add(" gift", giftText(r.gift));
@@ -2886,8 +2889,8 @@ function drawHud() {
                             : script?.town
                               ? p.auto
                                 ? lockHint()
-                                : save.matches && save.avatars[p.id].points
-                                  ? pointsText(save.avatars[p.id].points)
+                                : save.matches && pointsLeft(save.avatars[p.id])
+                                  ? pointsText(save.avatars[p.id])
                                   : touch.on
                                     ? mapSeen
                                       ? ""
@@ -2932,9 +2935,15 @@ function downText() {
     : "";
 }
 // A point that waits is worth more than any other hint in town.
-const pointsText = (n) =>
-  n +
-  (n > 1 ? " skill points" : " skill point") +
+const pointsLeft = (a) => a.points + leftOf(a);
+const pointsText = (a) =>
+  [
+    [a.points, "skill"],
+    [leftOf(a), "stat"],
+  ]
+    .filter(([n]) => n)
+    .map(([n, of]) => n + " " + of + (n > 1 ? " points" : " point"))
+    .join(" and ") +
   " to spend　 /　 Pagoda of forms, " +
   Math.round(
     Math.hypot(
