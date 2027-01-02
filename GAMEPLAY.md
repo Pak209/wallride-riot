@@ -106,7 +106,7 @@ A new skater can skate, jump, fight, guard, do tricks and ride a wall for about 
 - A save from before keeps the moves it had by level.
 - A press for a move you lack says how to get it.
 - Skills and parts that improve a move give nothing until it is won, and such a skill cannot be learnt before.
-- Crews know their own move and those of the crews before them. Rivals in open matches and Parts Wars know what you know.
+- Crews know their own move and those of the crews before them. Rivals in open matches and Coil Duels know what you know.
 - Online everybody brings what they have won, also in rooms with even numbers. The lobby shows how many moves each player has.
 
 ## Fighting styles
@@ -202,7 +202,7 @@ Tricks build a line, shown under the score, multiplied by flow. It is banked aft
 - After the third skill, each branch splits into two specialist paths. A skater follows one of the two; leaving it costs 300 volts and returns its points. Ride: Skywalker or Rail runner. Fight: Breaker or Counter. Gear: Arsenal or Chemist. Each skater's own branch has two as well. The top level is 100.
 - Looks: finishes, trails, knockout bursts, auras, hit colours and titles. Owned finishes, trails, bursts and auras can be made Deluxe, then Ultra. Looks never change play.
 
-## Parts Wars
+## Coil Duels
 
 Skates have four slots: wheels, frame, motor and boots. Street parts fill them at first; everybody has those and nobody can lose them. The other twelve each trade a strength for a weakness. Fit them in the locker's Workshop. A part is a thing: one copy fits one skater.
 
@@ -215,9 +215,9 @@ Skates have four slots: wheels, frame, motor and boots. Street parts fill them a
 
 Footing is how hard you are to knock away.
 
-- **The table:** three rivals dare you: Easy, Even and Hard. Each bets a part off its own skates. They stay the same until a war is over, and get better with your level and every war you win.
+- **The table:** three rivals dare you: Easy, Even and Hard. Each bets a part off its own skates. They stay the same until a duel is over. How good they are goes by your level.
 - **Your bet:** spare parts only, two at most. A rare part asks for a rare one or two common ones.
-- **The war:** one against one on the rival's ground, first to two rounds. Both start each round fresh. A round lasts 90 s; then whoever has the larger share of health left takes it. The ring closes from 15 s on.
+- **The duel:** one against one on the rival's ground, first to two rounds. Both start each round fresh. A round lasts 90 s; then whoever has the larger share of health left takes it. The ring closes from 15 s on.
 - **After it:** the winner has all the parts. Giving up or closing the game loses the bet. Score, volts and XP are paid as in any match.
 - A new save has two spare parts, Jet motor and Spring boots. Frames bought before have become parts: Jet, Spring, Cool and Climber frames are now Jet motor, Spring boots, Cold motor and Gecko wheels.
 - Parts work in matches, the story and online, unless a room is set to even. Bets are against bots only.
@@ -243,7 +243,7 @@ The game opens in the town, and there is no menu: whatever there is to do is a p
 | The gold star beside a gate                                                                                 | the next chapter of the story                                             |
 | Practice yard                                                                                               | a sparring partner and the gate tour, in the arena of the last open match |
 | A friend on the street                                                                                      | a word, or changing places: that is how to change skater                  |
-| Dez's garage, Parts Wars den, Training hall, Friends' arcade                                                | story map, Parts Wars, training course, rooms                             |
+| Dez's garage, Coil Duels den, Training hall, Friends' arcade                                                | story map, Coil Duels, training course, rooms                             |
 | All-night store, Coil workshop, Boutique, Pagoda of forms                                                   | shop, Kick Coils parts, looks and loadout, skills                         |
 | Lantern noodles                                                                                             | 25 volts: the marker leads to a capsule you have not found                |
 | Drinks machines                                                                                             | 10 volts: turbo wheels for 10 s                                           |
@@ -277,13 +277,13 @@ Twenty chapters for eight crews, opened one after the other. The last of each cr
 | Iron harbor        | Iron Crown  | three mixed waves; last 90 s; Magnus                                                       |
 
 - **Foes:** rookies; blockers, who guard until hit hard or from behind; slingers, who shoot and back off; flyers, who dive; brutes in plating; aces, who use everything. A crew never hurts its own, takes no pickups, leaves its own drones alone, and paints tags as one: a mate never takes a mate's tag, and their tags count together.
-- **They read jabs:** from the second chapter on, after four light blows in a row with nothing else between, foes guard against light blows from the front for about 3 s, and say so. A heavy, a launcher, a style move, a weapon or a blow from behind gets through and ends it. Rivals in open matches do not do this.
+- **They read jabs:** from the second chapter on, after four light blows in a row at the same foe with nothing else between, that foe guards against light blows from the front for about 3 s, and says so. A heavy, a launcher, a style move, a weapon or a blow from behind gets through and ends it. Rivals in open matches do not do this.
 - **Plating:** takes 40% off a blow and stops light hits from staggering. Heavies crack it twice as fast, a parry shatters it and stuns for 1.5 s. It grows back after 8 s without a hit. Until half of it is back it flakes off again without a stagger. Light hits it shrugs off do not add up to a burst-free.
 - **Harder each chapter:** reaction time 0.42 to 0.17 s, parries 2% to 20%, damage 45% to 66% of a player's, health 70% to 86%, windups 70% to full speed. From chapter 12 two foes press at once. Brutes always wind up slowly, so their blows can be read.
 - **Bosses** have about twice the health and change at set points: Rook speeds up and calls rookies, Sump calls help then rages, Kaze takes a shell and a stick, Magnus changes weapon three times.
 - **Where they come from:** foes roll in within plain sight, 18 to 23 m away where there is room and 10 to 28 m otherwise, ahead of you if they can. Only a player who is boxed in may get one from further off or out of sight. Stay put where nobody can roll to from the street, and if no foe has got to you for 6 seconds one appears on your level. A foe out of view keeps its health bar at the edge of the screen. Nobody is replaced by a namesake of someone still standing.
 - **Tags** count only in Paint the mountain and You are it; in the other chapters they are out of play. The crew goes by the name of whoever holds the most, and its clock runs on when that changes.
-- **Help:** each knockout gives back 18 HP, each new wave 50. After a failed try the crew does 10% less damage and has 6% less health, up to three times; the count is kept until you win the chapter. A lost chapter pays for what you did, with no place prize and no closing bonus for health or time.
+- **Help:** each knockout gives back 18 HP, each new wave 50. After a failed try you have 13% more health and hit 7% harder, up to three times; the crew stays as it is; the count is kept until you win the chapter. A lost chapter pays for what you did, with no place prize and no closing bonus for health or time.
 - **Stars:** one for finishing, one for the par time (or four knockouts in Last boat), one for ending on half health or more. The first finish of a chapter pays a gift: volts, and a weapon or a look.
 
 ## Arenas

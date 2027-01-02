@@ -1,7 +1,7 @@
 // The crews of the story. A foe is one of the four skater bodies with its own
 // habits, gear and colours. `rank` runs from 0 (first chapter) to 1 (last).
 import { DYES, FREE } from "../progress/catalog.js";
-import { FOE, STORY } from "../core/config.js";
+import { FOE } from "../core/config.js";
 import { PROFILES } from "../characters/profiles.js";
 import { combine } from "../progress/mods.js";
 import { max } from "../core/math.js";
@@ -129,17 +129,11 @@ export function witsFor(rank) {
 }
 // What `sim.place` needs to know about a foe that uses body `id`.
 // `moves`: what its crew can do, if not everything.
-export function foeBuild(foe, id, rank, random, ease = 0, moves = undefined) {
+export function foeBuild(foe, id, rank, random, moves = undefined) {
   const k = KINDS[foe.kind],
-    hp =
-      PROFILES[id].hp *
-      k.hp *
-      (foe.hp || 1) *
-      mix(FOE.hp, rank) *
-      (1 - STORY.easeHp * ease),
+    hp = PROFILES[id].hp * k.hp * (foe.hp || 1) * mix(FOE.hp, rank),
     wits = witsFor(Math.min(1, rank + (foe.boss ? 0.12 : 0))),
     gear = foe.gear || k.gear;
-  wits.damage *= 1 - STORY.easeDamage * ease;
   return {
     mods: combine([
       k.mods,

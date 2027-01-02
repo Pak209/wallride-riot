@@ -1,4 +1,4 @@
-// Parts Wars: who dares you, what is on the table, and who takes it home.
+// Coil Duels: who dares you, what is on the table, and who takes it home.
 // Pure functions over the save, like the rest of src/progress.
 import { WAR } from "../core/config.js";
 import { combine } from "./mods.js";

@@ -52,8 +52,8 @@ export const FAVOURS = {
     say: "Be first at something. Win a rush.",
   },
   brute: {
-    text: "Win a Parts War",
-    say: "I need parts. Win a Parts War, and we talk.",
+    text: "Win a Coil Duel",
+    say: "I need parts. Win a Coil Duel, and we talk.",
   },
   ace: {
     text: "Beat them once more",

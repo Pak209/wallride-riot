@@ -35,7 +35,7 @@ Make one separate picture per item, never a sheet with several items. The item n
 
 ## Batch A: 16 skate parts
 
-**Replaces something today: yes.** These show in the shop, the workshop and Parts Wars. They are only menu pictures: a part does not change the 3D skates on the skater, so nothing has to match.
+**Replaces something today: yes.** These show in the shop, the workshop and Coil Duels. They are only menu pictures: a part does not change the 3D skates on the skater, so nothing has to match.
 
 **Your four:** if you like them, they become the street set: boot = `boots.png`, frame = `frame.png`, booster = `motor.png`, wheel = `wheels.png`. Then skip items 1, 5, 9 and 13.
 
@@ -139,7 +139,7 @@ We cut, shrink and convert every picture to WebP. You do not have to do any of t
 
 | Batch | Send        | File in the game   | Size on screen                                                | Is Grok's 3:2 fine?                            |
 | ----- | ----------- | ------------------ | ------------------------------------------------------------- | ---------------------------------------------- |
-| A     | 1536 x 1024 | 264 x 176 (3:2)    | about 117 x 78 in the shop, as small as 38 wide in Parts Wars | Yes, exactly right                             |
+| A     | 1536 x 1024 | 264 x 176 (3:2)    | about 117 x 78 in the shop, as small as 38 wide in Coil Duels | Yes, exactly right                             |
 | B     | 1536 x 1024 | 264 x 176 (3:2)    | about 117 x 78 in the shop                                    | Yes                                            |
 | C     | 1024 x 1024 | 224 x 224 (square) | 74 to 78 high in menus, 34 to 44 in a match                   | Usable, we cut the sides off. Square is better |
 | D     | 1536 x 1024 | 264 x 176 (3:2)    | about 117 x 78 in the shop                                    | Yes                                            |

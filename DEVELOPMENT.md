@@ -101,7 +101,7 @@ The simulation emits events (`hit`, `wall`, `kick`...). `HANDLERS` in `game.js` 
 - `test/course.cjs`, run by `test/story.cjs`, plays the whole course in a browser by key presses and its first stage by a made-up controller, and holds the lit keys against the guide's presses after every frame.
 - `test/course.test.js` sweeps the district for all of that. Its last test plays bot matches in this code and in a copy from before the holograms and wants them equal to the last event; it runs when `RIOT_BASE` names such a copy: `B=$(mktemp -d) && git archive c92991d | tar -x -C $B && ln -s "$PWD/node_modules" $B/node_modules && RIOT_BASE=$B node --test test/course.test.js`.
 
-## Parts Wars
+## Coil Duels
 
 - A part is one entry in `PARTS`: slot, worth, price and modifiers. Every part needs at least one strength and one weakness; `test/wars.test.js` checks it, and the screens write the text from the numbers. Rivals are `RIVALS`; everything about the duel is `WAR` in `src/core/config.js`.
 - The bet leaves the save when the war starts (`openWar`) and `closeWar` pays it out once. A save that is loaded with a bet on the table counts as a lost war.

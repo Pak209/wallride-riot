@@ -129,7 +129,7 @@ const SHOPS = {
     "cups",
   ],
   cups: ["杯の館", "Cup hall", "#1f2c40", "#ffc62b", "#19a7c9", "hall"],
-  wars: ["部品横丁", "Parts Wars", "#241c22", "#ff7a4a", "#ff5630", "wheels"],
+  wars: ["部品横丁", "Coil Duels", "#241c22", "#ff7a4a", "#ff5630", "wheels"],
   flower: [
     "花 ことり",
     "Little Bird flowers",

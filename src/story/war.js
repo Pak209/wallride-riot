@@ -1,4 +1,4 @@
-// A Parts War inside the match simulation: one rival, best of three rounds.
+// A Coil Duel inside the match simulation: one rival, best of three rounds.
 // Pure rules, no DOM. What is on the table is src/progress/wars.js's business.
 import { WAR } from "../core/config.js";
 import { max } from "../core/math.js";

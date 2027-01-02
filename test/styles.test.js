@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { Sim, newIntent } from "../src/core/sim.js";
 import { useMap } from "../src/core/world.js";
 import { MOVES } from "../src/combat/moves.js";
+import { hit } from "../src/combat/combat.js";
 import { PROFILES } from "../src/characters/profiles.js";
 import { STYLES, TIERS, FEATS, Feat, moveFor } from "../src/progress/styles.js";
 import * as Save from "../src/progress/save.js";
@@ -191,6 +192,26 @@ test("foes read a player who only jabs, until something else lands", () => {
     ),
     "and it is answered",
   );
+});
+test("guardrail: no foe learns from what was done to another", () => {
+  const s = new Sim(() => 0.5);
+  s.start([{ id: 0 }, { id: 1 }, { id: 2 }], true);
+  const [a, b, c] = s.team,
+    jab = MOVES.light1 || Object.values(MOVES).find((m) => !m.heavy && !m.gear),
+    strike = (o) => {
+      o.hp = o.maxHp;
+      o.inv = o.parry = 0;
+      o.guard = false;
+      hit(a, o, jab, s);
+    };
+  for (const o of [b, c]) o.wise = 4;
+  for (let i = 0; i < 3; i++) strike(b);
+  strike(c);
+  assert.ok(!(c.waryT > 0), "the next one has not seen it");
+  assert.equal(a.jabs, 1);
+  for (let i = 0; i < 3; i++) strike(c);
+  assert.ok(c.waryT > 0, "but learns from blows of their own");
+  assert.ok(!(b.waryT > 0));
 });
 test("a level opens a tier, a feat wins it, and a save keeps both", () => {
   const s = Save.newSave(),

@@ -246,7 +246,7 @@ const { chromium } = require("playwright"),
     await shot("town-swap");
     await read((i) => (riot.setSkater(i), riot.openTown()), them.me);
 
-    // Pages for the story and Parts Wars, and back out.
+    // Pages for the story and Coil Duels, and back out.
     for (const [id, page_] of [
       ["garage", "story"],
       ["wars", "war"],

@@ -8,7 +8,7 @@
 - [ ] **Does it feel heavy enough, and not too heavy?** Turns at full speed, landings, and getting up to speed are new. The numbers are `MOVE` and `AIR` in `src/core/config.js`.
 - [ ] **Climb a spire with a new skater.** Three different tricks, then the wall, on every terrace. Is a combo on a terrace fair on a phone?
 - [ ] **Explore Kagari Ward.** It is the menu now: do you find everything without help, and is getting to a match quick enough? It is 720 m across now, with eight new districts round the old wards. Is it too far to a match, are the roofs fun to get onto, and are 135 capsules too easy or too hard to find? Nobody has played it by hand.
-- [ ] **Play a few Parts Wars.** Are Easy, Even and Hard what they say? Do you feel the difference between parts, and does losing one sting the right amount?
+- [ ] **Play a few Coil Duels.** Are Easy, Even and Hard what they say? Do you feel the difference between parts, and does losing one sting the right amount?
 - [ ] Try all three rushes. Too many, too few, or the right prizes?
 - [ ] Try a real gamepad. Only simulated pads have been tested.
 - [ ] **Play on your iPhone** (steps in README). Are the buttons where your thumbs are, does it run smoothly, is the camera too quick or slow? Only a simulated phone has been tested.
@@ -28,7 +28,7 @@
 
 - [x] Kagari Ward: a town between the matches, with shops, people, gates and hidden capsules
 - [x] Touch controls for a phone held sideways
-- [x] Parts Wars, first version: twelve skate parts, a workshop, bets and duels against bots
+- [x] Coil Duels, first version: twelve skate parts, a workshop, bets and duels against bots
 - [x] Auto-skate: a locked-on skater rides to the foe by itself
 - [x] Training course for newcomers and a twenty-chapter story with eight crews and their bosses, and an intro
 - [x] Arenas of twice the area
@@ -52,7 +52,7 @@
 
 ## Later
 
-- [ ] Parts Wars, next: a crew emblem to defend, a map of districts to win, four boss relics with a last chapter
+- [ ] Coil Duels, next: a crew emblem to defend, a map of districts to win, four boss relics with a last chapter
 - [ ] Parts that show on the skates (models or colours)
 - [ ] Part bets between friends online (saves live in the browser, so this needs a safe way to swap)
 - [ ] More tricks: grabs and spins on their own buttons

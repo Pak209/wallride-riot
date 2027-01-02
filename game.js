@@ -1120,7 +1120,7 @@ function drawReport() {
   );
 }
 
-// What changed hands in a Parts War.
+// What changed hands in a Coil Duel.
 function prize({ won, got, lost, volts }) {
   const box = line("div", "", won ? "prize" : "prize lost");
   for (const id of won ? got : lost) box.append(partPic(id));
@@ -3455,7 +3455,7 @@ function knock(q) {
     [...ways, stay],
   );
 }
-// ------------------------------------------------------------- Parts Wars
+// ------------------------------------------------------------- Coil Duels
 const warPage = new WarPage($("#war"), {
   save,
   names,
@@ -3493,7 +3493,6 @@ function startWar(offer, stake) {
     rival.id,
     offer.rank,
     Math.random,
-    0,
     movesOf(save), // a duel between equals
   );
   script = new War(offer);
@@ -4001,7 +4000,7 @@ function drawEnding() {
       "　 /　 " +
       floor(sim.time) +
       " sec";
-    $("#play").textContent = "Next war　　 »";
+    $("#play").textContent = "Next duel　　 »";
     return;
   }
   $("h1").innerHTML = practice
@@ -4035,7 +4034,7 @@ function drawEnding() {
       script.kos +
       " KOs" +
       (!won && script.ease < STORY.ease
-        ? "　 /　 They will go easier on you next time"
+        ? "　 /　 You start tougher next time"
         : "");
   $("#play").textContent = practice
     ? script.prize

@@ -206,7 +206,7 @@ export class Prologue {
           at = { x, y, z };
       }
       at ||= { x: p.x + sin(way) * 4, y: p.y, z: p.z + cos(way) * 4 };
-      a.build = foeBuild(foe, a.id, P.rank, sim.random, 0, NONE);
+      a.build = foeBuild(foe, a.id, P.rank, sim.random, NONE);
       a.build.mods = { ...a.build.mods, damage: P.damage };
       sim.place(a, at, atan2(p.x - at.x, p.z - at.z), true);
       this.stand(a, at.x, at.z, a.yaw);

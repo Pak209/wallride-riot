@@ -86,7 +86,6 @@ export function teamBuild(who, rank, random, { ours = false, moves } = {}) {
     who.body,
     rank,
     random,
-    0,
     moves,
   );
   b.body = who.body;

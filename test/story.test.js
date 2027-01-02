@@ -1631,14 +1631,19 @@ test("a lost chapter gets nothing for its health and the time it took", () => {
   w.script.end(w.s, true);
   assert.ok(w.p.tally.bonus > SCORE.win);
 });
-test("a crew eases off after failed tries, up to a limit", () => {
+test("guardrail: failed tries make the player tougher and no foe weaker", () => {
   const hard = fresh("sump", 0, 7, 0),
     soft = fresh("sump", 0, 7, 2),
     most = fresh("sump", 0, 7, 9);
   for (const x of [hard, soft, most]) x.s.run(150);
   const [a, b, c] = [hard, soft, most].map((x) => foes(x.s)[0]);
-  assert.ok(b.maxHp < a.maxHp && b.wits.damage < a.wits.damage);
-  assert.ok(c.maxHp < b.maxHp && most.script.ease === 3);
+  for (const x of [b, c]) {
+    assert.equal(x.maxHp, a.maxHp);
+    assert.deepEqual(x.wits, a.wits);
+  }
+  const [p, q, r] = [hard, soft, most].map((x) => x.p);
+  assert.ok(q.maxHp > p.maxHp && q.mods.damage > p.mods.damage);
+  assert.ok(r.maxHp > q.maxHp && most.script.ease === 3, "up to a limit");
 });
 test("on keys, F and a turn pressed together slide; in a turn under way F guards", async () => {
   const { Input } = await import("../src/core/input.js");

@@ -419,9 +419,11 @@ export const STORY = {
   waveGap: 2.6, // seconds before the next wave rolls in
   heal: 50, // health back between waves
   koHeal: 18, // and for every knockout
-  ease: 3, // tries after which a crew stops getting softer
-  easeDamage: 0.1, // less damage from them for every failed try
-  easeHp: 0.06,
+  // Failed tries make the player tougher. Never the foes weaker: what happens with
+  // one opponent does not change another (docs/CROSSOVER-LEGAL.md).
+  ease: 3, // tries after which that stops
+  easeHp: 0.13, // more health for every failed try
+  easeDamage: 0.07, // and harder blows
   rejoin: 7, // seconds until a beaten hunter is replaced
   rings: [18, 23, 28, 14, 10], // metres from the player at which they appear
   near: 15, // and with none of those free, the arena's open places from here
@@ -443,7 +445,7 @@ export const STORY = {
   gateCap: 26,
   starHealth: 0.5, // share of health left for the third star
 };
-// Parts Wars: one against one for a skate part. See src/progress/wars.js.
+// Coil Duels: one against one for a skate part. See src/progress/wars.js.
 export const WAR = {
   need: 2, // rounds to win
   time: 90, // seconds a round may take; then the healthier one has it

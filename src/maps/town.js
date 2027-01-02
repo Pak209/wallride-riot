@@ -105,7 +105,7 @@ export const PLACES = [
   {
     id: "wars",
     act: "wars",
-    name: "Parts Wars den",
+    name: "Coil Duels den",
     at: [50.6, 32.5],
     face: "w",
   },

@@ -1,4 +1,4 @@
-// The table of a Parts War: three dares, and what you put up for one.
+// The table of a Coil Duel: three dares, and what you put up for one.
 import { PARTS, effects } from "../progress/parts.js";
 import {
   offers,
@@ -40,7 +40,7 @@ export class WarPage {
     this.at = 0;
     this.stake = [];
     this.note = this.o.save.wars.left.length
-      ? "You left the last war, and lost " + listed(this.o.save.wars.left)
+      ? "You left the last duel, and lost " + listed(this.o.save.wars.left)
       : "";
     this.draw();
     this.root.querySelector(".dare.sel").focus({ preventScroll: true });
@@ -80,7 +80,7 @@ export class WarPage {
     });
     back.onclick = () => this.o.close();
     head.append(
-      el("b", "title", "Parts Wars"),
+      el("b", "title", "Coil Duels"),
       el(
         "span",
         "sum",

@@ -81,6 +81,14 @@ export class Story {
         ? (this.goal.start ?? STORY.gateStart)
         : this.goal.time || 0;
     for (const a of sim.team) if (a !== sim.player) a.hp = 0;
+    if (this.ease) {
+      const p = sim.player;
+      p.hp = p.maxHp = Math.round(p.maxHp * (1 + STORY.easeHp * this.ease));
+      p.mods = {
+        ...p.mods,
+        damage: p.mods.damage * (1 + STORY.easeDamage * this.ease),
+      };
+    }
     // Hunters come back for as long as the job takes; waves do not.
     this.endless = this.goal.kind !== "waves";
     this.pool = this.endless ? this.chapter.waves.flat() : null;
@@ -264,7 +272,7 @@ export class Story {
       at = up || this.entry(sim),
       p = sim.player;
     if (up) this.apart = 0;
-    a.build = foeBuild(foe, a.id, this.rank, sim.random, this.ease, this.moves);
+    a.build = foeBuild(foe, a.id, this.rank, sim.random, this.moves);
     sim.place(a, at, Math.atan2(p.x - at.x, p.z - at.z) || PI, true);
     a.inv = 0.8;
     sim.emit("arrive", a, null, foe);

@@ -1,5 +1,12 @@
 # Changelog
 
+## Everybody stands for themselves
+
+- Losing a story fight makes you tougher for the next try, up to three times: 13% more health and 7% harder blows each. Before, the crew got weaker.
+- A foe learns to guard against jabs only when it was jabbed itself. Before, the next one knew it too.
+- The duels for parts are called Coil Duels now, and the title Storm rider is Tailwind. Saves keep everything.
+- Timing: no blow, guard, parry or speed changed. Online `PROTOCOL` is 16: everybody needs this version.
+
 ## New art: signs, bosses and every item picture
 
 - The eight bosses have portraits of their own, when they speak and on the card of their crew. Before, they borrowed a tinted face of one of the four skaters.
@@ -17,7 +24,7 @@
 - Two against two and three against three. Six kinds of mate, each with a habit and a call: Hustler, Diver, Wall, Spotter, Breaker, Mirror. Hold Weapon (H, or Select) to call, for 40 power; it rests 12 seconds. A call that cannot be reached gives its power back.
 - Knocked out, you lie there for 20 seconds and a mate can get you up. Stand by a mate to do the same. The third fall is the last of the round.
 - Sparring is always open, with Stone and Wren on loan until you have a crew.
-- Parts Wars: rivals no longer get stronger with every war you win.
+- Coil Duels: rivals no longer get stronger with every war you win.
 - Timing: no blow, guard, parry or speed changed. The call is a new button, so online `PROTOCOL` is 15: everybody needs this version.
 
 ## Eight gangs, eight mods
@@ -88,7 +95,7 @@
 
 ## Kick Coils
 
-- The skates have a name: Kick Coils. Dez, the crews, the shop, the workshop and Parts Wars use it. Coil boots are now Spring boots, so the two are not mixed up. Saves and parts are unchanged.
+- The skates have a name: Kick Coils. Dez, the crews, the shop, the workshop and Coil Duels use it. Coil boots are now Spring boots, so the two are not mixed up. Saves and parts are unchanged.
 
 ## Quick match
 
@@ -188,7 +195,7 @@
 ## A bigger ward, and fights indoors
 
 - Kagari Ward is four times as large. Round the old town lie eight wards, each built in its own style: Silk Lanes (old wooden houses in a maze of alleys), Hanami Park (a pond with a bridge, a hill with an old cherry tree, a skate garden, a playground), Candy Hill, the Stadium Quarter, Neon Core (towers, bridges of light, a hologram over the plaza), the Concrete Yards, Rust Docks (containers under a crane) and the Canal Market.
-- Four new arenas, each inside a building that stands in the ward: Kagari Dome (a packed stadium), Kagari Parking (three floors of a car park), Kagari Playhouse (slides, trampolines, rainbow bridges) and Kagari Underground (a station with trains to skate over). Skate to the door and the match starts. Practice, rooms with friends and Parts Wars have them too: the four rivals of the second round fight there.
+- Four new arenas, each inside a building that stands in the ward: Kagari Dome (a packed stadium), Kagari Parking (three floors of a car park), Kagari Playhouse (slides, trampolines, rainbow bridges) and Kagari Underground (a station with trains to skate over). Skate to the door and the match starts. Practice, rooms with friends and Coil Duels have them too: the four rivals of the second round fight there.
 - The gates of the four open arenas are now at the far ends of the avenues. Arches with names stand where the avenues leave the old town.
 - 30 more capsules, 60 in all. Those already found stay found; the prize for all of them now asks for all 60.
 - 13 new kinds of shop, more people, and a door keeper at each hall. The name of a ward comes up when you enter it. The map shows the wards in their colours; the radar shows only arenas nearer than 110 m at its rim.
@@ -200,7 +207,7 @@
 
 - There is no title menu any more. The game opens on the town, live behind its name; any key, click or button starts it, and every activity is a place to skate to.
 - The town: two avenues, lantern alleys, a shrine on a hill, a pagoda, a bathhouse, an electric quarter and an old railway, at night. Nobody can be hurt there. Skating, wall rides, kicks, rails and air dashes are the same as in a match, and power comes back faster.
-- Each of the four gates starts an open match in its arena, and the next chapter waits beside its own gate; both start at once, without a question. There is a practice yard by the training hall. Doors lead to the story map, Parts Wars, the training course, rooms with friends, and the shop, workshop, looks and skills. One comes back out of the same door, also after a match. The marker shows the gate at which the story goes on.
+- Each of the four gates starts an open match in its arena, and the next chapter waits beside its own gate; both start at once, without a question. There is a practice yard by the training hall. Doors lead to the story map, Coil Duels, the training course, rooms with friends, and the shop, workshop, looks and skills. One comes back out of the same door, also after a match. The marker shows the gate at which the story goes on.
 - 30 capsules are hidden, nearly all on roofs. Each pays once: 40, 80 or 160 volts, and three hold a skate part as well. All of them together pay 1500 volts and the Prism trail.
 - A sign floats over everything there is to do, a radar in the corner shows what is near, and M (Select on a controller) opens a map with names.
 - The three skaters you are not are about and talk, and changing places with one is how to change skater. The game remembers who you are. People walk the pavements and step aside, shopkeepers stand at their doors, machines sell a can that gives turbo wheels, and the noodle shop sells a hint to a capsule.
@@ -236,10 +243,10 @@
 - `npm run test:browser` also plays the built demo by touch alone, at the size of a phone (`test/touch.cjs`).
 - Timing: nothing changed. A held Guard on the glass parries at once and guards after 0.14 s, or at once while steering; a blow slid to from Guard comes 0.24 s after Guard went down, so that the parry does not swallow it (`TOUCH`).
 
-## Parts Wars, first version
+## Coil Duels, first version
 
 - Skates have four slots and there are twelve parts for them, each with a strength and a weakness. Four are rare and can only be won. The locker has a Workshop, and the shop sells the other eight.
-- Parts Wars, at the den in town: three rivals dare you, each bets a part off its own skates, you put up spare ones, and the winner of a best-of-three duel takes them all. Giving up or closing the game loses the bet. Street parts cannot be lost.
+- Coil Duels, at the den in town: three rivals dare you, each bets a part off its own skates, you put up spare ones, and the winner of a best-of-three duel takes them all. Giving up or closing the game loses the bet. Street parts cannot be lost.
 - The five skate frames of the shop have become parts. Saves are carried over: what you bought is a part, with a copy for each skater who wore it. These parts now have a weakness as well, which the frames did not.
 - New numbers a part can change: top speed, grip and footing (how hard somebody is to knock away).
 - Timing: nothing changed for skaters on street parts. Online, this version does not play with older ones (`PROTOCOL` 5), because saves are read differently.

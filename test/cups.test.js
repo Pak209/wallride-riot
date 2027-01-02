@@ -231,7 +231,7 @@ test("guardrail: nobody changes because of what happened to somebody else", () =
     check("came again");
   }
 });
-test("guardrail: beating a Parts War rival makes no other one stronger", () => {
+test("guardrail: beating a Coil Duel rival makes no other one stronger", () => {
   const s = Save.newSave(),
     was = [0, 1, 2, 3].map((i) => rankFor(s, i));
   s.wars.won = 50;

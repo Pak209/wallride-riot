@@ -388,9 +388,12 @@ export function hit(a, b, mv, sim, opt) {
     if (a.hp > 0) a.hp = min(a.maxHp, a.hp + m.sigHeal);
   }
   if (mv.gear || opt) b.power = max(0, b.power - m.sap);
-  // Foes get wise to whoever only jabs, and the next one has seen it too. Any
-  // other blow that gets through, and they are not sure any more.
+  // A foe gets wise to whoever only jabs at them. Nobody learns it from somebody
+  // else (docs/CROSSOVER-LEGAL.md). Any other blow that gets through, and they are
+  // not sure any more.
   let read = false;
+  if (plain && a.jabbed !== b.id) a.jabs = 0;
+  if (plain) a.jabbed = b.id;
   a.jabs = plain ? a.jabs + 1 : guarded ? a.jabs : 0;
   if (!plain && !guarded) b.waryT = 0;
   else if (plain && b.wise && b.hp && a.jabs >= b.wise) {

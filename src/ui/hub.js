@@ -519,7 +519,7 @@ export class Hub {
                   if (S.buyPart(s, id))
                     this.commit(q.name + " bought. Fit it in the workshop");
                 })
-              : { short: "Parts Wars", label: "Won in Parts Wars", off: " " },
+              : { short: "Coil Duels", label: "Won in Coil Duels", off: " " },
           }),
         );
       }
@@ -652,7 +652,7 @@ export class Hub {
             (this.tab === "skills"
               ? "Each level gives one skill point"
               : this.tab === "workshop"
-                ? "Win rare parts in Parts Wars"
+                ? "Win rare parts in Coil Duels"
                 : this.tab === "shop"
                   ? "Earn volts by playing matches"
                   : "Choose what you bring to a match"),

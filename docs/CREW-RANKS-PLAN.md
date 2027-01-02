@@ -22,7 +22,7 @@ The rest of this file is the plan as it was. Written on 1 January 2027 against t
 
 Yes: recruiting members you have beaten fits what is already there (24 named members, six kinds of fighter, street fights), and it gives the crews a use after the story. But build it as **2v2 with one recruit first**, because 3v3 needs six skaters where the game draws four, and because the whole idea rests on an ally bot that does not exist yet.
 
-There is no tournament today, no bracket and no team match. The nearest things are Floodlight's "Opening act", one story fight of three waves (`src/story/chapters.js:502`), and Parts Wars, a best of three against one rival (`src/story/war.js`).
+There is no tournament today, no bracket and no team match. The nearest things are Floodlight's "Opening act", one story fight of three waves (`src/story/chapters.js:502`), and Coil Duels, a best of three against one rival (`src/story/war.js`).
 
 ## 2. Holes, hardest first
 
@@ -68,11 +68,11 @@ Warner Bros. holds US 10,926,179. Google Patents lists it as active until August
 - What grows is **yours**: your recruits and your rank. Rival strength follows the cup you enter.
 - Do not use "nemesis" in the game, in the store text or in file names.
 
-Ask the lawyer about what exists too: beating street members opens the boss fight (`src/progress/save.js:538`), and rivals in Parts Wars get stronger with every war you win (`src/progress/wars.js:106`).
+Ask the lawyer about what exists too: beating street members opens the boss fight (`src/progress/save.js:538`), and rivals in Coil Duels got stronger with every duel you won, until that was removed (`src/progress/wars.js:106`).
 
 ### 4. Too many bars already
 
-A player has volts, levels, skill points, style tiers, chapter stars, match wins that open gangs, parts, Parts War wins and 135 capsules. Two more bars would bury them.
+A player has volts, levels, skill points, style tiers, chapter stars, match wins that open gangs, parts, Coil Duel wins and 135 capsules. Two more bars would bury them.
 
 **Fix:** ranks are **badges, not bars**. Your rank is the highest cup you have won. No rank points and no new currency. Recruits have no level.
 
@@ -137,7 +137,7 @@ Prizes are volts, a title and a look.
 | Flyer   | First or second in a Trick Jam |
 | Blocker | Parry five blows in one match  |
 | Slinger | Win a drone rush               |
-| Brute   | Win a Parts War                |
+| Brute   | Win a Coil Duel                |
 | Ace     | Beat them again, best of three |
 
 3. **They offer to join.** You say yes, or swap them for the one you have from that crew.

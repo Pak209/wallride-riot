@@ -172,7 +172,7 @@ export const COSMETICS = {
     railer: { name: "Rail royalty", price: 150 },
     tagger: { name: "Tag hunter", price: 150 },
     pilot: { name: "Sky pilot", price: 300 },
-    storm: { name: "Storm rider", price: 600 },
+    storm: { name: "Tailwind", price: 600 },
     starter: { name: "Riot starter", price: 1200 },
     legend: { name: "Night legend", price: 5000 },
   },
