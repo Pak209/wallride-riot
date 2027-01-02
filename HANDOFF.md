@@ -1,11 +1,11 @@
 # Handoff to Codex
 
-## Files changed
+Skyline Kick, called Wallride Riot until January 2027 (`src/core/name.js` holds the name). What is new is in `CHANGELOG.md`, what is open in `TODO.md`, the map of the code in `DEVELOPMENT.md`.
 
-- New: everything in `src/` and `test/`.
-- Rewritten: `game.js` gameplay code. Menu flow, roster picker and overlay kept.
-- `art.js`: only the old `pose()` function was removed.
-- `index.html`: only the controls list text. `build.cjs`: added `--debug`. `test.cjs`: portable browser lookup.
+## Where it stands, 2 January 2027
+
+- `main` has everything up to pull request 5. Branch `claude/queue` is on top of it: crew art, settings, item pictures, parts on the skates, districts and relics, gadgets, online teams, the shared town, a server ready to host, recruits from the three skaters not chosen, the name, the old gym.
+- Not done by anybody yet: a match on two real phones, the Docker files of `server/`, a check of the name in the trademark registers.
 
 ## Yours to take
 
@@ -13,11 +13,11 @@
 2. **HUD.** Values worth designing for: `p.flow`, `p.power`, `p.combo`, `p.uses`, `p.counter`, `p.fade`, `p.charge`, `p.boostCool`, `p.shield`, `p.score`, `p.tally`, `p.bag`, `p.hypeT`, `p.ring`, `sim.rush`.
 3. **Story screens.** `#chapters`, `#talk`, `#coach` and `#boss` in `index.html`; `src/ui/story.js`, `src/ui/talk.js` and, for the training course's card, `src/ui/course.js` build them. Foes' portraits are the skaters' with a colour filter (`TINT` in `game.js`).
 4. **Holograms.** `src/effects/hologram.js` draws the training course's guide and enemies over the ordinary skaters. Colours, stripes and flicker are in `HOLO.kinds` in `src/core/config.js`: blue for the guide, pink for an enemy, so that it stands out on the red plaza.
-5. **Difficulty menu.** Set `sim.level = DIFFICULTY.easy | normal | hard`.
+5. **Settings.** `src/ui/settings.js`: difficulty, buttons, camera shake, moving a save.
 6. **Skater models.** `src/characters/models.js` lists the GLBs and heights. `RetargetAnimator` copies the procedural skeleton's motion onto any humanoid rig, so new poses need no clips. `GltfAnimator` remains for clip-based models. Weapons follow `actor.grip`.
 7. **Motion.** Every motion is written in `src/animation/`; `AUTHORING.md` there explains how. `node tools/motion-lab.mjs` films and measures them. What belongs to a body hangs on the body as it is drawn (`src/effects/place.js`), not on the place the game has for it: the two are up to 2 m apart for a moment after a dash or a hit.
 
-**Coil Duels.** `#war` in `index.html` and `src/ui/war.js` are the table; the Workshop is a tab in `src/ui/hub.js`. The twelve part pictures are drawn in code (`src/ui/part-art.js`), so they can be swapped for real art in one place. Parts do not show on the skaters yet.
+**Coil Duels.** `#war` in `index.html` and `src/ui/war.js` are the table; the Workshop is a tab in `src/ui/hub.js`. The twelve part pictures are drawn in code (`src/ui/part-art.js`), so they can be swapped for real art in one place. Fitted parts show on the Kick Coils (`src/characters/fittings.js`).
 
 ## Known issues and limits
 
@@ -29,15 +29,9 @@
 - Bo, Juno and Vale were auto-rigged back to front. `RetargetAnimator` detects this from the mesh and swaps sides.
 - Rush visuals (`src/effects/rush.js`) are simple built shapes; drone and crown models are yours to replace.
 - Gamepad is tested with simulated input, not a physical pad.
-- Saves live in the browser (`localStorage`, key `wallride-riot-save`). They do not move between browsers or computers.
+- Saves live in the browser (`localStorage`, key `wallride-riot-save`). Settings can copy one to another device.
 - Prices, XP and grades are tuned from bot matches, not from people.
 - Some roofs, such as the two on the east side, are only reachable with a boosted jump or a wallride.
 - Online play is tested in memory and between two browsers on one computer, not between two homes.
-- Online matches cannot be joined or rejoined once running.
-- Three against three peaks at 234,000 to 299,000 triangles (Playhouse highest) and 109 draw calls against a budget of 300,000 and 150. Who is further off is drawn lighter, see `FIGHTERS` in `config.js` and `src/effects/detail.js`. Pickups are drawn only when in view, and with lighter models from 15 m on.
+- Three against three peaks at 255,000 to 300,000 triangles and about 110 draw calls, with parts and decoys, against a budget of 300,000 and 150. Above `FIGHTERS.full` nobody but the player is drawn whole. Who is further off is drawn lighter, see `FIGHTERS` in `config.js` and `src/effects/detail.js`. Pickups are drawn only when in view, and with lighter models from 15 m on.
 - Nobody has judged feel by hand yet; numbers come from tests and staged screenshots.
-- `?difficulty=` is the only way to change difficulty when playing alone.
-
-## Remaining
-
-- Overdrive, best of three, key remapping, reduced shake option, music.

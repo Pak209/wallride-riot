@@ -39,7 +39,7 @@ export const OUTER = [
   [-120, -108, 78, 90, 6.2, "candy", "w", "candy"],
   [-72, -62, 94, 106, 5.6, "candy", "we", "toys"],
   [-120, -108, 94, 106, 8.6, "candy", "w", "boutique"],
-  [-73, -62, 110, 120, 9.2, "candy", "es", "candy"],
+  [-73, -62, 110, 120, 9.2, "brutal", "es", "tools"], // Recess has its roof
   [-88, -77, 112, 120, 6, "candy", "s", "crepes"],
   [-104, -92, 112, 120, 7.6, "candy", "s", "toys"],
   [-120, -108, 110, 120, 5.2, "candy", "s", "boutique"],
@@ -107,7 +107,7 @@ const machine = (id, x, z, face) => ({
 export const OUTER_PLACES = [
   inside("dome", "Kagari Dome", -93, 12.2, "s"),
   inside("parking", "Kagari Parking", -32, -76.2, "n"),
-  inside("playhouse", "Kagari Playhouse", -89, 82.2, "s"),
+  inside("playhouse", "Kagari Old Gym", -89, 82.2, "s"),
   inside("metro", "Kagari Underground", 91, -12.2, "n"),
   machine("vend5", 100, 60.15, "s"),
   machine("vend6", -82, 60.15, "s"),
@@ -128,8 +128,8 @@ export const OUTER_CAPSULES = [
   [31, 91, 0], // the crest of the bridge
   [46, 116, 0],
   // Candy Hill
-  [-79, 87, 1], // a corner of the playhouse
-  [-89, 95, 2], // on its tower of blocks
+  [-79, 87, 1], // a corner of the old gym
+  [-89, 95, 2], // on its raised roof
   [-118, 64, 1],
   [-64, 118, 1],
   // Stadium Quarter
@@ -268,7 +268,7 @@ export function buildOuter({ block, wedge, rail, pad }) {
   for (const e of [89.15, 92.85]) rail(24.5, 2.1, e, 37.5, 2.1, e, "street2");
   for (const s of ends) rail(s * 10.6, 0.85, 74, s * 10.6, 0.85, 100, "street");
   // -------------------------------------------------------------- Candy Hill
-  // Building blocks on the playhouse, and a rainbow over the street before it.
+  // The raised roof of the old gym, and two bare piers in the street before it.
   block(-94, -84, 90, 100, 13, "blocks");
   block(-92, -86, 92, 98, 16, "blocks");
   block(-106, -104, 76, 78, 7, "rainbow");

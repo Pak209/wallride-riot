@@ -3,7 +3,7 @@
 // Used by town.js alone; the layout is in src/maps/wards.js.
 import * as T from "three";
 import { boxes, wedges, groundAt, collide } from "../core/world.js";
-import { PLACES, VENUES } from "../maps/town.js";
+import { HIDEOUTS, PLACES, VENUES } from "../maps/town.js";
 import { PARKED } from "../maps/wards.js";
 import { THINGS } from "../maps/things.js";
 import {
@@ -662,7 +662,7 @@ export const outskirts = () =>
           61 + rnd() * 60,
           0.09 + rnd() * 0.08,
         );
-      // Candy Hill: checks of cream and pink, dots, a pinwheel.
+      // Candy Hill: checks of cream and pink, and dots.
       d.rect("#ffffff", -121.2, -60.8, 60.8, 121.2);
       for (let x = -121; x < -61; x += 2)
         for (let z = 61; z < 121; z += 2)
@@ -674,13 +674,32 @@ export const outskirts = () =>
           63 + rnd() * 56,
           0.35 + rnd() * 0.5,
         );
-      for (let i = 0; i < 16; i++) {
-        g.fillStyle = ["#ff7aa8", "#fff4e0", "#5ac4e0", "#ffd25a"][i % 4];
-        g.beginPath();
-        g.moveTo(X(-89), X(79));
-        g.arc(X(-89), X(79), 3.4 * k, (i * PI) / 8, ((i + 1) * PI) / 8);
-        g.fill();
+      // Round the old gym the paving is gone: cracked tar and half a court.
+      d.rect("#6a3a34", -107.6, -73.2, 74.2, 110.4);
+      d.rect("#57555c", -106.6, -74.2, 75.2, 109.4);
+      for (let i = 0; i < 260; i++) {
+        const x = -106.4 + rnd() * 31,
+          z = 75.4 + rnd() * 33;
+        d.rect(
+          i % 2 ? "rgba(36,34,42,.4)" : "rgba(150,144,138,.16)",
+          x,
+          x + 0.3 + rnd() * 1.1,
+          z,
+          z + 0.2 + rnd() * 0.7,
+        );
       }
+      g.strokeStyle = "#cfc8b8";
+      g.lineWidth = 0.14 * k;
+      for (const x of [-98, -80]) {
+        g.strokeRect(X(x - 2.4), X(75.8), 4.8 * k, 5 * k);
+        g.beginPath();
+        g.arc(X(x), X(80.8), 1.8 * k, 0, 7);
+        g.stroke();
+      }
+      g.strokeStyle = "#f2c430";
+      g.beginPath();
+      g.arc(X(-89), X(79), 2.8 * k, 0, 7);
+      g.stroke();
       // The Stadium Quarter: pale stone, a blue track, two courts.
       d.rect("#f4f8fc", -121.2, -60.8, -51.2, 51.2);
       d.rect("#aeb9c8", -121, -61, -51, 51);
@@ -838,7 +857,7 @@ const boardsOf = [
   // The four halls, then the wards as they stand on the arches.
   ["dome", "かがりドーム", "KAGARI DOME", 0x19b7ff],
   ["parking", "駐車場", "KAGARI PARKING", 0xffd23a],
-  ["playhouse", "あそび館", "KAGARI PLAYHOUSE", 0xff7ab0],
+  ["playhouse", "旧体育館", "KAGARI OLD GYM", 0xf2c430],
   ["metro", "地下鉄", "KAGARI UNDERGROUND", 0x2fd0a8],
   ["park", "花見公園", "HANAMI PARK", 0xffa0c4],
   ["silk", "絹の小路", "SILK LANES", 0xffb84a],
@@ -883,8 +902,8 @@ const TOP = {
   dome: 0xe4eef8,
   dome2: 0xeef6ff,
   parking: 0x9a9d9e,
-  playhouse: 0xfff0d8,
-  blocks: 0xffe0a0,
+  playhouse: 0x77736e,
+  blocks: 0x6e6a68,
   metro: 0xb8d0c8,
   sky: 0x3a4a7a,
   yard: 0xa8a69c,
@@ -1014,7 +1033,6 @@ export function wards(kit, parts) {
     names = new Quads(),
     grass = new Quads(),
     balls = new Cubes(),
-    cones = new Cubes(),
     sweet = [0xff5a94, 0x3ab8e0, 0xffc23a, 0x8a6af0, 0x5ac48a];
   const block = (b, c, grow = 0) =>
       solid.add(
@@ -1299,21 +1317,35 @@ export function wards(kit, parts) {
               5,
             );
     } else if (kind === "blocks") {
-      const c = b.top > 14 ? 0xff5a6e : 0x4a9af0;
-      block(b, c);
+      // On the old gym: the hall's raised roof, and the room of its fans.
+      const low = b.top < 14;
+      block(b, low ? 0x6e3a32 : 0x5a5458);
+      ring(solid, b, 0x8d8880, b.top - 0.15, 0.3);
       for (const side of "nswe") {
         const f = FACE[side](b),
-          y = b.top - (b.top > 14 ? 1.5 : 1.5);
-        stick(solid, f, 0xffffff, f[6] / 2, y, 0.02, f[6] - 0.5, 2.5, 0.05);
-        for (let u = 1.2; u < f[6] - 0.6; u += 1.9)
-          stick(solid, f, pick(sweet), u, y, 0.06, 1.2, 1.6, 0.06);
+          y = b.top - 1.5;
+        for (let u = 1.3; u < f[6] - 0.8; u += low ? 2.45 : 1.3)
+          if (low) {
+            stick(solid, f, 0x3a3438, u, y, 0.03, 1.9, 1.5, 0.06);
+            const lit = rnd() < 0.25;
+            stick(
+              lit ? neon : solid,
+              f,
+              lit ? 0xe09a50 : pick([0x6a4a6a, 0x4a4a5c, 0x8c6a48]),
+              u,
+              y,
+              0.07,
+              1.7,
+              1.3,
+              0.05,
+            );
+          } else stick(solid, f, 0x3a3438, u, y, 0.04, 0.9, 2, 0.06);
       }
-      ring(neon, b, 0xffffff, b.top - 0.05);
     } else if (kind === "rainbow") {
-      // A ladder of colours over the lane, like toy bricks.
-      block(b, 0xffffff, -0.1);
-      for (let y = 0.4, i = 0; y < b.top; y += 0.8, i++)
-        solid.add(sweet[i % 5], b.x, y, b.z, 2.06, 0.76, 2.06);
+      // A pier of bare concrete with its irons showing.
+      block(b, 0x77736e, -0.1);
+      for (let y = 0.5, i = 0; y < b.top; y += 1.3, i++)
+        solid.add(i % 2 ? 0x8f5a36 : 0xe0a92c, b.x, y, b.z, 2.04, 0.16, 2.04);
     } else if (kind === "spire") {
       spire(b, spires++);
     } else if (kind === "sky") {
@@ -1600,15 +1632,43 @@ export function wards(kit, parts) {
     halos.add(hue, x, 5.7, z, 9, 5, 1);
   }
 
-  // A cone as high as a house on the corner of Candy Hill.
-  cones.add(0xe8a85a, -81.6, 13, 95, 1.7, 3.4, 1.7);
-  for (const [y, r, c] of [
-    [15.2, 3.4, 0xffb0cc],
-    [16.6, 2.8, 0xfff4dc],
-    [17.8, 2.1, 0xa8e0c8],
-  ])
-    balls.add(c, -81.6, y, 95, r, r * 0.9, r);
-  balls.add(0xff2a4a, -81.6, 19, 95, 0.8, 0.8, 0.8);
+  // The court of Recess, on a roof: a board with a hoop, a lamp on a pole, lines.
+  const court = HIDEOUTS.playhouse;
+  {
+    const [x, z, y] = court;
+    solid.add(0x7a4a30, x - 4.6, y + 1.9, z, 0.16, 3.8, 0.16);
+    solid.add(0xd8cfc0, x - 4.3, y + 3.7, z, 0.1, 1.5, 2.3);
+    for (const [q, r, h, w] of [
+      [3.85, 0, 0.07, 0.9],
+      [3.3, 0, 0.07, 0.9],
+      [3.58, -0.42, 0.6, 0.07],
+      [3.58, 0.42, 0.6, 0.07],
+    ])
+      solid.add(0x8a3a2a, x - 4.23, y + q, z + r, 0.04, h, w);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * PI * 2;
+      solid.add(
+        0xc2562a,
+        x - 3.75 + cos(a) * 0.42,
+        y + 3.1,
+        z + sin(a) * 0.42,
+        0.06,
+        0.06,
+        0.34,
+        new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 1, 0), -a),
+      );
+    }
+    for (const [u, v, w, h] of [
+      [-2, -2, 4, 0.1],
+      [-2, 2, 4, 0.1],
+      [0, 0, 0.1, 4.1],
+    ])
+      solid.add(0xcfc8b8, x + u, y + 0.02, z + v, w, 0.02, h);
+    solid.add(0x6a4a38, x - 4.6, y + 2.6, z + 3.8, 0.14, 5.2, 0.14);
+    solid.add(0x6a4a38, x - 4, y + 5.2, z + 3.8, 1.3, 0.12, 0.12);
+    neon.add(0xffe0a0, x - 3.5, y + 5.08, z + 3.8, 0.7, 0.14, 0.36);
+    pools.add(0xffb050, x - 2.6, y + 0.04, z + 2.4, 5, 1, 5);
+  }
   // Bunting from roof to roof.
   const bunting = (x0, z0, x1, z1, y, tones) => {
     const n = round(hypot(x1 - x0, z1 - z0) / 0.9),
@@ -1816,11 +1876,6 @@ export function wards(kit, parts) {
   balls.mesh(scene, shine, new T.SphereGeometry(0.5, 14, 10));
   const bead = new T.SphereGeometry(0.5, 7, 5);
   for (const c of beads.cells(CELL)) c.mesh(scene, shine, bead);
-  cones.mesh(
-    scene,
-    new T.MeshStandardMaterial(),
-    new T.ConeGeometry(0.62, 1, 12),
-  );
   // Water: the pond and the canal, with light that wanders over it.
   const ripple = paint(256, 256, (g) => {
     g.fillStyle = "#1f5a74";

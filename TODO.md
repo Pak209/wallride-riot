@@ -21,7 +21,7 @@
 - [ ] Check prices and level speed after a few matches. Too fast, too slow, or right?
 
 - [ ] Play a match with a friend in another house. Only two browsers on one computer have been tested.
-- [ ] **Fight in the four new halls** (dome, car park, playhouse, underground). Are they too tight or too open?
+- [ ] **Fight in the four new halls** (dome, car park, old gym, underground). Are they too tight or too open?
 - [ ] Try all eight arenas and say which feels best to skate.
 - [ ] **Try auto-skate.** In town press T: it rides to the marker. In a match lock on (Tab), then T; on a controller hold the right stick down. Does it stop at the right distance (4.5 m), and should it stay on and follow again when the foe skates off? Only bots and scripts have ridden it.
 - [ ] Play the training course, on keys and on a controller. Is any drill unclear or too fiddly? Does the camera's turn to Dez help or annoy?

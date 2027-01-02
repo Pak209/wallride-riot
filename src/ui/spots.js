@@ -7,7 +7,7 @@ const ARENA = {
   harbor: "#ff9a3c",
   dome: "#5aa8ff",
   parking: "#ffd23a",
-  playhouse: "#ff7ab0",
+  playhouse: "#f2c430",
   metro: "#2fd0a8",
 };
 const SPOTS = {

@@ -9,7 +9,7 @@ Eight crews, 7 pictures each, 56 in all. **Make the first 16: eight logos and ei
 | 3   | Low Tide    | 1    | #FFB35C | Old Sump       | Tide grips       | Long wall ride      | Storm drain        | Undercity (far south-east), Silk Lanes (north-west)                                           |
 | 4   | Last Train  | 2    | #FF6B4A | Conductor Vane | Third rail shoes | Rail speed and hops | Kagari Underground | Canal Market (west), the railway (crosses the south of the old town)                          |
 | 5   | White Bell  | 2    | #FF9FC0 | Sister Kaze    | Silent bells     | Bell parry          | Cloud shrine       | Shrine Hill (north-east of the old town), Hanami Park (north), Cedar Heights (far north-west) |
-| 6   | Recess      | 2    | #FFD23A | Hopscotch      | Skip vents       | Air dash            | Kagari Playhouse   | Candy Hill (north-east), the Campus (far east)                                                |
+| 6   | Recess      | 2    | #FFD23A | Hopscotch      | Skip vents       | Air dash            | Kagari Old Gym   | Candy Hill (north-east), the Campus (far east)                                                |
 | 7   | Floodlight  | 3    | #8FD0FF | Encore         | Encore turbines  | Highest speed       | Kagari Dome        | Stadium Quarter (east), the Glass Mile (far north), Lantern Row (far north-east)              |
 | 8   | Iron Crown  | 3    | #19E3F2 | Magnus         | Crown jets       | Second dash         | Iron harbor        | Rust Docks (south-west), Harborside (far south-west)                                          |
 
@@ -164,7 +164,7 @@ COLOURS: crew colour #FF9FC0. Members wear rose hair (#F07FB0), bone white tops 
 
 ## 6. Recess (tier 2)
 
-- **Map:** Candy Hill (north-east), the Campus (far east). Arena: Kagari Playhouse, a hall in Candy Hill.
+- **Map:** Candy Hill (north-east), the Campus (far east). Arena: Kagari Old Gym, the locked gym in Candy Hill.
 - **You win:** Skip vents and the move Air dash (press jump once more in the air). Also 600 volts, Stardust aura.
 - **Hideout:** In the game: a flat roof, 9 m up, over a sweet shop in Candy Hill (north-east). What stands on it is a proposal.
 - **To steal (plan):** Marbles, slinger, role Spotter; Pogo, flyer, role Diver; Tattle, rookie, role Hustler.

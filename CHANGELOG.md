@@ -1,8 +1,14 @@
 # Changelog
 
+## The Playhouse is now the Kagari Old Gym
+
+- The arena that looked like a children's playground is a sports hall that was locked up years ago: brick and concrete, worn court lines, plywood ramps, vaulting boxes, lockers, hoops, steel gantries and a roof with holes on the dusk. Its walls, ramps and rails stand where they did, so it plays the same.
+- In town the building is the same old gym, with half a court before the door. The lollipops, the pinwheel and the giant ice cream beside it are gone.
+- Recess have a court with a hoop and a lamp on their roof, as in the picture of their hideout.
+
 ## Three against three stays light, also with parts and decoys
 
-- With everybody's skates fitted and decoys out, a picture could take 400,000 triangles. A decoy is a light copy now, the Playhouse's balls and the Dome's crowd have no undersides or backs, and the nearest rival is drawn one step simpler while a picture is too full. Your own skater never changes.
+- With everybody's skates fitted and decoys out, a picture could take 400,000 triangles. A decoy is a light copy now, the Dome's crowd has no backs, and the nearest rival is drawn one step simpler while a picture is too full. Your own skater never changes.
 - Escape in the settings closes an open list first, and not the page with it.
 
 ## The game is called Skyline Kick

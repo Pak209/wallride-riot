@@ -1,11 +1,11 @@
-// Kagari Playhouse: an indoor playground for giants. A soft castle with four
-// slides, building blocks to climb, trampolines that throw one onto the towers
-// and rainbow bridges between them.
+// Kagari Old Gym: a sports hall that was locked up years ago. A stand with four
+// plywood ramps, vaulting boxes to climb, jets that throw one onto the brick towers
+// and steel gantries between them. Saves know it as "playhouse".
 const ends = [-1, 1];
 export default {
   id: "playhouse",
-  name: "Kagari Playhouse",
-  text: "Slides, trampolines and building blocks",
+  name: "Kagari Old Gym",
+  text: "A locked-up sports hall: ramps, boxes, gantries",
   limit: 36,
   bank: 0,
   ceiling: 17,

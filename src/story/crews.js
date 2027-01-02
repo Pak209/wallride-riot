@@ -99,7 +99,7 @@ export const CREW_LIST = Object.freeze([
   },
   {
     id: "playhouse",
-    home: "A playground with the lights on, long after everybody went home.",
+    home: "An old sports court behind a locked gym. One lamp still works.",
     tier: 2,
     gang: [
       ["slinger", "Marbles"],
@@ -110,8 +110,8 @@ export const CREW_LIST = Object.freeze([
     wear: { hair: "honey", top: "jade", legs: "denim", coils: "amber" },
     color: "#ffd23a",
     boss: "Hopscotch",
-    creed: "No grown-ups. No rules. No touching the floor.",
-    meet: "Recess. They locked themselves in the playhouse years ago and never grew out of it.",
+    creed: "No coach. No rules. No touching the floor.",
+    meet: "Recess. The gym was shut years ago. They never handed back the keys.",
     wards: ["candy", "campus"],
     mark: "M45.2 4.1L46.3 4L47 4.3L69.4 23.3L70.1 24.4L69.8 25.5L69 26.2L40.5 30L63.4 29.5L64.3 29.7L65.4 30.9L65.8 31.9L66.2 50.1L65.9 51.2L65.1 52.1L63.9 52.6L39.2 53.3L65.4 54.8L66.4 55L67.3 55.7L67.8 56.5L67.9 58L66.9 75.4L66.2 76.8L64.7 77.7L37.3 76.1L36.3 75.8L35.7 75.4L35 74.1L36 55.2L36.9 53.9L39 53.1L37.9 52.2L37.3 51L36.9 32.3L37.5 31.1L38.3 30.4L37.1 30.4L31.3 31.2L30.3 30.6L29.9 29.4L44.3 5ZM51 34.1L48.2 34.8L47 35.6L45.7 36.8L44.4 39.4L44.1 41.8L44.3 43.3L45 45L46.7 47.2L48.9 48.4L50.8 48.9L52.1 48.9L54.9 48L57.1 46.3L57.9 45L58.6 43.3L58.8 40.9L58.1 38.3L56.4 35.9L53.6 34.4ZM49.1 56.9L48.6 57.4L48.3 61.2L48 62.2L47.6 62.4L43.3 62.1L42.7 62.3L42.4 62.9L42.2 67.4L43.1 68.1L47.7 68.5L47.9 69.6L47.7 73.4L48.2 73.9L53.2 74.2L53.7 73.6L54 69.4L54.2 68.9L59.1 69L59.7 68.7L60.1 63.8L59.6 63.1L54.9 62.8L54.5 62.5L54.6 57.8L54.2 57.2ZM34.5 77.7L67.1 77.7L68.1 77.9L69.3 78.8L69.9 80.3L69.9 93.5L69.7 94.4L68.9 95.5L67.7 96L34.1 96L33.5 95.8L32.6 95L32.1 93.8L32.1 80.3L32.3 79.2L32.8 78.6L33.5 78Z",
   },

@@ -270,17 +270,17 @@ Progress is kept at the end of each stage, skipped drills included. The hall the
 
 The game opens in the town, and there is no menu: whatever there is to do is a place to skate to. Any key, click or button starts it. Nobody can be hurt there and nothing runs out. E (RB on a controller) opens the door, machine or friend you stand at; the line at the bottom names it.
 
-| Where                                                                                                       | What                                                                      |
-| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Four gates at the ends of the avenues                                                                       | an open match in that open-air arena, at once                             |
-| Kagari Dome (Stadium Quarter), Parking (Concrete Yards), Playhouse (Candy Hill), Underground (Canal Market) | an open match inside that building, at once                               |
-| The gold star beside a gate                                                                                 | the next chapter of the story                                             |
-| Practice yard                                                                                               | a sparring partner and the gate tour, in the arena of the last open match |
-| A friend on the street                                                                                      | a word, or changing places: that is how to change skater                  |
-| Dez's garage, Coil Duels den, Training hall, Friends' arcade                                                | story map, Coil Duels, training course, rooms                             |
-| All-night store, Coil workshop, Boutique, Pagoda of forms                                                   | shop, Kick Coils parts, looks and loadout, skills                         |
-| Lantern noodles                                                                                             | 25 volts: the marker leads to a capsule you have not found                |
-| Drinks machines                                                                                             | 10 volts: turbo wheels for 10 s                                           |
+| Where                                                                                                     | What                                                                      |
+| --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Four gates at the ends of the avenues                                                                     | an open match in that open-air arena, at once                             |
+| Kagari Dome (Stadium Quarter), Parking (Concrete Yards), Old Gym (Candy Hill), Underground (Canal Market) | an open match inside that building, at once                               |
+| The gold star beside a gate                                                                               | the next chapter of the story                                             |
+| Practice yard                                                                                             | a sparring partner and the gate tour, in the arena of the last open match |
+| A friend on the street                                                                                    | a word, or changing places: that is how to change skater                  |
+| Dez's garage, Coil Duels den, Training hall, Friends' arcade                                              | story map, Coil Duels, training course, rooms                             |
+| All-night store, Coil workshop, Boutique, Pagoda of forms                                                 | shop, Kick Coils parts, looks and loadout, skills                         |
+| Lantern noodles                                                                                           | 25 volts: the marker leads to a capsule you have not found                |
+| Drinks machines                                                                                           | 10 volts: turbo wheels for 10 s                                           |
 
 - **Getting up:** a wall throws a new skater off after a second, some 3 m up. There are two ways to a roof. **Win the moves:** with the long wall ride a full tank climbs about 11 m, and the boosted jump saves fuel. **Or land a combo:** three different tricks in a row give **Lift** for 9 seconds, and the next wall can be ridden to the top of anything up to about 9 m, for free. Roofs step up from one to the next and cables join them. Some of the 140 capsules need neither.
 - **Five spires:** the Needle and the Crown (the Glass Mile), the Beacon (the Campus), Comet Tower (Arcadia) and the Stack (the Foundry). Terraces wind up round each, 7 m apart. With Lift on every terrace a new skater can get to the top; with the moves it takes fuel. On top lies rare loot, once: 750 volts and the Skyline aura, the Aurora trail, or Cloudstep, Thunderhead or Tramline. Mind the way down: from a spire only a clean trick saves you from a fall.
@@ -306,7 +306,7 @@ Twenty chapters for eight crews, opened one after the other. The last of each cr
 | Storm drain        | Low Tide    | smash five drones; break a line of blockers; Old Sump                                      |
 | Kagari Underground | Last Train  | a 12-gate race along the line; Conductor Vane                                              |
 | Cloud shrine       | White Bell  | hold five tags; keep the crown for 32 s; Sister Kaze                                       |
-| Kagari Playhouse   | Recess      | hold five tags for 12 s; Hopscotch                                                         |
+| Kagari Old Gym     | Recess      | hold five tags for 12 s; Hopscotch                                                         |
 | Kagari Dome        | Floodlight  | three mixed waves; Encore                                                                  |
 | Iron harbor        | Iron Crown  | three mixed waves; last 90 s; Magnus                                                       |
 
