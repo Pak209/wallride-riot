@@ -264,7 +264,12 @@ export async function loadModel(id, color) {
 // Gives it `level(n)`: whole (0) or with ever fewer triangles (1 to 3).
 function levelled(look, id, skin) {
   const all = levelsOf(id, skin.geometry);
-  return Object.assign(look, { level: (n) => (skin.geometry = all[n]) });
+  return Object.assign(look, {
+    level(n) {
+      skin.geometry = all[n];
+      look.gear.reach(n > 1);
+    },
+  });
 }
 
 // `put` gives a skater a look from the shop, as Save.lookFor makes it. What is worn

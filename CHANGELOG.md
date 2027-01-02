@@ -1,5 +1,11 @@
 # Changelog
 
+## Parts show on the Kick Coils
+
+- All twelve skate parts can be seen on the skates: wheels, frame, motor and boots, any four together, with a crew's mod as well. Your own, those of the eight duel rivals, and other people's online.
+- The workshop brings the camera to the feet and tries a part on before it is fitted.
+- They are in the one mesh of what a skater wears, so they cost no draw call, and beyond 12 m they are left out.
+
 ## Item pictures show the items
 
 - The ten pictures in the bag, the pause menu and the shop are taken from the 3D models again, now with ink, gloss and glowing coils like the drawn art. The knuckles are the gauntlet one wears, and shield, slingshot and turbo wheels have their real shapes. `node tools/item-art.cjs` makes them anew; a test fails when the models are newer.

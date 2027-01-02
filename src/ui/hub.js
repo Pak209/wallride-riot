@@ -665,6 +665,7 @@ export class Hub {
         g.append(
           this.card({
             key: "part:" + slot + ":" + id,
+            look: { fit: { [slot]: id } },
             name: q.name + (id && s.parts[id] > 1 ? " ×" + s.parts[id] : ""),
             sub: id ? describe(id) : "Balanced. Nobody can take these from you",
             mod: id ? q.mod : null,

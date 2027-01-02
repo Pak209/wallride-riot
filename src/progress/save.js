@@ -429,6 +429,7 @@ export function lookFor(s, id, trying = {}) {
       : s.avatars[id][kind];
     look.loud[kind] = loudness(s, kind + ":" + look[kind]);
   }
+  look.fit = { ...s.avatars[id].fit, ...trying.fit };
   return look;
 }
 // A look that came from somebody else's game: what it does not know is left off.
@@ -443,6 +444,12 @@ export function cleanLook(raw) {
     look.loud[kind] = canLoud(kind + ":" + look[kind])
       ? whole(loud[kind], 0, LOUD.price.length, 0)
       : 0;
+  }
+  look.fit = {};
+  for (const slot in SLOTS) {
+    const id = from.fit && own(from.fit, slot) ? from.fit[slot] : "";
+    if (typeof id === "string" && isPart(id) && PARTS[id].slot === slot)
+      look.fit[slot] = id;
   }
   return look;
 }

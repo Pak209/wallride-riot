@@ -866,7 +866,12 @@ function renderHub(dt) {
   clock += dt;
   glint.value = clock;
   const soon = 1 - Math.exp(-7 * dt),
-    to = shown.head || shown.face || shown.hair ? 1 : shown.coils ? -1 : 0;
+    to =
+      shown.head || shown.face || shown.hair
+        ? 1
+        : shown.coils || shown.fit || hub.tab === "workshop"
+          ? -1
+          : 0;
   turned += ((shown.back ? 2.3 : 0) - turned) * soon;
   close += (to - close) * soon;
   p.yaw = map.stage[2] + turned;
@@ -4433,6 +4438,7 @@ if (typeof DEBUG !== "undefined" && DEBUG) {
     modelsReady: Promise.all([modelsReady, cityReady, itemsReady]),
     anims,
     bodies,
+    plain: PLAIN,
     sights,
     holos,
     loot,

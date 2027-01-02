@@ -498,15 +498,25 @@
     font-size: 20px;
   }
   /* Where looks are tried on, the skater stands free on the right. */
-  .fit #hub:is([data-tab="loadout"], [data-tab="shop"]) {
+  .fit #hub:is([data-tab="loadout"], [data-tab="shop"], [data-tab="workshop"]) {
     background: linear-gradient(90deg, #0b1120f5 0 63%, #0b112000 72%);
   }
-  .fit #hub:is([data-tab="loadout"], [data-tab="shop"]) > * {
+  .fit
+    #hub:is([data-tab="loadout"], [data-tab="shop"], [data-tab="workshop"])
+    > * {
     width: 60vw;
   }
   .fit #hub header {
     flex-wrap: nowrap;
     gap: 12px;
+  }
+  .fit #hub nav button {
+    white-space: nowrap;
+    padding-inline: 11px;
+  }
+  /* The parts first; what they add up to is below them. */
+  .fit #hub .workshop .sum {
+    order: 1;
   }
   .fit #hub .cards {
     grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));

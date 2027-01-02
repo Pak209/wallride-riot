@@ -10,6 +10,8 @@ import { steps } from "./steps.js";
 import { stiff } from "./skin.js";
 import { fits } from "./fit.js";
 import { FEET } from "./kicks.js";
+import { FITS, pipe, ring } from "./fittings.js";
+import { SLOTS } from "../progress/parts.js";
 const { sin, cos, abs, sign, min, max, hypot, PI } = Math,
   RAD = PI / 180,
   INK = 0x1b1c2b,
@@ -797,24 +799,6 @@ const PINK = 0xff5ad0,
   SUN = 0xffd23a,
   SKY = 0x8fd0ff,
   CYAN = 0x19e3f2;
-// A bent pipe through places.
-const pipe = (kit, color, list, r, glow = 0) =>
-  kit.add(
-    new T.TubeGeometry(
-      new T.CatmullRomCurve3(list.map((p) => new T.Vector3(...p))),
-      8,
-      r,
-      7,
-      false,
-    ),
-    color,
-    [0, 0, 0],
-    [0, 0, 0],
-    1,
-    glow,
-  );
-const ring = (kit, color, r, thick, at, turn, glow = 0) =>
-  kit.add(new T.TorusGeometry(r, thick, 5, 14), color, at, turn, 1, glow);
 const MODS = {
   // Two exhausts a side, swept up behind the heel.
   redline(kit) {
@@ -1182,17 +1166,21 @@ export class Worn {
     this.key = "";
     this.mesh = null;
   }
-  // `look`: { head, face, back, mod }, names in GEAR. Others mean nothing there.
+  // `look`: { head, face, back, mod }, names in GEAR, and `fit`, the skate parts by
+  // their slot. Others mean nothing there.
   put(look) {
     const list = Object.keys(GEAR).map((k) =>
         Object.hasOwn(GEAR[k], look[k] ?? "") ? look[k] : "",
       ),
-      key = list.join();
+      fit = Object.keys(SLOTS).map((k) =>
+        Object.hasOwn(FITS, look.fit?.[k] ?? "") ? look.fit[k] : "",
+      ),
+      key = [...list, ...fit].join();
     if (key === this.key) return;
     this.key = key;
     const geo =
-      list.some(Boolean) &&
-      build(this.id, list, this.color, this.turn, this.skin.skeleton);
+      /[^,]/.test(key) &&
+      build(this.id, list, this.color, this.turn, this.skin.skeleton, fit);
     if (this.mesh) this.mesh.geometry.dispose();
     if (!geo) return void (this.mesh && (this.mesh.visible = false));
     if (!this.mesh) {
@@ -1207,7 +1195,14 @@ export class Worn {
       this.skin.add(m);
     }
     this.mesh.geometry = geo;
+    this.reach(this.far);
     this.mesh.visible = !this.hidden;
+  }
+  // Skate parts are too small to be seen from `far` away.
+  reach(far) {
+    this.far = far;
+    const g = this.mesh?.geometry;
+    g?.setDrawRange(0, far ? g.userData.near : Infinity);
   }
   // A hologram wears nothing.
   hide(on) {
@@ -1219,8 +1214,9 @@ export class Worn {
     this.mesh?.material.dispose();
   }
 }
-// One geometry out of all that is in `list`, a name or nothing for each of GEAR.
-export function build(id, list, color, turn, skeleton) {
+// One geometry out of all that is in `list`, a name or nothing for each of GEAR, and
+// the skate parts in `fit`.
+export function build(id, list, color, turn, skeleton, fit = []) {
   const kit = new Kit(fits[id], color);
   Object.values(GEAR).forEach((all, i) => {
     kit.on = i < 2 ? "Head" : "Spine";
@@ -1228,6 +1224,8 @@ export function build(id, list, color, turn, skeleton) {
     if (all === MODS) mount(kit, all[list[i]], turn);
     else all[list[i]](kit);
   });
+  const near = kit.index.length;
+  for (const k of fit) if (k) mount(kit, FITS[k], turn);
   const g = new T.BufferGeometry(),
     n = kit.at.length / 3,
     at = new Float32Array(kit.at),
@@ -1255,5 +1253,6 @@ export function build(id, list, color, turn, skeleton) {
   set("skinIndex", bone, 4);
   set("skinWeight", weight, 4, true);
   g.setIndex(kit.index);
+  g.userData.near = near; // where the skate parts begin
   return g;
 }

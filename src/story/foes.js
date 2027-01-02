@@ -115,6 +115,7 @@ export function foeLook(foe) {
     look = { ...KINDS[foe.kind].look, ...own };
   if (!own.finish && DYES.some((k) => own[k] && own[k] !== FREE[k]))
     look.finish = FREE.finish;
+  if (foe.fit) look.fit = foe.fit;
   return look;
 }
 export const mix = ([a, b], t) => a + (b - a) * t;
