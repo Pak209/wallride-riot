@@ -37,7 +37,9 @@ import {
   POWER,
   SCORE,
   ASSIST,
+  FIGHTERS,
 } from "./src/core/config.js";
+import { detail } from "./src/effects/detail.js";
 import { tankOf } from "./src/movement/fuel.js";
 import { Input } from "./src/core/input.js";
 import { ChaseCamera } from "./src/camera/camera.js";
@@ -362,6 +364,9 @@ const itemsReady = loadItems()
   .then((m) => loot.adopt(m))
   .catch((e) => console.warn("Item models unavailable: " + e.message));
 const rushFx = new RushFx(scene);
+// How far each is from the lens, and so in how much detail they are drawn. Not kept
+// on the skaters, whose numbers all go over the wire.
+const sights = everyone.map((a) => ({ a, far: 0, level: null }));
 const lockRing = hoop(scene, 0xffffff, 1.05, 0.09);
 mergeJoints(scene); // fences, rooftops and weapons
 for (const a of everyone) {
@@ -389,8 +394,6 @@ function sit(a, body) {
   if (!q.look) {
     const look = another(body, colors[body], lights[a.id].light);
     if (look) {
-      // Lighter than the four: the two stand further off.
-      look.level(1);
       q.look = look;
       q.anim = new RetargetAnimator(a, look.model, look.height);
       const old = [];
@@ -2183,6 +2186,16 @@ function render(dt, alpha) {
     loot.hold(a, seen, clock, passed);
     if (!a.root.visible) loot.held[a.id].visible = false;
   }
+  for (const o of sights) o.far = camera.position.distanceTo(o.a.root.position);
+  detail(
+    sights
+      .filter((o) => o.a !== p && o.a.root.visible && bodies[o.a.id])
+      .sort((a, b) => a.far - b.far),
+    FIGHTERS.levels,
+    FIGHTERS.stay,
+    (o, l) => bodies[o.a.id].level(l.mesh),
+  );
+  bodies[p.id]?.level(0);
   while (blows.length) spark(...blows.pop());
   while (clashes.length) met(...clashes.pop());
   while (downs.length) down(...downs.pop());
@@ -4337,6 +4350,8 @@ if (typeof DEBUG !== "undefined" && DEBUG) {
     },
     modelsReady: Promise.all([modelsReady, cityReady, itemsReady]),
     anims,
+    bodies,
+    sights,
     holos,
     loot,
     fx,

@@ -1813,12 +1813,26 @@ export const TOWN = {
 export const OTHERS = {
   levels: [
     { most: 2, within: 9, mesh: 0, every: 1, hair: true },
-    { most: 6, within: 24, mesh: 1, every: 2, hair: false },
-    { most: 99, within: 1e9, mesh: 2, every: 3, hair: false },
+    { most: 6, within: 24, mesh: 2, every: 2, hair: false },
+    { most: 99, within: 1e9, mesh: 3, every: 3, hair: false },
   ],
   stay: 1.15, // times as far before one goes over to a lighter level
   gone: 130, // metres from which nobody is drawn
   rate: 10, // pictures a second that each game sends of its skater
+};
+// The same for those in a match, who take every pose whatever their level. The
+// player's own skater is always whole and not counted here. Meshes: 0 about 50,000
+// triangles, 1 24,000, 2 12,000, 3 3,500; weapons in hands are lighter from `tool`
+// metres on. Six of them with the arena stay under 300,000.
+export const FIGHTERS = {
+  levels: [
+    { most: 1, within: 6, mesh: 0 },
+    { most: 1, within: 12, mesh: 1 },
+    { most: 99, within: 32, mesh: 2 },
+    { most: 99, within: 1e9, mesh: 3 },
+  ],
+  stay: 1.15,
+  tool: 9,
 };
 // ---------------------------------------------------------------- touch
 // The controls on the glass of a phone held sideways, see src/core/touch.js.

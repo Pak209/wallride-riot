@@ -235,6 +235,22 @@ const { chromium } = require("playwright"),
     assert.equal(await page.locator("#mates > div").count(), 2);
     await page.waitForTimeout(900);
     await shot("cups-three");
+    // Six skaters within what a phone can draw, and nobody left standing about.
+    const cost = await read(
+      () =>
+        new Promise((done) => {
+          let n = 0,
+            most = [0, 0];
+          const look = () => {
+            const q = riot.renderer.info.render;
+            most = [Math.max(most[0], q.triangles), Math.max(most[1], q.calls)];
+            if (++n < 90) requestAnimationFrame(look);
+            else done(most);
+          };
+          look();
+        }),
+    );
+    assert.ok(cost[0] < 300000 && cost[1] < 150, "too much to draw: " + cost);
     const bodies = await read(() => riot.sim.team.map((a) => a.body));
     for (const b of [0, 1, 2, 3])
       assert.ok(bodies.filter((q) => q === b).length <= 2, "" + bodies);

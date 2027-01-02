@@ -34,7 +34,7 @@
 - Some roofs, such as the two on the east side, are only reachable with a boosted jump or a wallride.
 - Online play is tested in memory and between two browsers on one computer, not between two homes.
 - Online matches cannot be joined or rejoined once running.
-- Battles peak at about 265,000 to 287,000 triangles (Cloud shrine highest) and 107 draw calls against a budget of 300,000 and 150. 201,000 of those triangles are the four skaters. Pickups are drawn only when in view, and with lighter models from 15 m on.
+- Three against three peaks at 234,000 to 299,000 triangles (Playhouse highest) and 109 draw calls against a budget of 300,000 and 150. Who is further off is drawn lighter, see `FIGHTERS` in `config.js` and `src/effects/detail.js`. Pickups are drawn only when in view, and with lighter models from 15 m on.
 - Nobody has judged feel by hand yet; numbers come from tests and staged screenshots.
 - `?difficulty=` is the only way to change difficulty when playing alone.
 

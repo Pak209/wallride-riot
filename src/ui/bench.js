@@ -119,7 +119,7 @@ function show({ a, shots }, t) {
 const SMOOTH = new Set(["x", "y", "z", "vx", "vy", "vz", "speed"]);
 
 const whole = { most: 99, within: 1e9, mesh: 0, every: 1, hair: true },
-  light = { ...whole, mesh: 2, hair: false };
+  light = { ...whole, mesh: 3, hair: false };
 const WAYS = [
   { id: "nobody", name: "Nobody else", levels: null },
   { id: "levels", name: "As planned", levels: OTHERS.levels },

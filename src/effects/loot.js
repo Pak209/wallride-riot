@@ -3,7 +3,7 @@
 import * as T from "three";
 import { weapon } from "../../art.js";
 import { mergeJoints } from "../animation/merge.js";
-import { HOLO, TIERS } from "../core/config.js";
+import { FIGHTERS, HOLO, TIERS } from "../core/config.js";
 import { MAPS } from "../core/world.js";
 import { WEAPON, ITEMS } from "../items/bag.js";
 import {
@@ -147,6 +147,7 @@ export class Loot {
   adopt({ geo, far, bare, map }) {
     this.material = itemMaterial(map);
     this.bare = bare;
+    this.thin = far;
     for (const k of kinds) {
       if (!geo[k]) continue;
       this.geo[k] = this.items[k].geometry = geo[k];
@@ -185,7 +186,7 @@ export class Loot {
   }
   update(sim, clock, camera, show = true) {
     const dt = clamp(clock - this.clock, 0, 0.1),
-      eye = camera.position;
+      eye = (this.eye = camera.position);
     this.clock = clock;
     camera.updateMatrixWorld();
     VIEW.setFromProjectionMatrix(
@@ -327,7 +328,11 @@ export class Loot {
       o.kind = kind;
       o.drawn = 0;
     }
-    o.geometry = (o.light && this.bare?.[kind]) || this.geo[kind];
+    const off = this.eye && o.position.distanceTo(this.eye) > FIGHTERS.tool;
+    o.geometry =
+      (o.light && this.bare?.[kind]) ||
+      (off && this.thin?.[kind]) ||
+      this.geo[kind];
     o.size = own ? max(0.001, way.size) : 1;
     // One that is picked up grows into the hand, but no blow waits for that.
     o.drawn = own || (mv && mv.gear) ? 1 : min(1, o.drawn + dt * 5);

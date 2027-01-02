@@ -1,5 +1,12 @@
 # Changelog
 
+## Three against three is lighter
+
+- A match of six draws 234,000 to 299,000 triangles at its peak, whatever the arena; it was 324,000 to 468,000. The budget is 300,000.
+- Skaters further from the lens are drawn with fewer triangles, in every kind of match. Your own and the nearest other are always whole. Side by side at fighting distance no difference shows.
+- Fixed: while the skaters' models were loading, the town left stand-in bodies in the middle of the map, a dozen or more, and every mode went on drawing them. That alone was up to 400 draw calls and 70,000 triangles.
+- Timing: nothing changed.
+
 ## The stat sheet
 
 - Health, Speed, Attack and Defense for each skater, in a new Stats page of the locker and at the Pagoda of forms. Each level from 2 on gives a point, 20 at most, ten at most in one stat. Moving points is free.

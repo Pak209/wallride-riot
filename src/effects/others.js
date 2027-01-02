@@ -8,6 +8,7 @@ import { forward } from "./shapes.js";
 import { another } from "../characters/models.js";
 import { RetargetAnimator } from "../animation/retarget.js";
 import { OTHERS } from "../core/config.js";
+import { detail } from "./detail.js";
 import { groundAt } from "../core/world.js";
 
 const ball = new T.Sphere(new T.Vector3(), 1.9),
@@ -24,9 +25,11 @@ export class Others {
   }
   // `a`: a skater as the simulation has them. Gets a body.
   add(a, color) {
-    const body = skater(a.id, color),
-      look = another(a.id, color, dark);
+    // First the model: without it, a body made here would be left standing in the
+    // middle of the map.
+    const look = another(a.id, color, dark);
     if (!look) return null;
+    const body = skater(a.id, color);
     // `c` is the colour, and the joints are what the animator moves.
     Object.assign(a, body);
     const anim = new RetargetAnimator(a, look.model, look.height);
@@ -65,24 +68,13 @@ export class Others {
       o.on = o.far < OTHERS.gone && cone.intersectsSphere(ball);
     }
     this.list.sort((a, b) => a.far - b.far);
-    let n = 0,
-      used = 0;
-    for (const o of this.list) {
+    for (const { a, on } of this.list) a.root.visible = a.pad.visible = on;
+    for (const o of this.list) o.due += dt;
+    const seen = this.list.filter((o) => o.on);
+    this.seen = seen.length;
+    detail(seen, this.levels, OTHERS.stay, (o, l, changed) => {
       const { a, anim, look } = o;
-      a.root.visible = a.pad.visible = o.on;
-      o.due += dt;
-      if (!o.on) continue;
-      this.seen++;
-      // So many of the nearest have each level. One who has it keeps it for a
-      // little further, or they would change to and fro.
-      const fits = (l) =>
-        used < l.most && o.far < l.within * (o.level === l ? OTHERS.stay : 1);
-      while (n < this.levels.length - 1 && !fits(this.levels[n]))
-        (n++, (used = 0));
-      used++;
-      const l = this.levels[n];
-      if (o.level !== l) {
-        o.level = l;
+      if (changed) {
         look.level(l.mesh);
         anim.strands.still = !l.hair;
       }
@@ -105,6 +97,6 @@ export class Others {
         a.rz + ball.center.z / 2,
       );
       a.pad.scale.setScalar(Math.max(0.3, 1 - (a.ry - low) * 0.12));
-    }
+    });
   }
 }
