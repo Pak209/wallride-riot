@@ -255,7 +255,23 @@ export async function loadModel(id, color) {
     o.material = celShade(o.material.map, color, u, lights[id].light);
     o.frustumCulled = false; // bones move it outside the rest-pose bounds
   });
-  return dressing(id, gltf.scene, skin, color, u, lights[id].light);
+  return levelled(
+    dressing(id, gltf.scene, skin, color, u, lights[id].light),
+    id,
+    skin,
+  );
+}
+// Gives it `level(n)`: whole (0) or with ever fewer triangles (1 to 3).
+function levelled(look, id, skin) {
+  const all = levelsOf(id, skin.geometry);
+  skin.userData.fewer = all[2]; // for a decoy, which is a copy in a hurry
+  return Object.assign(look, {
+    level(n) {
+      skin.geometry = all[n];
+      skin.userData.fewer = all[Math.max(n, 2)];
+      look.gear.reach(n > 1);
+    },
+  });
 }
 
 // `put` gives a skater a look from the shop, as Save.lookFor makes it. What is worn
@@ -287,7 +303,7 @@ function levelsOf(id, whole) {
   levels[id] = [whole];
   if (far.points !== whole.userData.body) {
     console.warn("skaters-far.json is older than the models");
-    return (levels[id] = [whole, whole, whole]);
+    return (levels[id] = [whole, whole, whole, whole]);
   }
   for (const { count, data } of far.levels) {
     const g = new T.BufferGeometry(),
@@ -307,7 +323,6 @@ function levelsOf(id, whole) {
 }
 // One more of a skater whose model has been loaded, for other people in town. It
 // shares the points, the pictures and the shader, and has its own bones and look.
-// `level(n)` draws it whole (0) or lighter (1, 2).
 export function another(id, color, light) {
   if (!spares[id]) return null;
   const model = clone(spares[id]),
@@ -317,8 +332,5 @@ export function another(id, color, light) {
   hang(skin);
   skin.material = celShade(skin.material.map, color, u, light);
   skin.frustumCulled = false;
-  const all = levelsOf(id, skin.geometry);
-  return Object.assign(dressing(id, model, skin, color, u, light), {
-    level: (n) => (skin.geometry = all[n]),
-  });
+  return levelled(dressing(id, model, skin, color, u, light), id, skin);
 }

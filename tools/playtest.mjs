@@ -37,6 +37,7 @@ import { combine } from "../src/progress/mods.js";
 import { NONE } from "../src/progress/moves.js";
 import * as Save from "../src/progress/save.js";
 import { WEAPON } from "../src/items/bag.js";
+import { GADGETS, lifeOf } from "../src/items/gadgets.js";
 import { TeamMatch, teamBuild, OURS } from "../src/story/team.js";
 import { KINDS as FOES } from "../src/story/foes.js";
 import { pathToFileURL } from "node:url";
@@ -55,7 +56,7 @@ export const STYLES = {
   masher: (r) => {
     const hold = {},
       keys =
-        "push boost brake jumpHeld heavyHeld swap light heavy jump dodge parry spin signature gear reverse next quick drop lock auto".split(
+        "push boost brake jumpHeld heavyHeld swap gadget light heavy jump dodge parry spin signature gear reverse next quick drop lock auto".split(
           " ",
         );
     let steer = 0,
@@ -301,6 +302,24 @@ export class Referee {
         if (max(abs(d.x), abs(d.z)) > LIMIT) this.flag("drone left", at);
         if (d.y < baseAt(d.x, d.z)) this.flag("drone under the ground", at);
       }
+    // So does what skaters set down, and it goes in time.
+    for (const [i, t] of this.sim.traps.entries()) {
+      if (!t.live) {
+        t.noted = false;
+        continue;
+      }
+      if (!t.noted) this.report.saw(GADGETS[t.kind].id);
+      t.noted = true;
+      const at = [t.x, t.y, t.z].map((v) => v.toFixed(1)).join();
+      if (![t.x, t.y, t.z, t.yaw].every(Number.isFinite))
+        this.flag("gadget position is not a number", at);
+      if (max(abs(t.x), abs(t.z)) > LIMIT + 0.01) this.flag("gadget left", at);
+      if (t.y < baseAt(t.x, t.z) - 0.05)
+        this.flag("gadget under the ground", at);
+      if (t.age > lifeOf(t) + 0.1)
+        this.flag("gadget stays", GADGETS[t.kind].id);
+      if (!this.sim.team[i]) this.flag("gadget of nobody", at);
+    }
     for (const a of this.sim.team)
       if (a.hypeT > RUSH.hype) this.flag("hype too long", `${a.hypeT}`);
   }
@@ -503,6 +522,7 @@ export function playMatch(style, seed, report, save, arena) {
       id: k,
       build: {
         mods: combine([]),
+        gadget: 1 + ((seed + i) % 3),
         // In one match of four nobody has won a move yet.
         moves: seed % 4 === 2 ? NONE : undefined,
         loadout: {
@@ -560,7 +580,12 @@ export function playTeam(style, seed, report, arena) {
             r,
             { ours: id < size },
           )
-        : { side: OURS, body: 0, loadout: { kind: "BAT", tier: 1 } },
+        : {
+            side: OURS,
+            body: 0,
+            gadget: 1 + (seed % 3),
+            loadout: { kind: "BAT", tier: 1 },
+          },
     })),
     ref = new Referee(sim, `team ${style} #${seed} ${arena}`, report);
   ref.watch(actors);

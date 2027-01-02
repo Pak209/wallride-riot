@@ -2,7 +2,7 @@
 // lit in time with the guide. It reads the script (src/story/lesson.js) once
 // a frame and touches the page only when something has changed.
 import { STAGES } from "../story/lesson.js";
-import { ACTS, CLICKS, keyName } from "./keys.js";
+import { ACTS, CLICKS, isMoved, keyName } from "./keys.js";
 const STATES = ["Watch", "Your turn", "Done", "Fight"],
   LOOKS = ["watch", "turn", "done", "fight"],
   DIRS = ["", "n", "ne", "e", "se", "s", "sw", "w", "nw"];
@@ -121,7 +121,12 @@ export class CourseCard {
     this.chips = keys.map((c) => {
       const box = el("div", "k"),
         stick =
-          pad && (c.k === "move" ? "L" : pad === "touch" ? "" : CLICKS[c.k]),
+          pad &&
+          (c.k === "move"
+            ? "L"
+            : pad === "touch" || isMoved(c.k, pad)
+              ? ""
+              : CLICKS[c.k]),
         cap = el("kbd", "", stick || c.k === "move" ? "" : this.nameOf(c.k)),
         n = script.taps[c.k] | 0,
         // On the street the guard is the brake; and a slide needs a turn.

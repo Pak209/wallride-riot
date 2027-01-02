@@ -4,13 +4,23 @@
 //
 // A link is { send(text | bytes), fast(bytes), close(), onmessage, onfast,
 // onclose }. `send` always arrives and in order; `fast` may get lost.
-import { NET, DIFFICULTY } from "../core/config.js";
+import { NET, DIFFICULTY, MATCH } from "../core/config.js";
 import { newIntent } from "../core/sim.js";
+import { cleanName } from "./names.js";
 import { MAPS } from "../core/world.js";
 import * as Save from "../progress/save.js";
 import { combine } from "../progress/mods.js";
 import { filled, noStats, statMods } from "../progress/stats.js";
+import { gadgetNo } from "../items/gadgets.js";
 import { movesOf, wonOf } from "../progress/moves.js";
+import {
+  places,
+  order,
+  sideOf,
+  sizeOf,
+  bodiesFor,
+  fillBodies,
+} from "./seats.js";
 import {
   pack,
   unpack,
@@ -25,7 +35,7 @@ import {
   INTENT_SIZE,
 } from "./wire.js";
 
-export const PROTOCOL = 17; // raise when packets or rules change
+export const PROTOCOL = 19; // raise when packets or rules change
 const OTHER = " has a different version of the game";
 export const parse = (m) => {
   try {
@@ -35,11 +45,7 @@ export const parse = (m) => {
     return {};
   }
 };
-export const cleanName = (s) =>
-  String(s ?? "")
-    .replace(/[^\p{L}\p{N} _.!-]/gu, "")
-    .trim()
-    .slice(0, 14) || "Skater";
+export { cleanName } from "./names.js";
 // The parts of a save that others may see. Not the money.
 const card = (s) => ({ ...s, volts: 0, matches: 0, wins: 0, best: 0 });
 const NOTHING = () => {};
@@ -57,12 +63,14 @@ export class Host {
       level: "normal",
       even: true,
       bots: true,
+      size: 0, // a side, or 0 for a free for all
+      need: 1, // rounds a side has to win
     };
-    this.seat = 0; // skater the host plays
+    this.seat = this.body = 0; // the host's place, and who they play
     this.count = 0;
     this.batch = [];
   }
-  // Which player has this skater?
+  // Which player has this place?
   owner(id) {
     return id === this.seat ? this : this.peers.find((q) => q.seat === id);
   }
@@ -76,18 +84,23 @@ export class Host {
     return {
       ...this.settings,
       playing: this.playing,
-      seats: [0, 1, 2, 3].map((id) => {
+      seats: Array.from({ length: this.places }, (_, id) => {
         const o = this.owner(id);
         if (!o) return null;
-        const a = o.save.avatars[id];
+        const a = o.save.avatars[o.body];
         return {
           name: o.name,
+          body: o.body,
+          rating: o.save.rated.at,
           level: a.level,
           title: a.title,
           moves: wonOf(movesOf(o.save)),
         };
       }),
     };
+  }
+  get places() {
+    return places(this.settings.size);
   }
   share() {
     const lobby = this.lobby;
@@ -100,19 +113,63 @@ export class Host {
   }
   set(o) {
     if (this.playing) return;
+    const was = this.settings.size;
     Object.assign(this.settings, o);
+    const s = this.settings;
+    s.size = sizeOf(s.size);
+    s.need = +s.need === 2 ? 2 : 1;
+    if (s.size !== was) this.reseat();
     this.share();
   }
-  pick(id) {
-    if (this.playing || this.owner(id)) return false;
-    this.seat = id;
+  // Another kind of match has other places. All keep the skater they have as far as
+  // that goes, and whoever came last has to go if there are too many.
+  reseat() {
+    const all = [...(this.seat < 0 ? [] : [this]), ...this.peers].filter(
+      (q) => q.seat >= 0,
+    );
+    for (const q of all) q.seat = -1;
+    for (const q of all)
+      if (!this.sit(q, q.body)) {
+        q.seat = -2;
+        this.tell(q, { t: "no", why: "There is no place left in the room" });
+        this.drop(q);
+      }
+  }
+  // Gives somebody a place, as the skater they want if that one is free.
+  sit(q, body, seat) {
+    const { size } = this.settings,
+      all = order(size),
+      like = size ? [seat, ...all] : [seat, body, ...all],
+      at = like.find((i) => all.includes(i) && !this.owner(i));
+    if (at === undefined) return false;
+    q.seat = at;
+    const can = bodiesFor(size, at, (i) => this.owner(i));
+    q.body = can.includes(body) ? body : can[0];
+    return true;
+  }
+  // To another place, or in the same one as another skater.
+  move(q, seat, body = q.body) {
+    const { size } = this.settings;
+    if (this.playing || !Number.isInteger(seat)) return false;
+    if (seat < 0 || seat >= this.places) return false;
+    const o = this.owner(seat);
+    if (o && o !== q) return false;
+    const can = bodiesFor(size, seat, (i) =>
+      this.owner(i) === q ? null : this.owner(i),
+    );
+    q.seat = seat;
+    q.body = can.includes(body) ? body : can[0];
     this.share();
     return true;
+  }
+  pick(id, body) {
+    return this.move(this, id, body);
   }
   add(link) {
     const q = {
       link,
       seat: -1,
+      body: 0,
       name: "",
       save: null,
       queue: [],
@@ -132,13 +189,11 @@ export class Host {
   hear(q, m) {
     q.quiet = 0;
     if (m.t === "hello" && q.seat < 0) {
-      const free = [m.seat, 0, 1, 2, 3].find(
-        (i) => Number.isInteger(i) && i >= 0 && i < 4 && !this.owner(i),
-      );
+      const free = order(this.settings.size).some((i) => !this.owner(i));
       const old = m.v !== PROTOCOL,
         why = old
           ? "The host has a different version of the game"
-          : free === undefined
+          : !free
             ? "The room is full"
             : "";
       if (why) {
@@ -151,13 +206,11 @@ export class Host {
       }
       q.name = cleanName(m.name);
       q.save = Save.clean(m.save);
-      q.seat = free;
+      this.sit(q, Number.isInteger(m.seat) ? m.seat : 0);
       this.share();
     } else if (q.seat < 0) return;
     else if (m.t === "pick" && !this.playing) {
-      if (Number.isInteger(m.seat) && m.seat >= 0 && m.seat < 4)
-        if (!this.owner(m.seat)) q.seat = m.seat;
-      this.share();
+      if (!this.move(q, m.seat, m.body)) this.share();
     } else if (m.t === "bye") this.drop(q, m.old ? OTHER : "");
   }
   // `why`: what is wrong with the friend's game, if that is the reason.
@@ -174,16 +227,26 @@ export class Host {
   }
   start() {
     if (this.playing) return null;
-    const { map, level, even, bots } = this.settings,
-      seats = [this.seat, 0, 1, 2, 3].filter(
+    const { map, level, even, bots, size, need } = this.settings,
+      all = size ? order(size).sort((a, b) => a - b) : [this.seat, 0, 1, 2, 3],
+      seats = all.filter(
         (id, i, all) =>
           id >= 0 &&
           all.indexOf(id) === i &&
-          (bots || this.people < 2 || this.owner(id)),
+          (size || bots || this.people < 2 || this.owner(id)),
       ),
+      bodies = size
+        ? fillBodies(
+            size,
+            seats.map((id) => this.owner(id)?.body ?? null),
+            this.sim.random,
+          )
+        : seats,
       fresh = Save.newSave();
-    const team = seats.map((id) => {
-      const o = this.owner(id);
+    const team = seats.map((place, i) => {
+      const o = this.owner(place),
+        id = bodies[i],
+        side = sideOf(size, place);
       return {
         id,
         name: o ? o.name : "",
@@ -191,24 +254,29 @@ export class Host {
         // Even numbers for all, but everybody brings the moves they have won and
         // lays out their stats as they like. The sheet is full for everybody, so
         // nobody has more points than another.
-        build: even
-          ? {
-              ...Save.buildFor(fresh, id),
-              mods: combine(
-                statMods(filled(o ? o.save.avatars[id].stats : noStats())),
-              ),
-              moves: movesOf((o || this).save),
-              style: o ? o.save.avatars[id].style : 0,
-              way: o ? o.save.avatars[id].way : 0,
-              wise: o ? 0 : 5,
-            }
-          : o
-            ? Save.buildFor(o.save, id, true)
-            : Save.rivalBuild(this.save, this.seat, this.sim.random, true),
+        build: {
+          body: id,
+          side,
+          ...(even
+            ? {
+                ...Save.buildFor(fresh, id),
+                mods: combine(
+                  statMods(filled(o ? o.save.avatars[id].stats : noStats())),
+                ),
+                moves: movesOf((o || this).save),
+                style: o ? o.save.avatars[id].style : 0,
+                way: o ? o.save.avatars[id].way : 0,
+                gadget: gadgetNo(o ? o.save.avatars[id].gadget : "ramp"),
+                wise: o ? 0 : 5,
+              }
+            : o
+              ? Save.buildFor(o.save, id, true)
+              : Save.rivalBuild(this.save, this.body, this.sim.random, true)),
+        },
         look: Save.lookFor(o ? o.save : fresh, id),
       };
     });
-    const plan = { map, level, team };
+    const plan = { map, level, team, size, need };
     this.playing = true;
     this.count = 0;
     this.batch.length = 0;
@@ -219,7 +287,7 @@ export class Host {
       q.hold = newIntent();
       this.tell(q, { t: "start", plan, you: seats.indexOf(q.seat) });
     }
-    this.on.start(plan, 0); // starts this.sim
+    this.on.start(plan, Math.max(0, seats.indexOf(this.seat))); // starts this.sim
     this.sim.level = DIFFICULTY[level] || DIFFICULTY.normal;
     for (const q of this.peers) q.actor = this.sim.team[seats.indexOf(q.seat)];
     this.share();
@@ -314,7 +382,7 @@ TAP.delete("swap");
 const AHEAD = new Set(
   (
     "jump leap dash boost burst reverse slide dodge wall kick grind lip land " +
-    "shut bump guard swing contact pad trick equip drop use throw shoot catch auto"
+    "shut bump guard swing contact pad trick equip drop use throw shoot catch auto gadget noGadget ramp charged"
   ).split(" "),
 );
 export class Guest {
@@ -355,10 +423,19 @@ export class Guest {
       this.seat = m.you;
       this.on.lobby();
     } else if (m.t === "pass") this.on.pass?.(m);
+    else if (m.t === "stake" || m.t === "rated") this.on[m.t]?.(m);
     else if (m.t === "count") this.on.count?.(m.left);
     else if (m.t === "left") this.on.left?.(cleanName(m.name), m.back);
     else if (m.t === "start") {
-      for (const t of m.plan.team) t.look = Save.cleanLook(t.look);
+      const { plan } = m;
+      plan.size = sizeOf(plan.size);
+      if (
+        !Array.isArray(plan.team) ||
+        plan.team.length > MATCH.most ||
+        !plan.team[m.you]
+      )
+        return this.end("The host sent a match that cannot be played");
+      for (const t of plan.team) t.look = Save.cleanLook(t.look);
       this.playing = true;
       this.seq = 0;
       this.pending.length = 0;
@@ -385,8 +462,8 @@ export class Guest {
     this.last = last;
     this.late = 0;
   }
-  pick(seat) {
-    this.link.send(JSON.stringify({ t: "pick", seat }));
+  pick(seat, body) {
+    this.link.send(JSON.stringify({ t: "pick", seat, body }));
   }
   step(dt) {
     const { sim, me } = this;
@@ -439,7 +516,7 @@ export class Guest {
     if (sim.over) {
       this.playing = false;
       this.last = false;
-      sim.won = sim.winner === me;
+      sim.won = sim.wonBy(me);
       sim.remote = false;
       return this.on.event({ type: "over", a: me, b: null, data: null, n: 0 });
     }

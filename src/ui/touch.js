@@ -21,6 +21,12 @@ const SIGNS = {
   auto: '<path class="full" d="M12 3.500 18.500 20 12 16.200 5.500 20z"/>',
   trick:
     '<path d="M19.500 12a7.500 7.500 0 1 1-2.400-5.500M19.500 3v4.500H15M12 9l1 2.100 2.300.300-1.700 1.600.400 2.300-2-1.100-2 1.100.400-2.300-1.700-1.600 2.300-.300z"/>',
+  // The gadgets, which take the place of Swap: see src/items/gadgets.js.
+  ramp: '<path class="full" d="M2.500 20 15 9.500V20z"/><path d="m16 7 4-4M15.500 3H20v4.500"/>',
+  decoy:
+    '<circle class="full" cx="9" cy="6.500" r="3"/><path class="full" d="M4 20v-5a5 5 0 0 1 10 0v5z"/><path d="M15.500 4a3 3 0 0 1 0 5M17 12a5 5 0 0 1 3.500 4.500V20"/>',
+  clamp:
+    '<path d="M2.500 15h19"/><path class="full" d="M7 19V9h10v10h-3.500v-6h-3v6z"/><path d="M12 6V3M7.500 6.500 6 4.500M16.500 6.500 18 4.500"/>',
   swap: '<path d="M4 8.500h14l-3.500-4M20 15.500H6l3.500 4"/>',
   pause: '<path d="M8.500 6v12M15.500 6v12"/>',
   enter: '<path d="M11 4h8v16h-8M4 12h10M10.500 8l4 4-4 4"/>',
@@ -36,7 +42,12 @@ const UNDER = {};
 for (const id in GLASS) for (const act of GLASS[id]) UNDER[act] ??= id;
 UNDER.parry = "guard";
 const SVG = "http://www.w3.org/2000/svg";
-const sign = (id) => `<svg viewBox="0 0 24 24">${SIGNS[id]}</svg>`;
+export const sign = (id) => `<svg viewBox="0 0 24 24">${SIGNS[id]}</svg>`;
+// The same as a picture, for the locker.
+export const signUrl = (id) =>
+  `data:image/svg+xml,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 -4 32 32" fill="none" stroke="#fff1cf" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><style>.full{fill:#ff3f9e}</style>${SIGNS[id]}</svg>`,
+  )}`;
 const root = document.documentElement,
   FIELD = "input,textarea";
 export class TouchLayer extends TouchPad {
@@ -191,6 +202,10 @@ export class TouchLayer extends TouchPad {
     super.reset();
     if (this.on) this.place();
   }
+  setPlaces(places) {
+    super.setPlaces(places);
+    this.place();
+  }
   setHand(left) {
     super.setHand(left);
     root.classList.toggle("left", left);
@@ -293,6 +308,18 @@ export class TouchLayer extends TouchPad {
     this.keys.attack.classList.toggle("door", !!way);
     this.keys.attack.dataset.n =
       way === "talk" ? "Talk" : way ? "Enter" : NAMES.attack;
+  }
+  // Swap's button: `kind` is the gadget that is charged, or "" for swapping.
+  // `dim`: this is no place for it.
+  tool(kind, name, dim) {
+    const k = this.keys.swap;
+    if (this.held !== kind) {
+      this.held = kind;
+      k.innerHTML = sign(kind || "swap");
+      k.dataset.n = kind ? name : NAMES.swap;
+      k.classList.toggle("tool", !!kind);
+    }
+    this.dim("swap", dim);
   }
   // In a team match the weapon's button calls a mate when it is held: `text` says
   // who, and `ready` whether they would come. An empty text: nobody to call.

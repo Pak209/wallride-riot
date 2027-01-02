@@ -17,7 +17,7 @@ const FACES = [
   [1, 0],
   [-1, 0],
 ];
-// Walls that can be seen from a street: { x, y, z, nx, nz, crew }.
+// Walls that can be seen from a street: { x, y, z, nx, nz, crew, ward }.
 export function hangings() {
   const out = [];
   for (const [n, crew] of CREW_LIST.entries())
@@ -38,7 +38,7 @@ export function hangings() {
           const open = [1.2, 4, 8].every(
             (r) => !collide({ x: px + nx * r, y, z: pz + nz * r }, 0.5).hit,
           );
-          if (open) mine.push({ x: px, y, z: pz, nx, nz, crew: n });
+          if (open) mine.push({ x: px, y, z: pz, nx, nz, crew: n, ward: id });
         }
       }
       // Those nearest to the middle of the old town are passed most.
@@ -54,10 +54,11 @@ export function hangings() {
     }
   return out;
 }
-// Eight banners in a row, and below them the same eight after the fight.
+// Eight banners in a row, and below them the same eight after the fight. The ninth
+// is the player's own.
 const sheet = () =>
   paint(
-    2048,
+    2304,
     900,
     (g) => {
       CREW_LIST.forEach((crew, i) => {
@@ -155,17 +156,45 @@ export class Turf {
     this.was = null;
     this.show([]);
   }
-  // `beaten`: ids of the crews that are.
-  show(beaten) {
-    const now = beaten.join();
+  // Paints the player's emblem.
+  own({ mark, ink, frame, rim }) {
+    const t = this.mesh.material.map,
+      g = t.image.getContext("2d"),
+      sign = (d, color, size) => {
+        g.save();
+        g.translate(128 - size * 50, 190 - size * 50);
+        g.scale(size, size);
+        g.fillStyle = color;
+        g.fill(new Path2D(d), "evenodd");
+        g.restore();
+      };
+    g.save();
+    g.translate(2048, 0);
+    g.fillStyle = "#12162a";
+    g.fillRect(0, 0, 256, 900);
+    g.fillStyle = ink;
+    g.fillRect(0, 0, 256, 26);
+    g.fillRect(0, 372, 256, 78);
+    g.fillRect(0, 0, 9, 450);
+    g.fillRect(247, 0, 9, 450);
+    if (frame) sign(frame, rim, 2.15);
+    sign(mark, ink, frame ? 1.25 : 2);
+    g.restore();
+    t.needsUpdate = true;
+  }
+  // `beaten`: ids of the crews that are. `mine`: wards under the player's emblem.
+  show(beaten, mine = [], emblem = null) {
+    const now = [beaten, mine, mine.length && Object.values(emblem)].join("|");
     if (now === this.was) return;
     this.was = now;
+    if (mine.length) this.own(emblem);
     this.all.forEach((q, i) => {
-      const down = beaten.includes(CREW_LIST[q.crew].id);
+      const yours = mine.includes(q.ward),
+        down = !yours && beaten.includes(CREW_LIST[q.crew].id);
       for (let k = 0; k < 4; k++)
         this.uv.setXY(
           i * 4 + k,
-          (q.crew + (k & 1 ? 0.996 : 0.004)) / 8,
+          ((yours ? 8 : q.crew) + (k & 1 ? 0.996 : 0.004)) / 9,
           (down ? 0 : 0.5) + (k & 2 ? 0.499 : 0.001),
         );
     });

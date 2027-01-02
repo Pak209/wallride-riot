@@ -1,5 +1,101 @@
 # Changelog
 
+## Others in town see a new name and outfit at once
+
+- Who changed their name, skater or outfit while in the shared town kept the old one for everybody else until they came back. Now the others see it within two or three seconds.
+
+## The Playhouse is now the Kagari Old Gym
+
+- The arena that looked like a children's playground is a sports hall that was locked up years ago: brick and concrete, worn court lines, plywood ramps, vaulting boxes, lockers, hoops, steel gantries and a roof with holes on the dusk. Its walls, ramps and rails stand where they did, so it plays the same.
+- In town the building is the same old gym, with half a court before the door. The lollipops, the pinwheel and the giant ice cream beside it are gone.
+- Candy Hill round it is worn brick now, with cracked slabs and plain shops in place of icing, sweets and toys. The pastel houses stay in Arcadia, the amusement district.
+- Recess have a court with a hoop and a lamp on their roof, as in the picture of their hideout.
+
+## Three against three stays light, also with parts and decoys
+
+- With everybody's skates fitted and decoys out, a picture could take 400,000 triangles. A decoy is a light copy now, the Dome's crowd has no backs, and the nearest rival is drawn one step simpler while a picture is too full. Your own skater never changes.
+- Escape in the settings closes an open list first, and not the page with it.
+
+## The game is called Skyline Kick
+
+- New name on the title, in the browser's tab, under the iPhone's icon and on the floors and signs, where RIOT is now KICK. Saves are kept.
+- The name stands in one file, `src/core/name.js`, so it can be changed again quickly.
+- A web search found no game with this name. The closest is Skyline Skaters, a phone game of 2014 about skating over roofs. The official trademark registers have not been checked; that should happen before the App Store page.
+
+## Pick one skater, find the other three
+
+- A new game asks who you are: Kiri, Bo, Juno or Vale. The other three are somewhere in the city, one in each quarter further out: Neon Core, Silk Lanes, Rust Docks and Candy Hill. They show on the round map when you are near, and Your Crew says which quarter.
+- Found, they skate with you. You can skate as them, each with their own level, and take them along to the Tag Cup, so there is somebody at your side before the first recruit. They are weaker than any recruit and the bigger crew cups still want recruits.
+- Anybody who has played before keeps all four.
+
+## Ready for the internet, not deployed
+
+- The game server can run on its own (`server/main.js`), with files for Docker and steps in `server/HOSTING.md`. The iPhone app gets its address when it is built with `SERVER=https://...`. Nothing has been rented or deployed.
+- Names are filtered: no rude words in several languages, also with figures or dots in between, and nobody can call themselves Admin. Such a name becomes Skater.
+- In town a name can be reported. Whoever runs the server sees it in the log.
+
+## A shared town
+
+- Whoever opens the game from the same server (`npm run phone`, your own Wi-Fi) is in the same Kagari Ward: you see each other skate, with names and dots on the map, up to 20 in one town.
+- Skate up to somebody and talk: five fixed greetings, no free chat, a challenge to a match of one against one in an arena of your own, and hiding somebody you do not want to see.
+- Settings has Town: Shared or Just me. Without a server everything is as before.
+- One against one is also a quick match and a kind of room now, first to two rounds.
+
+## Online teams and a rating against people
+
+- Two and three a side online: in quick matches from the server and in rooms with friends. Bots fill open places; a mate gets you up again as in the cups. Friends may also play first to two rounds.
+- In a team each side has every skater at most once. Places and skaters are chosen in the room.
+- A rating for quick matches, apart from cups, ranks and money: it starts at 1000, only what happens against people changes it, and walking out counts as lost. It opens nothing and pays nothing.
+- The rating lives in the save, as everything does without accounts, so somebody who edits their save can change theirs. No table of the best should be made from it.
+- Packets changed: PROTOCOL is 19. Three a side takes about 40 KB a second for each player, a free for all up to 30.
+
+## Gadgets
+
+- Everybody brings one of three gadgets, chosen in the locker: a pop-up ramp, a decoy or a rail clamp. None of them does damage.
+- Only tricks charge it, a repeated one less. Swap (V, D-pad down, and its place on the glass) sets it down whenever there is nothing to swap, so there is no new button.
+- One out for each skater, for 6 to 16 seconds. All of them can be seen and got round. Rivals in matches, duels and cups use them too, story crews do not.
+- Online: packets changed, PROTOCOL is 18. Everybody brings their own choice.
+- Timing: with them, bot matches of the good players last about 10% longer (109 to 119 s), and score more.
+
+## Districts, an emblem and four relics
+
+- Coil Duels have two more pages. On Districts you win the crews' 19 wards, one duel at a time; now and then a crew comes to take one back. On Emblem you make the sign that hangs in your wards, in town and on the map.
+- Four bosses keep a piece of Pair Zero, the first Kick Coils. With all four there is a last duel, against Dez. It gives gold Coils, a gold frame and a title, none of them stronger than others.
+- Kept to docs/CROSSOVER-LEGAL.md: none of these duels changes anybody but the player. A test checks it.
+- `node tools/war-balance.mjs ground` measures how hard they are.
+
+## Parts show on the Kick Coils
+
+- All twelve skate parts can be seen on the skates: wheels, frame, motor and boots, any four together, with a crew's mod as well. Your own, those of the eight duel rivals, and other people's online.
+- The workshop brings the camera to the feet and tries a part on before it is fitted.
+- They are in the one mesh of what a skater wears, so they cost no draw call, and beyond 12 m they are left out.
+
+## Item pictures show the items
+
+- The ten pictures in the bag, the pause menu and the shop are taken from the 3D models again, now with ink, gloss and glowing coils like the drawn art. The knuckles are the gauntlet one wears, and shield, slingshot and turbo wheels have their real shapes. `node tools/item-art.cjs` makes them anew; a test fails when the models are newer.
+
+## Settings
+
+- A page of its own, from the pause menu: steering, camera speed and music as before, and new ones for camera shake (full, less, off) and difficulty (easy, normal, hard).
+- Difficulty now counts for crews too, in the story, the street and the cups: how fast they react, how often they parry, how hard they hit. Normal is as it was. Rewards are the same on each. Online the host's room decides.
+- Every key and every button of a controller can be moved, and the seven buttons on a phone's glass can trade places. Two that clash trade places, so no move is ever left without one. Names on the screen and in the course follow.
+- Move your save: a line of text takes everything to another device. The save that was there is put aside and can be brought back.
+- Timing: nothing changed on normal. Online packets are as before.
+
+## Faces for all 24 crew members, and eight hideouts
+
+- Everybody in the eight crews has a portrait of their own: when they speak, in the Cup hall and beside you as a team mate. Before, they borrowed the face of their body.
+- Whoever climbs to a hideout sees it, and what sort of place it is, before the boss's card comes up.
+- `tools/import-art.cjs` knows members and hideouts too. The pictures add 2.2 MB to the game's one file.
+- Timing: nothing changed.
+
+## Three against three is lighter
+
+- A match of six draws 234,000 to 299,000 triangles at its peak, whatever the arena; it was 324,000 to 468,000. The budget is 300,000.
+- Skaters further from the lens are drawn with fewer triangles, in every kind of match. Your own and the nearest other are always whole. Side by side at fighting distance no difference shows.
+- Fixed: while the skaters' models were loading, the town left stand-in bodies in the middle of the map, a dozen or more, and every mode went on drawing them. That alone was up to 400 draw calls and 70,000 triangles.
+- Timing: nothing changed.
+
 ## The stat sheet
 
 - Health, Speed, Attack and Defense for each skater, in a new Stats page of the locker and at the Pagoda of forms. Each level from 2 on gives a point, 20 at most, ten at most in one stat. Moving points is free.

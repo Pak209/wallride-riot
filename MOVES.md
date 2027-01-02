@@ -36,16 +36,16 @@ These are first guesses, to be tuned by playing. They are `START` in `src/core/c
 
 Four crews exist, with three chapters each. The four indoor arenas have none yet. Their crews are new, and their names are only suggestions.
 
-| Order | Crew             | Ground           | Move                   | Won in               |
-| ----- | ---------------- | ---------------- | ---------------------- | -------------------- |
-| 1     | Night Shift      | Night district   | Full boost             | today's chapters 1-3 |
-| 2     | Level Zero (new) | Kagari Parking   | Boosted jump           | race up three floors |
-| 3     | Low Tide         | Storm drain      | Long wall ride         | today's chapters 4-6 |
-| 4     | Last Train (new) | Underground      | Rail speed and hops    | race on the rails    |
-| 5     | White Bell       | Cloud shrine     | Wall launch            | today's chapters 7-9 |
-| 6     | Recess (new)     | Kagari Playhouse | Air dash               | tag game, then fight |
-| 7     | Floodlight (new) | Kagari Dome      | Highest speed          | cup of three matches |
-| 8     | Iron Crown       | Iron harbor      | Second dash in the air | chapters 10-12       |
+| Order | Crew             | Ground         | Move                   | Won in               |
+| ----- | ---------------- | -------------- | ---------------------- | -------------------- |
+| 1     | Night Shift      | Night district | Full boost             | today's chapters 1-3 |
+| 2     | Level Zero (new) | Kagari Parking | Boosted jump           | race up three floors |
+| 3     | Low Tide         | Storm drain    | Long wall ride         | today's chapters 4-6 |
+| 4     | Last Train (new) | Underground    | Rail speed and hops    | race on the rails    |
+| 5     | White Bell       | Cloud shrine   | Wall launch            | today's chapters 7-9 |
+| 6     | Recess (new)     | Kagari Old Gym | Air dash               | tag game, then fight |
+| 7     | Floodlight (new) | Kagari Dome    | Highest speed          | cup of three matches |
+| 8     | Iron Crown       | Iron harbor    | Second dash in the air | chapters 10-12       |
 
 About 40 minutes each makes a little over 5 hours.
 

@@ -1,13 +1,15 @@
 // Plays whole online matches in memory: every guest is a bot with its own copy
 // of the match behind a slow, leaky line. Checks that all copies end alike and
 // reports how far guests were moved by corrections.
-//   node tools/playtest-online.mjs [--matches 8] [--seed 1] [--delay 60] [--loss 5]
+//   node tools/playtest-online.mjs [--matches 12] [--seed 1] [--delay 60] [--loss 5]
 import { Sim } from "../src/core/sim.js";
 import { MAPS, useMap, LIMIT } from "../src/core/world.js";
 import { MATCH } from "../src/core/config.js";
 import { botIntent } from "../src/ai/ai.js";
 import * as Save from "../src/progress/save.js";
 import { Host, Guest, pair } from "../src/net/room.js";
+import { castOf } from "../src/net/seats.js";
+import { scriptOf } from "../src/story/team.js";
 import { STYLES } from "./playtest.mjs";
 const arg = (k, d) => {
   const i = process.argv.indexOf("--" + k);
@@ -18,10 +20,12 @@ const DT = 1 / 60,
     (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
 const problems = [],
   rows = [];
-for (let n = 0; n < arg("matches", 8); n++) {
+for (let n = 0; n < arg("matches", 12); n++) {
   const seed = arg("seed", 1) + n,
     m = MAPS[n % MAPS.length],
-    guests = 1 + (n % 3),
+    // A free for all, two a side, three a side.
+    size = [0, 2, 3][n % 3],
+    guests = 1 + ((n * 2) % (size === 3 ? 5 : 3)),
     line = {
       delay: arg("delay", 60) / 1000,
       jitter: 0.02,
@@ -30,9 +34,15 @@ for (let n = 0; n < arg("matches", 8); n++) {
     bad = (s) => problems.push(`#${seed} ${m.id}: ${s}`);
   useMap(m.id);
   const begin = (sim, plan, you) => {
+    const ids = castOf(
+      plan.team.map((t) => t.id),
+      you,
+    );
     sim.start(
-      plan.team.map((t) => ({ id: t.id, build: t.build })),
+      plan.team.map((t, i) => ({ id: ids[i], build: t.build })),
       false,
+      false,
+      scriptOf(plan),
     );
     sim.team.forEach((a, i) => (a.bot = plan.team[i].bot));
     sim.player = sim.team[you];
@@ -40,9 +50,10 @@ for (let n = 0; n < arg("matches", 8); n++) {
   const hs = new Sim(rng(seed)),
     host = new Host(hs, Save.newSave(), "Host", {
       lobby() {},
-      start: (p) => begin(hs, p, 0),
+      start: (p, you) => begin(hs, p, you),
       event() {},
     });
+  host.set({ size, need: 1 + (n % 2) });
   const list = Array.from({ length: guests }, (_, i) => {
     const wire = pair({ ...line, random: rng(seed * 31 + i) }),
       sim = new Sim(rng(seed * 77 + i));
@@ -61,7 +72,7 @@ for (let n = 0; n < arg("matches", 8); n++) {
         closed: (why) => bad("guest dropped: " + why),
       },
       wire.b,
-      i + 1,
+      (i + 1) % 4,
     );
     return q;
   });
@@ -80,7 +91,7 @@ for (let n = 0; n < arg("matches", 8); n++) {
   }
   for (
     let i = 0;
-    i < 60 * (MATCH.time + 5) && // the last word needs time to arrive
+    i < 60 * (size ? 480 : MATCH.time + 5) && // the last word needs time to arrive
     (host.playing || list.some((q) => q.g.playing));
     i++
   ) {
@@ -122,6 +133,7 @@ for (let n = 0; n < arg("matches", 8); n++) {
   rows.push({
     seed,
     arena: m.id,
+    sides: size || "-",
     guests,
     seconds: Math.round(hs.time),
     KOs: hs.team.reduce((s, a) => s + a.kos, 0),

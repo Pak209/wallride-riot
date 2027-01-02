@@ -1,5 +1,6 @@
 // The locker: loadout, workshop, skill trees and shop. It edits the save and tells the
 // game to repaint the skater; it knows nothing about the match itself.
+import { plays } from "../progress/friends.js";
 import * as S from "../progress/save.js";
 import { treeOf, pathsOf, taken, status, FORK } from "../progress/skills.js";
 import * as Stats from "../progress/stats.js";
@@ -19,6 +20,8 @@ import { wornArt } from "./gear-art.js";
 import { chips } from "./war.js";
 import { WEAPON } from "../items/bag.js";
 import { STATS, TIERS } from "../core/config.js";
+import { GADGETS } from "../items/gadgets.js";
+import { signUrl } from "./touch.js";
 import { hex } from "../effects/loot.js";
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -84,6 +87,7 @@ const cloth = (c) =>
 // The strip of buttons over a long page, and where each leads.
 const JUMPS = [
   ["weapon", "Weapons"],
+  ["gadget", "Gadgets"],
   ["parts", "Parts"],
   ["finish", "Finishes"],
   ["hair", "Colours"],
@@ -165,6 +169,9 @@ export class Hub {
       b.style.setProperty("--c", hex(host.colors[i]));
       b.append(img, el("span", "", s.avatars[i].level));
       b.title = n + ", level " + s.avatars[i].level;
+      b.disabled = !plays(s, i);
+      if (b.disabled)
+        ((b.title = n + ", not found yet"), (b.lastChild.textContent = "?"));
       b.onclick = () => {
         host.pick(i);
         this.open(i);
@@ -480,7 +487,7 @@ export class Hub {
   jumps(body, shop) {
     const bar = el("div", "jump");
     for (const [key, name] of JUMPS) {
-      if (key === "parts" && !shop) continue;
+      if (shop ? key === "gadget" : key === "parts") continue;
       const b = el("button", "", name);
       b.dataset.jump = key;
       b.onclick = () =>
@@ -570,6 +577,20 @@ export class Hub {
           worn: a.weapon === k && !shop,
         }),
       );
+    }
+    if (!shop) {
+      g = row("Gadget, charged by tricks", "gadget");
+      for (const q of GADGETS.slice(1))
+        g.append(
+          this.card({
+            key: "gadget:" + q.id,
+            name: q.name,
+            sub: q.text,
+            icon: signUrl(q.id),
+            action: wear("gadget", q.id, q.name),
+            worn: a.gadget === q.id,
+          }),
+        );
     }
     if (shop) {
       g = row("Kick Coils parts", "parts");
@@ -665,6 +686,7 @@ export class Hub {
         g.append(
           this.card({
             key: "part:" + slot + ":" + id,
+            look: { fit: { [slot]: id } },
             name: q.name + (id && s.parts[id] > 1 ? " ×" + s.parts[id] : ""),
             sub: id ? describe(id) : "Balanced. Nobody can take these from you",
             mod: id ? q.mod : null,

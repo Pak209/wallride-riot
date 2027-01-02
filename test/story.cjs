@@ -31,6 +31,8 @@ const { chromium } = require("playwright"),
     assert.ok(await read(() => riot.script.town), "the town is behind it");
     await page.keyboard.press("Space");
     assert.equal(await state(), "talk");
+    await reach(() => document.querySelector("#talk nav .go"), "who one is");
+    await page.keyboard.press("Enter"); // the first of the four
     await reach(
       () => document.querySelectorAll("#talk nav button").length === 2,
       "two answers",
@@ -158,6 +160,8 @@ const { chromium } = require("playwright"),
     await page.click("#chapters .chapter >> nth=4");
     assert.ok(await page.locator("#chapters .go").isDisabled(), "locked");
     await page.click("#chapters .chapter >> nth=0");
+    await read(() => riot.save.friends.push(1, 2, 3)); // found meanwhile
+    await read(() => riot.openStory());
     await page.click("#chapters .face >> nth=2");
     assert.equal(
       await read(() => localStorage.getItem("wallride-riot-skater")),

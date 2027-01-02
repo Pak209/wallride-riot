@@ -1,6 +1,6 @@
 # A shared town and outfits: the plan
 
-Nothing of this is built. Written on 31 December 2026; the choices marked "suggested" are not decided.
+Written on 31 December 2026. Part 1 is built since 1 January 2027 for the home network: see each other, greet, challenge (`server/town.js`, `src/net/square.js`, `src/ui/crowd.js`). Not built: gates as lobbies, reporting somebody, a server on the internet, accounts and outfits for money. The choices marked "suggested" are not decided.
 
 ## What exists
 

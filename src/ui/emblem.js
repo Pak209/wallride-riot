@@ -3,7 +3,7 @@
 import kc01 from "../../items/parts/kc-01.webp";
 import { MAPS } from "../maps/index.js";
 import { COSMETICS } from "../progress/catalog.js";
-import { bossFace } from "./bosses.js";
+import { portrait } from "./portraits.js";
 
 const el = (tag, cls = "", text = "") => {
   const e = document.createElement(tag);
@@ -24,6 +24,27 @@ export function emblem(crew) {
   svg.append(path);
   return svg;
 }
+// The player's own, as `emblemOf` in claims.js gives it.
+export function ownEmblem({ mark, ink, frame, rim }) {
+  const NS = "http://www.w3.org/2000/svg",
+    svg = document.createElementNS(NS, "svg"),
+    add = (d, fill, how) => {
+      const path = document.createElementNS(NS, "path");
+      path.setAttribute("d", d);
+      path.setAttribute("fill", fill);
+      path.setAttribute("fill-rule", "evenodd");
+      if (how) path.setAttribute("transform", how);
+      svg.append(path);
+    };
+  svg.setAttribute("viewBox", "0 0 100 100");
+  svg.setAttribute("class", "own");
+  svg.setAttribute("aria-hidden", "true");
+  if (frame) add(frame, rim);
+  add(mark, ink, frame ? INSIDE : "");
+  return svg;
+}
+// How much smaller a sign is with a frame round it.
+const INSIDE = "translate(21 21) scale(.58)";
 // `move`: what there is to win from them, if anything.
 // `call`: what the boss still asks for, as lines { text, done }.
 export function crewCard(crew, move, call = null) {
@@ -46,7 +67,7 @@ export function crewCard(crew, move, call = null) {
     what.append(list);
   }
   const boss = el("img", "bossface");
-  boss.src = bossFace(crew.boss);
+  boss.src = portrait(crew.boss);
   boss.alt = "";
   card.append(emblem(crew), what, boss);
   return card;

@@ -5,6 +5,7 @@ import { parentPort, workerData } from "node:worker_threads";
 import { randomBytes } from "node:crypto";
 import { Sim } from "../src/core/sim.js";
 import { useMap } from "../src/core/world.js";
+import { scriptOf } from "../src/story/team.js";
 import { Room } from "../src/net/public.js";
 const STEP = 1 / 60,
   sim = new Sim(Math.random),
@@ -23,6 +24,8 @@ const room = new Room(
       sim.start(
         plan.team.map((t) => ({ id: t.id, build: t.build })),
         false,
+        false,
+        scriptOf(plan),
       );
       sim.team.forEach((a, i) => (a.bot = plan.team[i].bot));
     },
@@ -33,6 +36,7 @@ const room = new Room(
     },
   },
   () => randomBytes(16).toString("hex"),
+  workerData.size,
 );
 function state() {
   post({

@@ -174,6 +174,7 @@ export const foeOf = ({ rival: r, stats = noStats() }) => ({
   name: r.name,
   bodies: r.bodies,
   look: r.look,
+  fit: r.fit,
   hp: WAR.hp,
   mods: combine([...modsOf(r.fit), ...statMods(stats), { damage: WAR.damage }]),
 });

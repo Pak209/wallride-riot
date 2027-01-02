@@ -1,6 +1,6 @@
 // Fixed-step match simulation. No DOM and no Three.js, so it runs in Node.
 import { MATCH, DIFFICULTY, COMBAT, POWER, FOE, AUTO } from "./config.js";
-import { max, hypot, PI, dist, against, ghosts } from "./math.js";
+import { max, min, hypot, PI, dist, against, ghosts } from "./math.js";
 import { collide, slopeAt, spawns, map, LIMIT } from "./world.js";
 import { PROFILES } from "../characters/profiles.js";
 import { moveActor, dashesOf } from "../movement/skate.js";
@@ -25,6 +25,7 @@ import { BASE, applyMods } from "../progress/mods.js";
 import { ALL } from "../progress/moves.js";
 import { newTally, scoreEvent, scoreTick, settle, payWin } from "./score.js";
 import { botIntent, newBrain } from "../ai/ai.js";
+import { newTrap, gadgetTick, gadgetEvent } from "../items/gadgets.js";
 import { newRush, rushTick, rushEvent } from "./rush.js";
 import { newGoals, turfTick, raceTick } from "./goals.js";
 
@@ -57,6 +58,7 @@ export const newIntent = () => ({
   drop: false,
   swap: false,
   call: false, // a mate's own move, in a team match
+  gadget: false, // sets it down
 });
 // After a push: out of walls and on top of banks.
 const settleBody = (a) => {
@@ -119,11 +121,24 @@ export class Sim {
     this.map = map;
     this.drops = newDrops();
     this.pellets = newPellets();
+    this.traps = Array.from({ length: MATCH.most }, newTrap);
     this.splatSpeed = COMBAT.splatSpeed;
     this.engageMove = engageMove;
     this.cancelAttack = cancelAttack;
     this.wallSplat = (a, c) => wallSplat(a, c, this);
     this.knockDown = knockDown;
+  }
+  // The wits of somebody from a crew, as the difficulty has them.
+  witsOf({ wits, side }) {
+    const k = this.level.crew;
+    if (!wits || side !== 1) return wits || null;
+    return {
+      ...wits,
+      react: wits.react * k.react,
+      parry: min(0.9, wits.parry * k.parry),
+      aggression: wits.aggression * k.aggression,
+      damage: wits.damage * k.damage,
+    };
   }
   emit(type, a, b = null, data = null, n = 0) {
     const e = this.pool.pop() || {};
@@ -136,6 +151,7 @@ export class Sim {
     if (type === "points") return;
     scoreEvent(this, type, a, b, data, n);
     rushEvent(this, type, a, b);
+    if (a) gadgetEvent(this, type, a, data);
     if (this.script) this.script.event(this, type, a, b, data, n);
   }
   drain(fn) {
@@ -171,6 +187,7 @@ export class Sim {
     }
     for (const d of this.drops) ((d.ready = 0), (d.fresh = true));
     for (const q of this.pellets) q.live = false;
+    for (const t of this.traps) t.live = false;
     actors.forEach((a, i) => {
       const home = spawns[training ? 0 : i % spawns.length];
       this.place(
@@ -187,12 +204,17 @@ export class Sim {
   // Puts a fresh skater on the ground at `at`.
   place(a, at, yaw, bot, still = false) {
     const build = a.build || {};
-    const mods = build.mods || BASE,
+    const own = this.traps[this.team.indexOf(a)];
+    if (own) own.live = false;
+    // Not where nobody fights, nor in the course.
+    const tools = !this.script?.calm && !this.script?.jam && !this.practice,
+      mods = build.mods || BASE,
       // Who they are, apart from their place in the match (`id`): with six of them
       // two bodies come twice.
       body = build.body ?? a.body ?? a.id,
       prof = applyMods(PROFILES[body], mods);
     Object.assign(a, {
+      no: this.team.indexOf(a), // the place in the match, the same on every screen
       body,
       prof,
       mods,
@@ -211,9 +233,11 @@ export class Sim {
       maxHp: prof.hp,
       power: POWER.start,
       dry: false, // the tank ran empty and has to fill up a little
+      tool: (tools && build.gadget) || 0, // which gadget, and how far it is charged
+      kit: 0,
       comeback: 1,
       speed: 9,
-      phase: a.id,
+      phase: this.team.indexOf(a),
       turn: 0,
       mode: "ground",
       airT: 0,
@@ -310,7 +334,7 @@ export class Sim {
       outAt: 0,
       // Only the story uses these: a crew, its wits, and its plating.
       side: build.side || 0,
-      wits: build.wits || null,
+      wits: this.witsOf(build),
       traits: build.traits || null,
       plate: build.plate || 0,
       plateMax: build.plate || 0,
@@ -409,6 +433,7 @@ export class Sim {
       }
     }
     this.separate();
+    gadgetTick(this, dt);
     weaponTick(this, dt);
     for (const a of this.team) if (!a.hp && !a.outAt) a.outAt = this.time;
     if (this.script) return this.script.tick(this, dt);
@@ -451,9 +476,17 @@ export class Sim {
     if (onPoints)
       for (const a of this.team) if (a.hp && a.score > winner.score) winner = a;
     this.winner = winner;
-    this.won = winner === this.player;
-    if (winner) payWin(this, winner);
+    this.won = this.wonBy(this.player);
+    if (winner)
+      for (const a of this.team)
+        if (a === winner || (this.script?.online && this.wonBy(a)))
+          payWin(this, a);
     this.emit("over", this.player);
+  }
+  // A side wins together.
+  wonBy(a) {
+    const w = this.winner;
+    return !!w && (w === a || (!!a.side && a.side === w.side));
   }
   actor(a, dt) {
     for (const t of TIMERS) if (a[t] > 0) a[t] = max(0, a[t] - dt);

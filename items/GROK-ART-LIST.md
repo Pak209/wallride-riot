@@ -152,4 +152,4 @@ Send the finished pictures in the chat with Claude, a few at a time. Say which b
 
 Send the original PNG, not a screenshot: a screenshot loses the transparent background.
 
-For us: A goes to `items/parts/`, C to `items/`, D to `items/gear/`, all as `.webp` under the names above. B goes to `items/gear/` as well.
+For us (C is not needed any more: those ten come from the 3D models, `tools/item-art.cjs`): A goes to `items/parts/`, C to `items/`, D to `items/gear/`, all as `.webp` under the names above. B goes to `items/gear/` as well.

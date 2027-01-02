@@ -6,18 +6,23 @@ import { MAPS } from "../core/world.js";
 import * as Save from "../progress/save.js";
 import { newIntent } from "../core/sim.js";
 import { Host, PROTOCOL, parse } from "./room.js";
+import { rate, stakes, settle } from "./rating.js";
+import { placeOf } from "../core/score.js";
 const NOTHING = () => {};
 const nowhere = () => ({ send: NOTHING, fast: NOTHING, close: NOTHING });
 
 export class Room extends Host {
   // `on` also takes: changed(), and busy(q, m) for somebody who came too late:
   // the server finds them another room. `key()` makes a secret for each player.
-  constructor(sim, id, on, key) {
+  constructor(sim, id, on, key, size = 0) {
     super(sim, Save.newSave(), "", on);
     Object.assign(this, { id, key });
     this.seat = -1; // everybody is a guest
     this.left = null; // seconds until the next match, or null
     this.rest = 0; // seconds left to read the report
+    this.entered = []; // the people who began the match, for the rating
+    this.settings.size = size;
+    this.settings.need = size === 1 ? 2 : 1;
     this.settings.map = this.other();
   }
   other() {
@@ -47,7 +52,7 @@ export class Room extends Host {
         this.tell(q, { t: "no", why: "That match is over" });
         return super.drop(q);
       }
-      if (m.v === PROTOCOL && (this.playing || this.people > 3)) {
+      if (m.v === PROTOCOL && (this.playing || this.people >= this.places)) {
         this.peers.splice(this.peers.indexOf(q), 1);
         return this.on.busy(q, m);
       }
@@ -126,8 +131,11 @@ export class Room extends Host {
     // Those who are back wait a little for those who still read the report.
     if (n < 2 || (this.rest > 0 && n < this.here.length)) this.left = null;
     else {
-      const most = n > 3 ? QUICK.four : QUICK.two;
-      this.left = Math.max(n < 4 ? least : 0, Math.min(was ?? most, most));
+      const most = n >= this.places ? QUICK.four : QUICK.two;
+      this.left = Math.max(
+        n < this.places ? least : 0,
+        Math.min(was ?? most, most),
+      );
     }
     if (this.left !== was) this.tellCount();
   }
@@ -142,7 +150,42 @@ export class Room extends Host {
     this.left = null;
     this.save = this.here[0].save; // the bots know the moves that they know
     for (const a of this.sim.team || []) a.away = false;
-    return (this.plan = super.start());
+    this.plan = super.start();
+    this.entered = this.here.map((q) => ({
+      q,
+      actor: q.actor,
+      side: q.actor.side,
+      at: q.save.rated.at,
+      played: q.save.rated.played,
+      place: 1,
+    }));
+    stakes(this.entered).forEach((n, i) => {
+      if (n) this.tell(this.entered[i].q, { t: "stake", n });
+    });
+    return this.plan;
+  }
+  // The match is over: what it did to everybody's rating. Whoever left for good
+  // came last, whatever the bot did with their skater.
+  rated() {
+    const all = this.entered,
+      here = (e) => this.peers.includes(e.q);
+    for (const e of all)
+      e.place = e.side
+        ? this.sim.wonBy(e.actor)
+          ? 1
+          : 2
+        : here(e)
+          ? placeOf(this.sim, e.actor)
+          : 9;
+    if (!this.sim.winner) return;
+    rate(all).forEach((n, i) => {
+      const e = all[i],
+        foes = all.some((b) => b !== e && (!e.side || b.side !== e.side));
+      if (!foes || !here(e)) return;
+      const won = e.place === 1;
+      settle(e.q.save.rated, n, won);
+      this.tell(e.q, { t: "rated", n, won });
+    });
   }
   tick(dt) {
     for (const q of [...this.peers]) {
@@ -158,6 +201,7 @@ export class Room extends Host {
     if (this.playing) {
       super.tick(dt);
       if (this.playing) return;
+      this.rated();
       // Over. The next one is elsewhere, once they have read the report.
       this.settings.map = this.other();
       for (const q of this.peers) q.ready = false;

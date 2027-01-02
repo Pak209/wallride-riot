@@ -2,6 +2,7 @@
 //   node tools/war-balance.mjs parts [duels]   each part against street parts
 //   node tools/war-balance.mjs stats [duels]   full stat sheets against an even one
 //   node tools/war-balance.mjs dares [duels]   a stand-in for a person
+//   node tools/war-balance.mjs ground [duels]  the same: wards by tier, relics, Dez
 // Both take one part, or one level, as the last word: several can run at once.
 // Bots do not use every strength (rails, walls), so read it as a check that no
 // part simply wins, not as a ranking.
@@ -22,6 +23,9 @@ import {
 import { PARTS } from "../src/progress/parts.js";
 import * as Save from "../src/progress/save.js";
 import { offers, foeOf } from "../src/progress/wars.js";
+import * as Claims from "../src/progress/claims.js";
+import { CREW_LIST } from "../src/story/crews.js";
+import { CHAPTERS, bossOf } from "../src/story/chapters.js";
 const [what = "parts", n = 200, only] = process.argv.slice(2),
   rng = (seed) => () =>
     (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
@@ -33,6 +37,25 @@ const wits = {
   damage: 1,
   attackers: 1,
 };
+// The duels for ground: one of each tier, a relic, and the last.
+function grounds(s, who, i) {
+  s.wins = 99;
+  for (const k of CREW_LIST) s.story[CHAPTERS[bossOf(k.id)].id] = 1;
+  const wards = [1, 2, 3].map((tier) => {
+    const all = CREW_LIST.filter((k) => k.tier === tier).flatMap(
+      (k) => k.wards,
+    );
+    return Claims.wardDuel(s, who, all[i % all.length]);
+  });
+  s.turf.mine = Claims.HELD;
+  const relic = Claims.relicDuel(s, who, Claims.RELICS[i % 4].id);
+  s.turf.relics = Claims.RELICS.map((r) => r.id);
+  return [...wards, relic, Claims.zeroDuel(s, who)];
+}
+const names =
+  what === "ground"
+    ? ["Tier 1", "Tier 2", "Tier 3", "Relic", "Dez"]
+    : WAR.names;
 function duel(seed, map, one, two) {
   useMap(map);
   const s = new Sim(rng(seed)),
@@ -67,7 +90,7 @@ const stats = what === "stats",
           Object.keys(PARTS).map((k) => [k, [PARTS[k].mod]]),
         ),
       };
-if (what !== "dares")
+if (what !== "dares" && what !== "ground")
   for (const [id, mine] of Object.entries(tries)) {
     if (only && only !== id) continue;
     let won = 0;
@@ -105,7 +128,7 @@ else
   ]) {
     if (only && +only !== level) continue;
     const line = [];
-    for (let k = 0; k < 3; k++) {
+    for (let k = 0; k < names.length; k++) {
       let won = 0,
         time = 0;
       for (let i = 0; i < +n; i++) {
@@ -114,7 +137,7 @@ else
         s.avatars[who].level = level;
         s.wars.won = wars;
         s.wars.lost = i;
-        const o = offers(s, who)[k],
+        const o = (what === "ground" ? grounds(s, who, i) : offers(s, who))[k],
           skill = Math.min(1, level / 30),
           foe = foeOf(o),
           body = foe.bodies.find((b) => b !== who);
@@ -145,12 +168,7 @@ else
         time += r.time;
       }
       line.push(
-        WAR.names[k] +
-          " " +
-          pct(won / n) +
-          " in " +
-          Math.round(time / n) +
-          " s",
+        names[k] + " " + pct(won / n) + " in " + Math.round(time / n) + " s",
       );
     }
     console.log(

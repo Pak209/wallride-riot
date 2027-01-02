@@ -1756,7 +1756,7 @@ function scenery(kit) {
             street.put("cooler", ...at3(f, u, 0.02, y), atan2(f[4], f[5]));
           }
           stick(solid, f, 0x6d7488, 0.5, top / 2, 0.09, 0.13, top - 0.2, 0.13);
-          if (!outer || style === "rust" || style === "brutal")
+          if (!outer || ["rust", "brutal", "brick"].includes(style))
             street.put(
               "meters",
               ...at3(f, len - 1, 0.02, 1.9),
@@ -1825,7 +1825,7 @@ function scenery(kit) {
       if (style === "wood" || style === "edo")
         eaves(b, 0x2f3a4c, 0x46566e, 0.42);
       else if (style === "canal") eaves(b, 0x2f6a72, 0x5a9aa0, 0.36);
-      else if (style === "brutal" || style === "rust")
+      else if (["brutal", "rust", "brick"].includes(style))
         eaves(
           b,
           style === "rust" ? 0x5a3a2c : 0x8a8880,
@@ -2494,7 +2494,10 @@ function scenery(kit) {
   return (clock, sim, eye) => {
     const p = sim?.player;
     people.update(clock, p, eye, sim?.script?.scene);
-    if (sim?.script?.beaten) turf.show(sim.script.beaten);
+    if (sim?.script?.beaten) {
+      const { beaten, mine, emblem } = sim.script;
+      turf.show(beaten, mine, emblem);
+    }
     marks.update(clock, sim?.script?.town ? sim.script : null, eye);
     capsules.update(clock, sim?.script?.town ? sim.script : null, eye);
     outer(clock);

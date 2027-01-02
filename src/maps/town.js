@@ -327,6 +327,13 @@ export const FRIENDS = [
   [14, -31.8],
   [-30, 25, 2.4],
 ];
+// And where the others are whom one has yet to find: one in each quarter further out.
+export const HAUNTS = [
+  [-62, -56],
+  [69, 58],
+  [84, -61],
+  [-73, 58],
+];
 export const LOOP = [
   [0, 0],
   [55, 4],

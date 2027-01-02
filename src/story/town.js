@@ -1,7 +1,7 @@
 // Kagari Ward as a match script: nobody is against anybody, nothing ends. The
 // player skates about by the same rules as in a match, finds doors, friends
 // and hidden capsules, and the game opens what is behind them. No DOM.
-import { TOWN, POWER } from "../core/config.js";
+import { TOWN, POWER, SQUARE } from "../core/config.js";
 import { hypot, abs, min, max, atan2, wrap, exp } from "../core/math.js";
 import { groundAt, collide, map } from "../core/world.js";
 import { route, way } from "../core/nav.js";
@@ -12,6 +12,7 @@ import {
   LOOP,
   CORNERS,
   HIDEOUTS,
+  HAUNTS,
   capsuleAt,
   wardAt,
 } from "../maps/town.js";
@@ -31,6 +32,8 @@ export class Town {
   // come back to. `story`: { gate, name }, the arena at whose gate the next
   // chapter waits and what it is called.
   // `beaten`: ids of the crews whose boss has been.
+  // `mine`: wards under the player's own `emblem` (progress/claims.js).
+  // `lost`: bodies of the skaters one has yet to find.
   // `out`: { crew id: number in its `gang` } of who is in the street.
   constructor({
     found = [],
@@ -38,8 +41,14 @@ export class Town {
     story = null,
     beaten = [],
     out = {},
+    mine = [],
+    emblem = null,
+    lost = [],
   } = {}) {
     this.beaten = beaten;
+    this.mine = mine;
+    this.emblem = emblem;
+    this.lost = lost;
     this.town = true;
     this.calm = true; // nobody fights here: tricks have their button at all times
     this.live = true;
@@ -47,6 +56,7 @@ export class Town {
     this.found = new Set(found);
     this.at = at;
 
+    this.people = () => []; // others in the shared town: { n, name, a }
     this.near = null; // what E would open: a place, or { friend }
     this.opened = null; // what it has just opened; whoever reads it clears it
     this.spot = null; // where the marker leads
@@ -103,6 +113,12 @@ export class Town {
       p.py = p.y;
       p.pz = p.z;
     }
+    for (const a of sim.team)
+      if (a !== p && this.lost.includes(a.id)) {
+        const [x, z] = HAUNTS[a.id];
+        Object.assign(a, { x, z, y: groundAt(x, z, 0.5), yaw: atan2(-x, -z) });
+        ((a.px = a.x), (a.py = a.y), (a.pz = a.z));
+      }
     this.keep(p);
     this.lead();
   }
@@ -137,7 +153,10 @@ export class Town {
     I.aim = null;
     const p = sim.player,
       d = hypot(p.x - a.x, p.z - a.z),
-      rounds = a === sim.team[sim.team.length - 1] && d > TOWN.reach + 0.8;
+      rounds =
+        a === sim.team[sim.team.length - 1] &&
+        !this.lost.includes(a.id) &&
+        d > TOWN.reach + 0.8;
     if (!rounds) {
       I.idle = I.brake = true;
       if (d < TOWN.friend && hypot(a.vx, a.vz) < 1)
@@ -185,6 +204,11 @@ export class Town {
       if (d < best && abs(p.y - a.y) < TOWN.high)
         ((best = d), (near = { act: "friend", friend: a }));
     }
+    for (const q of this.people()) {
+      const d = hypot(p.x - q.a.x, p.z - q.a.z);
+      if (d < SQUARE.meet && d < best && abs(p.y - q.a.y) < TOWN.high)
+        ((best = d), (near = { act: "person", person: q, name: q.name }));
+    }
     this.near = near;
     for (const c of this.capsules)
       if (
@@ -201,6 +225,10 @@ export class Town {
     if (!c) return null;
     const quarter = wardAt(c.x, c.z)?.name || "the ring street";
     return { ...c, quarter };
+  }
+  // Where somebody is who has not been found.
+  where(id) {
+    return wardAt(...HAUNTS[id])?.name;
   }
   progress() {
     return "Capsules " + this.found.size + " of " + CAPSULES.length;

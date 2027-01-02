@@ -28,6 +28,9 @@ import {
   VEIL,
   FINALE,
   WAR,
+  RATING,
+  CLAIM,
+  GADGET,
   TOWN,
   TOLL,
   GANGS,
@@ -37,7 +40,9 @@ import {
   POWER,
   SCORE,
   ASSIST,
+  FIGHTERS,
 } from "./src/core/config.js";
+import { detail } from "./src/effects/detail.js";
 import { tankOf } from "./src/movement/fuel.js";
 import { Input } from "./src/core/input.js";
 import { ChaseCamera } from "./src/camera/camera.js";
@@ -47,6 +52,8 @@ import { loadModel, another, glint } from "./src/characters/models.js";
 import { Effects } from "./src/effects/fx.js";
 import { Sound } from "./src/effects/audio.js";
 import { mergeJoints } from "./src/animation/merge.js";
+import { GadgetFx } from "./src/effects/gadgets.js";
+import { GADGETS, canPlace } from "./src/items/gadgets.js";
 import { RushFx, RING, CROWN } from "./src/effects/rush.js";
 import { rushGoal, ringCount, ringAt, DRONES } from "./src/core/rush.js";
 import { buildCity } from "./src/effects/city.js";
@@ -85,22 +92,38 @@ import { CREW_LIST, crewOf, holderOf } from "./src/story/crews.js";
 import { lens, CUES } from "./src/story/sighting.js";
 import { Prologue, SCENES, OPENING, FOES } from "./src/story/prologue.js";
 import { Shot } from "./src/camera/shots.js";
-import { crewCard, coilsCard } from "./src/ui/emblem.js";
+import { crewCard, coilsCard, ownEmblem } from "./src/ui/emblem.js";
 import { KINDS, foeLook } from "./src/story/foes.js";
 import { Story, casting } from "./src/story/story.js";
 import { War } from "./src/story/war.js";
-import { TeamMatch, teamBuild, OURS, ROLES } from "./src/story/team.js";
-import { bossFace } from "./src/ui/bosses.js";
+import {
+  TeamMatch,
+  teamBuild,
+  scriptOf,
+  OURS,
+  ROLES,
+} from "./src/story/team.js";
+import { castOf } from "./src/net/seats.js";
+import { settle as settleRating } from "./src/net/rating.js";
+import { homeOf, portrait } from "./src/ui/portraits.js";
 import { CupPage } from "./src/ui/cups.js";
 import * as Cups from "./src/progress/cups.js";
 import * as Cross from "./src/progress/crossover.js";
+import { HAUNTS, wardAt } from "./src/maps/town.js";
 import { Jam, CREW } from "./src/story/jam.js";
 import { Town, outside, SIDE } from "./src/story/town.js";
-import { COOK, FRIEND_LINES, NOODLES, WELCOME } from "./src/story/townsfolk.js";
+import {
+  COOK,
+  FRIEND_LINES,
+  FOUND_LINES,
+  NOODLES,
+  WELCOME,
+} from "./src/story/townsfolk.js";
 import { foeBuild } from "./src/story/foes.js";
 import { WarPage, partPic, listed } from "./src/ui/war.js";
 import { leftOf, pointsAt } from "./src/progress/stats.js";
 import { openWar, closeWar, foeOf } from "./src/progress/wars.js";
+import * as Claims from "./src/progress/claims.js";
 import {
   movesOf,
   moveOf,
@@ -112,8 +135,12 @@ import { Lesson, STAGES, NAMES } from "./src/story/lesson.js";
 import { Radar } from "./src/ui/radar.js";
 import { Hud } from "./src/ui/hud.js";
 import { CourseCard } from "./src/ui/course.js";
-import { keyName } from "./src/ui/keys.js";
+import { keyName, rename } from "./src/ui/keys.js";
+import { Settings } from "./src/ui/settings.js";
+import { cleanBinds, keyFor, namesOf } from "./src/core/binds.js";
 import { Bench } from "./src/ui/bench.js";
+import { Crowd } from "./src/ui/crowd.js";
+import { GREETS } from "./src/net/square.js";
 import { Corners } from "./src/effects/corner.js";
 import { Music } from "./src/effects/music.js";
 import { TRACKS } from "./src/effects/tracks.js";
@@ -129,7 +156,9 @@ import { clearEdges, edgeX, edgeY, ROOM } from "./src/ui/edge.js";
 import { Host, Guest, cleanName } from "./src/net/room.js";
 import * as online from "./src/net/online.js";
 import * as rtc from "./src/net/rtc.js";
+import { FIRST, LAST } from "./src/core/name.js";
 import * as Save from "./src/progress/save.js";
+import * as Friends from "./src/progress/friends.js";
 import { COSMETICS } from "./src/progress/catalog.js";
 import { PARTS } from "./src/progress/parts.js";
 const $ = (q) => document.querySelector(q),
@@ -149,10 +178,11 @@ const names = ["Kiri Vance", "Bo Mardell", "Juno Reyes", "Vale Sato"],
   colors = [gold, 0xff2470, 0x12cddf, 0x9751eb];
 const roster = colors.map((c, i) => skater(i, c));
 for (const a of roster) a.body = a.id;
-// Two more places, for three a side. Theirs is no body of their own: each match says
+// Three more places, for three a side (online both sides may be the same three).
+// Theirs is no body of their own: each match says
 // which of the four they use, see `sit`.
-const extras = [4, 5].map((id) =>
-    Object.assign(skater(id - 4, colors[id - 4]), { id, body: id - 4 }),
+const extras = Array.from({ length: MATCH.models - 4 }, (_, i) => i + 4).map(
+    (id) => Object.assign(skater(id - 4, colors[id - 4]), { id, body: id - 4 }),
   ),
   everyone = [...roster, ...extras];
 const faces = [kiri, bo, juno, vale],
@@ -166,7 +196,14 @@ const remember = (what, value) => {
     localStorage.setItem("wallride-riot-" + what, value);
   } catch {} // private windows: just not remembered
 };
-const setSkater = (i) => remember("skater", (me = i)),
+const setSkater = (i) => {
+    // Not one of the four who has yet to be found.
+    if (!Friends.plays(save, i)) return;
+    save.as = i;
+    remember("skater", (me = i));
+  },
+  short = (i) => names[i].split(" ")[0],
+  haunt = (i) => wardAt(...HAUNTS[i]).name,
   setArena = (id) => remember("arena", (arena = id));
 try {
   const who = +localStorage.getItem("wallride-riot-skater"),
@@ -175,48 +212,66 @@ try {
   if (MAPS.some((m) => m.id === last)) arena = last;
 } catch {}
 // Steering and camera speed, remembered on this computer.
-const [steering, camSpeed, tunes, thumb, slides] =
-  document.querySelectorAll("#feel select");
-try {
-  tunes.value = localStorage.getItem("wallride-riot-music") || "1";
-  thumb.value = localStorage.getItem("wallride-riot-thumb") || "right";
-  slides.value = localStorage.getItem("wallride-riot-slides") || "1";
-  steering.value = localStorage.getItem("wallride-riot-steering") || "modern";
-  camSpeed.value = localStorage.getItem("wallride-riot-camera") || "1";
-} catch {}
-if (steering.selectedIndex < 0) steering.selectedIndex = 0;
-if (camSpeed.selectedIndex < 0) camSpeed.selectedIndex = 1;
-for (const q of [tunes, thumb, slides])
-  if (q.selectedIndex < 0) q.selectedIndex = 0;
+const FEEL = {
+  // in the order of the page, with what each starts as
+  steering: "modern",
+  camera: "1",
+  shake: "1",
+  difficulty: "normal",
+  music: "1",
+  thumb: "right",
+  slides: "1",
+  others: "1",
+};
+const feels = Object.keys(FEEL).map((key, i) => {
+  const box = document.querySelectorAll("#feel select")[i];
+  let was = null;
+  try {
+    was = localStorage.getItem("wallride-riot-" + key);
+  } catch {}
+  box.value = was || FEEL[key];
+  if (box.selectedIndex < 0) box.value = FEEL[key];
+  box.onchange = () => {
+    setFeel();
+    remember(key, box.value);
+  };
+  return box;
+});
+const [steering, camSpeed, shaking, hardness, tunes, thumb, slides, company] =
+  feels;
+const binds = cleanBinds(
+  (() => {
+    try {
+      return JSON.parse(localStorage.getItem("wallride-riot-binds"));
+    } catch {
+      return null;
+    }
+  })(),
+);
 const setFeel = () => {
   input.modern = steering.value === "modern";
   input.speed = +camSpeed.value;
+  chase.steady = +shaking.value;
+  // Online the host's room says how hard the bots are.
+  if (!room) sim.level = DIFFICULTY[hardness.value];
   music.setLevel(+tunes.value);
   touch.reach = +slides.value;
   touch.setHand(thumb.value === "left");
 };
-for (const q of [steering, camSpeed, tunes, thumb, slides])
-  q.onchange = () => changed();
-const changed = () => {
-  setFeel();
-  try {
-    localStorage.setItem("wallride-riot-music", tunes.value);
-    localStorage.setItem("wallride-riot-thumb", thumb.value);
-    localStorage.setItem("wallride-riot-slides", slides.value);
-    localStorage.setItem("wallride-riot-steering", steering.value);
-    localStorage.setItem("wallride-riot-camera", camSpeed.value);
-  } catch {}
+const setBinds = () => {
+  input.binds = binds;
+  input.clear();
+  rename(namesOf(binds));
+  touch.setPlaces(binds.glass);
 };
-const drops = [
-  dropdown(steering, { about: (o) => ({ note: o.dataset.note }) }),
-  dropdown(camSpeed),
-  dropdown(tunes),
-  dropdown(thumb),
-  dropdown(slides, { about: (o) => ({ note: o.dataset.note }) }),
-];
+const drops = feels.map((q) =>
+  dropdown(q, { about: (o) => ({ note: o.dataset.note }) }),
+);
 const { sin, cos, max, min, floor, ceil } = Math;
 const disk = () => localStorage,
   save = Save.load(disk);
+if (!Friends.plays(save, me)) me = save.as;
+save.as = me;
 let earned = null;
 const sim = new Sim(),
   input = new Input(),
@@ -312,10 +367,6 @@ function setMap(id) {
   if (map.id !== id) useMap(id);
   if (fontReady) drawMap();
 }
-// ?difficulty=easy|normal|hard until the menu offers a choice.
-sim.level =
-  DIFFICULTY[new URLSearchParams(location.search).get("difficulty")] ||
-  DIFFICULTY.normal;
 let p,
   ward = { at: null, door: null }, // where one comes back to in town
   state,
@@ -361,7 +412,11 @@ const itemFx = new ItemFx(scene, fx, everyone);
 const itemsReady = loadItems()
   .then((m) => loot.adopt(m))
   .catch((e) => console.warn("Item models unavailable: " + e.message));
-const rushFx = new RushFx(scene);
+const rushFx = new RushFx(scene),
+  gadgetFx = new GadgetFx(scene, (a) => bodies[a.id]?.skin);
+// How far each is from the lens, and so in how much detail they are drawn. Not kept
+// on the skaters, whose numbers all go over the wire.
+const sights = everyone.map((a) => ({ a, far: 0, level: null }));
 const lockRing = hoop(scene, 0xffffff, 1.05, 0.09);
 mergeJoints(scene); // fences, rooftops and weapons
 for (const a of everyone) {
@@ -389,8 +444,6 @@ function sit(a, body) {
   if (!q.look) {
     const look = another(body, colors[body], lights[a.id].light);
     if (look) {
-      // Lighter than the four: the two stand further off.
-      look.level(1);
       q.look = look;
       q.anim = new RetargetAnimator(a, look.model, look.height);
       const old = [];
@@ -462,7 +515,16 @@ const radar = new Radar($("#radar")),
   hud = new Hud($("#hud"));
 const corners = new Corners(colors, PLAIN); // the crews in the streets of the town
 let cued = 0; // sounds of the intro's climb so far
-const PAGES = ["play", "hub", "lobby", "story", "war", "cups", "talk"];
+const PAGES = [
+  "play",
+  "hub",
+  "lobby",
+  "story",
+  "war",
+  "cups",
+  "talk",
+  "settings",
+];
 function overlay(m) {
   state = m;
   closeDropdown();
@@ -477,6 +539,7 @@ function overlay(m) {
   $("#war").hidden = m !== "war";
   $("#cups").hidden = m !== "cups";
   $("#talk").hidden = m !== "talk";
+  $("#settings").hidden = m !== "settings";
   sound.ride(p || {}, false);
   if (m === "play") return;
   radar.wide = false;
@@ -515,14 +578,16 @@ function overlay(m) {
     ? "Leave the room"
     : save.war
       ? "Give up and lose " + listed(save.war.mine)
-      : script?.cup && m === "pause"
-        ? "Give up this match"
-        : "Back to town";
+      : save.turf.on && m === "pause"
+        ? "Give up and lose " + Claims.wardName(save.turf.on)
+        : script?.cup && m === "pause"
+          ? "Give up this match"
+          : "Back to town";
   if (m === "pause") drawBag();
   if (m === "result" && !practice) drawReport();
   $("h1").innerHTML =
     m === "title"
-      ? "Wallride<br><em>Riot</em>"
+      ? FIRST + "<br> <em>" + LAST + "</em>"
       : m === "pause"
         ? room
           ? "Still live"
@@ -555,7 +620,9 @@ function overlay(m) {
               ? "Kagari Ward　 /　 " + script.progress()
               : script && practice
                 ? card.clock + "　 /　 " + script.step.name
-                : "Last skater standing　 /　 or hold five tags";
+                : script?.online
+                  ? script.size + " against " + script.size
+                  : "Last skater standing　 /　 or hold five tags";
   $("#play").textContent =
     m === "pause"
       ? "Resume"
@@ -585,6 +652,9 @@ function start(training, quiet = false) {
 // Resets everything for a new match between these skaters.
 function begin(team, training, story = null) {
   practice = training;
+  // Whoever got past the question some other way is whom they skate as.
+  if (save.first < 0 && !room && !training && !story?.town)
+    Friends.choose(save, me);
   freeze = slow = endT = acc = 0;
   earned = null;
   for (const a of everyone) {
@@ -603,6 +673,7 @@ function begin(team, training, story = null) {
   }
   feed.length = 0;
   drawFeed();
+  if (!room) sim.level = DIFFICULTY[hardness.value];
   sim.start(team, training, false, story);
   const open = openTier(save.avatars[p.id]);
   feat = training || story?.town || !open ? null : new Feat(open);
@@ -684,6 +755,7 @@ onkeydown = (e) => {
   }
   if (e.code === "Escape" && ["story", "war", "cups"].includes(state))
     return home();
+  if (state === "settings") return; // it has keys of its own
   if (e.repeat)
     return state === "play" && !e.metaKey ? e.preventDefault() : undefined;
   if (e.code === "Escape" && state === "pause") return overlay("play");
@@ -699,10 +771,11 @@ onkeydown = (e) => {
     return void (radar.wide = !radar.wide);
   if (e.code === "Escape") return overlay("pause");
   if (e.code === "Enter" && script && practice) return void script.skip(sim);
-  if (e.code === "KeyH" && script && practice) return showAgain();
-  input.down(e.code);
+  if (keyFor(binds, e.code) === "KeyH" && script && practice)
+    return showAgain();
+  input.press(e.code);
 };
-onkeyup = (e) => input.up(e.code);
+onkeyup = (e) => input.lift(e.code);
 $("#watch").onpointerdown = (e) => {
   e.preventDefault();
   script?.seen?.();
@@ -729,6 +802,51 @@ onmousemove = (e) => {
   }
 };
 
+// -------------------------------------------------------------- settings
+const settings = new Settings($("#settings"), {
+  binds,
+  save,
+  held: () => input.held,
+  left: () => thumb.value === "left",
+  changed() {
+    setBinds();
+    remember("binds", JSON.stringify(binds));
+  },
+  // Nowhere but in town, or a match would be lost or won twice.
+  calm: () => !room && !!script?.town,
+  about: (s) =>
+    "best level " +
+    max(...s.avatars.map((a) => a.level)) +
+    ", " +
+    s.volts +
+    " volts" +
+    ", " +
+    s.matches +
+    (s.matches === 1 ? " match" : " matches"),
+  before() {
+    try {
+      const was = localStorage.getItem(BEFORE);
+      return was ? Save.clean(JSON.parse(was)) : null;
+    } catch {
+      return null;
+    }
+  },
+  put(next) {
+    try {
+      localStorage.setItem(BEFORE, JSON.stringify(save));
+      localStorage.setItem(Save.KEY, JSON.stringify(next));
+    } catch {
+      return say("This browser keeps nothing", 2);
+    }
+    location.reload(); // everything that holds the old one starts over
+  },
+  close: () => overlay("pause"),
+});
+const BEFORE = Save.KEY + "-before";
+$("#setup").onclick = () => {
+  overlay("settings");
+  settings.open();
+};
 // ---------------------------------------------------------------- locker
 const hub = new Hub($("#hub"), {
   save,
@@ -793,7 +911,12 @@ function renderHub(dt) {
   clock += dt;
   glint.value = clock;
   const soon = 1 - Math.exp(-7 * dt),
-    to = shown.head || shown.face || shown.hair ? 1 : shown.coils ? -1 : 0;
+    to =
+      shown.head || shown.face || shown.hair
+        ? 1
+        : shown.coils || shown.fit || hub.tab === "workshop"
+          ? -1
+          : 0;
   turned += ((shown.back ? 2.3 : 0) - turned) * soon;
   close += (to - close) * soon;
   p.yaw = map.stage[2] + turned;
@@ -917,14 +1040,26 @@ function settleUp() {
   earned = Save.reward(save, p.id, {
     score: p.score * (script?.jam ? JAM.pay : 1),
     kos: p.kos,
-    place: script?.jam ? script.place : script ? 0 : placeOf(sim, p),
+    place: script?.jam
+      ? script.place
+      : script?.online
+        ? sim.won
+          ? 1
+          : 0
+        : script
+          ? 0
+          : placeOf(sim, p),
     won: sim.won,
     purse: p.tally.purse,
     xp: p.tally.xp,
-    base: !script || !!script.jam || sim.won,
+    base: !script || !!script.jam || !!script.online || sim.won,
   });
-  if (script?.war) earned.war = closeWar(save, sim.won);
-  else if (script?.jam) earned.jam = Save.noteJam(save, arena, p.score);
+  if (script?.war) {
+    const { offer } = script;
+    if (offer.claim) earned.claim = Claims.closeClaim(save, offer, sim.won);
+    else earned.war = closeWar(save, sim.won);
+    earned.called = Claims.countDuel(save);
+  } else if (script?.jam) earned.jam = Save.noteJam(save, arena, p.score);
   else if (script?.team) {
     if (script.cup) {
       earned.cup = Cups.endMatch(save, sim.won);
@@ -1015,6 +1150,11 @@ function drawReport() {
   };
   add(" volts", "+" + r.volts);
   add(" XP", "+" + r.xp);
+  if (ranked)
+    add(
+      " against people (" + (ranked.by < 0 ? "" : "+") + ranked.by + ")",
+      "Rating " + ranked.at,
+    );
   if (r.levels)
     add(
       " / " +
@@ -1113,16 +1253,43 @@ function drawReport() {
   }
   if (!r.saved) add("This browser is blocking saves", "");
   $("#report").replaceChildren(
-    r.war
-      ? prize(r.war)
-      : script && !script.jam && !script.team && !script.chapter?.street
-        ? stars(script.stars)
-        : line("div", grade(p.score), "grade"),
+    r.claim
+      ? spoils(r.claim)
+      : r.war
+        ? prize(r.war)
+        : script && !script.jam && !script.team && !script.chapter?.street
+          ? stars(script.stars)
+          : line("div", grade(p.score), "grade"),
     table,
     pay,
   );
 }
 
+// What came of a duel for a ward, a relic or Pair Zero.
+function spoils({ won, kind, ward: id, relic, volts }) {
+  const box = line("div", "", won ? "prize" : "prize lost"),
+    name = id && Claims.wardName(id);
+  if (won) box.append(ownEmblem(Claims.emblemOf(save)));
+  box.append(
+    line(
+      "b",
+      won
+        ? {
+            take: name + " is yours",
+            keep: name + " stays yours",
+            relic: "Won " + Claims.RELICS.find((r) => r.id === relic)?.name,
+            zero: "Pair Zero is yours",
+          }[kind] +
+            " +" +
+            volts +
+            " volts"
+        : kind === "keep"
+          ? name + " is theirs again"
+          : "Nothing lost. Try again",
+    ),
+  );
+  return box;
+}
 // What changed hands in a Coil Duel.
 function prize({ won, got, lost, volts }) {
   const box = line("div", "", won ? "prize" : "prize lost");
@@ -1142,6 +1309,29 @@ function prize({ won, got, lost, volts }) {
 
 // ---------------------------------------------------------------- feedback
 const nameFor = (a) => a.who || names[a.body].split(" ")[0];
+let toolTips = 0; // how often it was said what a gadget does
+// Everybody on the map, and the copies that pass for somebody.
+function dotted() {
+  const copies = sim.team.flatMap((a, i) => {
+    const t = sim.traps[i];
+    return t.live && t.kind === 2
+      ? [
+          {
+            x: t.x,
+            z: t.z,
+            c: a.c,
+            side: a === p ? -1 : a.side,
+            hp: 1,
+            faint: a === p || (!!a.side && a.side === p.side),
+          },
+        ]
+      : [];
+  });
+  if (script?.places)
+    for (const { a } of crowd.square?.here || [])
+      copies.push({ x: a.x, z: a.z, c: a.c, side: 0, hp: 1 });
+  return copies.length ? [...sim.team, ...copies] : sim.team;
+}
 const near = (a) => a === p || Math.hypot(a.x - p.x, a.z - p.z) < 14;
 function stop(t, rate = 0) {
   if (room) return; // everyone shares one clock
@@ -1423,10 +1613,12 @@ const HANDLERS = {
     tipT = 2;
     sound.tone(200, 150, 0.12, 0.08, "square");
   },
-  roundOver({ a, b }) {
-    const text = !b ? "All down" : b === a ? "Round won" : "Round lost";
-    say(text + "　" + script.rounds.join(" : "), 2);
-    sound.tone(b === a ? 523 : 300, b === a ? 784 : 180, 0.3, 0.16, "square");
+  roundOver({ b }) {
+    const ours = !!b && b.side === p.side,
+      text = !b ? "All down" : ours ? "Round won" : "Round lost",
+      score = script.score?.(p.side) || script.rounds;
+    say(text + "　" + score.join(" : "), 2);
+    sound.tone(ours ? 523 : 300, ours ? 784 : 180, 0.3, 0.16, "square");
   },
   // All are back where they started, unhurt.
   round({ n }) {
@@ -1719,6 +1911,45 @@ const HANDLERS = {
     fx.burst(a.x, a.y + 0.2, a.z, 0x9ff6ff, 16, 7, 0, 8, 0);
     if (near(a)) sound.tone(220, 880, 0.28, 0.16, "triangle");
     if (a === p) chase.hit(0.2);
+  },
+  // Gadgets.
+  charged({ a }) {
+    if (a !== p) return;
+    say(GADGETS[a.tool].name + " ready", 0.9);
+    sound.tone(523, 1046, 0.16, 0.1, "triangle");
+    if (toolTips < 2) {
+      toolTips++;
+      tip = key("swap") + "　 /　 " + GADGETS[a.tool].text;
+      tipT = 6;
+    }
+  },
+  gadget({ a, n }) {
+    fx.ring(a.x, a.y + 0.3, a.z, a.c, 3, 0.35);
+    if (near(a)) sound.tone(300, [0, 700, 1200, 180][n], 0.14, 0.14, "square");
+    if (a === p) input.rumble(0.3, 0.5, 70);
+  },
+  noGadget({ a, n }) {
+    if (a !== p) return;
+    say(["", "No level ground here", "", "No rail in reach"][n] || "Not now");
+    sound.tone(180, 120, 0.1, 0.1, "square");
+  },
+  ramp({ a }) {
+    fx.ring(a.x, a.y + 0.3, a.z, a.c, 3, 0.35);
+    fx.burst(a.x, a.y + 0.2, a.z, 0xfff1cf, 14, 7, 0, 8, 0);
+    if (near(a)) sound.tone(260, 980, 0.22, 0.15, "triangle");
+    if (a === p) chase.hit(0.2);
+  },
+  fooled({ a, b }) {
+    fx.burst(b.x + sin(b.yaw), b.y + 1, b.z + cos(b.yaw), 0x59e8ff, 30, 8);
+    if (near(b)) sound.tone(1400, 300, 0.25, 0.12, "sawtooth");
+    if (a === p) say("Fooled them", 0.9);
+    if (b === p) say("A decoy!", 0.9);
+  },
+  clamped({ a, b }) {
+    fx.impact(b.x, b.y + 0.4, b.z, 0xff3040, "splat");
+    if (near(b)) sound.tone(900, 120, 0.2, 0.2, "square");
+    if (a === p) say("Clamped " + nameFor(b), 0.9);
+    if (b === p) (say("Rail clamp!", 0.9), chase.hit(0.5, 0.3));
   },
   tag({ a, b, data: t, n }) {
     fx.ring(t.x, t.y + 0.6, t.z, a.c, 5, 0.5);
@@ -2183,6 +2414,19 @@ function render(dt, alpha) {
     loot.hold(a, seen, clock, passed);
     if (!a.root.visible) loot.held[a.id].visible = false;
   }
+  const drawn = renderer.info.render.triangles; // in the picture before
+  if (drawn > FIGHTERS.full && !script?.town) tight = FIGHTERS.calm;
+  else if (drawn < FIGHTERS.rest) tight -= dt;
+  for (const o of sights) o.far = camera.position.distanceTo(o.a.root.position);
+  detail(
+    sights
+      .filter((o) => o.a !== p && o.a.root.visible && bodies[o.a.id])
+      .sort((a, b) => a.far - b.far),
+    FIGHTERS.levels,
+    FIGHTERS.stay,
+    (o, l) => bodies[o.a.id].level(tight > 0 ? max(1, l.mesh) : l.mesh),
+  );
+  bodies[p.id]?.level(0);
   while (blows.length) spark(...blows.pop());
   while (clashes.length) met(...clashes.pop());
   while (downs.length) down(...downs.pop());
@@ -2195,6 +2439,7 @@ function render(dt, alpha) {
       script ? !!script.turf : !practice,
     );
   rushFx.update(sim, clock, p);
+  gadgetFx.update(sim, clock, p);
   zone.visible = curtain.visible = !practice && (!script || !!script.ring);
   zone.scale.setScalar(sim.zone);
   curtain.scale.set(sim.zone, 1, sim.zone);
@@ -2212,6 +2457,7 @@ function render(dt, alpha) {
     p.hp || p.ko > 0 || !room
       ? p
       : (sim.over && sim.winner?.hp > 0 && sim.winner) ||
+        sim.team.find((a) => a.hp > 0 && a.side === p.side) ||
         sim.team.find((a) => a.hp > 0) ||
         p;
   const view = input.look(dt);
@@ -2247,6 +2493,7 @@ function render(dt, alpha) {
   drawEdge();
   drawCall(dt);
   if (bench) bench.update(dt, clock, camera);
+  crowd.update(dt, clock, camera);
   corners.update(dt, clock, camera, script?.town ? script.places : null, p.id);
   renderer.render(scene, camera);
   drawHud();
@@ -2255,6 +2502,7 @@ function render(dt, alpha) {
 }
 // Sparks in every colour round whoever has won, for a moment.
 let cheers = 0;
+let tight = 0; // seconds until the nearest rival may be drawn whole again
 function cheer() {
   const t = clock - overAt;
   if (!sim.over || !sim.won || practice || t > 2) return void (cheers = 0);
@@ -2704,12 +2952,12 @@ function drawHud() {
   hud.mates(
     mates.map((a) => ({
       name: nameFor(a),
-      face: faces[a.body],
-      role: ROLES[a.build.foe.kind].name,
+      face: portrait(nameFor(a)) || faces[a.body],
+      role: a.build.foe ? ROLES[a.build.foe.kind].name : "",
       hp: a.fallen > 0 ? a.help : a.hp / a.maxHp,
       state: a.hp ? "" : a.gone ? "gone" : "down",
       left: ceil(a.fallen),
-      call: 1 - a.callT / ASSIST.rest,
+      call: script.online ? 0 : 1 - a.callT / ASSIST.rest,
     })),
   );
   // Nobody fights in town: there is room for what one skates for.
@@ -2718,7 +2966,7 @@ function drawHud() {
   touch.fuel(full, state);
   drawBagBar();
   drawScript();
-  radar.draw(script?.town ? script : null, p, chase.yaw, sim.team, !practice);
+  radar.draw(script?.town ? script : null, p, chase.yaw, dotted(), !practice);
   touch.map = !!script?.town;
   put(
     "#score",
@@ -2796,19 +3044,27 @@ function drawHud() {
       (p.turboT > 0 ? "　Turbo " + ceil(p.turboT) : "") +
       (p.rageT > 0 ? "　Power tape " + ceil(p.rageT) : ""),
   );
-  touch.offer("swap", !!p.near);
+  const tool = p.hp && p.kit >= GADGET.full ? GADGETS[p.tool] : null;
+  touch.offer("swap", !!p.near || !!tool);
+  if (touch.on)
+    p.near
+      ? touch.tool("", "", false)
+      : touch.tool(tool?.id || "", tool?.short || "", !!tool && !canPlace(p));
   touch.offer("trick", !!p.hp && (p.mode !== "ground" || !!script?.calm));
   if (touch.on) {
     const town = !!script?.town,
       s = p.bag[p.hand],
       door = town && script.near;
-    touch.door(door ? (door.friend ? "talk" : "enter") : "");
+    touch.door(door ? (door.friend || door.person ? "talk" : "enter") : "");
     touch.offer("auto", town && !!script.spot);
     // Nobody fights in town.
     touch.offer("lock", !town && !script?.calm);
     touch.offer("special", !script?.calm);
-    touch.offer("gear", !town && (p.shot.live || !!p.gear || !!mates.length));
-    const mate = mates.find((a) => a.hp && !a.callT) || mates.find((a) => a.hp);
+    // People come when they like: only recruits are called.
+    const called = script?.online ? [] : mates;
+    touch.offer("gear", !town && (p.shot.live || !!p.gear || !!called.length));
+    const mate =
+      called.find((a) => a.hp && !a.callT) || called.find((a) => a.hp);
     touch.mate(
       mate ? "Hold: " + nameFor(mate) : "",
       mate && !mate.callT && p.power >= ASSIST.cost,
@@ -2833,7 +3089,15 @@ function drawHud() {
           key("spin") +
           " Spin　 " +
           key("special") +
-          " Special　 /　" +
+          " Special　 " +
+          (p.tool
+            ? key("swap") +
+              " " +
+              GADGETS[p.tool].name +
+              (tool ? "" : " " + floor(p.kit) + "%") +
+              "　 "
+            : "") +
+          "/　" +
           floor(p.power) +
           " MP",
   );
@@ -2996,6 +3260,7 @@ function loop(now) {
   last = now;
   passed = dt;
   input.poll();
+  settings.tick();
   // Before the town gets to see the button.
   if (state === "title" && [...input.tap].some((t) => t.startsWith("pad:")))
     setOff();
@@ -3111,8 +3376,8 @@ const voices = (list, chapter) => {
     return {
       name: who,
       text,
-      image: bossFace(who) || faces[body],
-      tint: bossFace(who) ? "" : TINT[look.finish],
+      image: portrait(who) || faces[body],
+      tint: portrait(who) ? "" : TINT[look.finish],
       color: foe.boss ? "#ff5a6e" : "#ff9a5c",
     };
   });
@@ -3127,10 +3392,56 @@ function converse(lines, done, choices) {
 // leaving with Escape does not. The course waits in its hall.
 function invite(then) {
   if (save.lesson || save.matches) return then();
+  if (save.first < 0) return chooseSkater(() => invite(then));
   converse(voices([OPENING]), null, [
     ["Deliver it", startIntro],
     ["Look around first", () => (settle(), then())],
   ]);
+}
+// Who one is. The other three are then somewhere in the city.
+function chooseSkater(then, since = performance.now()) {
+  const row = document.createElement("div");
+  row.className = "four";
+  names.forEach((name, i) => {
+    const b = document.createElement("button"),
+      img = document.createElement("img");
+    img.src = faces[i];
+    img.alt = "";
+    b.style.setProperty("--c", css(i));
+    b.setAttribute("aria-pressed", i === me);
+    b.append(img, line("b", short(i)), line("span", styles[i]));
+    b.onclick = (e) => {
+      e.stopPropagation();
+      // The tap on the picture before this ends here, and means nobody.
+      if (performance.now() - since < 400) return;
+      setSkater(i);
+      openTown(null, true);
+      chooseSkater(then, 0);
+      talk.reveal();
+      talk.card.querySelectorAll("button")[i].focus();
+    };
+    row.append(b);
+  });
+  converse(
+    voices([
+      [
+        "dez",
+        "Who is skating tonight? The other three are out there somewhere.",
+      ],
+    ]).map((q) => ({ ...q, card: row })),
+    null,
+    [
+      [
+        "Skate as " + short(me) + "　 »",
+        () => {
+          Friends.choose(save, me);
+          Save.store(disk, save);
+          openTown(null, true);
+          then();
+        },
+      ],
+    ],
+  );
 }
 // The question about the intro is answered for good.
 function settle() {
@@ -3199,6 +3510,11 @@ function endScript() {
     closeWar(save, false);
     Save.store(disk, save);
   }
+  // And a ward that one was defending.
+  if (script?.war && save.turf.on) {
+    Claims.closeClaim(save, script.offer, false);
+    Save.store(disk, save);
+  }
   // Nor does a cup wait for whoever leaves in the middle of a match.
   if (script?.team && !earned) {
     if (script.cup && save.cups.now?.live) Cups.endMatch(save, false);
@@ -3255,6 +3571,9 @@ function openTown(door = null, quiet = false) {
     found: save.town.found,
     at: outside(door) || ward.at,
     beaten: beatenBy(save),
+    mine: save.turf.mine,
+    emblem: Claims.emblemOf(save),
+    lost: Friends.lost(save),
     // The crews one may take on have somebody in the street.
     out: Object.fromEntries(
       CREW_LIST.map((k) => [k.id, Cross.waiting(save, k)]).filter(
@@ -3268,6 +3587,7 @@ function openTown(door = null, quiet = false) {
     },
   });
   begin([p, ...roster.filter((a) => a !== p)], false, script);
+  script.people = () => crowd.square?.here || [];
   corners.warm(p.id);
   if (!quiet) go("Kagari Ward");
 }
@@ -3295,6 +3615,7 @@ function swapWith(friend) {
 const VERBS = {
   arena: "Open match: ",
   jam: "Trick Jam: ",
+  person: "Talk to ",
   vend: "A can for " + TOWN.drink + " volts",
   noodle: "Eat at ",
   gang: "Take on ",
@@ -3334,9 +3655,99 @@ function visit(q) {
       ),
     stay = ["Stay here", () => overlay("play")];
   sound.tone(440, 660, 0.09, 0.1, "triangle");
+  if (q.act === "person") {
+    const w = q.person,
+      back = () => overlay("play"),
+      greet = (k) => [
+        GREETS[k],
+        () => {
+          crowd.square?.tell("say", { k });
+          back();
+          say(GREETS[k], 1);
+        },
+      ];
+    return converse(
+      [
+        {
+          name: w.name,
+          text:
+            "Level " +
+            w.level +
+            ", rating " +
+            w.rating +
+            " against people. Skates as " +
+            names[w.body].split(" ")[0] +
+            ".",
+          image: faces[w.body],
+          color: css(w.body),
+        },
+      ],
+      back,
+      [
+        [
+          "Challenge, 1 against 1",
+          () => {
+            crowd.square?.tell("dare", { to: w.n });
+            back();
+            say("Waiting for " + w.name, 1.4);
+          },
+        ],
+        greet(0),
+        greet(2),
+        [
+          "Hide them",
+          () => {
+            crowd.hide(w);
+            back();
+          },
+        ],
+        [
+          "Report the name",
+          () => {
+            crowd.square?.tell("report", { to: w.n });
+            crowd.hide(w);
+            back();
+            say("Reported and hidden", 1.4);
+          },
+        ],
+        ["Skate on", back],
+      ],
+    );
+  }
   if (q.act === "friend") {
     const { id } = q.friend,
       list = FRIEND_LINES[id];
+    if (!Friends.plays(save, id))
+      return converse(
+        [
+          {
+            name: names[id],
+            text: FOUND_LINES[id],
+            image: faces[id],
+            color: css(id),
+          },
+        ],
+        () => overlay("play"),
+        [
+          [
+            "Come along",
+            () => {
+              Friends.meet(save, id);
+              Save.store(disk, save);
+              script.lost = Friends.lost(save);
+              overlay("play");
+              sound.tone(330, 990, 0.25, 0.14, "triangle");
+              say(short(id) + " skates with you", 2);
+              tip =
+                "Skate as " +
+                short(id) +
+                " from now on, or take them along to the Tag Cup";
+              tipT = 8;
+            },
+          ],
+          stay,
+        ],
+      );
     said[id] = (said[id] ?? -1) + 1;
     return converse(
       [
@@ -3459,7 +3870,17 @@ function knock(q) {
       () => startChapter(first),
     ]);
   converse(
-    [{ ...line, name: k.name, image: "", color: k.color, card: cardFor(k) }],
+    // First the place itself, then who lives there.
+    [
+      fresh && {
+        ...line,
+        name: "The hideout of " + k.name,
+        text: k.home,
+      },
+      { ...line, name: k.name, card: cardFor(k) },
+    ]
+      .filter(Boolean)
+      .map((q) => ({ ...q, image: "", color: k.color, place: homeOf(k.id) })),
     () => overlay("play"),
     [...ways, stay],
   );
@@ -3476,19 +3897,22 @@ const warPage = new WarPage($("#war"), {
     setSkater(i);
   },
   start: startWar,
+  keep: () => Save.store(disk, save),
   workshop(tab) {
     hubFrom = openWars;
     openHub(tab);
   },
   close: () => home(),
 });
-function openWars() {
+function openWars(tab) {
   endScript();
   overlay("war");
-  warPage.open();
+  warPage.open(tab);
 }
 function startWar(offer, stake) {
-  if (!openWar(save, offer, stake)) return;
+  const { claim } = offer;
+  if (claim) Claims.openClaim(save, offer);
+  else if (!openWar(save, offer, stake)) return;
   Save.store(disk, save); // the bet is made: leaving now loses it
   setMap(offer.rival.arena);
   p = roster[me];
@@ -3504,21 +3928,58 @@ function startWar(offer, stake) {
     Math.random,
     movesOf(save), // a duel between equals
   );
+  rival.build.gadget = 1 + (rival.id % 3);
   script = new War(offer);
   begin([p, rival], false, script);
   sim.drain(handle);
   converse(
-    [
-      {
-        name: foe.name,
-        text: offer.rival.say,
-        image: faces[rival.id],
-        tint: TINT[foe.look.finish],
-        color: "#ff9a5c",
-      },
-    ],
+    (offer.rival.before || [offer.rival.say]).map((text) =>
+      spoken(offer, rival.id, text),
+    ),
     () => go("Round 1"),
   );
+}
+// Something the rival of a duel says. `body`: whose face, if they have none of their own.
+function spoken({ rival: r, claim }, body, text) {
+  const own = claim?.kind === "zero" ? dez : portrait(r.name);
+  return {
+    name: r.name,
+    text,
+    image: own || faces[body],
+    tint: own ? "" : TINT[r.look.finish],
+    color:
+      claim?.kind === "zero"
+        ? "#19e3f2"
+        : CREW_LIST.find((k) => k.name === r.crew)?.color || "#ff9a5c",
+  };
+}
+// After a duel: back to the table, by way of what a beaten boss has to say, and of a
+// crew that has come for one of your wards.
+function afterWar() {
+  const { offer } = script,
+    { claim } = offer,
+    won = earned?.claim?.won,
+    r = claim && Claims.RELICS.find((q) => q.id === claim.id),
+    last = !won
+      ? []
+      : claim.kind === "zero"
+        ? Claims.ZERO.after
+        : r
+          ? [r.after]
+          : [],
+    called = earned?.called,
+    lines = last.map((text) => spoken(offer, sim.team[1].id, text));
+  if (called) {
+    const k = holderOf(called);
+    lines.push({
+      name: k.name,
+      text: Claims.wardName(called) + ". " + CLAIM.back,
+      image: portrait(k.gang[0][1]),
+      color: k.color,
+    });
+  }
+  const on = () => openWars(called || claim ? "ground" : "parts");
+  lines.length ? converse(lines, on) : on();
 }
 // ------------------------------------------------------------- team matches
 const cupPage = new CupPage($("#cups"), {
@@ -3526,6 +3987,7 @@ const cupPage = new CupPage($("#cups"), {
   faces,
   who: () => me,
   arenaName: (id) => MAPS.find((m) => m.id === id).name,
+  where: haunt,
   enter(id) {
     Cups.enterCup(save, id);
     Save.store(disk, save);
@@ -3646,20 +4108,27 @@ function startTeam(q) {
       const a = seat(who);
       a.build = teamBuild(
         { ...who, body: a.body },
-        ours ? Cups.mateRank(rank) : rank,
+        ours ? Cups.mateRank(rank, who.key) : rank,
         Math.random,
         { ours, moves },
       );
       a.who = who.name;
-      dress(a.id, {
-        ...PLAIN,
-        ...foeLook(who),
-        loud: { ...PLAIN.loud, finish: 1 },
-      });
+      // A friend comes in their own clothes.
+      dress(
+        a.id,
+        who.key?.startsWith("own:")
+          ? Save.lookFor(save, who.body)
+          : {
+              ...PLAIN,
+              ...foeLook(who),
+              loud: { ...PLAIN.loud, finish: 1 },
+            },
+      );
       return a;
     },
-    foes = q.foes.map((w) => place(w, false)),
-    mates = q.mates.map((k) => place(Cross.recruit(k), true));
+    // Mates first: a friend has their own body and no other.
+    mates = q.mates.map((k) => place({ ...Cross.recruit(k), key: k }, true)),
+    foes = q.foes.map((w) => place(w, false));
   script = Object.assign(new TeamMatch({ size, need, rank }), {
     cup: q.cup || null,
     callout: q.callout || "",
@@ -3690,8 +4159,8 @@ function startTeam(q) {
           q.say ||
           CREW_LIST.find((k) => k.name === q.name)?.creed ||
           "Only one of us goes on.",
-        image: bossFace(q.foes[0].name) || faces[lead.body],
-        tint: bossFace(q.foes[0].name) ? "" : TINT[foeLook(q.foes[0]).finish],
+        image: portrait(q.foes[0].name) || faces[lead.body],
+        tint: portrait(q.foes[0].name) ? "" : TINT[foeLook(q.foes[0]).finish],
         color: q.color,
       },
     ],
@@ -3707,7 +4176,7 @@ function askOver(key, done) {
       {
         name: m.name,
         text: Cross.FAVOURS[m.kind].say,
-        image: faces[m.body],
+        image: portrait(m.name) || faces[m.body],
         color: m.crew.color,
       },
     ],
@@ -3942,7 +4411,7 @@ function finished() {
 // What the big button does when a chapter or the lesson is over.
 function afterwards() {
   if (practice) return script.after ? script.after() : openTown("dojo");
-  if (script.war) return openWars();
+  if (script.war) return afterWar();
   if (script.team) return openCups(earned?.cup?.call ? "crew" : "cups");
   if (script.jam) return startJam(arena);
   if (script.chapter.street) {
@@ -3975,6 +4444,25 @@ function drawEnding() {
     $("#play").textContent = "Once more　　 »";
     return;
   }
+  if (script.online) {
+    const mates = sim.team.filter((a) => a.side === p.side);
+    $("h1").innerHTML = won
+      ? "Match<br><em>won</em>"
+      : "Match<br><em>lost</em>";
+    $("#menu > p").textContent =
+      script.size +
+      " against " +
+      script.size +
+      "　 /　 " +
+      (script.need > 1
+        ? script.score(p.side).join(" : ") + " rounds　 /　 "
+        : "") +
+      p.kos +
+      " KOs　 /　 " +
+      mates.reduce((n, a) => n + a.kos, 0) +
+      " together";
+    return;
+  }
   if (script.team) {
     const c = earned?.cup;
     $("h1").innerHTML = c?.champion
@@ -4000,7 +4488,14 @@ function drawEnding() {
     return;
   }
   if (script.war) {
-    $("h1").innerHTML = won ? "Part<br><em>won</em>" : "Part<br><em>lost</em>";
+    const what = {
+      take: "Ward",
+      keep: "Ward",
+      relic: "Relic",
+      zero: "Pair Zero",
+    }[script.offer.claim?.kind];
+    $("h1").innerHTML =
+      (what || "Part") + "<br><em>" + (won ? "won" : "lost") + "</em>";
     $("#menu > p").textContent =
       (won ? "Beat " : "Beaten by ") +
       script.offer.rival.name +
@@ -4164,13 +4659,52 @@ const lobby = new Lobby($("#lobby"), {
   join: (code, fail) => rtc.join(code, enter, fail),
   start: () => room.start(),
   leave,
-  quick: () => quick(),
+  quick: (size) => quick(null, size),
+  get rating() {
+    return save.rated;
+  },
   ask: () => online.ask(),
   stop() {
     tries++;
     keepPass(null);
   },
 });
+// Other people in town, if there is a server behind this page.
+const crowd = new Crowd({
+  colors,
+  me: () => p,
+  wanted: () => !!script?.places && !room && company.value === "1",
+  note: (text) => say(text, 1.6),
+  async connect() {
+    if (!(await online.ask())) return null;
+    await modelsReady;
+    return online.connect(null, 0, { t: "town", ...this.card() });
+  },
+  // What the others are told of this player.
+  card: () => ({
+    name: nick,
+    body: p.id,
+    look: Save.lookFor(save, p.id),
+    level: save.avatars[p.id].level,
+    rating: save.rated.at,
+  }),
+  // Both have said yes: to the arena that the server has made for them.
+  meet(id, size) {
+    openLobby();
+    search(() => online.connect(null, size, { t: "meet", room: id }));
+  },
+});
+async function search(connect) {
+  const mine = ++tries;
+  lobby.search("On the way to the arena");
+  try {
+    const link = await connect();
+    if (mine !== tries) return link.close();
+    enter(link, "", true);
+  } catch (e) {
+    if (mine === tries) lobby.stuck(e.message);
+  }
+}
 // The seat in a quick match, kept on the device: after a closed app or a new
 // page one can still come back to it.
 let pass = null,
@@ -4184,18 +4718,19 @@ function keepPass(o) {
 }
 // To the server and into a room. With `back` into the seat one had, again and
 // again while the server keeps it.
-async function quick(back = null) {
+async function quick(back = null, size = 0) {
   const mine = ++tries,
     until = performance.now() + NET.away * 1000;
   lobby.search(back ? "Getting you back into the match" : "Finding a match");
   for (let wait = 500; ; wait = min(wait * 2, 4000)) {
     try {
-      const link = await online.connect(back);
+      const link = await online.connect(back, size);
       if (mine !== tries) return link.close();
       return enter(link, back?.key || "", true);
     } catch (e) {
       if (mine !== tries) return;
       if (e.final || !back || performance.now() > until) {
+        if (e.final && back) walkedOut();
         keepPass(null);
         return lobby.stuck(e.message);
       }
@@ -4213,12 +4748,19 @@ async function kept() {
   if (!old?.key) return;
   const o = await online.ask(old);
   if (!o) return; // no word: it may still be there next time
-  if (!o.seat) return keepPass(null);
+  if (!o.seat) return (walkedOut(), keepPass(null));
   if (room || state === "lobby") return;
   // Not in the middle of something else.
   if (state !== "title" && !script?.town) return;
   openLobby();
   lobby.offer(() => quick(old));
+}
+// What the last match did to the rating, for the report.
+let ranked = null;
+// A rated match that somebody does not come back to counts as lost.
+function walkedOut() {
+  if (save.rated.owed) settleRating(save.rated, save.rated.owed, false);
+  Save.store(disk, save);
 }
 function enter(link, key = "", server = false) {
   room = new Guest(
@@ -4231,6 +4773,16 @@ function enter(link, key = "", server = false) {
       event: handle,
       pass: (m) => keepPass({ room: m.room, key: m.key }),
       count: (n) => lobby.count(n),
+      stake(m) {
+        save.rated.owed = max(-RATING.fresh, min(0, +m.n || 0));
+        Save.store(disk, save);
+      },
+      rated(m) {
+        ranked = { by: settleRating(save.rated, +m.n || 0, !!m.won) };
+        ranked.at = save.rated.at;
+        Save.store(disk, save);
+        if (state === "result") drawReport();
+      },
       left: (who, back) =>
         say(who + (back ? " is back" : " dropped out. A bot takes over"), 1.6),
       closed(why, lost) {
@@ -4262,6 +4814,7 @@ function openLobby() {
   if (room?.lobby?.quick) room.ask("ready");
 }
 function leave() {
+  if (room?.playing && room.lobby?.quick) walkedOut();
   if (room) room.close();
   room = null;
   tries++;
@@ -4273,18 +4826,31 @@ function leave() {
 function startOnline(plan, you, live = false) {
   lobby.left = null; // the count that led here is over
   setMap(plan.map);
-  const team = plan.team.map((t) => {
-    const a = roster[t.id];
-    a.build = t.build;
-    a.who = t.bot ? "" : cleanName(t.name);
-    dress(t.id, t.look);
-    return a;
-  });
+  ranked = null;
+  const ids = castOf(
+      plan.team.map((t) => t.id),
+      you,
+    ),
+    team = plan.team.map((t, i) => {
+      const id = ids[i],
+        a = id < 4 ? roster[id] : sit(extras[id - 4], t.id);
+      a.build = t.build;
+      a.who = t.bot ? "" : cleanName(t.name);
+      dress(id, t.look);
+      return a;
+    });
   p = team[you];
-  begin(team, false);
+  script = scriptOf(plan);
+  begin(team, false, script);
   sim.player = p;
   team.forEach((a, i) => (a.bot = plan.team[i].bot));
-  go(live ? "Back in!" : "Go!");
+  go(
+    live
+      ? "Back in!"
+      : script
+        ? script.size + " against " + script.size
+        : "Go!",
+  );
 }
 // Browsers stop drawing hidden tabs. A worker keeps an online match running,
 // so a host who looks away does not freeze everyone.
@@ -4315,6 +4881,7 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 setFeel();
+setBinds();
 openTown(null, true);
 overlay("title");
 Promise.all([modelsReady, cityReady]).then(() =>
@@ -4335,8 +4902,12 @@ if (typeof DEBUG !== "undefined" && DEBUG) {
     get bench() {
       return bench;
     },
+    crowd,
     modelsReady: Promise.all([modelsReady, cityReady, itemsReady]),
     anims,
+    bodies,
+    plain: PLAIN,
+    sights,
     holos,
     loot,
     fx,
@@ -4363,6 +4934,7 @@ if (typeof DEBUG !== "undefined" && DEBUG) {
     cupPage,
     startTeam,
     startStreet,
+    knock,
     everyone,
     startChapter,
     startLesson,

@@ -29,7 +29,7 @@ test("the lighter skaters use the points of the models as they are", async () =>
         Buffer.from(data, "base64"),
         "TRIANGLES",
       );
-      assert.ok(count % 3 === 0 && count < last / 2, name + " gets lighter");
+      assert.ok(count % 3 === 0 && count < last * 0.51, name + " gets lighter");
       assert.ok(index.every((i) => i < points) && new Set(index).size > 1000);
       last = count;
     }

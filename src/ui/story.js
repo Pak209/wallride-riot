@@ -1,4 +1,5 @@
 // The story map: the crews, their chapters and the move each is master of.
+import { plays } from "../progress/friends.js";
 import { CHAPTERS, starText, isBoss } from "../story/chapters.js";
 import { CREW_LIST } from "../story/crews.js";
 import { emblem } from "./emblem.js";
@@ -91,6 +92,7 @@ export class StoryPage {
       const b = el("button", "face" + (i === this.o.who() ? " on" : ""));
       b.style.setProperty("--c", colors[i]);
       b.setAttribute("aria-label", names[i]);
+      b.disabled = !plays(this.o.save, i);
       b.setAttribute("aria-pressed", i === this.o.who());
       const img = el("img");
       img.src = src;

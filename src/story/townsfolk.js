@@ -22,6 +22,13 @@ export const FRIEND_LINES = [
     "Behind the shrine hall there is something that nobody has picked up.",
   ],
 ];
+// And what they say when one finds them.
+export const FOUND_LINES = [
+  "There you are. I have been skating this block alone all night. Room for one more?",
+  "You skate like somebody who needs a wall behind them. I can be that.",
+  "Took you long enough! I was about to do another round. Where are we going?",
+  "I heard your wheels two streets ago. I will come along, if you like.",
+];
 export const COOK = "Old Hoshi";
 export const NOODLES = {
   ask: "A bowl, and I tell you what I saw from my window. Deal?",

@@ -1,5 +1,6 @@
 // The look of the four halls one fights in: the dome, the car park, the
-// playhouse and the underground. Like themes.js, but with a roof over it all.
+// old gym (`playhouse`) and the underground. Like themes.js, but with a roof over it all.
+import { MARK } from "../core/name.js";
 import * as T from "three";
 import { Street, PAINTS } from "./street.js";
 import { boxes, wedges, LIMIT, ROOF } from "../core/world.js";
@@ -147,7 +148,7 @@ export const dome = {
       // The boards round the rink.
       const sets = [
         ["#0f58c8", "#ffffff", "KAGARI DOME"],
-        ["#ffffff", "#e8501a", "RIOT NIGHT"],
+        ["#ffffff", "#e8501a", MARK + " NIGHT"],
         ["#e8501a", "#ffffff", "ROLL ON"],
         ["#0b1a38", "#7fd8ff", "VOLT"],
       ];
@@ -250,7 +251,7 @@ export const dome = {
           g.lineTo(i * 130 - 200, 512);
           g.fill();
         }
-        words(g, "RIOT NIGHT", 512, 190, 190, "#fff", "#0b1a38", 940);
+        words(g, MARK + " NIGHT", 512, 190, 190, "#fff", "#0b1a38", 940);
         words(g, "LIVE FROM KAGARI", 512, 380, 88, "#ffc83a", "#0b1a38", 900);
       },
       false,
@@ -292,7 +293,11 @@ export const dome = {
     // The crowd: tiers behind the boards, all the way round.
     const crowd = [0, 1, 2].map(() => new Cubes()),
       skin = [0xf0c8a0, 0xc98f6c, 0x8a5a3c, 0xe8b890],
-      wands = new Cubes();
+      wands = new Cubes(),
+      // They face the arena, so nobody needs a back or an underside.
+      fan = new T.BoxGeometry(),
+      faces = [...fan.index.array];
+    fan.setIndex([...faces.slice(0, 18), ...faces.slice(24, 30)]);
     for (let s = 0; s < 4; s++)
       for (let r = 0; r < 6; r++) {
         const d = LIMIT + 1.8 + r * 2.1,
@@ -305,6 +310,10 @@ export const dome = {
               [-d - e, u],
             ][s];
         const [cx, cz] = at(0),
+          inward = new T.Quaternion().setFromAxisAngle(
+            new T.Vector3(0, 1, 0),
+            [Math.PI, -Math.PI / 2, 0, Math.PI / 2][s],
+          ),
           long = d * 2 + 1;
         solid.add(
           r % 2 ? 0x1b2c50 : 0x223660,
@@ -323,8 +332,8 @@ export const dome = {
               rnd() < 0.7
                 ? TEAM[(rnd() * 4) | 0]
                 : new T.Color().setHSL(rnd(), 0.5, 0.5).getHex();
-          to.add(c, x, y + 0.42, z, 0.5, 0.84, 0.42);
-          to.add(skin[(rnd() * 4) | 0], x, y + 1.02, z, 0.3, 0.34, 0.3);
+          to.add(c, x, y + 0.42, z, 0.5, 0.84, 0.42, inward);
+          to.add(skin[(rnd() * 4) | 0], x, y + 1.02, z, 0.3, 0.34, 0.3, inward);
           if (rnd() < 0.2)
             wands.add(
               TEAM[(rnd() * 4) | 0],
@@ -337,7 +346,9 @@ export const dome = {
             );
         }
       }
-    const rows = crowd.map((c) => c.mesh(scene, new T.MeshStandardMaterial())),
+    const rows = crowd.map((c) =>
+        c.mesh(scene, new T.MeshStandardMaterial(), fan),
+      ),
       light = wands.mesh(scene, new T.MeshBasicMaterial({ fog: false }));
     // Ribs under the roof, and rings of lamps.
     const far = LIMIT + 16;
@@ -624,286 +635,509 @@ export const parking = {
   },
 };
 
-// -------------------------------------------------------------- the playhouse
-const TOYS = [0xff5a6e, 0xffc23a, 0x3ac4a0, 0x4a9af0, 0xb07af0, 0xff9a4a];
-const soft = () =>
-  paint(256, 256, (g) => {
-    g.fillStyle = "#fff";
-    g.fillRect(0, 0, 256, 256);
-    g.fillStyle = "rgba(255,255,255,1)";
-    g.strokeStyle = "rgba(60,20,60,.14)";
-    g.lineWidth = 6;
-    g.strokeRect(0, 0, 256, 256);
-    g.fillStyle = "rgba(60,20,60,.07)";
-    for (const [x, y] of [
-      [64, 64],
-      [192, 192],
-    ]) {
-      g.beginPath();
-      g.arc(x, y, 26, 0, 7);
-      g.fill();
+// ------------------------------------------------------------- the old gym
+// A sports hall that was locked up years ago: brick and concrete, court lines
+// that wear off, a roof with holes, and the crew's lamp that still burns.
+const RUST = [0x7a4a30, 0x8f5a36, 0x6a4230, 0x9a6a44],
+  GRASS = [0x5a6a34, 0x6f7a3a, 0x48582e],
+  CHALK = "#cfc8b8",
+  SUN = "#f2c430"; // the crew's yellow
+// Stains that run down from the top, and chips.
+const grime = (g, w, h, runs, a = 0.16) => {
+  for (let i = 0; i < runs; i++) {
+    const x = rnd() * w,
+      y = rnd() * h * 0.5,
+      l = h * (0.15 + rnd() * 0.45),
+      k = g.createLinearGradient(0, y, 0, y + l);
+    k.addColorStop(0, `rgba(24,18,20,${a})`);
+    k.addColorStop(1, "rgba(24,18,20,0)");
+    g.fillStyle = k;
+    g.fillRect(x, y, w * (0.006 + rnd() * 0.02), l);
+  }
+};
+const crack = (g, x, y, l, turn, width = 3) => {
+  g.strokeStyle = "rgba(20,16,20,.55)";
+  g.lineWidth = width;
+  g.beginPath();
+  g.moveTo(x, y);
+  for (let i = 0; i < 7; i++) {
+    turn += (rnd() - 0.5) * 1.3;
+    g.lineTo((x += (cos(turn) * l) / 7), (y += (sin(turn) * l) / 7));
+  }
+  g.stroke();
+};
+const bricks = (g, x0, y0, w, h, a, tones, mortar) => {
+  g.fillStyle = mortar;
+  g.fillRect(x0, y0, w, h);
+  for (let r = 0; r * a < h; r++)
+    for (let c = -1; c * a * 2.5 < w; c++) {
+      g.fillStyle = tones[(rnd() * tones.length) | 0];
+      const x = x0 + c * a * 2.5 + (r % 2) * a * 1.25;
+      g.fillRect(
+        max(x0, x),
+        y0 + r * a,
+        Math.min(a * 2.5 - 2, x0 + w - max(x0, x)),
+        Math.min(a - 2, h - r * a),
+      );
     }
-  });
+};
+const BRICK = ["#6e3a32", "#7a4238", "#64342e", "#84493c", "#5a302c"];
+// What is on the blocks: four pictures in one, so that it is one draw.
+//   0 concrete   1 brick   2 lockers   3 a vaulting box
+const surfaces = () =>
+  paint(
+    2048,
+    512,
+    (g) => {
+      g.fillStyle = "#8d8880";
+      g.fillRect(0, 0, 512, 512);
+      for (let i = 0; i < 240; i++) {
+        g.fillStyle = `rgba(${rnd() < 0.5 ? "40,34,36" : "190,184,170"},.07)`;
+        g.fillRect(rnd() * 480, rnd() * 490, 12 + rnd() * 20, 4 + rnd() * 18);
+      }
+      g.fillStyle = "rgba(40,32,36,.4)";
+      g.fillRect(0, 0, 512, 5);
+      g.fillRect(0, 254, 512, 4);
+      for (let i = 0; i < 4; i++)
+        crack(g, 60 + i * 110, 60 + rnd() * 300, 150, rnd() * 6);
+      bricks(g, 512, 0, 512, 512, 32, BRICK, "#3a2826");
+      // Lockers in a green that comes off, some of them open.
+      for (let i = 0; i < 6; i++) {
+        const x = 1024 + i * 85.3,
+          open = i === 2 || i === 5;
+        g.fillStyle = open
+          ? "#1a1a1c"
+          : ["#4d6a5e", "#456055", "#547064"][i % 3];
+        g.fillRect(x, 0, 84, 512);
+        g.fillStyle = "#22282a";
+        g.fillRect(x, 0, 4, 512);
+        g.fillRect(x, 0, 84, 8);
+        if (open) {
+          g.fillStyle = "#3a4a44";
+          g.fillRect(x + 4, 8, 16, 504);
+          g.fillRect(x + 20, 130, 64, 8);
+          continue;
+        }
+        for (let k = 0; k < 4; k++) g.fillRect(x + 22, 48 + k * 16, 42, 6);
+        g.fillStyle = "#b8b0a0";
+        g.fillRect(x + 64, 240, 9, 46);
+        for (let k = 0; k < 5; k++) {
+          g.fillStyle = "rgba(140,74,36,.75)";
+          g.fillRect(x + 6 + rnd() * 60, 380 + rnd() * 120, 8 + rnd() * 16, 9);
+        }
+      }
+      // A vaulting box: planks, a worn leather top.
+      for (let r = 0; r < 5; r++) {
+        const y = 92 + r * 84;
+        g.fillStyle = ["#9a6c3e", "#8c6038", "#a07446"][r % 3];
+        g.fillRect(1536, y, 512, 80);
+        g.fillStyle = "#3a2618";
+        g.fillRect(1536, y + 80, 512, 4);
+        g.fillRect(1720, y + 26, 144, 24);
+        g.fillStyle = "rgba(50,28,14,.28)";
+        for (let k = 0; k < 9; k++)
+          g.fillRect(1536 + rnd() * 400, y + rnd() * 74, 40 + rnd() * 110, 3);
+      }
+      g.fillStyle = "#4a2c26";
+      g.fillRect(1536, 0, 512, 92);
+      g.fillStyle = "#6a4036";
+      g.fillRect(1536, 12, 512, 20);
+      g.save();
+      g.beginPath();
+      g.rect(0, 0, 2048, 512);
+      g.clip();
+      grime(g, 2048, 512, 90, 0.22);
+      g.restore();
+    },
+    false,
+  );
+// The four sides of a block with picture `n` of `surfaces`, `wide` metres of wall
+// to a picture and `tall` up.
+const clad = (q, b, n, wide, tall, tint = 0xffffff) => {
+  const o = 0.012,
+    h = b.top - b.base,
+    X = [b.x - b.hx - o, b.x + b.hx + o],
+    Z = [b.z - b.hz - o, b.z + b.hz + o],
+    e = 0.002;
+  for (const [x0, z0, x1, z1, k] of [
+    [X[0], Z[1], X[1], Z[1], 0.82],
+    [X[1], Z[0], X[0], Z[0], 1],
+    [X[1], Z[1], X[1], Z[0], 0.9],
+    [X[0], Z[0], X[0], Z[1], 0.74],
+  ]) {
+    const l = Math.hypot(x1 - x0, z1 - z0),
+      across = max(1, round(l / wide)),
+      up = max(1, round(h / tall)),
+      c = new T.Color(tint).multiplyScalar(k).getHex();
+    for (let i = 0; i < across; i++)
+      for (let r = 0; r < up; r++) {
+        const at = (a, y) => [
+            x0 + (x1 - x0) * a,
+            b.base + y,
+            z0 + (z1 - z0) * a,
+          ],
+          a = i / across,
+          d = (i + 1) / across;
+        q.add(
+          at(a, (h * r) / up),
+          at(d, (h * r) / up),
+          at(d, (h * (r + 1)) / up),
+          at(a, (h * (r + 1)) / up),
+          (n + 1) / 4 - e,
+          1,
+          c,
+          1,
+          n / 4 + e,
+          0,
+        );
+      }
+  }
+};
+// The crew's sign, as it is on the wall of their court: a block, a plus, a dot
+// and a roof, `s` across, standing on x, y.
+const tower = (g, x, y, s) => {
+  g.fillStyle = SUN;
+  g.beginPath();
+  g.roundRect(x - s * 0.52, y - s * 0.55, s * 1.04, s * 0.53, s * 0.07);
+  g.roundRect(x - s * 0.44, y - s * 1.28, s * 0.9, s * 0.69, s * 0.07);
+  g.roundRect(x - s * 0.4, y - s * 2, s * 0.84, s * 0.68, s * 0.07);
+  g.fill();
+  g.beginPath();
+  g.moveTo(x - s * 0.58, y - s * 2.04);
+  g.lineTo(x - s * 0.1, y - s * 2.76);
+  g.lineTo(x + s * 0.56, y - s * 2.16);
+  g.fill();
+  g.fillStyle = "#2c2424";
+  g.fillRect(x - s * 0.08, y - s * 1.17, s * 0.18, s * 0.47);
+  g.fillRect(x - s * 0.22, y - s * 1.02, s * 0.46, s * 0.18);
+  g.beginPath();
+  g.arc(x + s * 0.02, y - s * 1.66, s * 0.22, 0, 7);
+  g.fill();
+};
 export const playhouse = {
   ...common,
   here: new Set(["soft", "abc", "tower", "bridge", "slide"]),
-  neon: [0xff5a6e, 0xffc23a, 0x3ac4a0, 0x4a9af0],
-  sky: night(0xffe8d0, 70, 260),
-  light: [0xffffff, 0xffd8c8, 2.7, 0xfff4e0, 1.9],
-  ground: 0xffe0c0,
-  steel: 0xffffff,
-  deck: [0xffffff, 0xffe8d0],
-  banks: [0xffc23a, 0xff9a4a],
-  roofs: [0xffffff, 0xffffff, 0xffffff, 0xffffff],
-  slab: 0x6a4ac8,
-  facades: () => [0, 1, 2, 3].map(() => facade("#ffd0a0", "#fff", ["#fff"])),
-  ride: () => chevrons("#8a6af0", "#ffc23a", "#ff8fc0", "#ffffff"),
-  ramp: () => roadUp("#ff9a4a", "#ffffff", "#ffffff"),
-  roof: () => roofPlan("#fff"),
+  neon: [0xf2c430, 0xff8a3a, 0xf2c430, 0xffd890],
+  sky: night(0x2a2036, 70, 230),
+  light: [0xd8c8ea, 0x7a5a58, 2.3, 0xffd8a0, 2],
+  ground: 0x4a464c,
+  steel: 0x6a4a38,
+  deck: [0x8d8880, 0x6e6a68],
+  banks: [0x7a4a30, 0x5a5458],
+  roofs: [0x8d8880, 0x8d8880, 0x8d8880, 0x8d8880],
+  slab: 0x332a30,
+  facades: () => [0, 1, 2, 3].map(() => facade("#6e3a32", "#8d8880", ["#fc8"])),
+  ride: () => chevrons("#2a2429", "#c2562a", "#e0a92c", "#a89c8c"),
+  ramp: () => roadUp("#6a4c34", "#e0a92c", "#8d8880"),
+  roof: () => roofPlan("#8d8880"),
   signs: () => signs(),
   board: () =>
     paint(2048, 954, (g, W, H) => {
-      // A painted country: sky, clouds, hills and houses.
-      const k = g.createLinearGradient(0, 0, 0, H);
-      k.addColorStop(0, "#5ab4f4");
-      k.addColorStop(0.7, "#c4ecff");
-      g.fillStyle = k;
-      g.fillRect(0, 0, W, H);
-      g.fillStyle = "#ffd84a";
-      g.beginPath();
-      g.arc(360, 220, 100, 0, 7);
-      g.fill();
-      g.strokeStyle = "#ffd84a";
-      g.lineWidth = 16;
-      for (let i = 0; i < 12; i++) {
-        g.beginPath();
-        g.moveTo(360 + cos((i * PI) / 6) * 124, 220 + sin((i * PI) / 6) * 124);
-        g.lineTo(360 + cos((i * PI) / 6) * 164, 220 + sin((i * PI) / 6) * 164);
-        g.stroke();
+      const foot = 600;
+      bricks(g, 0, 0, W, foot, 21, BRICK, "#3a2826");
+      g.fillStyle = "#77736e";
+      g.fillRect(0, foot, W, H - foot);
+      g.fillStyle = "#98928a";
+      g.fillRect(0, foot - 14, W, 22);
+      for (let x = 0; x < W; x += 256) {
+        g.fillStyle = "rgba(30,24,28,.3)";
+        g.fillRect(x, foot + 8, 4, H);
       }
-      // A rainbow from hill to hill.
-      [
-        "#ff5a6e",
-        "#ff9a4a",
-        "#ffd84a",
-        "#5ad08a",
-        "#4a9af0",
-        "#b07af0",
-      ].forEach((c, i) => {
-        g.strokeStyle = c;
-        g.lineWidth = 27;
-        g.beginPath();
-        g.arc(1300, 800, 520 - i * 27, PI, 0);
-        g.stroke();
-      });
-      const cloud = (x, y, s) => {
-        g.fillStyle = "#fff";
-        for (const [a, b, r] of [
-          [0, 0, 50],
-          [54, -22, 62],
-          [116, -6, 54],
-          [164, 10, 38],
-        ]) {
-          g.beginPath();
-          g.arc(x + a * s, y + b * s, r * s, 0, 7);
-          g.fill();
+      // High windows on the dusk, most of them broken.
+      for (let i = 0; i < 6; i++) {
+        const x = 90 + i * 340 + (i > 2 ? 60 : 0);
+        if (i === 2) continue; // the sign is here
+        g.fillStyle = "#98928a";
+        g.fillRect(x - 14, 128, 228, 240);
+        const k = g.createLinearGradient(0, 140, 0, 350);
+        k.addColorStop(0, "#3a2f6a");
+        k.addColorStop(0.6, "#a04a6a");
+        k.addColorStop(1, "#f08a4a");
+        for (let c = 0; c < 4; c++)
+          for (let r = 0; r < 4; r++) {
+            const a = x + c * 50,
+              b = 140 + r * 54;
+            g.fillStyle = "#1e1a24";
+            g.fillRect(a, b, 50, 54);
+            const what = rnd();
+            g.fillStyle = what < 0.5 ? k : what < 0.75 ? "#4a4a5c" : "#7a5a3c";
+            if (what < 0.5 && rnd() < 0.5) {
+              // A pane with a hole in it.
+              g.beginPath();
+              g.moveTo(a + 4, b + 4);
+              g.lineTo(a + 46, b + 4 + rnd() * 20);
+              g.lineTo(a + 24 + rnd() * 10, b + 30);
+              g.lineTo(a + 44, b + 50);
+              g.lineTo(a + 4, b + 50);
+              g.fill();
+            } else g.fillRect(a + 4, b + 4, 42, 46);
+          }
+      }
+      // Stands for the crowd that stays away, folded to the wall.
+      for (const x of [60, 1500])
+        for (let r = 0; r < 6; r++) {
+          const y = 905 - r * 36;
+          g.fillStyle = "#2a2428";
+          g.fillRect(x + r * 9, y, 480 - r * 18, 36);
+          g.fillStyle = ["#8a5a38", "#7a5034", "#966640"][r % 3];
+          g.fillRect(x + r * 9, y, 480 - r * 18, 13);
         }
-        g.fillRect(x, y, 166 * s, 48 * s);
-      };
-      (cloud(640, 200, 1),
-        cloud(1500, 140, 1.3),
-        cloud(40, 420, 0.9),
-        cloud(1130, 330, 0.8));
-      [
-        ["#8adc7a", 660, 300],
-        ["#5cc46e", 740, 230],
-        ["#3fae62", 830, 150],
-      ].forEach(([c, y, h], r) => {
-        g.fillStyle = c;
+      // Doors, chained.
+      g.fillStyle = "#3c4a48";
+      g.fillRect(1150, 700, 220, 254);
+      g.fillStyle = "#22282a";
+      g.fillRect(1256, 700, 8, 254);
+      for (const x of [1180, 1290]) g.fillRect(x, 740, 52, 70);
+      g.strokeStyle = "#a89c8c";
+      g.lineWidth = 7;
+      g.strokeRect(1232, 832, 56, 18);
+      tower(g, 830, 890, 220);
+      // Names over names.
+      g.save();
+      g.translate(1040, 560);
+      g.rotate(-0.05);
+      words(g, MARK, 190, 0, 130, "#d8cfc0", "#2c2424");
+      g.restore();
+      g.save();
+      g.translate(300, 590);
+      g.rotate(0.03);
+      words(g, "NO WHISTLE", 0, 0, 84, "#c2562a", "#2c2424");
+      g.restore();
+      grime(g, W, H, 150, 0.3);
+      for (let i = 0; i < 9; i++)
+        crack(g, rnd() * W, foot + 30 + rnd() * 200, 220, rnd() * 6, 4);
+      // Weeds along the foot of the wall.
+      for (let i = 0; i < 420; i++) {
+        const x = rnd() * W,
+          h = 14 + rnd() * 46 * (0.5 + 0.5 * sin(x / 90));
+        g.strokeStyle = css(GRASS[i % 3]);
+        g.lineWidth = 4;
         g.beginPath();
-        g.moveTo(0, H);
-        for (let x = 0; x <= W; x += 32)
-          g.lineTo(x, y + sin((x / W) * PI * 2 * (r + 2) + r * 2) * h * 0.24);
-        g.lineTo(W, H);
-        g.fill();
-      });
-      for (let i = 0; i < 7; i++) {
-        const x = 110 + i * 290,
-          y = 760 + (i % 3) * 36;
-        g.fillStyle = css(TOYS[i % 6]);
-        g.fillRect(x, y, 96, 90);
-        g.fillStyle = css(TOYS[(i + 2) % 6]);
-        g.beginPath();
-        g.moveTo(x - 16, y);
-        g.lineTo(x + 48, y - 66);
-        g.lineTo(x + 112, y);
-        g.fill();
-        g.fillStyle = "#fffbe0";
-        g.fillRect(x + 14, y + 20, 26, 26);
-        g.fillRect(x + 56, y + 30, 24, 60);
+        g.moveTo(x, H);
+        g.lineTo(x + (rnd() - 0.5) * 22, H - h);
+        g.stroke();
       }
     }),
   floor: () =>
     floorPlan((d) => {
-      // Foam mats like a jigsaw, and a road for toy cars.
-      const tone = ["#ffd9a8", "#ffe6bc", "#ffcf98", "#fff0cf"];
-      for (let x = -36; x < 36; x += 2)
-        for (let z = -36; z < 36; z += 2) {
-          const c = tone[(abs(x / 2) * 3 + abs(z / 2) * 5) % 4];
-          d.rect(c, x, x + 2, z, z + 2);
-          d.disc(c, x + 2, z + 1, 0.3);
-          d.disc(c, x + 1, z + 2, 0.3);
-        }
-      for (const [r, c] of [
-        [15.4, "#4a9af0"],
-        [14, "#fff"],
-        [13.4, "#ff8fc0"],
-      ])
-        d.disc(c, 0, 0, r);
-      for (let i = 0; i < 12; i++)
-        d.disc("#ffc0dc", cos((i * PI) / 6) * 11, sin((i * PI) / 6) * 11, 0.9);
-      const g = d.g;
-      g.strokeStyle = "#7a7f96";
-      g.lineWidth = 3.4 * d.k;
-      g.strokeRect(d.X(-27), d.X(-26.4), 54 * d.k, 52.8 * d.k);
-      g.strokeStyle = "#fff";
-      g.lineWidth = 0.22 * d.k;
-      g.setLineDash([1.2 * d.k, 1.2 * d.k]);
-      g.strokeRect(d.X(-27), d.X(-26.4), 54 * d.k, 52.8 * d.k);
-      g.setLineDash([]);
-      [
-        ["1", 24, -14],
-        ["2", -24, 14],
-        ["3", -24, -14],
-        ["4", 24, 14],
-      ].forEach(([s, x, z], i) => d.text(s, x, z, 3.4, css(TOYS[i]), "#fff"));
+      // Red round the edge, grey where they played.
+      d.fill("#6a3a34");
+      d.rect("#57555c", -27, 27, -29, 29);
+      d.speckle(5200, "rgba(20,16,24,.16)", "rgba(200,190,180,.07)", 16, 9);
+      for (let i = 0; i < 26; i++) {
+        const x = rnd() * 62 - 33,
+          z = rnd() * 62 - 33;
+        d.rect(
+          i % 2 ? "rgba(36,34,42,.42)" : "rgba(140,134,128,.2)",
+          x,
+          x + 1.5 + rnd() * 4,
+          z,
+          z + 1.5 + rnd() * 3,
+        );
+      }
+      const g = d.g,
+        ring = (c, x, z, r, w, a = 0, e = 7) => {
+          g.strokeStyle = c;
+          g.lineWidth = w * d.k;
+          g.beginPath();
+          g.arc(d.X(x), d.X(z), r * d.k, a, e);
+          g.stroke();
+        };
+      // The court: edge, half-way line, keys and the arcs round them.
+      const w = 0.2;
+      g.strokeStyle = CHALK;
+      g.lineWidth = w * d.k;
+      g.strokeRect(d.X(-26), d.X(-28), 52 * d.k, 56 * d.k);
+      d.line(CHALK, w, -26, 0, 26, 0);
+      for (const s of [-1, 1]) {
+        g.strokeStyle = CHALK;
+        g.strokeRect(d.X(-5), d.X(s > 0 ? 17 : -28), 10 * d.k, 11 * d.k);
+        ring(CHALK, 0, s * 17, 5, w);
+        ring(CHALK, 0, s * 27, 15, w, s > 0 ? PI : 0, s > 0 ? PI * 2 : PI);
+      }
+      ring(SUN, 0, 0, 9.4, 0.34);
+      ring(CHALK, 0, 0, 14.6, w);
+      // The crew's sign, sprayed on.
+      for (const s of [-1, 1]) {
+        g.save();
+        g.translate(d.X(s * 24), d.X(s * 6));
+        g.rotate(PI);
+        tower(g, 0, 2.4 * d.k, 2 * d.k);
+        g.restore();
+      }
+      d.text(MARK, 16, -25, 3, CHALK, "#3a3238");
+      // What the years took off the paint.
+      for (let i = 0; i < 1500; i++) {
+        g.fillStyle = `rgba(${rnd() < 0.5 ? "70,68,76" : "84,80,86"},.8)`;
+        g.fillRect(
+          rnd() * d.S,
+          rnd() * d.S,
+          (0.06 + rnd() * 0.3) * d.k,
+          (0.05 + rnd() * 0.18) * d.k,
+        );
+      }
+      for (let i = 0; i < 46; i++)
+        crack(
+          g,
+          rnd() * d.S,
+          rnd() * d.S,
+          (4 + rnd() * 9) * d.k,
+          rnd() * 7,
+          0.07 * d.k,
+        );
+      // Wet under the holes in the roof.
+      for (const [x, z, r] of [
+        [-9, 13, 2.3],
+        [25, -22, 2.8],
+        [-25, 24, 2],
+      ]) {
+        g.fillStyle = "rgba(44,38,66,.75)";
+        g.beginPath();
+        g.ellipse(d.X(x), d.X(z), r * d.k, r * 0.6 * d.k, 0.4, 0, 7);
+        g.fill();
+        g.fillStyle = "rgba(200,110,120,.3)";
+        g.beginPath();
+        g.ellipse(d.X(x), d.X(z), r * 0.6 * d.k, r * 0.2 * d.k, 0.4, 0, 7);
+        g.fill();
+      }
     }, 2048),
   scenery({ scene, solid, neon, pools }) {
     const skin = new Quads(),
-      put = (b, c, scale = 2) => {
-        skin.sides(b, b.base, b.top, 0.01, scale, scale, c, 1);
-        lid(
-          skin,
-          b,
-          new T.Color(c).lerp(new T.Color(0xffffff), 0.25).getHex(),
-          scale,
-        );
-        if (b.base)
-          skin.add(
-            [b.x - b.hx, b.base, b.z - b.hz],
-            [b.x + b.hx, b.base, b.z - b.hz],
-            [b.x + b.hx, b.base, b.z + b.hz],
-            [b.x - b.hx, b.base, b.z + b.hz],
-            1,
-            1,
-            c,
-            0.7,
-          );
-      };
-    let n = 0;
-    const letters = "PLAYRIDE".split("").map((s, i) =>
-      paint(
-        256,
-        256,
-        (g) => {
-          g.fillStyle = css(TOYS[i % 6]);
-          g.fillRect(0, 0, 256, 256);
-          g.strokeStyle = "#fff";
-          g.lineWidth = 20;
-          g.strokeRect(16, 16, 224, 224);
-          words(g, s, 122, 138, 176, "#fff", "rgba(50,20,60,.35)");
-        },
-        false,
-      ),
-    );
-    boxes.forEach((b, i) => {
-      if (b.kind === "soft")
-        put(b, b.top > 5.5 ? 0xffc23a : b.top > 4 ? 0x3ac4a0 : 0xff5a6e);
-      else if (b.kind === "tower") {
-        const c = TOYS[(n = (n + 1) % 6)];
-        put(b, c, 4);
-        for (const y of [2, 4, 6]) band(solid, b, 0xffffff, y, 0.3, 0.02);
-        // A roof line of beads, and a flag on the outer corner.
-        band(neon, b, 0xffffff, b.top - 0.08, 0.14);
-        const x = b.x + Math.sign(b.x) * 3.6,
-          z = b.z + Math.sign(b.z) * 3.6;
-        solid.add(0xffffff, x, b.top + 1.6, z, 0.12, 3.2, 0.12);
+      tops = new Quads(),
+      // A strip that is cheap: a lid on a block.
+      cap = (b, c, h = 0.18, out = 0.12) =>
         solid.add(
-          TOYS[(n + 2) % 6],
-          x - Math.sign(b.x) * 0.7,
-          b.top + 2.7,
-          z,
-          1.4,
-          0.9,
-          0.06,
+          c,
+          b.x,
+          b.top - h / 2 + 0.01,
+          b.z,
+          (b.hx + out) * 2,
+          h,
+          (b.hz + out) * 2,
         );
-      } else if (b.kind === "abc") {
-        const map = letters[i % 8],
-          h = b.top;
-        put(b, TOYS[i % 6], 4);
-        for (const [x, z, t] of [
-          [0, 1, 0],
-          [0, -1, PI],
-          [1, 0, PI / 2],
-          [-1, 0, -PI / 2],
+    let n = 0;
+    boxes.forEach((b) => {
+      if (b.kind === "soft") {
+        const end = b.top > 4 && b.top < 5.5;
+        // Lockers under the decks at the ends; in the middle, a stand of concrete.
+        clad(skin, b, end ? 2 : b.top > 5.5 ? 1 : 0, end ? 5 : 4, end ? 5 : 3);
+        lid(tops, b, end ? 0x9a948a : 0xa8a298);
+        if (end) band(solid, b, 0xe0a92c, b.top - 0.1, 0.2, 0.04);
+        else if (b.top < 4) band(solid, b, 0xe0a92c, b.top - 0.12, 0.24, 0.03);
+      } else if (b.kind === "tower") {
+        clad(skin, b, 1, 4, 4);
+        lid(tops, b, 0x8d8880);
+        cap(b, 0x8d8880, 0.3, 0.1);
+        for (const y of [0.35, 4.3]) band(solid, b, 0x77736e, y, 0.5, 0.03);
+        // A hoop on the side that looks along the court: board, ring, net.
+        const s = -Math.sign(b.z),
+          z = b.z + s * b.hz,
+          y = 5.2;
+        solid.add(RUST[n++ % 4], b.x, y + 0.2, z + s * 0.3, 0.3, 0.3, 0.6);
+        solid.add(0xd8cfc0, b.x, y + 0.6, z + s * 0.62, 3, 1.9, 0.1);
+        for (const [x, q, w, h] of [
+          [0, 0.72, 1, 0.08],
+          [0, 0.04, 1, 0.08],
+          [-0.46, 0.38, 0.08, 0.7],
+          [0.46, 0.38, 0.08, 0.7],
         ])
-          poster(
-            scene,
-            map,
-            b.hx * 2 - 0.1,
-            h - 0.1,
-            b.x + x * (b.hx + 0.03),
-            h / 2,
-            b.z + z * (b.hz + 0.03),
-            t,
-          );
+          solid.add(0x8a3a2a, b.x + x, y + q, z + s * 0.68, w, h, 0.04);
+        for (let i = 0; i < 10; i++) {
+          const a = (i / 10) * PI * 2,
+            turn = new T.Quaternion().setFromAxisAngle(
+              new T.Vector3(0, 1, 0),
+              -a,
+            ),
+            at = (r) => [b.x + cos(a) * r, z + s * 1.3 + sin(a) * r];
+          const [x, q] = at(0.5);
+          solid.add(0xc2562a, x, y, q, 0.06, 0.07, 0.34, turn);
+          if (i % 2 || n % 2) {
+            const [u, v] = at(0.42);
+            solid.add(0xb8b0a0, u, y - 0.36, v, 0.03, 0.7, 0.03, turn);
+          }
+        }
+      } else if (b.kind === "abc") {
+        clad(skin, b, 3, 4, b.top);
+        cap(b, 0x5a342c, 0.34, 0.06);
       } else if (b.kind === "bridge") {
-        // A rainbow bridge: a stripe for each colour.
-        const w = (b.hz * 2) / 6;
-        for (let k = 0; k < 6; k++)
-          solid.add(
-            TOYS[[0, 5, 1, 2, 3, 4][k]],
-            b.x,
-            (b.top + b.base) / 2,
-            b.z - b.hz + (k + 0.5) * w,
-            b.hx * 2,
-            b.top - b.base,
-            w,
+        // A gantry of old steel, its lamps out but for one in three.
+        solid.add(RUST[0], b.x, b.top - 0.06, b.z, b.hx * 2, 0.12, b.hz * 2);
+        for (const s of [-1, 1]) {
+          const z = b.z + s * (b.hz - 0.08);
+          solid.add(RUST[2], b.x, b.base + 0.06, z, b.hx * 2, 0.12, 0.16);
+          solid.add(RUST[1], b.x, b.top - 0.2, z, b.hx * 2, 0.16, 0.16);
+          for (let x = -14; x <= 14; x += 2)
+            solid.add(RUST[3], x, (b.top + b.base) / 2, z, 0.1, 0.6, 0.1);
+        }
+        solid.add(
+          0x2a2428,
+          b.x,
+          b.base + 0.2,
+          b.z,
+          b.hx * 2,
+          0.06,
+          b.hz * 2 - 0.3,
+        );
+        for (let x = -12, i = 0; x <= 12; x += 4, i++) {
+          const on = (i + (b.z > 0)) % 3 === 0;
+          (on ? neon : solid).add(
+            on ? 0xffd890 : 0x3a3438,
+            x,
+            b.base - 0.12,
+            b.z,
+            1.3,
+            0.16,
+            0.4,
           );
-        for (let x = -12; x <= 12; x += 4)
-          neon.add(0xfffbe0, x, b.base - 0.25, b.z, 0.5, 0.5, 0.5);
+          if (on) pools.add(0xffb050, x, 0.05, b.z, 3.6, 1, 3.6);
+        }
       }
     });
-    // Slides: a smooth chute with raised sides.
+    // Ramps knocked together from plywood, patched with other plywood.
     for (const w of wedges) {
       if (w.kind !== "slide") continue;
       const alongX = w.axis === "x",
         half = alongX ? w.hx : w.hz,
         side = alongX ? w.hz : w.hx,
-        c = TOYS[(w.id * 5) % 6],
         at = (l, k, y) =>
           alongX ? [w.x + l, y, w.z + k] : [w.x + k, y, w.z + l],
         lo = -w.s * half,
-        hi = w.s * half;
-      skin.add(
-        at(lo, -side, 0.02),
-        at(lo, side, 0.02),
-        at(hi, side, w.top + 0.02),
-        at(hi, -side, w.top + 0.02),
-        2,
-        4,
-        c,
-      );
+        hi = w.s * half,
+        rise = (t) => w.top * t + 0.02,
+        go = (t) => lo + (hi - lo) * t,
+        sheet = (t0, t1, k0, k1, c, up = 0) =>
+          tops.add(
+            at(go(t0), k0, rise(t0) + up),
+            at(go(t0), k1, rise(t0) + up),
+            at(go(t1), k1, rise(t1) + up),
+            at(go(t1), k0, rise(t1) + up),
+            1,
+            1,
+            c,
+          );
+      for (let i = 0; i < 4; i++)
+        for (const [k0, k1, j] of [
+          [-side, 0, 0],
+          [0, side, 1],
+        ])
+          sheet(
+            i / 4,
+            (i + 1) / 4,
+            k0,
+            k1,
+            [0xb08a5c, 0x9c7850, 0xba9668, 0x8c6a48][(i * 3 + j + w.id) % 4],
+          );
+      sheet(0.3, 0.46, -side * 0.7, -side * 0.1, 0x7a8078, 0.012);
       for (const k of [-side, side]) {
-        skin.add(
+        tops.add(
           at(lo, k, 0),
           at(hi, k, 0),
           at(hi, k, w.top),
           at(lo, k, 0.01),
           3,
           1,
-          0xffffff,
-          0.9,
+          0x6a4c34,
+          0.8,
         );
         const len = Math.hypot(w.top, half * 2),
           tilt = new T.Quaternion().setFromUnitVectors(
@@ -914,79 +1148,234 @@ export const playhouse = {
               alongX ? 0 : (w.s * half * 2) / len,
             ),
           ),
-          m = at(0, k, w.top / 2 + 0.05);
-        solid.add(0xffffff, m[0], m[1], m[2], 0.3, 0.24, len, tilt);
+          m = at(0, k, w.top / 2 + 0.03);
+        solid.add(0xe0a92c, m[0], m[1], m[2], 0.14, 0.12, len, tilt);
       }
     }
-    skin.mesh(scene, flat(soft()));
-    // Two pits of balls against the walls.
-    const balls = new Cubes();
-    for (const s of [-1, 1]) {
-      for (let i = 0; i < 400; i++) {
-        const r = 0.24 + rnd() * 0.09;
-        balls.add(
-          TOYS[(rnd() * 6) | 0],
-          s * (28.4 + rnd() * 7.2),
-          0.06 + rnd() * 0.16,
-          rnd() * 12 - 6,
-          r * 2,
-          r * 2,
-          r * 2,
+    skin.mesh(scene, flat(surfaces()));
+    tops.mesh(scene, flat(roofPlan("#e8e4dc")));
+    // Old mats and flat balls where the kit was kept, along both long walls.
+    const mats = [0x3f5a78, 0x8a3a34, 0x4a6a5a, 0x54606e];
+    for (const s of [-1, 1])
+      for (let i = 0; i < 5; i++) {
+        const turn = new T.Quaternion().setFromAxisAngle(
+          new T.Vector3(0, 1, 0),
+          (rnd() - 0.5) * 0.5,
+        );
+        solid.add(
+          mats[(i + (s > 0)) % 4],
+          s * (31.4 + rnd() * 2.4),
+          0.09,
+          i * 2.7 - 5.4,
+          3.4,
+          0.18,
+          2,
+          turn,
         );
       }
-      for (const z of [-6.4, 6.4])
-        solid.add(0x4a9af0, s * 32, 0.14, z, 8, 0.28, 0.5);
-      solid.add(0x4a9af0, s * 28, 0.14, 0, 0.5, 0.28, 13);
-    }
+    const balls = new Cubes();
+    for (const [x, z, y] of [
+      [29, 3, 1],
+      [30.2, -5.4, 0.55],
+      [-29.4, 1, 1],
+      [-28.6, -6.6, 0.5],
+      [-34.6, 7.6, 1],
+      [34.8, 8, 0.6],
+      [13, -27.4, 1],
+      [-15.6, 27.8, 0.7],
+    ])
+      balls.add(0xb0592a, x, 0.15 * y, z, 0.32, 0.32 * y, 0.32);
     balls.mesh(
       scene,
-      new T.MeshStandardMaterial({ roughness: 0.4 }),
-      new T.SphereGeometry(0.5, 7, 5),
+      new T.MeshStandardMaterial({ roughness: 0.8 }),
+      new T.SphereGeometry(0.5, 10, 7),
     );
-    // Balloons and bunting under a striped tent.
+    // Weeds that came up through the cracks and along the walls.
+    const weeds = new Cubes(),
+      tuft = (x, z, size) => {
+        for (let i = 0; i < 5; i++) {
+          const a = rnd() * 7,
+            lean = new T.Quaternion().setFromEuler(
+              new T.Euler((rnd() - 0.5) * 0.9, a, (rnd() - 0.5) * 0.9),
+            ),
+            h = size * (0.5 + rnd() * 0.7);
+          weeds.add(
+            GRASS[(rnd() * 3) | 0],
+            x + cos(a) * 0.14,
+            h * 0.42,
+            z + sin(a) * 0.14,
+            0.1,
+            h,
+            0.05,
+            lean,
+          );
+        }
+      };
+    for (let i = 0; i < 64; i++) {
+      const u = rnd() * 70 - 35,
+        s = i % 2 ? 1 : -1;
+      if (i % 4 < 2) tuft(s * 35.6, u, 0.6 + rnd() * 0.5);
+      else if (abs(u) > 15) tuft(u, s * 35.6, 0.6 + rnd() * 0.5);
+    }
+    for (const [x, z] of [
+      [-15.6, 9.4],
+      [15.4, -9.6],
+      [26, 24.6],
+      [-26.4, -24.2],
+      [9.4, 27.6],
+      [-10, -27],
+      [24.6, 0.8],
+      [-24.4, -2],
+    ])
+      tuft(x, z, 0.42);
+    weeds.mesh(
+      scene,
+      new T.MeshStandardMaterial(),
+      new T.ConeGeometry(0.5, 1, 3),
+    );
+    // Wire before the walls, torn in places.
+    const wire = new Quads();
+    for (const s of [-1, 1])
+      for (const [a, b] of [
+        [-28, -8],
+        [9, 27],
+      ]) {
+        const p = (u, y) => [s * 35.75, y, u];
+        wire.add(p(a, 0), p(b, 0), p(b, 3.6), p(a, 3.6), (b - a) * 1.6, 5.8);
+        for (let u = a; u <= b; u += (b - a) / 4)
+          solid.add(RUST[1], s * 35.72, 1.85, u, 0.1, 3.7, 0.1);
+        solid.add(RUST[1], s * 35.72, 3.65, (a + b) / 2, 0.1, 0.1, b - a);
+      }
+    wire.mesh(
+      scene,
+      flat(
+        paint(64, 64, (g) => {
+          g.strokeStyle = "#b0a090";
+          g.lineWidth = 5;
+          g.beginPath();
+          for (const [a, b, c, e] of [
+            [0, 0, 64, 64],
+            [64, 0, 0, 64],
+          ])
+            (g.moveTo(a, b), g.lineTo(c, e));
+          g.stroke();
+        }),
+        { alphaTest: 0.4 },
+      ),
+    );
+    // The roof: sheet steel with holes on the dusk, and the beams that hold it.
     roof(
       scene,
-      paint(256, 64, (g) => {
-        g.fillStyle = "#fff6e6";
-        g.fillRect(0, 0, 256, 64);
-        g.fillStyle = "#ffb0b8";
-        g.fillRect(0, 0, 128, 64);
-      }),
-      6,
+      paint(
+        1024,
+        1024,
+        (g) => {
+          g.fillStyle = "#332d38";
+          g.fillRect(0, 0, 1024, 1024);
+          for (let x = 0; x < 1024; x += 16) {
+            g.fillStyle = x % 32 ? "#2c2731" : "#3b343f";
+            g.fillRect(x, 0, 9, 1024);
+          }
+          for (const [x, y, w, h] of [
+            [330, 560, 210, 180],
+            [760, 130, 170, 200],
+            [90, 770, 200, 130],
+            [600, 800, 130, 100],
+            [150, 190, 120, 150],
+          ]) {
+            const k = g.createLinearGradient(x, y, x + w, y + h);
+            k.addColorStop(0, "#34306e");
+            k.addColorStop(0.55, "#8a447a");
+            k.addColorStop(1, "#e8845a");
+            g.fillStyle = k;
+            g.strokeStyle = "#6a4230";
+            g.lineWidth = 7;
+            g.beginPath();
+            for (let i = 0; i < 14; i++) {
+              const a = (i / 14) * PI * 2,
+                r = 0.38 + rnd() * 0.14;
+              g.lineTo(x + w / 2 + cos(a) * w * r, y + h / 2 + sin(a) * h * r);
+            }
+            g.closePath();
+            g.stroke();
+            g.fill();
+            g.fillStyle = "#fff4e0";
+            for (let i = 0; i < 4; i++)
+              g.fillRect(
+                x + w * (0.32 + rnd() * 0.3),
+                y + h * (0.3 + rnd() * 0.3),
+                3,
+                3,
+              );
+          }
+        },
+        false,
+      ),
+      LIMIT * 2 + 1,
     );
-    const balloons = new Cubes(),
-      cords = [];
-    for (let i = 0; i < 34; i++) {
-      const x = rnd() * 64 - 32,
-        z = rnd() * 64 - 32,
-        y = 13.4 + rnd() * 2;
-      balloons.add(TOYS[i % 6], x, y, z, 1.3, 1.6, 1.3);
-      cords.push(x, y - 0.8, z, x + 0.1, y - 3, z);
+    for (const z of [-30, -18, -6, 6, 18, 30]) {
+      solid.add(RUST[2], 0, ROOF - 0.15, z, LIMIT * 2, 0.3, 0.3);
+      solid.add(RUST[0], 0, ROOF - 1.7, z, LIMIT * 2, 0.2, 0.2);
+      for (let i = 0; i < 18; i++)
+        solid.add(
+          RUST[i % 4],
+          -34 + i * 4,
+          ROOF - 0.92,
+          z,
+          0.12,
+          2.5,
+          0.12,
+          new T.Quaternion().setFromAxisAngle(
+            new T.Vector3(0, 0, 1),
+            i % 2 ? 0.9 : -0.9,
+          ),
+        );
     }
-    const sway = balloons.mesh(
-      scene,
-      new T.MeshStandardMaterial({ roughness: 0.25 }),
-      new T.SphereGeometry(0.5, 14, 10),
-    );
-    const line = new T.BufferGeometry();
-    line.setAttribute("position", new T.Float32BufferAttribute(cords, 3));
-    const strings = new T.LineSegments(
-      line,
-      new T.LineBasicMaterial({ color: 0xffffff }),
-    );
-    scene.add(strings);
-    for (const z of [-12, 0, 12])
-      for (let k = 0; k < 44; k++) {
-        const x = -33 + k * 1.53,
-          sag = 11.2 - 1.6 * (1 - (((k % 11) - 5.5) / 5.5) ** 2);
-        solid.add(TOYS[k % 6], x, sag, z, 0.8, 0.9, 0.04);
+    // The crew's lamps, which swing, and ropes nobody climbs.
+    const lamps = new T.Group(),
+      metal = new T.MeshStandardMaterial({ color: 0x3a3438 }),
+      bulb = new T.MeshBasicMaterial({ color: 0xffe0a0, fog: false }),
+      beam = glow({ color: 0xffb050, opacity: 0.07 });
+    for (const [x, z] of [
+      [-11, 0],
+      [11, 0],
+      [0, 27],
+      [0, -27],
+    ]) {
+      const l = new T.Group();
+      l.position.set(x, ROOF - 1.7, z);
+      for (const [g, m, y] of [
+        [new T.CylinderGeometry(0.03, 0.03, 2, 5), metal, -1],
+        [new T.CylinderGeometry(0.2, 0.85, 0.6, 14, 1, true), metal, -2.2],
+        [new T.CircleGeometry(0.74, 14).rotateX(PI / 2), bulb, -2.44],
+        [new T.CylinderGeometry(0.7, 4.6, 12.4, 16, 1, true), beam, -8.7],
+      ]) {
+        const q = new T.Mesh(g, m);
+        q.position.y = y;
+        l.add(q);
       }
-    for (const s of [-1, 1])
-      for (let u = -24; u <= 24; u += 12)
-        neon.add(0xffffff, u, ROOF - 0.1, s * 9, 2, 0.12, 2);
+      lamps.add(l);
+      pools.add(0xffb050, x, abs(x) ? 0.05 : 5.05, z, 9, 1, 9);
+    }
+    metal.side = T.DoubleSide;
+    scene.add(lamps);
+    for (const x of [-31, -29.6, 29.6, 31])
+      solid.add(
+        0xa08a64,
+        x,
+        ROOF - 3.9,
+        abs(x) > 30 ? 10 : 11,
+        0.09,
+        4.4,
+        0.09,
+      );
     return (clock) => {
-      sway.position.y = strings.position.y = sin(clock * 0.8) * 0.2;
-      sway.position.x = strings.position.x = sin(clock * 0.5) * 0.25;
+      lamps.children.forEach((l, i) => {
+        l.rotation.z = sin(clock * 0.9 + i * 1.7) * 0.03;
+      });
+      // One of them has a loose wire, and never goes out all the way.
+      beam.opacity =
+        0.07 - (sin(clock * 7.3) * sin(clock * 2.1) > 0.9 ? 0.02 : 0);
     };
   },
 };

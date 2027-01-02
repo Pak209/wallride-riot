@@ -502,7 +502,7 @@ export function tryRail(a, sim, reach) {
   }
   return false;
 }
-function offRail(a, vy) {
+export function offRail(a, vy) {
   const r = a.rail,
     sp = abs(a.rv),
     f = hypot(r.dx, r.dz),

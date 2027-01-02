@@ -448,7 +448,7 @@ const LIST = [
       ["dez", "It is a tag game. So tag. Five spots, and hold them."],
     ],
     after: [
-      ["dez", "They are sulking on top of the slide. That is a good sign."],
+      ["dez", "They are sulking on top of the lockers. That is a good sign."],
     ],
     gift: { volts: 280, cosmetic: "trail:dusk" },
   },

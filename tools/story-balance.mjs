@@ -1,18 +1,18 @@
 // How hard is each chapter? A bot stands in for a person and tries it. It is
 // a weak stand-in: it fights slower than people do, so read the numbers as
 // easier or harder, not as how often a person would win.
-//   node tools/story-balance.mjs [tries] [chapter]
+//   node tools/story-balance.mjs [tries] [chapter] [lost before] [difficulty]
 // Goals a bot does not chase by itself (the race, turf) are left out.
 import { filled, noStats, pointsAt, statMods } from "../src/progress/stats.js";
 import { Sim } from "../src/core/sim.js";
 import { useMap } from "../src/core/world.js";
-import { COMBAT } from "../src/core/config.js";
+import { COMBAT, DIFFICULTY } from "../src/core/config.js";
 import { CHAPTERS, rankOf } from "../src/story/chapters.js";
 import { Story } from "../src/story/story.js";
 import { combine } from "../src/progress/mods.js";
 import { movesOf } from "../src/progress/moves.js";
 import { need } from "../src/progress/save.js";
-const [tries = 24, only, ease = 0] = process.argv.slice(2),
+const [tries = 24, only, ease = 0, level = "normal"] = process.argv.slice(2),
   rng = (seed) => () =>
     (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
 COMBAT.botVsBot = 1; // the bot stands in for a person
@@ -46,7 +46,9 @@ CHAPTERS.forEach((c, i) => {
     hp = 0,
     stars = 0;
   for (let n = 0; n < +tries; n++) {
-    const s = new Sim(rng(n * 77 + 3)),
+    const s = Object.assign(new Sim(rng(n * 77 + 3)), {
+        level: DIFFICULTY[level],
+      }),
       who = n % 4,
       script = new Story(c, rank, +ease);
     s.start(

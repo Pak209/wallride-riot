@@ -2,7 +2,7 @@
 // along the edge of his body and of the weapon in his hand says so: it swells and
 // sinks, and a short flash ends it. He himself is always there to be seen.
 import * as T from "three";
-import { SAFE } from "../core/config.js";
+import { SAFE, MATCH } from "../core/config.js";
 import { cos, max, PI } from "../core/math.js";
 
 const C = new T.Color();
@@ -30,7 +30,7 @@ class Safe {
 }
 const WHITE = new T.Color(0xffffff);
 // One for each place in a match; his body and his weapon share it.
-export const lights = [0, 1, 2, 3, 4, 5].map(() => new Safe());
+export const lights = Array.from({ length: MATCH.models }, () => new Safe());
 // Puts it into the shader of a toon material.
 export function guarded(s, light) {
   s.uniforms.safe = light;

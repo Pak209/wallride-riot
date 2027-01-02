@@ -18,7 +18,7 @@ const px = (x) => ((HALF - x) / (2 * HALF)) * SIZE,
 const GROUND = {
   silk: ["#4a4040", 91, 118],
   park: ["#2c6244", 0, 101],
-  candy: ["#7a4a68", -91, 118],
+  candy: ["#5e4642", -91, 118],
   stadium: ["#4a6284", -91, -31],
   neon: ["#2a2266", -91, -91],
   yards: ["#4c4e52", 32, -99],
@@ -180,12 +180,14 @@ export class Radar {
       if (!wide && hypot(x, y) > rim) continue;
       g.beginPath();
       g.arc(x, y, r * 0.55, 0, 7);
+      g.globalAlpha = a.faint ? 0.45 : 1;
       g.fillStyle = town
         ? "#" + a.c.toString(16).padStart(6, "0")
         : a.side && a.side === p.side
           ? "#6fe01c"
           : "#ff3b6c";
       g.fill();
+      g.globalAlpha = 1;
     }
     // What is out of reach stays off the radar, but gates and the next
     // chapter show the way to them from its rim. The chapter goes on top.
@@ -198,16 +200,22 @@ export class Radar {
         const [x0, x1, z0, z1] = w.at,
           [u0, v0] = at(x1, z1),
           [u1, v1] = at(x0, z0),
-          beaten = town.beaten.includes(k.id),
+          yours = town.mine.includes(w.id),
+          beaten = !yours && town.beaten.includes(k.id),
           size = min(u1 - u0, v1 - v0, r * 9) * 0.62;
-        g.fillStyle = k.color;
+        g.fillStyle = yours ? town.emblem.ink : k.color;
         g.globalAlpha = beaten ? 0 : 0.2;
         g.fillRect(u0, v0, u1 - u0, v1 - v0);
         g.globalAlpha = beaten ? 0.14 : 0.5;
         g.save();
         g.translate((u0 + u1 - size) / 2, (v0 + v1 - size) / 2);
         g.scale(size / 100, size / 100);
-        g.fill((k.path ||= new Path2D(k.mark)), "evenodd");
+        g.fill(
+          yours
+            ? new Path2D(town.emblem.mark)
+            : (k.path ||= new Path2D(k.mark)),
+          "evenodd",
+        );
         g.restore();
         g.globalAlpha = 1;
       }

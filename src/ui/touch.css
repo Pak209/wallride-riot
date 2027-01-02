@@ -160,6 +160,12 @@
   background-repeat: no-repeat;
   background-color: #0c1228d9;
 }
+#touch b[data-b].tool {
+  --rim: #ff3f9e;
+  background:
+    radial-gradient(circle at 50% 35%, #ff3f9ed0, #8a1457d0 75%) center/100%,
+    none;
+}
 #touch b[data-b="pause"] {
   border-radius: 7px;
   transform: translate(-50%, -50%) scale(0.84);
@@ -498,15 +504,25 @@
     font-size: 20px;
   }
   /* Where looks are tried on, the skater stands free on the right. */
-  .fit #hub:is([data-tab="loadout"], [data-tab="shop"]) {
+  .fit #hub:is([data-tab="loadout"], [data-tab="shop"], [data-tab="workshop"]) {
     background: linear-gradient(90deg, #0b1120f5 0 63%, #0b112000 72%);
   }
-  .fit #hub:is([data-tab="loadout"], [data-tab="shop"]) > * {
+  .fit
+    #hub:is([data-tab="loadout"], [data-tab="shop"], [data-tab="workshop"])
+    > * {
     width: 60vw;
   }
   .fit #hub header {
     flex-wrap: nowrap;
     gap: 12px;
+  }
+  .fit #hub nav button {
+    white-space: nowrap;
+    padding-inline: 11px;
+  }
+  /* The parts first; what they add up to is below them. */
+  .fit #hub .workshop .sum {
+    order: 1;
   }
   .fit #hub .cards {
     grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
@@ -561,7 +577,7 @@
     font-size: 14px;
     line-height: 1.2;
   }
-  .fit #lobby .seats {
+  .fit #lobby .seats:not(.teams) {
     grid-template-columns: repeat(4, 1fr);
   }
   .fit #lobby .seat b {

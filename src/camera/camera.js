@@ -72,6 +72,7 @@ export class ChaseCamera {
     this.shut = new Soft(); // 0 to 1: how far that is
     this.spot = { x: 0, y: 0, z: 0, copy, add, setY, applyQuaternion };
     this.was = { x: 0, y: 0, z: 0 }; // where he was in the last picture
+    this.steady = 1; // share of the shaking the player wants
     this.reset(0);
   }
   reset(yaw) {
@@ -387,7 +388,7 @@ export class ChaseCamera {
     this.rise = top < this.rise ? top : damp(this.rise, top, 4, dt);
     cam.position.set(px, py + this.lift.x * this.rise, pz);
     this.shake = max(0, this.shake - dt * 2.4);
-    const q = this.shake * this.shake * C.shake * (1 - shut);
+    const q = this.shake * this.shake * C.shake * (1 - shut) * this.steady;
     cam.position.x += (Math.random() - 0.5) * q;
     cam.position.y += (Math.random() - 0.5) * q;
     // It looks past the skater, at the gap between two in a fight. (Not down at

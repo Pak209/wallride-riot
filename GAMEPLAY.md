@@ -213,6 +213,18 @@ Tricks build a line, shown under the score, multiplied by flow. It is banked aft
 - After the third skill, each branch splits into two specialist paths. A skater follows one of the two; leaving it costs 300 volts and returns its points. Ride: Skywalker or Rail runner. Fight: Breaker or Counter. Gear: Arsenal or Chemist. Each skater's own branch has two as well. The top level is 100.
 - Looks: finishes, trails, knockout bursts, auras, hit colours and titles. Owned finishes, trails, bursts and auras can be made Deluxe, then Ultra. Looks never change play.
 
+## Gadgets
+
+One each, chosen in the locker. Tricks charge it, 11 different ones or so; waiting does not. Swap sets it down when there is nothing to swap. One out at a time, no damage.
+
+| Gadget          | What it does                                                                        | Stays | Way round it                                                      |
+| --------------- | ----------------------------------------------------------------------------------- | ----- | ----------------------------------------------------------------- |
+| **Pop-up ramp** | Opens 3 m ahead and throws whoever skates over it about 4 m up, you too             | 9 s   | Skate past it, or use it                                          |
+| **Decoy**       | A copy of you skates on. Locks on you are lost and bots chase it until they hit it  | 6 s   | It flickers and has no shadow; any blow breaks it, for 120 points |
+| **Rail clamp**  | Sits on a rail in reach. The next rival to grind past is thrown off, for 120 points | 16 s  | Hop over it: its lamp is red, green to your own side              |
+
+They are not in the town, jams, the training course or the hands of story crews.
+
 ## Coil Duels
 
 Skates have four slots: wheels, frame, motor and boots. Street parts fill them at first; everybody has those and nobody can lose them. The other twelve each trade a strength for a weakness. Fit them in the locker's Workshop. A part is a thing: one copy fits one skater.
@@ -233,6 +245,17 @@ Footing is how hard you are to knock away.
 - A new save has two spare parts, Jet motor and Spring boots. Frames bought before have become parts: Jet, Spring, Cool and Climber frames are now Jet motor, Spring boots, Cold motor and Gecko wheels.
 - Parts work in matches, the story and online, unless a room is set to even. Bets are against bots only.
 
+### Districts, emblem and relics
+
+The table has two more pages, Districts and Emblem.
+
+- **Wards:** the eight crews hold 19 wards. Win a Coil Duel against one of a crew's three and the ward is yours: your emblem hangs there in town and on the map. No parts are bet, and losing costs nothing. It pays 120 volts times the crew's tier, once. A crew that does not let you in yet keeps its wards shut.
+- **Defending:** with two wards or more, after every third finished duel a crew comes for one it used to hold. They take turns. It waits until you skate for it: win and it stays yours (+150 volts), lose or leave and it is theirs again.
+- **Emblem:** ten signs, eight colours, and a frame from each relic.
+- **Relics:** Neon Rook, Old Sump, Sister Kaze and Magnus each keep a piece of Pair Zero, the Coils Dez built before the first eight. Beat the boss in the story and hold all wards of the crew, and they skate for it. Each pays 600 volts and a frame.
+- **Pair Zero:** with all four, Dez puts the pair together and skates the last duel in it. It pays 2,500 volts, gold Coils, a gold frame and a title.
+- A test bot wins nearly all wards, about 60% of the relics and about 45% of the last duel, at any level: how good rivals are goes by your level alone.
+
 ## Training course
 
 A new player starts with the intro and then the first chapter, in which Dez says what to press ("Let them come"), or goes to town first. The full course is at the Training hall. It runs in the Night district, in six stages: Rolling, Street lines, Attack, Defence, Power and gear, and the Exam; 22 drills and three exam fights in all.
@@ -247,17 +270,17 @@ Progress is kept at the end of each stage, skipped drills included. The hall the
 
 The game opens in the town, and there is no menu: whatever there is to do is a place to skate to. Any key, click or button starts it. Nobody can be hurt there and nothing runs out. E (RB on a controller) opens the door, machine or friend you stand at; the line at the bottom names it.
 
-| Where                                                                                                       | What                                                                      |
-| ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Four gates at the ends of the avenues                                                                       | an open match in that open-air arena, at once                             |
-| Kagari Dome (Stadium Quarter), Parking (Concrete Yards), Playhouse (Candy Hill), Underground (Canal Market) | an open match inside that building, at once                               |
-| The gold star beside a gate                                                                                 | the next chapter of the story                                             |
-| Practice yard                                                                                               | a sparring partner and the gate tour, in the arena of the last open match |
-| A friend on the street                                                                                      | a word, or changing places: that is how to change skater                  |
-| Dez's garage, Coil Duels den, Training hall, Friends' arcade                                                | story map, Coil Duels, training course, rooms                             |
-| All-night store, Coil workshop, Boutique, Pagoda of forms                                                   | shop, Kick Coils parts, looks and loadout, skills                         |
-| Lantern noodles                                                                                             | 25 volts: the marker leads to a capsule you have not found                |
-| Drinks machines                                                                                             | 10 volts: turbo wheels for 10 s                                           |
+| Where                                                                                                     | What                                                                      |
+| --------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Four gates at the ends of the avenues                                                                     | an open match in that open-air arena, at once                             |
+| Kagari Dome (Stadium Quarter), Parking (Concrete Yards), Old Gym (Candy Hill), Underground (Canal Market) | an open match inside that building, at once                               |
+| The gold star beside a gate                                                                               | the next chapter of the story                                             |
+| Practice yard                                                                                             | a sparring partner and the gate tour, in the arena of the last open match |
+| A friend on the street                                                                                    | a word, or changing places: that is how to change skater                  |
+| Dez's garage, Coil Duels den, Training hall, Friends' arcade                                              | story map, Coil Duels, training course, rooms                             |
+| All-night store, Coil workshop, Boutique, Pagoda of forms                                                 | shop, Kick Coils parts, looks and loadout, skills                         |
+| Lantern noodles                                                                                           | 25 volts: the marker leads to a capsule you have not found                |
+| Drinks machines                                                                                           | 10 volts: turbo wheels for 10 s                                           |
 
 - **Getting up:** a wall throws a new skater off after a second, some 3 m up. There are two ways to a roof. **Win the moves:** with the long wall ride a full tank climbs about 11 m, and the boosted jump saves fuel. **Or land a combo:** three different tricks in a row give **Lift** for 9 seconds, and the next wall can be ridden to the top of anything up to about 9 m, for free. Roofs step up from one to the next and cables join them. Some of the 140 capsules need neither.
 - **Five spires:** the Needle and the Crown (the Glass Mile), the Beacon (the Campus), Comet Tower (Arcadia) and the Stack (the Foundry). Terraces wind up round each, 7 m apart. With Lift on every terrace a new skater can get to the top; with the moves it takes fuel. On top lies rare loot, once: 750 volts and the Skyline aura, the Aurora trail, or Cloudstep, Thunderhead or Tramline. Mind the way down: from a spire only a clean trick saves you from a fall.
@@ -283,7 +306,7 @@ Twenty chapters for eight crews, opened one after the other. The last of each cr
 | Storm drain        | Low Tide    | smash five drones; break a line of blockers; Old Sump                                      |
 | Kagari Underground | Last Train  | a 12-gate race along the line; Conductor Vane                                              |
 | Cloud shrine       | White Bell  | hold five tags; keep the crown for 32 s; Sister Kaze                                       |
-| Kagari Playhouse   | Recess      | hold five tags for 12 s; Hopscotch                                                         |
+| Kagari Old Gym     | Recess      | hold five tags for 12 s; Hopscotch                                                         |
 | Kagari Dome        | Floodlight  | three mixed waves; Encore                                                                  |
 | Iron harbor        | Iron Crown  | three mixed waves; last 90 s; Magnus                                                       |
 
@@ -310,13 +333,23 @@ Every side has pads or ramps up from the ring road, each corner has a landmark, 
 
 ## Playing with friends
 
+### The other three
+
+You start as one of four skaters. The other three wait in the quarters further out. Talk to one and they come along: you can skate as them, and take them to the Tag Cup. They are a help at the start; recruits from the crews are stronger.
+
+### Others in town
+
+Opened from the same server, Kagari Ward is shared by up to 20 people. Nobody can hurt or push anybody. Next to somebody the weapon button talks to them: greet, challenge them to one against one, or hide them. Settings, Town, Just me turns it off.
+
 ### Quick match
 
 Where there is a game server: Find a match, in the same place. Four skaters, every arena in turn, normal bots, always an even match with the moves you have won. Two players with the same skater: the second gets another one and may change it in the room. After a match Next match leads back to the room; it waits 20 seconds at most for those who still read the report. A seat is kept for 90 seconds for whoever drops out, not for whoever leaves.
 
+Quick matches are a free for all, two against two or three against three. Each against other people changes your **rating**, which starts at 1000 and is apart from cups, ranks and money. Bots do not count, and walking out counts as lost.
+
 ### With codes
 
-Choose Play with friends. The host invites each friend with a code and pastes the reply they send back. Up to four players; bots can fill open places. The host picks arena, bot level and Even match, which ignores skills and upgrades but not where you put your stat points. The match goes on while someone pauses. Whoever drops out is played by a bot; they cannot come back into the same match; in a quick match they can. Matches pay volts and XP as usual.
+Choose Play with friends. The host invites each friend with a code and pastes the reply they send back. Up to four players, or six in teams of three; bots can fill open places. In teams each side has every skater at most once. The host picks arena, bot level and Even match, which ignores skills and upgrades but not where you put your stat points. The match goes on while someone pauses. Whoever drops out is played by a bot; they cannot come back into the same match; in a quick match they can. Matches pay volts and XP as usual.
 
 ## Rushes
 

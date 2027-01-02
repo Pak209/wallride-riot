@@ -427,3 +427,44 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Who one is, at the very start. */
+#talk .four {
+  display: flex;
+  gap: 2vw;
+  pointer-events: auto;
+}
+#talk .four button {
+  display: grid;
+  justify-items: center;
+  width: 20vmin;
+  min-width: 128px;
+  padding: 0 0 8px;
+  border-bottom: 6px solid #25304a;
+  text-align: center;
+}
+#talk .four button[aria-pressed="true"] {
+  border-color: var(--c);
+  background: #34405f;
+}
+#talk .four img {
+  width: 100%;
+  aspect-ratio: 1;
+  background: color-mix(in srgb, var(--c) 35%, #101726);
+}
+#talk .four b {
+  margin-top: 4px;
+  font-size: 22px;
+}
+#talk .four span {
+  font-size: 15px;
+}
+@media (max-height: 500px) {
+  #talk .four img {
+    height: 30vh;
+    width: auto;
+  }
+}
+:is(#hub, #war, #chapters) .face:disabled {
+  filter: grayscale(1) brightness(0.45);
+}

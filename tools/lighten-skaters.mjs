@@ -1,5 +1,5 @@
-// Writes models/skaters-far.json: for each skater in models/ the triangles of two
-// lighter ones, for other people's skaters some way off. They use the same
+// Writes models/skaters-far.json: for each skater in models/ the triangles of three
+// lighter ones, for skaters some way off. They use the same
 // vertices, so only the indices are stored, packed by meshopt. Not needed for
 // normal builds; run it again whenever a skater's GLB has changed.
 //   npm i --no-save @gltf-transform/core @gltf-transform/extensions meshoptimizer
@@ -14,7 +14,7 @@ import {
 import { writeFileSync } from "node:fs";
 const at = (f) =>
     decodeURI(new URL("../models/" + f, import.meta.url).pathname),
-  sizes = [12000, 3500], // triangles
+  sizes = [24000, 12000, 3500], // triangles
   out = {};
 await MeshoptDecoder.ready;
 await MeshoptEncoder.ready;

@@ -1,6 +1,7 @@
 // The player's saved progress: volts, what they own, and each skater's level,
 // skills and outfit. Pure functions over one plain object, so it runs in
 // tests; the browser's storage is touched only by load() and store().
+import { cleanFriends } from "./friends.js";
 import { WEAPON } from "../items/bag.js";
 import {
   COSMETICS,
@@ -30,6 +31,9 @@ import {
   dealt,
   pointsAt,
 } from "./stats.js";
+import { GADGETS, isGadget, gadgetNo } from "../items/gadgets.js";
+import { newTurf, cleanTurf } from "./claims.js";
+import { newRating, cleanRating } from "../net/rating.js";
 import { PARTS, SLOTS, WAS, COPIES, isPart } from "./parts.js";
 import { CHAPTERS, chaptersOf, bossOf } from "../story/chapters.js";
 import { CREW_LIST } from "../story/crews.js";
@@ -124,6 +128,7 @@ const newAvatar = () => ({
   stats: noStats(), // points in each stat, see stats.js
   skills: [],
   weapon: "BAT",
+  gadget: "ramp",
   fit: {}, // the part in each slot of the skates; none is the street one
   ...FREE, // what is worn of each kind of cosmetic
 });
@@ -140,6 +145,9 @@ export const newSave = () => ({
   cosmetics: Object.entries(FREE).map(([kind, id]) => kind + ":" + id),
   loud: {}, // cosmetics made louder: 1 is deluxe, 2 is ultra
   avatars: [0, 1, 2, 3].map(newAvatar),
+  first: -1, // who was chosen at the start, see friends.js
+  friends: [], // and which of the others have been found
+  as: 0, // whom one skates as just now
   matches: 0,
   wins: 0,
   best: 0,
@@ -150,6 +158,8 @@ export const newSave = () => ({
   doors: [], // crews whose hideout was found
   cross: newCross(), // who has come over to you, see crossover.js
   cups: newCups(), // and what you have won together or alone, see cups.js
+  rated: newRating(), // against people, see src/net/rating.js
+  turf: newTurf(), // wards won, your emblem, relics: see claims.js
   tries: {}, // failed tries in a row, by chapter: the crew eases off
   town: { seen: 0, found: [] }, // been there, and the capsules opened, by number
 });
@@ -216,6 +226,8 @@ export function clean(raw) {
   drops(s);
   s.cross = cleanCross(s, raw.cross);
   s.cups = cleanCups(raw.cups);
+  s.turf = cleanTurf(s, raw.turf);
+  s.rated = cleanRating(raw.rated);
   // The game was closed in the middle of a match: that match is lost.
   if (s.cups.now?.live) endMatch(s, false);
   if (raw.tries && typeof raw.tries === "object")
@@ -272,9 +284,11 @@ export function clean(raw) {
     }
     a.points = a.level - spent;
     if (own(s.weapons, r.weapon)) a.weapon = r.weapon;
+    if (isGadget(r.gadget)) a.gadget = r.gadget;
     for (const k in COSMETICS)
       if (s.cosmetics.includes(k + ":" + r[k])) a[k] = r[k];
   });
+  cleanFriends(s, raw);
   s.kept = (
     raw.version >= 3
       ? list(raw.kept)
@@ -429,6 +443,7 @@ export function lookFor(s, id, trying = {}) {
       : s.avatars[id][kind];
     look.loud[kind] = loudness(s, kind + ":" + look[kind]);
   }
+  look.fit = { ...s.avatars[id].fit, ...trying.fit };
   return look;
 }
 // A look that came from somebody else's game: what it does not know is left off.
@@ -444,6 +459,12 @@ export function cleanLook(raw) {
       ? whole(loud[kind], 0, LOUD.price.length, 0)
       : 0;
   }
+  look.fit = {};
+  for (const slot in SLOTS) {
+    const id = from.fit && own(from.fit, slot) ? from.fit[slot] : "";
+    if (typeof id === "string" && isPart(id) && PARTS[id].slot === slot)
+      look.fit[slot] = id;
+  }
   return look;
 }
 // A finish covers the colours of single parts, so putting on such a colour takes
@@ -453,7 +474,9 @@ export function wear(s, id, kind, value) {
     ok =
       kind === "weapon"
         ? own(s.weapons, value)
-        : own(COSMETICS, kind) && s.cosmetics.includes(kind + ":" + value);
+        : kind === "gadget"
+          ? isGadget(value)
+          : own(COSMETICS, kind) && s.cosmetics.includes(kind + ":" + value);
   if (!ok) return false;
   a[kind] = value;
   if (DYES.includes(kind) && value !== FREE[kind]) a.finish = FREE.finish;
@@ -479,6 +502,7 @@ export function buildFor(s, id, equal = false) {
     moves,
     style: a.style,
     way: a.way,
+    gadget: gadgetNo(a.gadget),
     loadout: { kind: a.weapon, tier: s.weapons[a.weapon] },
   };
 }
@@ -501,6 +525,7 @@ export function rivalBuild(s, id, random, equal = false) {
     // As far on in their style as the player's own skater.
     style: a.style,
     way: random() < 0.5 ? 0 : 1,
+    gadget: 1 + ((random() * (GADGETS.length - 1)) | 0),
     loadout: { kind: kinds[(random() * kinds.length) | 0], tier },
   };
 }

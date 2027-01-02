@@ -1,4 +1,5 @@
 // The table of a Coil Duel: three dares, and what you put up for one.
+import { plays } from "../progress/friends.js";
 import { PARTS, effects } from "../progress/parts.js";
 import {
   offers,
@@ -10,6 +11,8 @@ import {
 import { spare } from "../progress/save.js";
 import { WAR } from "../core/config.js";
 import { artOf } from "./part-art.js";
+import { wardName } from "../progress/claims.js";
+import { groundPage, groundDuel, groundText, emblemPage } from "./ground.js";
 const el = (tag, cls = "", text = "") => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -31,19 +34,31 @@ export const listed = (ids) => ids.map(nameOfPart).join(" and ");
 const COLOR = ["#7dffb0", "#ffc029", "#ff5a6e"];
 export class WarPage {
   // `o` gives: save, names, faces, colors, tint(finish), who(), pick(i),
-  // start(offer, stake), workshop(tab) and close().
+  // start(offer, stake), workshop(tab), keep() to store the save, and close().
   constructor(root, o) {
     this.root = root;
     this.o = o;
+    this.tab = "parts";
+    this.ground = "electric";
   }
-  open() {
+  open(tab = this.tab) {
+    const { wars, turf } = this.o.save;
+    this.tab = tab;
     this.at = 0;
     this.stake = [];
-    this.note = this.o.save.wars.left.length
-      ? "You left the last duel, and lost " + listed(this.o.save.wars.left)
-      : "";
+    if (turf.call) this.ground = turf.call;
+    this.note = wars.left.length
+      ? "You left the last duel, and lost " + listed(wars.left)
+      : turf.lost
+        ? "You left, and lost " + wardName(turf.lost)
+        : "";
+    if (turf.lost && tab === "ground") turf.lost = "";
     this.draw();
-    this.root.querySelector(".dare.sel").focus({ preventScroll: true });
+    this.root
+      .querySelector(
+        { parts: ".dare.sel", ground: ".row.sel", emblem: ".pick.on" }[tab],
+      )
+      ?.focus({ preventScroll: true });
   }
   redraw(find) {
     this.draw();
@@ -51,12 +66,24 @@ export class WarPage {
   }
   draw() {
     const { save } = this.o,
-      top = this.root.querySelector(".body")?.scrollTop || 0,
+      at = (q) => this.root.querySelector(q)?.scrollTop || 0,
+      top = at(".body"),
+      low = at(".crews"),
       body = el("div", "body");
     this.dares = offers(save, this.o.who());
-    body.append(this.table(), this.mine());
-    this.root.replaceChildren(this.head(), body, this.foot());
+    if (this.tab === "ground") body.append(groundPage(this));
+    else if (this.tab === "emblem") body.append(emblemPage(this));
+    else body.append(this.table(), this.mine());
+    this.root.replaceChildren(
+      this.head(),
+      body,
+      ...(this.tab === "emblem"
+        ? []
+        : [this.tab === "ground" ? this.stand() : this.foot()]),
+    );
     body.scrollTop = top;
+    const list = body.querySelector(".crews");
+    if (list) list.scrollTop = low;
   }
   head() {
     const { save, faces, names, colors } = this.o,
@@ -68,6 +95,7 @@ export class WarPage {
         img = el("img");
       b.style.setProperty("--c", colors[i]);
       b.setAttribute("aria-label", names[i]);
+      b.disabled = !plays(this.o.save, i);
       b.setAttribute("aria-pressed", i === this.o.who());
       img.src = src;
       img.alt = "";
@@ -79,17 +107,45 @@ export class WarPage {
       who.append(b);
     });
     back.onclick = () => this.o.close();
+    const nav = el("nav");
+    for (const [id, name] of [
+      ["parts", "Parts"],
+      ["ground", "Districts"],
+      ["emblem", "Emblem"],
+    ]) {
+      const b = el("button", "tab" + (this.tab === id ? " on" : ""), name);
+      b.dataset.tab = id;
+      if (id === "ground" && save.turf.call) b.classList.add("news");
+      b.onclick = () => this.open(id);
+      nav.append(b);
+    }
     head.append(
-      el("b", "title", "Coil Duels"),
-      el(
-        "span",
-        "sum",
-        save.wars.won + " won　 /　 " + save.wars.lost + " lost",
-      ),
+      nav,
+      el("span", "sum", save.wars.won + " : " + save.wars.lost),
       who,
       back,
     );
     return head;
+  }
+  // The foot of the districts.
+  stand() {
+    const { save } = this.o,
+      d = groundDuel(save, this.o.who(), this.ground),
+      q = groundText(save, this.o.who(), this.ground),
+      foot = el("footer"),
+      text = el("div"),
+      go = el("button", "go", "Skate for it　　 »");
+    if (q.face) {
+      const img = el("img");
+      img.src = q.face;
+      img.alt = "";
+      foot.append(img);
+    }
+    text.append(el("b", "", this.note || q.title), el("span", "", q.text));
+    go.disabled = !d;
+    go.onclick = () => this.o.start(d, []);
+    foot.append(text, go);
+    return foot;
   }
   table() {
     const box = el("div", "dares");

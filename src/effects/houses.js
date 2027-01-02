@@ -41,6 +41,11 @@ const LOOK = {
     trim: [0xff6a9c, 0x3ab8e0, 0xffa82a, 0x8a6af0, 0xffffff],
     rows: ["O"],
   },
+  brick: {
+    wall: [0x8a4c40, 0x7a443c, 0x9a6450, 0x6e4a46, 0xa08c78],
+    trim: [0x9a948a, 0x7c7870, 0xb0a490, 0x5c5450],
+    rows: ["SN", "SBN", "NS", "HNS"],
+  },
   white: {
     wall: [0xf2f6fa, 0xe6eef6],
     trim: [0x2f7fe0, 0x3a9ad8],
@@ -88,7 +93,7 @@ const PART = {
   },
   // What a wall without a shop shows to the street.
   BACKS = ["back", "vents", "roller", "vents", "back"],
-  QUOINS = new Set(["tile", "plaster", "canal", "metal", "white"]),
+  QUOINS = new Set(["tile", "plaster", "canal", "metal", "white", "brick"]),
   FLAT = new Set(["edo", "wood", "cyber"]); // these have a roof edge of their own
 // Shades of one side, as the painted sheets have them.
 export const wallOf = (style, i, hue) =>

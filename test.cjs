@@ -14,20 +14,20 @@ async function dropdowns(page) {
     k = page.keyboard;
   await page.evaluate(() => riot.start(true));
   await k.press("Escape");
-  await page.click("summary");
+  await page.click("#setup");
   await page.click("#feel .drop");
   assert.equal(await open(), 1, "a click opens the list");
   await page.click(".opt >> text=Classic");
   assert.equal(await open(), 0, "choosing closes it");
   assert.equal(await modern(), false);
   await page.click("#feel .drop");
-  await page.click("h1");
+  await page.click("#settings", { position: { x: 4, y: 300 } });
   assert.equal(await open(), 0, "a click elsewhere closes it");
   // Escape closes the list first, then the pause screen.
   await page.click("#feel .drop");
   await k.press("Escape");
   assert.equal(await open(), 0);
-  assert.equal(await page.evaluate(() => riot.state), "pause");
+  assert.equal(await page.evaluate(() => riot.state), "settings");
   await k.press("ArrowDown");
   await k.press("Home");
   await k.press("Enter");
@@ -51,6 +51,8 @@ async function dropdowns(page) {
   await k.press("Enter");
   assert.equal(await speed(), "1", "typing opens it too");
   await k.press("Escape");
+  assert.equal(await page.evaluate(() => riot.state), "pause");
+  await k.press("Escape");
   assert.equal(await page.evaluate(() => riot.state), "play");
 }
 (async () => {
@@ -70,6 +72,7 @@ async function dropdowns(page) {
     await page.screenshot({ path: path.join(os.tmpdir(), "title.png") });
     // From the picture into town, by keys alone, and through a question.
     await page.keyboard.press("Space");
+    await page.click("#talk nav .go", { timeout: 9000 }); // the first of the four
     await page.waitForSelector("#talk nav button >> nth=1", { timeout: 9000 });
     await page.click("#talk nav button >> nth=1");
     await page.keyboard.press("Escape");
@@ -250,6 +253,7 @@ async function dropdowns(page) {
     // A newcomer is asked about the training course once; "no" goes on.
     await page.keyboard.press("Space");
     assert.equal(await read(() => riot.state), "talk");
+    await page.click("#talk nav .go");
     await page.click("#talk nav button >> nth=1");
     assert.equal(await read(() => riot.save.lesson), 2);
     await page.keyboard.press("Escape"); // the welcome

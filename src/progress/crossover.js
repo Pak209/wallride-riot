@@ -9,6 +9,7 @@ import { CROSS } from "../core/config.js";
 import { CREW_LIST, lurking } from "../story/crews.js";
 import { KINDS } from "../story/foes.js";
 import { ROLES } from "../story/team.js";
+import { friend, along } from "./friends.js";
 
 const crewBy = (id) => CREW_LIST.find((k) => k.id === id);
 export const keyOf = (crew, n) => crew + ":" + n;
@@ -17,6 +18,7 @@ export function member(key) {
   const [id, n] = String(key).split(":"),
     crew = crewBy(id),
     one = crew?.gang[n];
+  if (id === "own") return friend(key);
   if (!one || key !== keyOf(id, +n)) return null;
   const [kind, name] = one;
   return {
@@ -74,7 +76,7 @@ export function cleanCross(s, raw) {
     list = (v) =>
       (Array.isArray(v) ? v : []).filter(
         (k, i, all) =>
-          typeof k === "string" && member(k) && all.indexOf(k) === i,
+          typeof k === "string" && member(k)?.crew.tier && all.indexOf(k) === i,
       ),
     c = newCross();
   c.done = list(q.done);
@@ -85,7 +87,7 @@ export function cleanCross(s, raw) {
       !c.gone.includes(k) &&
       all.findIndex((o) => member(o).crew === member(k).crew) === i,
   );
-  if (member(q.ask) && !c.done.includes(q.ask) && beaten(s, q.ask))
+  if (member(q.ask)?.crew.tier && !c.done.includes(q.ask) && beaten(s, q.ask))
     c.ask = q.ask;
   if (c.crew.includes(q.call)) c.call = q.call;
   for (const k of ["played", "turn"])
@@ -167,7 +169,11 @@ export function bench(s, key) {
   return true;
 }
 // Who can skate in a cup. One whose old crew is calling sits out until that is settled.
-export const fit = (s) => s.cross.crew.filter((k) => k !== s.cross.call);
+// Friends come last: whoever is better goes before them.
+export const fit = (s) => [
+  ...s.cross.crew.filter((k) => k !== s.cross.call),
+  ...along(s),
+];
 // A crew cup match was played. After three of them, and once the cup is over, an old
 // crew calls, each in turn. It goes by the count alone, never by whom you beat.
 export function notePlayed(s, over) {
@@ -200,6 +206,6 @@ export function winBack(s, key) {
 }
 // A recruit as the simulation is given them.
 export const recruit = (key) => {
-  const { kind, name, body, look } = member(key);
-  return { kind, name, body, look };
+  const { kind, name, body, look, hp } = member(key);
+  return { kind, name, body, look, ...(hp && { hp }) };
 };

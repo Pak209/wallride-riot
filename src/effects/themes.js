@@ -1,6 +1,7 @@
 // The look of each arena: colours, sky, floor plan and scenery. Nothing here
 // affects play; layouts are in src/maps and shared drawing is in city.js.
 import * as T from "three";
+import { MARK } from "../core/name.js";
 import { boxes, wedges, slopeTop, LIMIT, BANK } from "../core/world.js";
 import {
   INK,
@@ -128,9 +129,9 @@ const streetPlan = () =>
       g.textBaseline = "middle";
       g.lineWidth = 0.5 * k;
       g.strokeStyle = "#17132b";
-      g.strokeText("RIOT", 0, 0);
+      g.strokeText(MARK, 0, 0);
       g.fillStyle = "#ffbb19";
-      g.fillText("RIOT", 0, 0);
+      g.fillText(MARK, 0, 0);
       g.restore();
     },
     false,
@@ -474,7 +475,7 @@ const drain = {
   signs: () =>
     signs(
       [
-        "RIOT",
+        MARK,
         "PUMP 09",
         "BIKE SHOP",
         "JUICE",
@@ -515,7 +516,7 @@ const drain = {
             -14 + rnd() * 28,
             0.4 + rnd() * 1.3,
           );
-      p.text("RIOT", 0, -29, 7, "#ff7a2a", "#1d3a3e");
+      p.text(MARK, 0, -29, 7, "#ff7a2a", "#1d3a3e");
       p.text("DRAIN", 0, 28, 6, "#1fc7b6", "#1d3a3e");
       p.text("SLUICE", 0, 45.5, 4.6, "#ffd23a", "#1d3a3e");
       // Streets.
@@ -810,7 +811,7 @@ const shrine = {
     }),
   signs: () =>
     signs(
-      ["RIOT", "CLOUD", "BELL", "DOJO", "WIND", "TEA", "CROWN", "WHEELS"],
+      [MARK, "CLOUD", "BELL", "DOJO", "WIND", "TEA", "CROWN", "WHEELS"],
       [0xffc83a, 0xff5a3c, 0x37d6c0, 0xff8fb8],
     ),
   floor: () =>
@@ -868,7 +869,7 @@ const shrine = {
       p.disc("#ffc83a", 0, 0, 9);
       p.disc("#e5533a", 0, 0, 8.6);
       p.disc("#f3ead6", 0, 0, 5);
-      p.text("RIOT", 0, 0, 3.4, "#e5533a", "#3a1a16");
+      p.text(MARK, 0, 0, 3.4, "#e5533a", "#3a1a16");
       for (let i = 0; i < 1700; i++)
         p.disc(
           ["#ffb3cfcc", "#ff8fb8cc", "#ffe3eccc"][i % 3],
@@ -1166,7 +1167,7 @@ export const ribs = () =>
     g.font = "italic 900 74px " + FONT;
     g.fillStyle = "rgba(255,255,255,.9)";
     g.textBaseline = "middle";
-    g.fillText("RIOT LINE", 40, 104);
+    g.fillText(MARK + " LINE", 40, 104);
     g.font = "900 26px " + FONT;
     g.fillText("WR 0427", 372, 210);
   });
@@ -1242,7 +1243,7 @@ const harbor = {
   signs: () =>
     signs(
       [
-        "RIOT",
+        MARK,
         "PIER 7",
         "FISH BAR",
         "CARGO",
@@ -1308,7 +1309,7 @@ const harbor = {
       p.disc("#22333f", 0, 0, 5.2);
       p.disc("#ff9a1f", 0, 0, 4.9);
       p.disc("#22333f", 0, 0, 4.5);
-      p.text("RIOT", 0, 0, 3.2, "#ffe14a", "#101c24");
+      p.text(MARK, 0, 0, 3.2, "#ffe14a", "#101c24");
     }),
   scenery(kit) {
     const { scene, solid, neon } = kit;

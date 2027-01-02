@@ -388,6 +388,8 @@ export const STYLE = {
   bot: 0.45, // how often a bot with a style uses it after a blow
 };
 export const MATCH = {
+  most: 6, // skaters at once
+  models: 7, // and on a screen: three a side may be the same three twice
   time: 240,
   // The ring waits, then closes to about the size of the inner district.
   zoneStart: 98,
@@ -477,6 +479,37 @@ export const WAR = {
   steps: [-0.25, 0.1, 0.4], // the three dares
   names: ["Easy", "Even", "Hard"],
 };
+// Gadgets (src/items/gadgets.js), by number: ramp, decoy, clamp.
+export const GADGET = {
+  full: 100,
+  gain: 9, // for a trick; the same one again in a line brings less
+  trick: "Pop-up", // the jump off a ramp, which brings none
+  time: [0, 9, 6, 16], // seconds each of them stays
+  ahead: [3.4, 2.2], // metres in front where a ramp opens
+  wide: 1.5,
+  throw: 13,
+  pace: 13, // how fast a decoy skates at least
+  seen: 32, // from how far rivals can be taken in
+  fools: 0.85,
+  clear: 0.35, // seconds in which nothing hurts a new one
+  reach: 5.5, // of an arm with a clamp
+  hop: 4, // how a clamp throws somebody off the rail
+  keep: 0.5,
+  stun: 0.45,
+};
+// The districts, and the relics of four bosses (src/progress/claims.js).
+export const CLAIM = {
+  steps: [-0.2, 0, 0.2], // how good who holds a ward is, by the tier of the crew
+  relic: 0.3, // and the boss with a relic
+  zero: 0.45, // and the last one
+  take: 120, // volts for a ward, times the tier
+  keep: 150, // for one that is still yours afterwards
+  prize: 600, // with a relic
+  last: 2500,
+  every: 3, // duels between two visits of a crew
+  safe: 2, // wards one has before the first of them
+  back: "That wall was ours first. We brought paint.",
+};
 // Team matches: two or three a side (src/story/team.js).
 export const TEAM = {
   need: 1, // rounds to win, unless the match asks for more
@@ -527,6 +560,12 @@ export const ASSIST = {
 };
 // Crossover: skaters of the eight crews who come over to yours
 // (src/progress/crossover.js).
+// The three of the four skaters one did not choose (src/progress/friends.js). They are
+// a help at the start and weaker than any recruit.
+export const FRIENDS = {
+  hp: 0.85, // shares of what somebody of their kind has
+  rank: -0.15, // how much worse they are than the match they are in
+};
 export const CROSS = {
   call: 3, // after so many crew cup matches an old crew wants somebody back
   rank: 0.12, // how much better a recruit is than they were in the street
@@ -980,9 +1019,12 @@ export const WATCH = {
   name: 1.4, // metres above the guide's feet its name is on a wall
   sign: 3.3, // and above a mark the distance to it: clear of the guide there
 };
+// `crew`: how much of its own wits somebody from a crew has, in the story, the
+// street and the cups. Those who skate for the player keep theirs.
 export const DIFFICULTY = {
   easy: {
     id: "easy",
+    crew: { react: 1.35, parry: 0.6, aggression: 0.8, damage: 0.75 },
     react: 0.36,
     parry: 0.1,
     aggression: 0.5,
@@ -991,6 +1033,7 @@ export const DIFFICULTY = {
   },
   normal: {
     id: "normal",
+    crew: { react: 1, parry: 1, aggression: 1, damage: 1 },
     react: 0.22,
     parry: 0.22,
     aggression: 0.75,
@@ -999,6 +1042,7 @@ export const DIFFICULTY = {
   },
   hard: {
     id: "hard",
+    crew: { react: 0.75, parry: 1.35, aggression: 1.15, damage: 1.2 },
     react: 0.13,
     parry: 0.42,
     aggression: 1,
@@ -1050,6 +1094,8 @@ export const JAM = {
   hop: [0.1, 0.35], // how often rivals hop into a trick: always, and by nerve
 };
 export const SCORE = {
+  fooled: 120, // somebody hit your copy
+  clamped: 120, // or ran into your clamp
   hit: 10, // per point of damage
   combo: 0.08, // extra per hit already in the combo
   comboEnd: 60, // per hit, paid for combos of three or more
@@ -1084,6 +1130,7 @@ export const TRICKS = {
   "Air dash": 40,
   "Slide burst": 60,
   Launch: 40,
+  "Pop-up": 40,
   "Boosted jump": 70,
   "Sky jump": 120,
   Tag: 0,
@@ -1107,7 +1154,18 @@ export const QUICK = {
   four: 3, // and once the room is full
   late: 5, // at least so many after somebody has come in
   report: 20, // after a match, for those who are still reading the report
-  address: "", // of the server, for pages that do not come from it
+  // Of the server, for pages that do not come from it, as the app. The build puts it
+  // in: SERVER=https://play.example.com npm run build (server/HOSTING.md).
+  address: typeof SERVER === "undefined" ? "" : SERVER,
+};
+// The rating against other people (src/net/rating.js).
+export const RATING = {
+  start: 1000,
+  least: 100,
+  most: 4000,
+  step: 24, // the most a match changes it
+  fresh: 48, // and in the first `soon` matches
+  soon: 10,
 };
 // The training course's holograms: how they look and how long they take to
 // come and go. `cells` is one period of the pattern each kind is cut into, in
@@ -1813,12 +1871,46 @@ export const TOWN = {
 export const OTHERS = {
   levels: [
     { most: 2, within: 9, mesh: 0, every: 1, hair: true },
-    { most: 6, within: 24, mesh: 1, every: 2, hair: false },
-    { most: 99, within: 1e9, mesh: 2, every: 3, hair: false },
+    { most: 6, within: 24, mesh: 2, every: 2, hair: false },
+    { most: 99, within: 1e9, mesh: 3, every: 3, hair: false },
   ],
   stay: 1.15, // times as far before one goes over to a lighter level
   gone: 130, // metres from which nobody is drawn
   rate: 10, // pictures a second that each game sends of its skater
+};
+// The town that people on one server share (src/net/square.js, server/town.js).
+export const SQUARE = {
+  most: 20, // in one town; the next has a town of their own
+  late: 1.6, // pictures behind the newest in which the others are shown
+  say: 1.5, // seconds between two greetings
+  ask: 3, // and between two challenges
+  dare: 20, // seconds to say yes
+  peace: 90, // seconds until whoever said no can be asked again
+  silent: 60, // seconds without a picture until one counts as gone
+  name: 30, // metres from which names show
+  meet: 3, // metres to talk to somebody
+  fresh: 1, // seconds a new name or outfit has to stay until the others see it
+  first: 2, // seconds until a server that did not answer is asked again; then twice that
+  back: 8, // seconds before the next try after the line has gone
+};
+// The same for those in a match, who take every pose whatever their level. The
+// player's own skater is always whole and not counted here. Meshes: 0 about 50,000
+// triangles, 1 24,000, 2 12,000, 3 3,500; weapons in hands are lighter from `tool`
+// metres on. Six of them with the arena stay under 300,000.
+export const FIGHTERS = {
+  levels: [
+    { most: 1, within: 6, mesh: 0 },
+    { most: 1, within: 12, mesh: 1 },
+    { most: 99, within: 32, mesh: 2 },
+    { most: 99, within: 1e9, mesh: 3 },
+  ],
+  stay: 1.15,
+  tool: 9,
+  // A picture with more triangles than `full` has nobody whole but the player, until
+  // `calm` seconds have passed with fewer than `rest`.
+  full: 288000,
+  rest: 245000,
+  calm: 3,
 };
 // ---------------------------------------------------------------- touch
 // The controls on the glass of a phone held sideways, see src/core/touch.js.

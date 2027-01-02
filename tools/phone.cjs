@@ -31,22 +31,8 @@ const server = http
   .createServer((req, res) => {
     const url = req.url.split("?")[0];
     if (url === "/online" && req.method === "POST") {
-      let text = "";
-      req.on("data", (d) => {
-        if ((text += d).length > 500) req.destroy();
-      });
-      req.on("end", () => {
-        let pass = {};
-        try {
-          pass = JSON.parse(text) || {};
-        } catch {}
-        if (!quick) return res.writeHead(503).end();
-        res.writeHead(200, {
-          "content-type": "application/json",
-          "cache-control": "no-store",
-        });
-        res.end(JSON.stringify(quick.about(pass)));
-      });
+      if (quick) quick.answer(req, res);
+      else res.writeHead(503).end();
       return;
     }
     if (url === "/report" && req.method === "POST") {

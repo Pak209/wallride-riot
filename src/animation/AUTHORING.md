@@ -1,4 +1,4 @@
-# Writing motion for Wallride Riot
+# Writing motion for Skyline Kick
 
 For whoever writes the motions. You think in timing, weight and arcs; the runtime does the physics, the change from
 one motion to the next, and makes four different people of it. How it does that is in `DEVELOPMENT.md` under "How

@@ -11,12 +11,17 @@
 - [ ] **Try two different stat sheets** (locker, Stats): all Speed and Attack, then all Health and Defense. Do they feel like two ways to play? Bots make little of Speed, so only you can say what it is worth.
 - [ ] **Play a few Coil Duels.** Are Easy, Even and Hard what they say? Do you feel the difference between parts, and does losing one sting the right amount?
 - [ ] Try all three rushes. Too many, too few, or the right prizes?
+- [ ] **Check the name Skyline Kick** in the official trademark registers before the App Store page, and change it in App Store Connect.
+- [ ] **Decide about a server on the internet.** Everything is ready; `server/HOSTING.md` has the steps. It needs a rented server and a domain name.
+- [ ] **Meet somebody in town** with two phones on your Wi-Fi. Do they move smoothly, and is the challenge easy to see?
+- [ ] **Play two and three a side with people** on your Wi-Fi (`npm run phone`). Is it clear who is on your side, and does the rating move fairly?
+- [ ] **Try the three gadgets.** Do tricks charge them at the right pace, and is the Swap button the right place for them?
 - [ ] Try a real gamepad. Only simulated pads have been tested.
 - [ ] **Play on your iPhone** (steps in README). Are the buttons where your thumbs are, does it run smoothly, is the camera too quick or slow? Only a simulated phone has been tested.
 - [ ] Check prices and level speed after a few matches. Too fast, too slow, or right?
 
 - [ ] Play a match with a friend in another house. Only two browsers on one computer have been tested.
-- [ ] **Fight in the four new halls** (dome, car park, playhouse, underground). Are they too tight or too open?
+- [ ] **Fight in the four new halls** (dome, car park, old gym, underground). Are they too tight or too open?
 - [ ] Try all eight arenas and say which feels best to skate.
 - [ ] **Try auto-skate.** In town press T: it rides to the marker. In a match lock on (Tab), then T; on a controller hold the right stick down. Does it stop at the right distance (4.5 m), and should it stay on and follow again when the foe skates off? Only bots and scripts have ridden it.
 - [ ] Play the training course, on keys and on a controller. Is any drill unclear or too fiddly? Does the camera's turn to Dez help or annoy?
@@ -27,6 +32,15 @@
 
 ## Done
 
+- [x] Renamed to Skyline Kick, the name in one file
+- [x] Pick one skater, find the other three
+- [x] Matchmaking ready to host, names filtered
+- [x] A shared town on one server: see, greet and challenge each other
+- [x] Online two and three a side, and a rating against people
+- [x] Gadgets: pop-up ramp, decoy, rail clamp
+- [x] Districts to win, an emblem over them, four relics and a last duel
+- [x] Skate parts that show on the Kick Coils
+- [x] Settings: difficulty, other keys and buttons, less camera shake, a save that moves
 - [x] Stat sheet: Health, Speed, Attack and Defense, equal sums online
 - [x] Kagari Ward: a town between the matches, with shops, people, gates and hidden capsules
 - [x] Touch controls for a phone held sideways
@@ -54,13 +68,6 @@
 
 ## Later
 
-- [ ] Coil Duels, next: a crew emblem to defend, a map of districts to win, four boss relics with a last chapter
-- [ ] Parts that show on the skates (models or colours)
 - [ ] Part bets between friends online (saves live in the browser, so this needs a safe way to swap)
 - [ ] More tricks: grabs and spins on their own buttons
-- [ ] Difficulty choice in the menu
-- [ ] Best-of-three rounds
-- [ ] Music
-- [ ] Key remapping and a reduced camera shake option
-- [ ] Move a save between computers
 - [ ] Short room codes and a public lobby list (needs a small server)

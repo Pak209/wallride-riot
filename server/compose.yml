@@ -1,0 +1,19 @@
+# The server behind Caddy, which gets and renews the https certificate by itself.
+#   ADDRESS=play.example.com docker compose -f server/compose.yml up -d --build
+services:
+  game:
+    build:
+      context: ..
+      dockerfile: server/Dockerfile
+    restart: unless-stopped
+    environment:
+      PROXIED: "1"
+      ORIGINS: wallride://game
+  web:
+    image: caddy:2
+    restart: unless-stopped
+    command: caddy reverse-proxy --from ${ADDRESS:?the domain} --to game:8080
+    ports: ["80:80", "443:443"]
+    volumes: ["certificates:/data"]
+volumes:
+  certificates:
