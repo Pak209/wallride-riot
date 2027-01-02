@@ -30,6 +30,7 @@ export const TAPS = [
   "next",
   "quick",
   "drop",
+  "call",
 ];
 const FLAGS = Object.keys(newIntent()).filter(
   (k) => typeof newIntent()[k] === "boolean",
@@ -73,7 +74,7 @@ export function schema() {
   const a = s.team[0],
     of = (o, t) => Object.keys(o).filter((k) => typeof o[k] === t);
   return (fields = {
-    nums: of(a, "number").filter((k) => k !== "id"),
+    nums: of(a, "number").filter((k) => k !== "id" && k !== "body"),
     bools: of(a, "boolean").filter((k) => k !== "bot"),
     shotNums: of(a.shot, "number"),
     tally: of(a.tally, "number"),

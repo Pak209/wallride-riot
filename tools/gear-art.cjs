@@ -1,10 +1,12 @@
 // Draws the pictures of things to wear from the shapes in src/characters/gear.js.
-//   node tools/gear-art.cjs [outputDir]
+//   node tools/gear-art.cjs OUTPUT_DIR
 const { chromium } = require("playwright"),
   fs = require("fs"),
   path = require("path"),
   launch = require("../test/browser.cjs");
-const out = process.argv[2] || path.join(__dirname, "../items/gear");
+const out = process.argv[2];
+// items/ holds drawn pictures now, see tools/import-art.cjs.
+if (!out) throw Error("Which folder should the pictures go to?");
 (async () => {
   const code = require("esbuild").buildSync({
       entryPoints: [path.join(__dirname, "gear-art.js")],

@@ -1,11 +1,13 @@
 // Draws the menu pictures of weapons and power-ups from models/items.glb. Run it
 // again whenever those models or their paint change.
-//   node tools/item-art.cjs [outputDir]
+//   node tools/item-art.cjs OUTPUT_DIR
 const { chromium } = require("playwright"),
   fs = require("fs"),
   path = require("path"),
   launch = require("../test/browser.cjs");
-const out = process.argv[2] || path.join(__dirname, "../items");
+const out = process.argv[2];
+// items/ holds drawn pictures now, see tools/import-art.cjs.
+if (!out) throw Error("Which folder should the pictures go to?");
 (async () => {
   const code = require("esbuild").buildSync({
       entryPoints: [path.join(__dirname, "item-art.js")],

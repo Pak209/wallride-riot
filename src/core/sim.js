@@ -56,6 +56,7 @@ export const newIntent = () => ({
   quick: false,
   drop: false,
   swap: false,
+  call: false, // a mate's own move, in a team match
 });
 // After a push: out of walls and on top of banks.
 const settleBody = (a) => {
@@ -171,7 +172,7 @@ export class Sim {
     for (const d of this.drops) ((d.ready = 0), (d.fresh = true));
     for (const q of this.pellets) q.live = false;
     actors.forEach((a, i) => {
-      const home = spawns[training ? 0 : i];
+      const home = spawns[training ? 0 : i % spawns.length];
       this.place(
         a,
         training && i ? { x: home.x, y: home.y, z: home.z + 8 } : home,
@@ -187,8 +188,12 @@ export class Sim {
   place(a, at, yaw, bot, still = false) {
     const build = a.build || {};
     const mods = build.mods || BASE,
-      prof = applyMods(PROFILES[a.id], mods);
+      // Who they are, apart from their place in the match (`id`): with six of them
+      // two bodies come twice.
+      body = build.body ?? a.body ?? a.id,
+      prof = applyMods(PROFILES[body], mods);
     Object.assign(a, {
+      body,
       prof,
       mods,
       can: build.moves || ALL, // the big moves it has won
@@ -316,6 +321,14 @@ export class Sim {
       cover: !!build.cover, // light hits from the front meet its guard even as it swings
       wise: build.wise ?? 0, // light blows in a row before it guards, 0: never
       jabs: 0, // light blows in a row with nothing else between
+      // Only team matches use these: seconds until one who is down is out for good
+      // (0: not down), how far a mate has come with helping them up, how often they
+      // fell, out for good, and seconds until a mate can be called again.
+      fallen: 0,
+      help: 0,
+      falls: 0,
+      gone: false,
+      callT: 0,
       // The fighting style: tier 0 to 3, path 0 or 1, and the way round a rival.
       style: build.style || 0,
       way: build.way || 0,

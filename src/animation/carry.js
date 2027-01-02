@@ -483,7 +483,7 @@ function haul(o, m, k, kind, w) {
     spring(s, 14, o[C.cz], stiff, 1, k.dt);
     spring(s, 16, o[C.cy], stiff, 1, k.dt);
   }
-  const more = ANIM.carry.who[m.a.id] || 1;
+  const more = ANIM.carry.who[m.a.body] || 1;
   GOES.hand = swing * more * K.arm;
   GOES.end = (s[10] - s[11] * back) * more;
   // Where in its round the end is, its own speed says.
@@ -771,7 +771,7 @@ const BAT = [
 function armed(o, m, k, kind) {
   const a = m.a,
     list = kind === "BAT" ? BAT : STICK,
-    h = list[a.id] || list[3],
+    h = list[a.body] || list[3],
     other = ELSE[kind],
     now = m.time - m.back,
     near = k.s[4] - k.s[5] * m.back,
@@ -790,7 +790,7 @@ function armed(o, m, k, kind) {
   o[C.tup] += (GOES.dip + NOW.rests * max(0, abs(GOES.end))) * K.dip;
   // Standing about: a tap on the shoulder now and then.
   if (run < 1) {
-    const t = (now * 0.42 + a.id * 0.3) % 1,
+    const t = (now * 0.42 + a.body * 0.3) % 1,
       tap = t < 0.24 ? sin((t / 0.24) * PI) : 0;
     o[C.tup] += (tap * tap * 0.24 + sin(now * 1.7) * 0.02) * (1 - run);
     o[C.rel] -= tap * tap * 0.12 * (1 - run);
@@ -816,7 +816,7 @@ function armed(o, m, k, kind) {
     o[C.tup] += ANIM.carry.bend.dip * GOES.dip * K.dip * k.deep;
   }
   if (m.mode === "air") {
-    take(o, AIR[kind][a.id] || AIR[kind][3], 1);
+    take(o, AIR[kind][a.body] || AIR[kind][3], 1);
     // Off a wall on his right it comes round behind him, the way it went there.
     take(o, other.right, 1 - smooth((k.walled - 0.08) / 0.3));
   } else if (a.mode === "wall") {
@@ -872,7 +872,7 @@ function stance(o, m, near) {
       (1 - smooth((m.speed - 0.6) / 2.4)) *
       (m.mode === "ground" && !m.a.sliding ? 1 : 0),
     now = m.time - m.back,
-    [chest, hips, down, side] = STANCE[m.a.id] || STANCE[0],
+    [chest, hips, down, side] = STANCE[m.a.body] || STANCE[0],
     // Kiri is never still, Bo hardly moves.
     beat = 3.2 * m.build.quick,
     hop = m.build.quick - 0.6;
@@ -930,15 +930,15 @@ function carried(o, m, k, kind) {
       w = max(near, 0.85 - 0.6 * smooth((m.speed - 1) / 6));
     o[C.rhw] *= 1 - w;
     o[C.lhw] *= 1 - w;
-    lay(o, KNUCKLES[a.id] || KNUCKLES[0], w);
+    lay(o, KNUCKLES[a.body] || KNUCKLES[0], w);
     live(o, m, 0, w);
     live(o, m, 1, w);
   } else if (kind === "BOOMERANG") {
     // No hand on the knee or on the ground with that in it.
     o[C.rhw] = 0;
     haul(o, m, k, kind, m.mode === "ground" ? smooth((m.effort - 1.5) / 5) : 0);
-    lay(o, LOW[a.id] || LOW[0], 1);
-    lay(o, COCKED[a.id] || COCKED[0], seen);
+    lay(o, LOW[a.body] || LOW[0], 1);
+    lay(o, COCKED[a.body] || COCKED[0], seen);
     NOW.work.set(LOW_WORK);
     // In a hard bend the arms do more, and it weighs nothing.
     swung(o, (1 - 0.7 * seen) * (1 + ANIM.carry.bend.light * k.deep));
@@ -948,8 +948,8 @@ function carried(o, m, k, kind) {
     live(o, m, 0, seen);
   } else if (kind === "SLINGSHOT") {
     o[C.lhw] = 0;
-    lay(o, SLING[a.id] || SLING[0], 1);
-    lay(o, AIMED[a.id] || AIMED[0], 0.8 * seen);
+    lay(o, SLING[a.body] || SLING[0], 1);
+    lay(o, AIMED[a.body] || AIMED[0], 0.8 * seen);
     live(o, m, 1, 0.8);
   }
 }
@@ -1032,7 +1032,7 @@ function facing(o, by, w, look) {
 function ring(o, m, k) {
   const a = m.a,
     q = a.shot,
-    who = CAUGHT[a.id] ? a.id : 0,
+    who = CAUGHT[a.body] ? a.body : 0,
     c = CAUGHT[who],
     // Vale looks elsewhere.
     look = who === 3 ? 0 : 1;
@@ -1178,7 +1178,7 @@ function block(o, m, k) {
     return;
   }
   const long = ELSE[a.gear],
-    his = Array.isArray(s) ? s[a.id] || s[0] : s,
+    his = Array.isArray(s) ? s[a.body] || s[0] : s,
     az = o[C.taz],
     tilt = o[C.tup],
     up = long ? clamp(k.s[8] - k.s[9] * m.back, 0, 1) : 0;

@@ -1,5 +1,25 @@
 # Changelog
 
+## New art: signs, bosses and every item picture
+
+- The eight bosses have portraits of their own, when they speak and on the card of their crew. Before, they borrowed a tinted face of one of the four skaters.
+- The eight crews have new signs, on their banners in town, on the map, on cards and in the Cup hall.
+- New pictures for all 16 skate parts, 9 mods, 15 worn things and 10 fight items, on a lighter ground, so that dark wheels can be seen.
+- `node tools/import-art.cjs FOLDER` brings in drawn pictures. The pictures are drawn now and no longer taken from the 3D models, so some differ from what one wears: the knuckles are a gauntlet in the hand.
+- Gameplay and timing: nothing changed.
+
+## Crossover: a crew of your own, cups, two and three a side
+
+- The Cup hall stands in the city centre. Four solo cups and four crew cups, eight entrants and three rounds each, the final a best of three. Your best cup is your rank: Courier, Local, Known, Feared, Legend; and for the crew Duo, Crew, Outfit, Top crew.
+- The Corner Cup and the Tag Cup are free and forgive one lost match. The others cost volts and end with a loss. Lose the final and the fee comes back; two lost finals earn the badge. Leaving a match counts as losing it.
+- Skaters of the eight crews come over to you: beat them in the street, do them one favour, and they skate for you. One from each crew. Crew members stay on their corners after the boss is beaten.
+- After every third crew cup an old crew wants somebody back. Beat the recruit in a duel and they stay. Lose, and you win them again in the street. Until it is settled they sit out cups.
+- Two against two and three against three. Six kinds of mate, each with a habit and a call: Hustler, Diver, Wall, Spotter, Breaker, Mirror. Hold Weapon (H, or Select) to call, for 40 power; it rests 12 seconds. A call that cannot be reached gives its power back.
+- Knocked out, you lie there for 20 seconds and a mate can get you up. Stand by a mate to do the same. The third fall is the last of the round.
+- Sparring is always open, with Stone and Wren on loan until you have a crew.
+- Parts Wars: rivals no longer get stronger with every war you win.
+- Timing: no blow, guard, parry or speed changed. The call is a new button, so online `PROTOCOL` is 15: everybody needs this version.
+
 ## Eight gangs, eight mods
 
 - The intro has something to aim for. On the way with the last parcel you see somebody skate up a skyscraper: Magnus of Iron Crown, with every mod there is on their Kick Coils. A tap skips it. Dez tells later who that was, and what a mod is.

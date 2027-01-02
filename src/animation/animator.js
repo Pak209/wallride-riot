@@ -1336,7 +1336,8 @@ export class Animator {
   berth(foe) {
     const { build } = ANIM;
     return (
-      R.beside + max(build[this.a.id]?.girth || 0, build[foe.id]?.girth || 0)
+      R.beside +
+      max(build[this.a.body]?.girth || 0, build[foe.body]?.girth || 0)
     );
   }
   // The arm or the leg that lands has that much more to do.

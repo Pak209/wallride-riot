@@ -56,9 +56,10 @@ test("every button has a place and a name, and none lies on another", () => {
     Object.keys(TOUCH.buttons).sort(),
     Object.keys(GLASS).sort(),
   );
-  // Every move of a controller is on one of them.
+  // Every move of a controller is on one of them. A mate is called with the
+  // weapon's button, held, and only where there is one.
   assert.deepEqual(
-    Object.values(GLASS).flat().sort(),
+    [...Object.values(GLASS).flat(), "call"].sort(),
     Object.keys(BUTTONS).sort(),
   );
   for (const id in BUTTONS) assert.equal(keyName(id, "touch"), FINGERS[id]);

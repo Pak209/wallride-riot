@@ -371,7 +371,7 @@
   padding-right: max(4vw, calc(var(--r) + 10px));
   padding-bottom: calc(var(--b) + 10px);
 }
-.fit :is(#hub, #war, #lobby, #chapters) {
+.fit :is(#hub, #war, #cups, #lobby, #chapters) {
   padding: 10px calc(var(--r) + 14px) calc(var(--b) + 6px) calc(var(--l) + 14px);
 }
 .fit #talk {
@@ -382,7 +382,7 @@
 .fit #talk .skip {
   right: calc(var(--r) + 14px);
 }
-.fit :is(#menu, #hub, #war, #lobby, #chapters, #talk) button {
+.fit :is(#menu, #hub, #war, #cups, #lobby, #chapters, #talk) button {
   min-height: 40px;
 }
 .fit #menu summary {
@@ -482,7 +482,7 @@
     margin: 4px 4px 0 0;
   }
   /* Pages with a list in the middle leave it more of the height. */
-  .fit :is(#hub, #war, #lobby, #chapters) {
+  .fit :is(#hub, #war, #cups, #lobby, #chapters) {
     gap: 7px;
   }
   .fit :is(#hub, #war, #chapters) .face,
@@ -778,4 +778,23 @@ html:not(.fit) #feel .glass {
 }
 .touch.left #chain {
   left: 57%;
+}
+
+/* A mate who can be called, on the button that calls them when held. */
+#touch b[data-b="gear"][data-call]:before {
+  content: attr(data-call);
+  position: absolute;
+  left: 50%;
+  top: -13px;
+  transform: translateX(-50%);
+  padding: 0 6px;
+  font-size: 11px;
+  line-height: 15px;
+  white-space: nowrap;
+  background: #0b1120d0;
+  color: #9fb0cc;
+}
+#touch b[data-b="gear"].ready:before {
+  background: #7be82c;
+  color: #0b1120;
 }

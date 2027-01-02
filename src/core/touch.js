@@ -19,6 +19,7 @@ export const BUTTONS = {
   swap: 13,
   auto: 17, // no controller has these two: there it is the held right stick
   trick: 18, // and LT in the air
+  call: 19, // nor this: Select calls a mate
 };
 // What each button on the glass does: when tapped, and when held if that is
 // something else. One more needs a line here, a place in TOUCH.buttons, a
@@ -76,7 +77,7 @@ export class TouchPad {
       connected: true,
       mapping: "standard",
       axes: [0, 0, 0, 0],
-      buttons: Array.from({ length: 19 }, () => ({ pressed: false, value: 0 })),
+      buttons: Array.from({ length: 20 }, () => ({ pressed: false, value: 0 })),
     };
     this.fingers = new Map();
     this.spots = {}; // where each button is: { x, y, r }
@@ -329,12 +330,13 @@ export class TouchPad {
   // The button a sliding thumb has come to: well on to it, not past its edge.
   next(f, x, y) {
     const b = this.reach && this.at(x, y, TOUCH.enter * this.reach);
-    return b &&
-      b !== f.b &&
-      TOUCH.slides.includes(b) &&
-      this.acts[b] === GLASS[b] // not a door
+    return b && b !== f.b && TOUCH.slides.includes(b) && this.plain(b) // not a door
       ? b
       : null;
+  }
+  // Does a button do what it always does? One that also calls a mate still does.
+  plain(b) {
+    return this.acts[b][0] === GLASS[b][0];
   }
   // Is a thumb in the middle of a chain?
   get chaining() {
@@ -370,7 +372,7 @@ export class TouchPad {
       f.b &&
       !f.turns &&
       TOUCH.slides.includes(f.b) &&
-      this.acts[f.b] === GLASS[f.b] &&
+      this.plain(f.b) &&
       !this.stray(x, y)
     ) {
       const now = performance.now(),

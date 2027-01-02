@@ -333,6 +333,12 @@ const { chromium } = require("playwright"),
     assert.ok((await read(() => riot.save.volts)) >= purse + 60);
     await shot("street-won");
     await page.click("#play");
+    // Whoever was beaten says what it would take to skate along.
+    await reach(
+      () => document.querySelectorAll("#talk nav button").length === 2,
+      "an offer",
+    );
+    await page.click("text=/Not now/");
     assert.ok(await read(() => riot.state === "play" && riot.script.town));
     assert.notEqual(
       await read(

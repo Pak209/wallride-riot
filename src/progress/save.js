@@ -28,6 +28,8 @@ import { CREW_LIST } from "../story/crews.js";
 import { GANGS, LESSON, TOWN } from "../core/config.js";
 import { MAPS } from "../maps/index.js";
 import { CAPSULES } from "../maps/town.js";
+import { newCross, cleanCross } from "./crossover.js";
+import { newCups, cleanCups, endMatch } from "./cups.js";
 export const KEY = "wallride-riot-save";
 export const LEVEL_MAX = 100;
 export const REWARD = {
@@ -137,6 +139,8 @@ export const newSave = () => ({
   story: {}, // stars of each finished chapter, as bits: 1 done, 2 quick, 4 healthy
   street: {}, // who was beaten in the street, by crew: numbers in its `gang`
   doors: [], // crews whose hideout was found
+  cross: newCross(), // who has come over to you, see crossover.js
+  cups: newCups(), // and what you have won together or alone, see cups.js
   tries: {}, // failed tries in a row, by chapter: the crew eases off
   town: { seen: 0, found: [] }, // been there, and the capsules opened, by number
 });
@@ -201,6 +205,10 @@ export function clean(raw) {
     }
   }
   drops(s);
+  s.cross = cleanCross(s, raw.cross);
+  s.cups = cleanCups(raw.cups);
+  // The game was closed in the middle of a match: that match is lost.
+  if (s.cups.now?.live) endMatch(s, false);
   if (raw.tries && typeof raw.tries === "object")
     for (const c of CHAPTERS) {
       const n = own(raw.tries, c.id) ? whole(raw.tries[c.id], 0, 99, 0) : 0;
@@ -508,16 +516,20 @@ export function reward(
   if (won) s.wins++;
   const record = score > s.best;
   s.best = Math.max(s.best, score);
-  let levels = 0;
+  return gainXp(s, id, xp, { volts, xp, levels: 0, record });
+}
+// More of it, on top of what a match paid. Counts the levels in `to`.
+export function gainXp(s, id, xp, to = { levels: 0 }) {
+  const a = s.avatars[id];
   if (a.level < LEVEL_MAX) a.xp += xp;
   while (a.level < LEVEL_MAX && a.xp >= need(a.level)) {
     a.xp -= need(a.level);
     a.level++;
     a.points++;
-    levels++;
+    to.levels++;
   }
   if (a.level >= LEVEL_MAX) a.xp = 0;
-  return { volts, xp, levels, record };
+  return to;
 }
 
 // ------------------------------------------------------------------- story

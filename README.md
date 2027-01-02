@@ -24,4 +24,4 @@ Run `npm test` with Chrome or Chromium installed, or set CHROMIUM to its executa
 
 ## Credits
 
-In-game skater models generated in Sorceress Studio with Meshy 7.5 from GPT Image 2 reference sheets. The people of Kagari Ward were generated the same way. Item portraits and models generated in Sorceress Studio with Flux and Meshy 7.5. Menu illustration generated for this rebuild. Three.js (MIT) and Barlow Condensed (OFL) notices are included in notices/.
+In-game skater models generated in Sorceress Studio with Meshy 7.5 from GPT Image 2 reference sheets. The people of Kagari Ward were generated the same way. Item models generated in Sorceress Studio with Flux and Meshy 7.5. Item pictures, boss portraits and crew signs made with Grok. Menu illustration generated for this rebuild. Three.js (MIT) and Barlow Condensed (OFL) notices are included in notices/.

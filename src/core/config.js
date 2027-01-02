@@ -460,10 +460,72 @@ export const WAR = {
   // How good they are, on the story's scale of 0 to 1.
   rank: 0.35,
   perLevel: 0.012,
-  perWin: 0.02,
   rankMax: 0.75,
   steps: [-0.25, 0.1, 0.4], // the three dares
   names: ["Easy", "Even", "Hard"],
+};
+// Team matches: two or three a side (src/story/team.js).
+export const TEAM = {
+  need: 1, // rounds to win, unless the match asks for more
+  time: 150, // seconds a round may take; then the healthier side has it
+  rest: 2.8,
+  ringStart: 64,
+  ringEnd: 30,
+  ringWait: 55,
+  ringTime: 80,
+  apart: 2.4, // metres between mates at the start
+  // Whoever is knocked out lies there this long, and a mate close by gets them up.
+  bleed: 20,
+  reach: 2.4,
+  high: 2.5,
+  slow: 3, // metres a second at which a bot comes up to them
+  turn: 9, // this near it stops to turn rather than going round them
+  help: 1.8, // seconds of it
+  forget: 0.5, // how fast that is lost again when the mate has to let go
+  back: [0.4, 0.3], // share of health on getting up; after these one is out for good
+  safe: 1.5, // seconds nothing can touch somebody who just got up
+  wait: 0.9, // seconds before a bot sees that a mate is down
+  danger: 3.5, // a rival this near is dealt with first
+  late: 13, // unless there are fewer seconds left than this
+  leash: 16, // a mate does not go further off than this on their own
+  ally: 0.7, // damage of a mate, next to a rival of the same rank
+  // And less for those who would win it alone; their call is worth having anyway.
+  tame: { brute: 0.6, ace: 0.6 },
+  hp: 1.3, // health of everybody but the player, next to a story foe
+  damage: 1.7,
+  crowd: [0.55, 2], // from this rank on, so many rivals press the player at once
+  gift: 13, // seconds between two cans the Hustler throws
+  giftPower: 14,
+  giftFuel: 0.35,
+  giftReach: 16,
+  slide: 11, // how hard the ground brakes a body, metres a second squared
+};
+// Calling a mate.
+export const ASSIST = {
+  cost: 40, // power of whoever calls
+  rest: 12, // seconds until the next
+  reach: 22, // how far off the one called on may be from their target
+  speed: 32, // metres a second on the way there
+  most: 1.6, // seconds the way may take, with a wait for somebody getting up
+  stop: 1.9, // metres short of the target
+  follow: 28, // metres a second they keep up with it while they swing
+  taunt: 4, // seconds the rivals turn on a mate who asked for it
+  power: 1.6, // of the blow that is called for, next to the mate's other ones
+};
+// Crossover: skaters of the eight crews who come over to yours
+// (src/progress/crossover.js).
+export const CROSS = {
+  call: 3, // after so many crew cup matches an old crew wants somebody back
+  rank: 0.12, // how much better a recruit is than they were in the street
+  parries: 5, // in one match, for a blocker's favour
+};
+// Cups (src/progress/cups.js). Volts come from playing only: they are never sold for
+// money, so neither is a way into a cup.
+export const CUP = {
+  entrants: 8,
+  need: [1, 1, 2], // rounds to win in the quarter, the semi and the final
+  steps: 2, // lost finals that are worth a badge
+  xp: [120, 260], // for a lost final and for a cup
 };
 // The Bell parry, White Bell's move.
 export const TOLL = {

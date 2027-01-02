@@ -102,13 +102,11 @@ const dice = (seed) => () => {
 const draw = (list, random) =>
   list.splice(Math.floor(random() * list.length), 1)[0];
 
-// How good the rivals are: they grow with the skater and with every war won.
+// How good the rivals are: they go by your skater's level alone. Beating one of them
+// does not make the others better (docs/CROSSOVER-LEGAL.md).
 export function rankFor(s, id) {
   const a = s.avatars[id];
-  return Math.min(
-    WAR.rankMax,
-    WAR.rank + (a.level - 1) * WAR.perLevel + s.wars.won * WAR.perWin,
-  );
+  return Math.min(WAR.rankMax, WAR.rank + (a.level - 1) * WAR.perLevel);
 }
 // Three dares: two for a common part, one for a rare one.
 export function offers(s, id) {

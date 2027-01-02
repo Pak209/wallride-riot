@@ -300,15 +300,18 @@ function flies(tape, at, a, dt, foe = null, other = null) {
   for (const q of lab.pellets) q.live = false; // nothing left from last time
   if (foe) {
     stooge.id = foe.id;
+    stooge.body = foe.body;
     stooge.build = foe.build;
     lab.place(stooge, pose, pose.yaw, true, true);
   }
   if (two) {
     second.id = other.id;
+    second.body = other.body;
     second.build = other.build;
     lab.place(second, two, two.yaw, true, true);
   }
   ghost.id = a.id;
+  ghost.body = a.body;
   ghost.build = a.build;
   lab.place(ghost, at, at.yaw, true, true);
   hand(ghost, tape);

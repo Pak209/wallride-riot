@@ -1797,7 +1797,7 @@ function roll(o, m) {
     v = max(m.effort - was.fake[0], hard),
     // Who lets it roll out is on his way up as soon as he has braked enough: he
     // does not go through a glide first.
-    still = EASE[a.id]?.brakes ? (1 - m.drive) * (1 - smooth(was.drag)) : 0,
+    still = EASE[a.body]?.brakes ? (1 - m.drive) * (1 - smooth(was.drag)) : 0,
     moves = smooth((v - 0.8) / 3.2) * (1 - still),
     // How far the whole body leans ahead.
     ahead = m.s[2] * sin(m.face) + m.s[4] * cos(m.face);
@@ -1843,7 +1843,7 @@ function roll(o, m) {
     if (rolls > 0) {
       const w = rolls * moves,
         slow = sin(2 * PI * m.stride) * w;
-      lay(o, SMALL[a.id] || SMALL[3], w);
+      lay(o, SMALL[a.body] || SMALL[3], w);
       // From skate to skate, and the ground comes up into the knees.
       o[C.side] += slow * 0.035;
       o[C.cz] -= slow * 0.05;
@@ -1854,7 +1854,7 @@ function roll(o, m) {
     // Nobody drives it any more. The slower it gets, the taller the body.
     const idle = (1 - m.drive) * (1 - bend);
     if (idle > 0) {
-      const E = EASE[a.id] || EASE[3],
+      const E = EASE[a.body] || EASE[3],
         drag = idle * smooth(was.drag),
         // Rolling, then braking, then up: or braking from the start.
         halts = E.brakes ? 1 - smooth((m.speed - 5) / 3.5) : 0,
@@ -1866,9 +1866,9 @@ function roll(o, m) {
         // It is never quite in balance: the hips go, then the trunk, then the
         // arms.
         sways = idle * moves * (E.brakes ? 0.35 : 1),
-        w = sin(now * 3.7 + a.id) * sways,
-        after = sin(now * 3.7 + a.id - 0.7) * sways,
-        last = sin(now * 3.7 + a.id - 1.3) * sways,
+        w = sin(now * 3.7 + a.body) * sways,
+        after = sin(now * 3.7 + a.body - 0.7) * sways,
+        last = sin(now * 3.7 + a.body - 1.3) * sways,
         rough = sin(now * 63) * (1 - slow) * drag,
         // The skate it has dragged along is lifted in.
         step = drag * (1 - drag) * 4 * slow + halts * (1 - halts) * 4 * drag;
@@ -2036,7 +2036,7 @@ function roll(o, m) {
   }
   // When the skates stand, he stands: he does not rock after them. Unless he
   // throws his weight into a blow.
-  if (EASE[a.id]?.brakes && ahead < 0 && !a.move)
+  if (EASE[a.body]?.brakes && ahead < 0 && !a.move)
     o[C.lean] *=
       1 -
       0.7 *
@@ -2135,22 +2135,22 @@ function meet(m) {
 function wait(o, m, w, was) {
   const { a } = m,
     now = m.time - m.back,
-    W = WAIT[a.id] || WAIT[3],
+    W = WAIT[a.body] || WAIT[3],
     { near } = was,
-    u = now / W.time + a.id * 0.37,
+    u = now / W.time + a.body * 0.37,
     // Ready goes round faster.
-    r = (now * 2.3) / W.time + a.id * 0.2;
+    r = (now * 2.3) / W.time + a.body * 0.2;
   if (near < 1)
     play(W.about, u - floor(u), o, (w * (1 - near)) / (1 - w * near));
   if (near > 0) play(W.ready, r - floor(r), o, w * near);
   // Breath, and the beat.
-  const breath = sin(now * 1.9 + a.id),
+  const breath = sin(now * 1.9 + a.body),
     beat = sin(now * 2 * PI * W.beat[0]) * (1 + 0.5 * near);
   o[C.cx] += (breath * 0.02 + beat * W.beat[1] * 2) * w;
   o[C.high] -= (beat * W.beat[1] - breath * 0.003) * w;
   o[C.raz] += breath * 0.02 * w;
   o[C.laz] += breath * 0.02 * w;
-  if (a.id === 3) {
+  if (a.body === 3) {
     // His head is on it, and so is the free skate.
     const tap = 1 - near;
     o[C.nx] += beat * 0.09 * w * tap;
@@ -2217,7 +2217,7 @@ const braced = (body, leg) => ({
 // lifted in, and the body comes up, a little too far.
 function rise(o, a, t, w) {
   if (t > 0.9) return;
-  const B = BRACED[a.id] || BRACED[3],
+  const B = BRACED[a.body] || BRACED[3],
     step = smooth((t - 0.16) / 0.24),
     air = 4 * step * (1 - step);
   lay(o, B.body, (1 - smooth((t - 0.03) / 0.5)) * w);
@@ -2347,7 +2347,7 @@ function past(m) {
     smooth((m.thrust - 5) / 14) * (1 - smooth((m.speed - 10) / 8)) * s.wish,
     m.snap ? 0 : s.start - dt / 0.2,
   );
-  const { ends, brakes } = EASE[a.id] || EASE[3];
+  const { ends, brakes } = EASE[a.body] || EASE[3];
   s.drag = max(
     smooth(m.speed / ends[0]),
     0.7 *
@@ -2423,14 +2423,14 @@ function both(a, b, k, t, o, w) {
 }
 // The arm that does not swing with the other, where he has one.
 function aside(o, m, v, w) {
-  const p = ASIDE[m.a.id];
+  const p = ASIDE[m.a.body];
   if (p) lay(o, p, m.build.way.aside * smooth((v - 6) / 5) * w);
 }
 // The stride for a speed of `v`, at `at` of its round, as far as `work` says.
 // `up`: how much of a climb it is.
 function stride(o, m, was, v, at, work, up) {
   const B = m.build,
-    id = m.a.id,
+    id = m.a.body,
     one = STRIDE[id] ? id : 3,
     now = m.time - m.back,
     // No two pushes are alike: how deep, how wide and how soon they are drifts

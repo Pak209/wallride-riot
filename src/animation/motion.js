@@ -66,7 +66,7 @@ export function turnTo(q, v, want, w, dt) {
 export class Motion {
   constructor(a) {
     this.a = a;
-    this.build = ANIM.build[a.id] || ANIM.build[3];
+    this.build = ANIM.build[a.body] || ANIM.build[3];
     // The frame the body stands in: +y away from what it skates on, +z ahead.
     this.root = new T.Quaternion();
     this.spin = new Float64Array(3);

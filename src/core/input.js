@@ -10,7 +10,7 @@ const PAD = {
   4: "parry",
   5: "gear",
   6: "brake",
-  8: "again", // shows the course's move again; elsewhere it pauses
+  8: "again", // the course's move again, or calls a mate; elsewhere it pauses
   9: "pause",
   10: "signature",
   11: "lock",
@@ -20,6 +20,7 @@ const PAD = {
   15: "quick",
   17: "auto", // on the glass only
   18: "trick", // and so is this: a controller has LT for it in the air
+  19: "call",
 };
 // The keys that say which way to skate.
 const WAYS = [
@@ -223,6 +224,7 @@ export class Input {
     I.next = p("wheel") || p("pad:next");
     I.quick = p("pad:quick");
     I.drop = p("KeyG");
+    I.call = p("KeyH") || p("pad:call");
     I.swap = h("KeyV") || p("KeyV") || !!this.pad[13];
     I.reverse = false;
     if (!this.modern && (p("KeyS") || p("ArrowDown"))) {

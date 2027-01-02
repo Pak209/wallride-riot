@@ -21,6 +21,7 @@ export const KEYS = {
   weapon: ["2", "D-pad left"],
   again: ["H", "Select"],
   map: ["M", "Select"],
+  call: ["H", "Select"],
 };
 // What a control does, under its key on the course's card.
 export const ACTS = {
@@ -68,6 +69,7 @@ export const FINGERS = {
   pause: "Pause",
   auto: "Hold Lock",
   map: "Tap the radar",
+  call: "Hold Weapon",
 };
 // The name of a control on a controller (`pad`), on a phone (`pad` is "touch"),
 // or with classic steering

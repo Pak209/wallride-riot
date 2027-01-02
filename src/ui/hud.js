@@ -73,6 +73,9 @@ export class Hud {
       "<div class=power><u></u></div>" +
       "<div class=next hidden><b></b><span></span><div><u></u></div></div>";
     this.at = (q) => life.querySelector(q);
+    this.side = document.createElement("div");
+    this.side.id = "mates";
+    life.append(this.side);
     this.clock = hud.querySelector("#clock");
     const chain = (this.chain = document.createElement("div"));
     chain.id = "chain";
@@ -129,6 +132,35 @@ export class Hud {
       this.at(".gas").style.setProperty("--n", n),
     );
     this.fill(".power u", mp);
+  }
+  // Who skates beside one: health, and a ring that fills until they can be called.
+  mates(all) {
+    this.on("mates", all.map((m) => m.name).join(), () =>
+      this.side.replaceChildren(
+        ...all.map((m) => {
+          const e = document.createElement("div");
+          e.innerHTML =
+            "<i><img alt=''></i><div><b></b><small></small><div class=bar><u></u></div></div>";
+          e.querySelector("img").src = m.face;
+          e.querySelector("b").textContent = m.name;
+          return e;
+        }),
+      ),
+    );
+    all.forEach((m, i) => {
+      const e = this.side.children[i];
+      this.on("mate" + i, m.name + m.state + m.left + m.role, () => {
+        e.className = m.state;
+        e.querySelector("small").textContent =
+          m.state === "gone" ? "Out" : m.left ? "Down " + m.left : m.role;
+      });
+      this.on("mhp" + i, m.name + " " + m.hp.toFixed(3), () => {
+        e.querySelector("u").style.transform = `scaleX(${m.hp})`;
+      });
+      this.on("mcall" + i, m.name + " " + m.call.toFixed(2), () => {
+        e.style.setProperty("--call", m.call);
+      });
+    });
   }
   // What the next levels bring (`ahead` in save.js), or null to leave it out.
   next(q) {

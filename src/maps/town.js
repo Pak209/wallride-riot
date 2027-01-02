@@ -47,7 +47,7 @@ export const BUILDINGS = [
   // Electric Block
   [-24, -11, -22, -11, 14, "glass", "nw", "electric"],
   [-38, -28, -22, -11, 10, "tile", "n", "boutique"],
-  [-49, -42, -22, -11, 7, "plaster", "ne", "records"],
+  [-49, -42, -22, -11, 7, "plaster", "ne", "cups"],
   [-24, -11, -49, -35, 11.5, "tile", "ws", "garage"],
   [-36, -28, -49, -35, 16, "glass", "s", "electric"],
   [-49, -40, -49, -35, 8.5, "metal", "se", "records"],
@@ -108,6 +108,13 @@ export const PLACES = [
     name: "Parts Wars den",
     at: [50.6, 32.5],
     face: "w",
+  },
+  {
+    id: "cups",
+    act: "cups",
+    name: "Cup hall",
+    at: [-45.5, -9.4],
+    face: "n",
   },
   {
     id: "dojo",

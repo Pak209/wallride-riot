@@ -217,8 +217,18 @@ test("both halves of a stride are the same, left for right", () => {
 test("every blow has a clip of its own, for everybody", () => {
   for (const id in MOVES)
     for (const a of WHO.keys()) {
-      const c = clipOf(MOVES[id], { id: a, turn: 0, step: 0 }, null, 0),
-        other = clipOf(MOVES.light2, { id: a, turn: 0, step: 0 }, null, 0),
+      const c = clipOf(
+          MOVES[id],
+          { id: a, body: a, turn: 0, step: 0 },
+          null,
+          0,
+        ),
+        other = clipOf(
+          MOVES.light2,
+          { id: a, body: a, turn: 0, step: 0 },
+          null,
+          0,
+        ),
         o = new Float32Array(SIZE);
       if (id !== "light2") assert.notEqual(c, other, id + " has no clip");
       near(c.w, MOVES[id].w, 1e-9, id + " is timed by its move");
@@ -438,7 +448,8 @@ test("every state a skater can be in is drawn, and bones keep their length", () 
 });
 test("a whole turn goes on the way it goes, and ends facing the front", () => {
   const turning = Object.keys(MOVES).filter(
-    (id) => clipOf(MOVES[id], { id: 0, turn: 0, step: 0 }, null, 0).spins,
+    (id) =>
+      clipOf(MOVES[id], { id: 0, body: 0, turn: 0, step: 0 }, null, 0).spins,
   );
   assert.ok(turning.length > 5, "blows that turn: " + turning);
   for (const id of turning)

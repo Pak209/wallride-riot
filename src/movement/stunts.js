@@ -21,7 +21,7 @@ export function moreOf(a, id, asked) {
   if (!q || id > STUNT.plain || q.name !== STUNTS[asked]?.name) return 0;
   if (id > 1) return a.style > 0 ? id + DOUBLE : 0;
   if (a.style < 2) return 0;
-  return OWN + a.id + (a.style > 2 && a.offWall ? 4 : 0);
+  return OWN + a.body + (a.style > 2 && a.offWall ? 4 : 0);
 }
 
 // Seconds until somebody in the air is down again, if nothing is in the way.

@@ -1,4 +1,4 @@
-// Pictures of skate parts, made by tools/parts-art.cjs: one for each part, and
+// Pictures of skate parts, fitted by tools/import-art.cjs: one for each part, and
 // one of the street part of each slot.
 import bootsCloudstep from "../../items/parts/boots-cloudstep.webp";
 import bootsHammers from "../../items/parts/boots-hammers.webp";

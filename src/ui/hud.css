@@ -572,3 +572,72 @@
 #hub .style .node:after {
   display: none;
 }
+
+/* ---- who skates beside one ---- */
+#hud #mates {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  display: flex;
+  gap: 0.6em;
+}
+#hud #mates > div {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.3em 0.7em 0.3em 0.3em;
+  background: #0b1120c8;
+}
+#hud #mates i {
+  position: static;
+  transform: none;
+  display: block;
+  width: 2.7em;
+  height: 2.7em;
+  border: 0;
+  border-radius: 50%;
+  padding: 0.22em;
+  background: conic-gradient(#7be82c calc(var(--call, 0) * 360deg), #2c3957 0);
+}
+#hud #mates img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #1a2338;
+}
+#hud #mates b,
+#hud #mates small {
+  display: block;
+  font-weight: inherit;
+  font-size: 1.05em;
+  line-height: 1.05;
+  padding: 0;
+}
+#hud #mates small {
+  font-size: 0.8em;
+  color: #9fb0cc;
+}
+#hud #mates .bar {
+  width: 6em;
+  height: 0.45em;
+  background: #1a2338;
+  margin-top: 0.2em;
+}
+#hud #mates .bar u {
+  display: block;
+  height: 100%;
+  background: #7be82c;
+  transform-origin: 0 0;
+}
+#hud #mates .down :is(small) {
+  color: #ff5a6e;
+}
+#hud #mates .down .bar u {
+  background: #fff1cf;
+}
+#hud #mates .gone {
+  opacity: 0.45;
+  filter: grayscale(1);
+}

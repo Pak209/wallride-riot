@@ -768,7 +768,7 @@ export function fly(o, m) {
     t = max(0, m.airT - m.back),
     left = m.soon + m.back,
     all = t + left,
-    P = FOUR[a.id] || FOUR[3],
+    P = FOUR[a.body] || FOUR[3],
     k = m.lead > 0 ? 0 : 1,
     late = m.build.gap,
     // A step off a kerb is not a jump, and rolling off a roof is none either.
@@ -868,7 +868,7 @@ function stunt(o, m, k, P) {
     u = clamp(t / q.time, 0, 1),
     p = u - (0.55 * sin(2 * PI * u)) / (2 * PI),
     small = smooth(u / 0.24) * (1 - smooth((u - 0.68) / 0.32)),
-    id = BALLS[a.id] ? a.id : 3;
+    id = BALLS[a.body] ? a.body : 3;
   SHARE.set(ALL);
   if (q.flip) put(o, q.turn || q.tight ? TIGHT[k] : BALLS[id][k], small);
   else if (q.turn) put(o, TIGHT[k], small);
@@ -896,7 +896,7 @@ const ROUND_IN = [0.62, 0.95, 0.85, 0.74], // seconds for once around
     [36, 18, 0.11],
   ];
 function tread(o, m, t, w) {
-  const id = FOUR[m.a.id] ? m.a.id : 3,
+  const id = FOUR[m.a.body] ? m.a.body : 3,
     fore = ROUND_OF[id][0],
     out = ROUND_OF[id][1],
     leg = ROUND_OF[id][2],
@@ -953,7 +953,7 @@ function room(a, left) {
 // Over once, backwards, in as much time as there is. `u` is how much of the
 // flight is behind it.
 function over(o, m, k, backed, u, t) {
-  const id = BALLS[m.a.id] ? m.a.id : 3,
+  const id = BALLS[m.a.body] ? m.a.body : 3,
     x = clamp(u, 0, 1) * PARTED,
     n = min(PARTED - 1, Math.floor(x)),
     way = (backed ? BACKED : TURNED)[id],
@@ -1316,7 +1316,7 @@ function stroking(o, m, left, age, on, wind) {
   // winds up, and with the button down that is the whole ride.
   add(
     o,
-    STYLE[STYLE[a.id] ? a.id : 3][left ? 1 : 0],
+    STYLE[STYLE[a.body] ? a.body : 3][left ? 1 : 0],
     along * (1 - 0.5 * on) * (1 - 0.2 * wind),
   );
 }
@@ -1675,7 +1675,7 @@ function sway(o, p, body, arms) {
   }
 }
 export function alongRail(o, m) {
-  const id = RAILS[m.a.id] ? m.a.id : 3,
+  const id = RAILS[m.a.body] ? m.a.body : 3,
     rate = FIDGET[id][0],
     far = FIDGET[id][1],
     every = FIDGET[id][2],
@@ -1965,7 +1965,7 @@ export function land(o, m) {
     hard = smooth((hit - 7) / 8),
     // Even from low down everybody lands a little like themselves.
     most = 0.4 * smooth((hit - 6) / 6) + 0.6 * smooth((hit - 14) / 7),
-    H = HARDEST[m.a.id] || HARDEST[3];
+    H = HARDEST[m.a.body] || HARDEST[3];
   if (hit < 1.5 || t > H[k].dur) return;
   if (hard < 1) play(SOFT[k], t, o, smooth((hit - 1.5) / 6) * during(SOFT, t));
   if (hard > 0) play(HARD[k], t, o, hard * during(HARD, t));

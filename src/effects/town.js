@@ -128,6 +128,7 @@ const SHOPS = {
     "#dba54a",
     "cups",
   ],
+  cups: ["杯の館", "Cup hall", "#1f2c40", "#ffc62b", "#19a7c9", "hall"],
   wars: ["部品横丁", "Parts Wars", "#241c22", "#ff7a4a", "#ff5630", "wheels"],
   flower: [
     "花 ことり",
@@ -782,6 +783,7 @@ const SIGN = {
   sake: 0,
   cafe: 3,
   wars: 11,
+  cups: 10,
   flower: 12,
   tea: 13,
   dojo: 10,
@@ -1089,6 +1091,7 @@ const KEEPERS = {
   wheels: ["mechanic", 1],
   arcade: ["clerk", 1],
   wars: ["city", 1],
+  cups: ["teacher", 0],
   garage: ["mechanic", 0],
   dojo: ["teacher", 0],
   dome: ["city", 0],

@@ -1,6 +1,22 @@
 # Crew ranks, recruits and 3v3: the plan
 
-Nothing of this is built. Written on 1 January 2027 against the uncommitted tree on top of `a617277`, which is still being edited, so line numbers may shift a little. "Suggested" numbers are first guesses.
+**Built since, on 1 January 2027: steps 1 to 6** (team matches, recruits, solo and crew cups, callouts, three a side). Online team matches and a rating for people (steps 7 and 8) are not. Where the decisions below differ from the plan further down, the decisions hold.
+
+| Question                 | Decided                                                                                                                                                                        |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Name                     | **Crossover**                                                                                                                                                                  |
+| Cup                      | 8 enter, 3 rounds, only the final is a best of three. One may stop between rounds                                                                                              |
+| Losing                   | One retry in the two free cups. All others cost a fee and end with a loss                                                                                                      |
+| Lost final of a paid cup | The fee comes back, with XP. Two lost finals of one cup earn its badge                                                                                                         |
+| Joining                  | Beat them in the street, then one favour                                                                                                                                       |
+| Size                     | One from each crew, eight at most, can be swapped                                                                                                                              |
+| Callout                  | A duel with the recruit, see `CROSSOVER-LEGAL.md`. Win: they stay, and the crew asks again later. Lose: they go back until beaten again. Until it is settled they sit out cups |
+| Knocked out              | A mate has to get you up within 20 s, on both sides. The third fall is the last                                                                                                |
+| Ranks                    | Badges for cups won. A rating for people will be something else                                                                                                                |
+| Three a side             | 3 recruits and the Block Cup                                                                                                                                                   |
+| Volts                    | Never sold for money                                                                                                                                                           |
+
+The rest of this file is the plan as it was. Written on 1 January 2027 against the uncommitted tree on top of `a617277`, which is still being edited, so line numbers may shift a little. "Suggested" numbers are first guesses.
 
 ## 1. Verdict
 

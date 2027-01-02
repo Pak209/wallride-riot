@@ -1459,12 +1459,12 @@ const build = () =>
 // that was only just now, and `turn` how far round the hips are, in radians.
 // `above`: how much higher up the other one will be, if this one stands.
 export function clipOf(mv, a, last, turn, above = 0) {
-  const all = BUILT[a.id] || BUILT[3];
+  const all = BUILT[a.body] || BUILT[3];
   let id = mv.id;
   if (above > UP) {
     if (id === "light1") return all.hopJab;
     if (id === "light2") return all.hopCross;
-    if (id === THIRD[a.id]) return all.hopKick;
+    if (id === THIRD[a.body]) return all.hopKick;
   }
   // The other leg.
   if (id === "airLight" && a.step % 2) id = "airLeft";

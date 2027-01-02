@@ -294,6 +294,18 @@ export class TouchLayer extends TouchPad {
     this.keys.attack.dataset.n =
       way === "talk" ? "Talk" : way ? "Enter" : NAMES.attack;
   }
+  // In a team match the weapon's button calls a mate when it is held: `text` says
+  // who, and `ready` whether they would come. An empty text: nobody to call.
+  mate(text, ready) {
+    const g = this.keys.gear;
+    if (this.called !== text) {
+      this.called = text;
+      this.acts.gear = text ? ["gear", "call"] : GLASS.gear;
+      text ? (g.dataset.call = text) : delete g.dataset.call;
+    }
+    if (g.classList.contains("ready") !== !!ready)
+      g.classList.toggle("ready", !!ready);
+  }
   // Whether the buttons bear their names.
   named(on) {
     if (this.names !== on) root.classList.toggle("names", (this.names = on));

@@ -159,7 +159,7 @@ function styled(a, sim, I) {
   )
     return;
   a.styleT = a.parry = 0;
-  const id = moveFor(a.id, a.style, a.way);
+  const id = moveFor(a.body, a.style, a.way);
   startMove(a, id, sim, I);
   if (MOVES[id].veil) a.veil = STYLE.veil;
 }
@@ -567,7 +567,7 @@ function ultimate(a, sim) {
 }
 function choose(a, key, I, sim) {
   if (a.move && a.move.style === "on" && a.style > 2 && key !== "gear")
-    return endFor(a.id);
+    return endFor(a.body);
   const low = (b) =>
     b &&
     b.hp <= COMBAT.finisherHp &&

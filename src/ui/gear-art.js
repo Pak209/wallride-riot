@@ -1,4 +1,4 @@
-// Pictures of things to wear, made by tools/gear-art.cjs.
+// Pictures of things to wear, fitted by tools/import-art.cjs.
 import backCoils from "../../items/gear/back-coils.webp";
 import backPack from "../../items/gear/back-pack.webp";
 import backRibbons from "../../items/gear/back-ribbons.webp";

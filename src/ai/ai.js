@@ -28,6 +28,7 @@ import { route, way } from "../core/nav.js";
 import { rushGoal } from "../core/rush.js";
 import {
   COMBAT,
+  MOVE,
   BAG,
   TIERS,
   STUNTS,
@@ -131,6 +132,7 @@ function clear(I) {
     I.quick =
     I.drop =
     I.swap =
+    I.call =
       false;
   I.slot = I.trick = 0;
 }
@@ -234,7 +236,9 @@ export function botIntent(a, I, sim, dt) {
   if (think) {
     n.t = lv.react * (0.8 + R() * 0.4);
     // In a jam there is nobody to fight, only somebody to outdo.
-    n.target = jam ? sim.team.find((o) => o !== a) : pickTarget(a, sim);
+    n.target = jam
+      ? sim.team.find((o) => o !== a)
+      : sim.script?.target?.(sim, a) || pickTarget(a, sim);
   }
   const b = n.target;
   if (!b || !b.hp) return;
@@ -254,7 +258,13 @@ export function botIntent(a, I, sim, dt) {
     )
       pressing++;
   const allowed =
-    !jam && (p.kite || (b.bot && b !== sim.player) || pressing < lv.attackers);
+    !jam &&
+    (p.kite ||
+      (sim.script?.press
+        ? pressing < sim.script.press(sim, b)
+        : (b.bot && b !== sim.player) || pressing < lv.attackers));
+  // In a team match: somebody to help up, or to stay with.
+  const errand = sim.script?.errand?.(sim, a) || null;
   // Tags only matter where the rules of the match count them.
   const turf = !sim.script || sim.script.turf;
   if (think && n.modeT <= 0) {
@@ -300,6 +310,11 @@ export function botIntent(a, I, sim, dt) {
   if (r > zone) {
     goal.x = goal.y = goal.z = 0;
     I.boost = r > zone + 2 && gas > 0.1;
+  } else if (errand) {
+    goal.x = errand.x;
+    goal.y = errand.y;
+    goal.z = errand.z;
+    I.boost = gas > 0.15 && hypot(errand.x - a.x, errand.z - a.z) > 14;
   } else if (n.mode === "rush" && rush) {
     goal.x = rush.x;
     goal.y =
@@ -446,7 +461,7 @@ export function botIntent(a, I, sim, dt) {
       if (edge < a.y - 1) ((I.jump = I.jumpHeld = true), (n.holdT = 0.5));
     }
     // Walls on the way are for riding, more so for the showy skaters.
-    if (think && a.speed > 11 && R() < p.route) {
+    if (think && !errand && a.speed > 11 && R() < p.route) {
       const px = a.x + s * 5,
         pz = a.z + c * 5;
       let wall = max(abs(px), abs(pz)) > LIMIT;
@@ -471,7 +486,15 @@ export function botIntent(a, I, sim, dt) {
     if (!I.slot) consume(a, n, d, I);
   }
   // Wedged in a corner: back out towards the open floor for a moment.
-  const pinned = a.mode === "ground" && a.speed < 1.5 && !a.stun && !a.down;
+  // Close enough to whoever lies there to take care, with nothing in between.
+  const close =
+    errand &&
+    a.mode === "ground" &&
+    abs(errand.y - a.y) < errand.high &&
+    hypot(errand.x - a.x, errand.z - a.z) < errand.turn &&
+    clearance(a.x, a.y + 0.6, a.z, errand.x, errand.y + 0.6, errand.z, 0) >= 1;
+  const pinned =
+    !close && a.mode === "ground" && a.speed < 1.5 && !a.stun && !a.down;
   n.pinT = pinned && !a.move ? n.pinT + dt : 0;
   if (n.pinT > 0.2 && !(n.awayT > 0)) {
     n.awayT = 0.5;
@@ -550,6 +573,24 @@ export function botIntent(a, I, sim, dt) {
   }
   if (a.stun > 0.25 && think && a.power > 40 && a.string >= 3 && R() < lv.parry)
     I.dodge = true;
+  if (errand) {
+    // Helping takes both hands, and whoever comes too fast only skates past.
+    I.trick = 0;
+    if (a.mode === "grind") I.jump = I.jumpHeld = true;
+    else if (close) {
+      const far = hypot(errand.x - a.x, errand.z - a.z) - errand.stay,
+        // Not facing them: stop and turn, or it becomes a circle round them.
+        wide = abs(off) > 0.5;
+      if (far < 0 || wide || far < (a.speed - errand.slow) / MOVE.brake) {
+        I.push = I.boost = I.jump = false;
+        // Braking in a curve is a slide, and a slide keeps its speed.
+        if (far < 0 || a.speed > errand.slow) ((I.brake = true), (I.steer = 0));
+        else if (wide) I.idle = true;
+        else I.push = true;
+      }
+    }
+    return;
+  }
   if (!allowed || a.stun || a.down || r > zone + 1) return;
   const facing = abs(wrap(angle(a, b) - a.yaw));
   const level = abs(a.y - b.y) < 2;
