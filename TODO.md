@@ -11,6 +11,7 @@
 - [ ] **Try two different stat sheets** (locker, Stats): all Speed and Attack, then all Health and Defense. Do they feel like two ways to play? Bots make little of Speed, so only you can say what it is worth.
 - [ ] **Play a few Coil Duels.** Are Easy, Even and Hard what they say? Do you feel the difference between parts, and does losing one sting the right amount?
 - [ ] Try all three rushes. Too many, too few, or the right prizes?
+- [ ] **Check the name Skyline Kick** in the official trademark registers before the App Store page, and change it in App Store Connect.
 - [ ] **Decide about a server on the internet.** Everything is ready; `server/HOSTING.md` has the steps. It needs a rented server and a domain name.
 - [ ] **Meet somebody in town** with two phones on your Wi-Fi. Do they move smoothly, and is the challenge easy to see?
 - [ ] **Play two and three a side with people** on your Wi-Fi (`npm run phone`). Is it clear who is on your side, and does the rating move fairly?
@@ -31,6 +32,7 @@
 
 ## Done
 
+- [x] Renamed to Skyline Kick, the name in one file
 - [x] Pick one skater, find the other three
 - [x] Matchmaking ready to host, names filtered
 - [x] A shared town on one server: see, greet and challenge each other

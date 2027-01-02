@@ -1,5 +1,11 @@
 # Changelog
 
+## The game is called Skyline Kick
+
+- New name on the title, in the browser's tab, under the iPhone's icon and on the floors and signs, where RIOT is now KICK. Saves are kept.
+- The name stands in one file, `src/core/name.js`, so it can be changed again quickly.
+- A web search found no game with this name. The closest is Skyline Skaters, a phone game of 2014 about skating over roofs. The official trademark registers have not been checked; that should happen before the App Store page.
+
 ## Pick one skater, find the other three
 
 - A new game asks who you are: Kiri, Bo, Juno or Vale. The other three are somewhere in the city, one in each quarter further out: Neon Core, Silk Lanes, Rust Docks and Candy Hill. They show on the round map when you are near, and Your Crew says which quarter.

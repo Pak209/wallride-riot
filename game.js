@@ -156,6 +156,7 @@ import { clearEdges, edgeX, edgeY, ROOM } from "./src/ui/edge.js";
 import { Host, Guest, cleanName } from "./src/net/room.js";
 import * as online from "./src/net/online.js";
 import * as rtc from "./src/net/rtc.js";
+import { FIRST, LAST } from "./src/core/name.js";
 import * as Save from "./src/progress/save.js";
 import * as Friends from "./src/progress/friends.js";
 import { COSMETICS } from "./src/progress/catalog.js";
@@ -586,7 +587,7 @@ function overlay(m) {
   if (m === "result" && !practice) drawReport();
   $("h1").innerHTML =
     m === "title"
-      ? "Wallride<br><em>Riot</em>"
+      ? FIRST + "<br> <em>" + LAST + "</em>"
       : m === "pause"
         ? room
           ? "Still live"

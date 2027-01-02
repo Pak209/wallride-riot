@@ -1,4 +1,6 @@
-# Wallride Riot
+# Skyline Kick
+
+Called Wallride Riot until January 2027; the project, its files and its saves still carry that name.
 
 A browser game for desktop and phone about inline skating and melee combat, on rocket skates called Kick Coils. Choose Kiri, Bo, Juno or Vale. Fight three AI skaters or invited friends across eight arenas, four in the open (Night district, Storm drain, Cloud shrine, Iron harbor) and four inside buildings (Kagari Dome, Parking, Playhouse, Underground): outlast them, or hold five of the seven turf tags. Collect weapons and power-ups from the rooftops, score with tricks and combos, and spend what you earn on skills, weapons and looks. A training course, where a hologram shows every move and holograms stand in for rivals, teaches it all step by step, and a twenty-chapter story sends eight crews and their bosses after you. The game opens in Kagari Ward, a town of nine districts at night that takes the place of a menu: skate to its gates, shops and people to get to everything else, and look for the capsules on its roofs. Practice Yard has a sparring partner and a timed gate tour of the arena.
 

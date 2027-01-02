@@ -1,4 +1,5 @@
 // Everything the shop sells. Prices are in volts.
+import { FIRST } from "../core/name.js";
 import { WEAPON } from "../items/bag.js";
 export const COIN = "volts";
 export const WEAPON_PRICE = {
@@ -177,7 +178,7 @@ export const COSMETICS = {
     tagger: { name: "Tag hunter", price: 150 },
     pilot: { name: "Sky pilot", price: 300 },
     storm: { name: "Tailwind", price: 600 },
-    starter: { name: "Riot starter", price: 1200 },
+    starter: { name: FIRST + " starter", price: 1200 },
     legend: { name: "Night legend", price: 5000 },
     zero: { name: "Pair Zero", won: "Dez, with all four relics" },
   },

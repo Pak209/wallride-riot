@@ -1,4 +1,5 @@
 // Canvas textures and batching helpers shared by every arena's art.
+import { FIRST, MARK } from "../core/name.js";
 import * as T from "three";
 import { LIMIT } from "../core/world.js";
 const { max, min, abs, floor, round, hypot, sqrt } = Math;
@@ -114,7 +115,7 @@ export const roadUp = (base = "#3a3358", arrow = "#ffbb19", edge = "#19e3f2") =>
   });
 // Two rows of four signs.
 const SIGNS = [
-  "RIOT",
+  MARK,
   "NIGHT LINE",
   "KICK HOUSE",
   "NOODLES",
@@ -173,8 +174,8 @@ export const banner = (
     g.textBaseline = "middle";
     g.lineJoin = "round";
     [
-      ["WALLRIDE", 60],
-      ["RIOT", 1130],
+      [FIRST.toUpperCase(), 60],
+      [MARK, 1130],
       ["///", 1720],
     ].forEach(([s, x]) => {
       g.strokeStyle = "#17132b";

@@ -1,5 +1,6 @@
 // The look of the four halls one fights in: the dome, the car park, the
 // playhouse and the underground. Like themes.js, but with a roof over it all.
+import { MARK } from "../core/name.js";
 import * as T from "three";
 import { Street, PAINTS } from "./street.js";
 import { boxes, wedges, LIMIT, ROOF } from "../core/world.js";
@@ -147,7 +148,7 @@ export const dome = {
       // The boards round the rink.
       const sets = [
         ["#0f58c8", "#ffffff", "KAGARI DOME"],
-        ["#ffffff", "#e8501a", "RIOT NIGHT"],
+        ["#ffffff", "#e8501a", MARK + " NIGHT"],
         ["#e8501a", "#ffffff", "ROLL ON"],
         ["#0b1a38", "#7fd8ff", "VOLT"],
       ];
@@ -250,7 +251,7 @@ export const dome = {
           g.lineTo(i * 130 - 200, 512);
           g.fill();
         }
-        words(g, "RIOT NIGHT", 512, 190, 190, "#fff", "#0b1a38", 940);
+        words(g, MARK + " NIGHT", 512, 190, 190, "#fff", "#0b1a38", 940);
         words(g, "LIVE FROM KAGARI", 512, 380, 88, "#ffc83a", "#0b1a38", 900);
       },
       false,

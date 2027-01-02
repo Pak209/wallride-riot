@@ -68,7 +68,7 @@ Before adding a rule, ask: _does what happened with one opponent change how anot
 ## Names and looks
 
 - The project takes ideas, never names, characters, designs or levels from other games and comics (see GAMEPLAY.md). "Parts Wars" and the title "Storm rider" were too near to _Air Gear_ and are now **Coil Duels** and **Tailwind**.
-- Not checked yet: whether "Wallride Riot", "Kick Coils" and "Crossover" are free as names. Do that before the store page.
+- Not checked in the official trademark registers yet: whether "Skyline Kick", "Kick Coils" and "Crossover" are free as names. Do that before the store page.
 - Songs and pictures came from the owner of the project. Keep a note of how each was made and the terms of the tool, in case somebody asks.
 
 ## Volts and cups

@@ -1,4 +1,4 @@
-# Wallride Riot
+# Skyline Kick (the project is still called wallride-riot)
 
 Read README.md. Run npm ci and npm test before changing gameplay. Work on a feature branch and report test results, any untested changes, and timing changes.
 
@@ -6,6 +6,7 @@ Read README.md. Run npm ci and npm test before changing gameplay. Work on a feat
 - src/maps/ holds the eight arena layouts, one file each; src/core/world.js loads the current one. nav.js, city.js and the tests read it, so change a layout there only. Looks are in src/effects/themes.js, those of the four indoor arenas in venues.js; the town's outer wards are maps/wards.js and effects/wards.js. town.js there is Kagari Ward, the town the game opens in and its only menu: not an arena, drawn by src/effects/town.js, with its rules in src/story/town.js.
 - server/ runs quick matches: a room without a player-host (src/net/public.js), on the same rules.
 - src/net/ is online play: the host's game decides, guests predict. State that affects play must fit wire.js; numbers and switches on a skater join by themselves, references and strings do not. Raise PROTOCOL in room.js when rules or packets change.
+- src/core/name.js is the only place with the game's name. Saves, the app's address and bundle ID keep the old one.
 - src/core/config.js holds every tuning number. Bots and players share one intent object and one controller.
 - game.js owns menus, HUD and feedback. art.js builds skater skeletons, weapons and lights; src/effects/city.js draws the arena.
 - index.html is the template. build.cjs embeds all assets into the portable HTML. Edit the sources and regenerate the demo.
