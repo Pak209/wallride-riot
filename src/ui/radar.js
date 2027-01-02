@@ -198,16 +198,22 @@ export class Radar {
         const [x0, x1, z0, z1] = w.at,
           [u0, v0] = at(x1, z1),
           [u1, v1] = at(x0, z0),
-          beaten = town.beaten.includes(k.id),
+          yours = town.mine.includes(w.id),
+          beaten = !yours && town.beaten.includes(k.id),
           size = min(u1 - u0, v1 - v0, r * 9) * 0.62;
-        g.fillStyle = k.color;
+        g.fillStyle = yours ? town.emblem.ink : k.color;
         g.globalAlpha = beaten ? 0 : 0.2;
         g.fillRect(u0, v0, u1 - u0, v1 - v0);
         g.globalAlpha = beaten ? 0.14 : 0.5;
         g.save();
         g.translate((u0 + u1 - size) / 2, (v0 + v1 - size) / 2);
         g.scale(size / 100, size / 100);
-        g.fill((k.path ||= new Path2D(k.mark)), "evenodd");
+        g.fill(
+          yours
+            ? new Path2D(town.emblem.mark)
+            : (k.path ||= new Path2D(k.mark)),
+          "evenodd",
+        );
         g.restore();
         g.globalAlpha = 1;
       }

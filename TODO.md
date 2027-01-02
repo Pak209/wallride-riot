@@ -27,6 +27,9 @@
 
 ## Done
 
+- [x] Districts to win, an emblem over them, four relics and a last duel
+- [x] Skate parts that show on the Kick Coils
+- [x] Settings: difficulty, other keys and buttons, less camera shake, a save that moves
 - [x] Stat sheet: Health, Speed, Attack and Defense, equal sums online
 - [x] Kagari Ward: a town between the matches, with shops, people, gates and hidden capsules
 - [x] Touch controls for a phone held sideways
@@ -54,13 +57,6 @@
 
 ## Later
 
-- [ ] Coil Duels, next: a crew emblem to defend, a map of districts to win, four boss relics with a last chapter
-- [ ] Parts that show on the skates (models or colours)
 - [ ] Part bets between friends online (saves live in the browser, so this needs a safe way to swap)
 - [ ] More tricks: grabs and spins on their own buttons
-- [ ] Difficulty choice in the menu
-- [ ] Best-of-three rounds
-- [ ] Music
-- [ ] Key remapping and a reduced camera shake option
-- [ ] Move a save between computers
 - [ ] Short room codes and a public lobby list (needs a small server)

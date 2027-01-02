@@ -28,6 +28,7 @@ import {
   VEIL,
   FINALE,
   WAR,
+  CLAIM,
   TOWN,
   TOLL,
   GANGS,
@@ -87,7 +88,7 @@ import { CREW_LIST, crewOf, holderOf } from "./src/story/crews.js";
 import { lens, CUES } from "./src/story/sighting.js";
 import { Prologue, SCENES, OPENING, FOES } from "./src/story/prologue.js";
 import { Shot } from "./src/camera/shots.js";
-import { crewCard, coilsCard } from "./src/ui/emblem.js";
+import { crewCard, coilsCard, ownEmblem } from "./src/ui/emblem.js";
 import { KINDS, foeLook } from "./src/story/foes.js";
 import { Story, casting } from "./src/story/story.js";
 import { War } from "./src/story/war.js";
@@ -103,6 +104,7 @@ import { foeBuild } from "./src/story/foes.js";
 import { WarPage, partPic, listed } from "./src/ui/war.js";
 import { leftOf, pointsAt } from "./src/progress/stats.js";
 import { openWar, closeWar, foeOf } from "./src/progress/wars.js";
+import * as Claims from "./src/progress/claims.js";
 import {
   movesOf,
   moveOf,
@@ -540,9 +542,11 @@ function overlay(m) {
     ? "Leave the room"
     : save.war
       ? "Give up and lose " + listed(save.war.mine)
-      : script?.cup && m === "pause"
-        ? "Give up this match"
-        : "Back to town";
+      : save.turf.on && m === "pause"
+        ? "Give up and lose " + Claims.wardName(save.turf.on)
+        : script?.cup && m === "pause"
+          ? "Give up this match"
+          : "Back to town";
   if (m === "pause") drawBag();
   if (m === "result" && !practice) drawReport();
   $("h1").innerHTML =
@@ -1001,8 +1005,12 @@ function settleUp() {
     xp: p.tally.xp,
     base: !script || !!script.jam || sim.won,
   });
-  if (script?.war) earned.war = closeWar(save, sim.won);
-  else if (script?.jam) earned.jam = Save.noteJam(save, arena, p.score);
+  if (script?.war) {
+    const { offer } = script;
+    if (offer.claim) earned.claim = Claims.closeClaim(save, offer, sim.won);
+    else earned.war = closeWar(save, sim.won);
+    earned.called = Claims.countDuel(save);
+  } else if (script?.jam) earned.jam = Save.noteJam(save, arena, p.score);
   else if (script?.team) {
     if (script.cup) {
       earned.cup = Cups.endMatch(save, sim.won);
@@ -1191,16 +1199,43 @@ function drawReport() {
   }
   if (!r.saved) add("This browser is blocking saves", "");
   $("#report").replaceChildren(
-    r.war
-      ? prize(r.war)
-      : script && !script.jam && !script.team && !script.chapter?.street
-        ? stars(script.stars)
-        : line("div", grade(p.score), "grade"),
+    r.claim
+      ? spoils(r.claim)
+      : r.war
+        ? prize(r.war)
+        : script && !script.jam && !script.team && !script.chapter?.street
+          ? stars(script.stars)
+          : line("div", grade(p.score), "grade"),
     table,
     pay,
   );
 }
 
+// What came of a duel for a ward, a relic or Pair Zero.
+function spoils({ won, kind, ward: id, relic, volts }) {
+  const box = line("div", "", won ? "prize" : "prize lost"),
+    name = id && Claims.wardName(id);
+  if (won) box.append(ownEmblem(Claims.emblemOf(save)));
+  box.append(
+    line(
+      "b",
+      won
+        ? {
+            take: name + " is yours",
+            keep: name + " stays yours",
+            relic: "Won " + Claims.RELICS.find((r) => r.id === relic)?.name,
+            zero: "Pair Zero is yours",
+          }[kind] +
+            " +" +
+            volts +
+            " volts"
+        : kind === "keep"
+          ? name + " is theirs again"
+          : "Nothing lost. Try again",
+    ),
+  );
+  return box;
+}
 // What changed hands in a Coil Duel.
 function prize({ won, got, lost, volts }) {
   const box = line("div", "", won ? "prize" : "prize lost");
@@ -3288,6 +3323,11 @@ function endScript() {
     closeWar(save, false);
     Save.store(disk, save);
   }
+  // And a ward that one was defending.
+  if (script?.war && save.turf.on) {
+    Claims.closeClaim(save, script.offer, false);
+    Save.store(disk, save);
+  }
   // Nor does a cup wait for whoever leaves in the middle of a match.
   if (script?.team && !earned) {
     if (script.cup && save.cups.now?.live) Cups.endMatch(save, false);
@@ -3344,6 +3384,8 @@ function openTown(door = null, quiet = false) {
     found: save.town.found,
     at: outside(door) || ward.at,
     beaten: beatenBy(save),
+    mine: save.turf.mine,
+    emblem: Claims.emblemOf(save),
     // The crews one may take on have somebody in the street.
     out: Object.fromEntries(
       CREW_LIST.map((k) => [k.id, Cross.waiting(save, k)]).filter(
@@ -3575,19 +3617,22 @@ const warPage = new WarPage($("#war"), {
     setSkater(i);
   },
   start: startWar,
+  keep: () => Save.store(disk, save),
   workshop(tab) {
     hubFrom = openWars;
     openHub(tab);
   },
   close: () => home(),
 });
-function openWars() {
+function openWars(tab) {
   endScript();
   overlay("war");
-  warPage.open();
+  warPage.open(tab);
 }
 function startWar(offer, stake) {
-  if (!openWar(save, offer, stake)) return;
+  const { claim } = offer;
+  if (claim) Claims.openClaim(save, offer);
+  else if (!openWar(save, offer, stake)) return;
   Save.store(disk, save); // the bet is made: leaving now loses it
   setMap(offer.rival.arena);
   p = roster[me];
@@ -3607,17 +3652,53 @@ function startWar(offer, stake) {
   begin([p, rival], false, script);
   sim.drain(handle);
   converse(
-    [
-      {
-        name: foe.name,
-        text: offer.rival.say,
-        image: faces[rival.id],
-        tint: TINT[foe.look.finish],
-        color: "#ff9a5c",
-      },
-    ],
+    (offer.rival.before || [offer.rival.say]).map((text) =>
+      spoken(offer, rival.id, text),
+    ),
     () => go("Round 1"),
   );
+}
+// Something the rival of a duel says. `body`: whose face, if they have none of their own.
+function spoken({ rival: r, claim }, body, text) {
+  const own = claim?.kind === "zero" ? dez : portrait(r.name);
+  return {
+    name: r.name,
+    text,
+    image: own || faces[body],
+    tint: own ? "" : TINT[r.look.finish],
+    color:
+      claim?.kind === "zero"
+        ? "#19e3f2"
+        : CREW_LIST.find((k) => k.name === r.crew)?.color || "#ff9a5c",
+  };
+}
+// After a duel: back to the table, by way of what a beaten boss has to say, and of a
+// crew that has come for one of your wards.
+function afterWar() {
+  const { offer } = script,
+    { claim } = offer,
+    won = earned?.claim?.won,
+    r = claim && Claims.RELICS.find((q) => q.id === claim.id),
+    last = !won
+      ? []
+      : claim.kind === "zero"
+        ? Claims.ZERO.after
+        : r
+          ? [r.after]
+          : [],
+    called = earned?.called,
+    lines = last.map((text) => spoken(offer, sim.team[1].id, text));
+  if (called) {
+    const k = holderOf(called);
+    lines.push({
+      name: k.name,
+      text: Claims.wardName(called) + ". " + CLAIM.back,
+      image: portrait(k.gang[0][1]),
+      color: k.color,
+    });
+  }
+  const on = () => openWars(called || claim ? "ground" : "parts");
+  lines.length ? converse(lines, on) : on();
 }
 // ------------------------------------------------------------- team matches
 const cupPage = new CupPage($("#cups"), {
@@ -4041,7 +4122,7 @@ function finished() {
 // What the big button does when a chapter or the lesson is over.
 function afterwards() {
   if (practice) return script.after ? script.after() : openTown("dojo");
-  if (script.war) return openWars();
+  if (script.war) return afterWar();
   if (script.team) return openCups(earned?.cup?.call ? "crew" : "cups");
   if (script.jam) return startJam(arena);
   if (script.chapter.street) {
@@ -4099,7 +4180,14 @@ function drawEnding() {
     return;
   }
   if (script.war) {
-    $("h1").innerHTML = won ? "Part<br><em>won</em>" : "Part<br><em>lost</em>";
+    const what = {
+      take: "Ward",
+      keep: "Ward",
+      relic: "Relic",
+      zero: "Pair Zero",
+    }[script.offer.claim?.kind];
+    $("h1").innerHTML =
+      (what || "Part") + "<br><em>" + (won ? "won" : "lost") + "</em>";
     $("#menu > p").textContent =
       (won ? "Beat " : "Beaten by ") +
       script.offer.rival.name +

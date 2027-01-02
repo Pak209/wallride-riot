@@ -1,5 +1,12 @@
 # Changelog
 
+## Districts, an emblem and four relics
+
+- Coil Duels have two more pages. On Districts you win the crews' 19 wards, one duel at a time; now and then a crew comes to take one back. On Emblem you make the sign that hangs in your wards, in town and on the map.
+- Four bosses keep a piece of Pair Zero, the first Kick Coils. With all four there is a last duel, against Dez. It gives gold Coils, a gold frame and a title, none of them stronger than others.
+- Kept to docs/CROSSOVER-LEGAL.md: none of these duels changes anybody but the player. A test checks it.
+- `node tools/war-balance.mjs ground` measures how hard they are.
+
 ## Parts show on the Kick Coils
 
 - All twelve skate parts can be seen on the skates: wheels, frame, motor and boots, any four together, with a crew's mod as well. Your own, those of the eight duel rivals, and other people's online.

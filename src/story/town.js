@@ -31,6 +31,7 @@ export class Town {
   // come back to. `story`: { gate, name }, the arena at whose gate the next
   // chapter waits and what it is called.
   // `beaten`: ids of the crews whose boss has been.
+  // `mine`: wards under the player's own `emblem` (progress/claims.js).
   // `out`: { crew id: number in its `gang` } of who is in the street.
   constructor({
     found = [],
@@ -38,8 +39,12 @@ export class Town {
     story = null,
     beaten = [],
     out = {},
+    mine = [],
+    emblem = null,
   } = {}) {
     this.beaten = beaten;
+    this.mine = mine;
+    this.emblem = emblem;
     this.town = true;
     this.calm = true; // nobody fights here: tricks have their button at all times
     this.live = true;

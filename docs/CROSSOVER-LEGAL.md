@@ -45,6 +45,8 @@ The step we never take is number 3. **What happens between you and one skater ch
 | 8   | Losing a story fight makes the **player** tougher for the next try. The foes stay as they are     | `begin` in `src/story/story.js`     |
 | 9   | A foe learns only from blows at themself, never from what was done to another                     | `jabs` in `src/combat/combat.js`    |
 
+The districts follow the same lines (`src/progress/claims.js`): a duel for a ward changes only who holds it, a crew comes to take one back by counting finished duels and in turns, and how good anybody is goes by the player's level. `test/claims.test.js` checks that.
+
 `test/cups.test.js` checks lines 1, 2, 3, 4 and 6, and that the word is nowhere in the game; `test/story.test.js` checks 8 and `test/styles.test.js` 9. The tests are called "guardrail". **Do not change those to make something pass: change the idea.**
 
 ### Four things we changed for this

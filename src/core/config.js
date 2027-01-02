@@ -477,6 +477,19 @@ export const WAR = {
   steps: [-0.25, 0.1, 0.4], // the three dares
   names: ["Easy", "Even", "Hard"],
 };
+// The districts, and the relics of four bosses (src/progress/claims.js).
+export const CLAIM = {
+  steps: [-0.2, 0, 0.2], // how good who holds a ward is, by the tier of the crew
+  relic: 0.3, // and the boss with a relic
+  zero: 0.45, // and the last one
+  take: 120, // volts for a ward, times the tier
+  keep: 150, // for one that is still yours afterwards
+  prize: 600, // with a relic
+  last: 2500,
+  every: 3, // duels between two visits of a crew
+  safe: 2, // wards one has before the first of them
+  back: "That wall was ours first. We brought paint.",
+};
 // Team matches: two or three a side (src/story/team.js).
 export const TEAM = {
   need: 1, // rounds to win, unless the match asks for more

@@ -37,7 +37,11 @@ test("everything to wear has a shape, a price and a picture", () => {
   for (const kind of DYES) {
     assert.ok(Object.keys(COSMETICS[kind]).length >= 9, kind);
     for (const [id, q] of Object.entries(COSMETICS[kind]))
-      assert.ok(id === "own" ? q.color === null : q.color >= 0 && q.price > 0);
+      assert.ok(
+        id === "own"
+          ? q.color === null
+          : q.color >= 0 && (q.price > 0 || !!q.won),
+      );
   }
   for (const kind of NEW) assert.ok(KINDS[kind] && FREE[kind], kind);
 });

@@ -2494,7 +2494,10 @@ function scenery(kit) {
   return (clock, sim, eye) => {
     const p = sim?.player;
     people.update(clock, p, eye, sim?.script?.scene);
-    if (sim?.script?.beaten) turf.show(sim.script.beaten);
+    if (sim?.script?.beaten) {
+      const { beaten, mine, emblem } = sim.script;
+      turf.show(beaten, mine, emblem);
+    }
     marks.update(clock, sim?.script?.town ? sim.script : null, eye);
     capsules.update(clock, sim?.script?.town ? sim.script : null, eye);
     outer(clock);

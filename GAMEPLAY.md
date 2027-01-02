@@ -233,6 +233,17 @@ Footing is how hard you are to knock away.
 - A new save has two spare parts, Jet motor and Spring boots. Frames bought before have become parts: Jet, Spring, Cool and Climber frames are now Jet motor, Spring boots, Cold motor and Gecko wheels.
 - Parts work in matches, the story and online, unless a room is set to even. Bets are against bots only.
 
+### Districts, emblem and relics
+
+The table has two more pages, Districts and Emblem.
+
+- **Wards:** the eight crews hold 19 wards. Win a Coil Duel against one of a crew's three and the ward is yours: your emblem hangs there in town and on the map. No parts are bet, and losing costs nothing. It pays 120 volts times the crew's tier, once. A crew that does not let you in yet keeps its wards shut.
+- **Defending:** with two wards or more, after every third finished duel a crew comes for one it used to hold. They take turns. It waits until you skate for it: win and it stays yours (+150 volts), lose or leave and it is theirs again.
+- **Emblem:** ten signs, eight colours, and a frame from each relic.
+- **Relics:** Neon Rook, Old Sump, Sister Kaze and Magnus each keep a piece of Pair Zero, the Coils Dez built before the first eight. Beat the boss in the story and hold all wards of the crew, and they skate for it. Each pays 600 volts and a frame.
+- **Pair Zero:** with all four, Dez puts the pair together and skates the last duel in it. It pays 2,500 volts, gold Coils, a gold frame and a title.
+- A test bot wins nearly all wards, about 60% of the relics and about 45% of the last duel, at any level: how good rivals are goes by your level alone.
+
 ## Training course
 
 A new player starts with the intro and then the first chapter, in which Dez says what to press ("Let them come"), or goes to town first. The full course is at the Training hall. It runs in the Night district, in six stages: Rolling, Street lines, Attack, Defence, Power and gear, and the Exam; 22 drills and three exam fights in all.

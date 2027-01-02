@@ -21,7 +21,10 @@ const aura = (name, price, colors, rise, spread) => ({
 const dye = (own, list) => ({
   own: { name: own, price: 0, color: null },
   ...Object.fromEntries(
-    list.map(([id, name, price, color]) => [id, { name, price, color }]),
+    list.map(([id, name, price, color, won]) => [
+      id,
+      { name, price, color, ...(won && { won }) },
+    ]),
   ),
 });
 // Something worn, built in src/characters/gear.js.
@@ -83,6 +86,7 @@ export const COSMETICS = {
     ["mint", "Mint", 200, 0x3fe0a5],
     ["sky", "Sky", 200, 0x37aef2],
     ["bubble", "Bubblegum", 250, 0xff6fb5],
+    ["zero", "Pair Zero", 0, 0xffd75a, "Dez, with all four relics"],
     ["amber", "Amber", 200, 0xffa51f],
   ]),
   head: gear([
@@ -175,6 +179,7 @@ export const COSMETICS = {
     storm: { name: "Tailwind", price: 600 },
     starter: { name: "Riot starter", price: 1200 },
     legend: { name: "Night legend", price: 5000 },
+    zero: { name: "Pair Zero", won: "Dez, with all four relics" },
   },
 };
 // The kinds that colour a part of the skater, as far as no finish covers it.
