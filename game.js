@@ -4678,15 +4678,16 @@ const crowd = new Crowd({
   async connect() {
     if (!(await online.ask())) return null;
     await modelsReady;
-    return online.connect(null, 0, {
-      t: "town",
-      name: nick,
-      body: p.id,
-      look: Save.lookFor(save, p.id),
-      level: save.avatars[p.id].level,
-      rating: save.rated.at,
-    });
+    return online.connect(null, 0, { t: "town", ...this.card() });
   },
+  // What the others are told of this player.
+  card: () => ({
+    name: nick,
+    body: p.id,
+    look: Save.lookFor(save, p.id),
+    level: save.avatars[p.id].level,
+    rating: save.rated.at,
+  }),
   // Both have said yes: to the arena that the server has made for them.
   meet(id, size) {
     openLobby();

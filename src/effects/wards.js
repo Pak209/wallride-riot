@@ -247,6 +247,7 @@ export const MORE_GOODS = {
 export const MORE_STYLES = [
   "edo",
   "candy",
+  "brick",
   "white",
   "cyber",
   "brutal",
@@ -258,15 +259,18 @@ const CANDY = [0xffb8d4, 0xa8e4f4, 0xffe4a0, 0xc4f0c0, 0xd8c4ff, 0xffc8a8];
 export const tintOf = (style, i) =>
   style === "candy"
     ? CANDY[i % 6]
-    : style === "canal"
-      ? [0xffffff, 0xffe0c8, 0xd4f0ec, 0xf4ecd0][i % 4]
-      : style === "rust"
-        ? [0xffffff, 0xd8e4ea, 0xffdcc4][i % 3]
-        : 0xffffff;
+    : style === "brick"
+      ? [0xffffff, 0xe0d0c8, 0xffe8d4, 0xd8c8c8, 0xf0e4d4][i % 5]
+      : style === "canal"
+        ? [0xffffff, 0xffe0c8, 0xd4f0ec, 0xf4ecd0][i % 4]
+        : style === "rust"
+          ? [0xffffff, 0xd8e4ea, 0xffdcc4][i % 3]
+          : 0xffffff;
 export const roofOf = (style, i) =>
   ({
     edo: [0x4a5464, 0x55525c],
     candy: [0xffc0d8, 0xb8e8f4, 0xfff0b8],
+    brick: [0x77736e, 0x6a6668],
     white: [0xdce8f4, 0xc4d8ec],
     cyber: [0x2a3454, 0x342a54],
     brutal: [0xa4a49c, 0x94968f],
@@ -360,6 +364,36 @@ export const moreUpper = (style) =>
           g.fill();
           box("#fffaf4", x - 24, f * F, 48, 14);
         }
+    } else if (style === "brick") {
+      // Old workshops: brick, tall panes, some of them boarded up.
+      box("#3a2826", 0, 0, W, H);
+      for (let r = 0; r * 13 < H; r++)
+        for (let c = -1; c * 32 < W; c++)
+          box(
+            pick(["#84493c", "#7a4238", "#8e5444", "#6e3e34"]),
+            c * 32 + (r % 2) * 16,
+            r * 13,
+            30,
+            11,
+          );
+      for (let f = 0; f < 2; f++)
+        for (let i = 0; i < 4; i++) {
+          const x = i * 192 + 40,
+            y = f * F + 72;
+          box("#98928a", x - 10, y - 16, 132, 14);
+          box("#98928a", x - 12, y + 158, 136, 14);
+          box("#2c2628", x - 5, y - 4, 122, 164);
+          if (rnd() < 0.2)
+            for (let a = 0; a < 5; a++)
+              box(a % 2 ? "#8c6a48" : "#a07c54", x - 8, y + a * 32, 128, 27);
+          else {
+            light(x, y, 112, 156, rnd() < 0.45, "#e8a860", "#3a3a4c");
+            for (const a of [26, 54, 82]) box("#2c2628", x + a, y, 5, 156);
+            for (const a of [50, 102]) box("#2c2628", x, y + a, 112, 5);
+          }
+        }
+      for (const y of [0, F]) box("#77736e", 0, y, W, 20);
+      streaks(90, "#1c1416");
     } else if (style === "white") {
       // Large white panels with a ribbon of glass.
       box("#eef3f8", 0, 0, W, H);
@@ -662,18 +696,31 @@ export const outskirts = () =>
           61 + rnd() * 60,
           0.09 + rnd() * 0.08,
         );
-      // Candy Hill: checks of cream and pink, and dots.
-      d.rect("#ffffff", -121.2, -60.8, 60.8, 121.2);
+      // Candy Hill, where the sweets works were: worn slabs, patches of tar, and
+      // here and there a slab of the pink from better days.
+      d.rect("#4c484c", -121.2, -60.8, 60.8, 121.2);
       for (let x = -121; x < -61; x += 2)
         for (let z = 61; z < 121; z += 2)
-          d.rect(((x + z) / 2) % 2 ? "#ecc2d0" : "#f4e4cc", x, x + 2, z, z + 2);
-      for (let i = 0; i < 90; i++)
-        d.disc(
-          pick(["#f08ab0", "#8accdc", "#f0c860", "#a894e0", "#94d0a0"]),
-          -119 + rnd() * 56,
-          63 + rnd() * 56,
-          0.35 + rnd() * 0.5,
+          d.rect(
+            rnd() < 0.05
+              ? "#8a5a60"
+              : pick(["#807a76", "#76706e", "#8a847e", "#6e6a6a"]),
+            x + 0.04,
+            x + 1.96,
+            z + 0.04,
+            z + 1.96,
+          );
+      for (let i = 0; i < 70; i++) {
+        const x = -120 + rnd() * 56,
+          z = 62 + rnd() * 56;
+        d.rect(
+          i % 3 ? "rgba(40,36,42,.5)" : "rgba(170,160,150,.18)",
+          x,
+          x + 0.6 + rnd() * 2.4,
+          z,
+          z + 0.5 + rnd() * 1.8,
         );
+      }
       // Round the old gym the paving is gone: cracked tar and half a court.
       d.rect("#6a3a34", -107.6, -73.2, 74.2, 110.4);
       d.rect("#57555c", -106.6, -74.2, 75.2, 109.4);
@@ -861,7 +908,7 @@ const boardsOf = [
   ["metro", "地下鉄", "KAGARI UNDERGROUND", 0x2fd0a8],
   ["park", "花見公園", "HANAMI PARK", 0xffa0c4],
   ["silk", "絹の小路", "SILK LANES", 0xffb84a],
-  ["candy", "あめの丘", "CANDY HILL", 0xff6aa8],
+  ["candy", "あめの丘", "CANDY HILL", 0xe0784a],
   ["stadium", "競技場街", "STADIUM QUARTER", 0x3a9aff],
   ["neon", "電脳街", "NEON CORE", 0x19e3f2],
   ["yards", "団地", "CONCRETE YARDS", 0xffc83a],
@@ -1033,6 +1080,7 @@ export function wards(kit, parts) {
     names = new Quads(),
     grass = new Quads(),
     balls = new Cubes(),
+    worn = [0xa85a40, 0xc8bca8, 0x5a6a70, 0xc89a3a, 0x8a8078],
     sweet = [0xff5a94, 0x3ab8e0, 0xffc23a, 0x8a6af0, 0x5ac48a];
   const block = (b, c, grow = 0) =>
       solid.add(
@@ -1701,7 +1749,7 @@ export function wards(kit, parts) {
     [-51, 70, -61, 70, 7],
     [-51, 90, -61, 90, 7],
   ])
-    bunting(a, b, c, e, y, sweet);
+    bunting(a, b, c, e, y, a < -60.5 ? worn : sweet);
   // The Stadium Quarter: masts of light, flags, hoops.
   for (const [x, z] of [
     [-104.6, -50],

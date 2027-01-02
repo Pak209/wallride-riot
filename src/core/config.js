@@ -1889,6 +1889,7 @@ export const SQUARE = {
   silent: 60, // seconds without a picture until one counts as gone
   name: 30, // metres from which names show
   meet: 3, // metres to talk to somebody
+  fresh: 1, // seconds a new name or outfit has to stay until the others see it
   first: 2, // seconds until a server that did not answer is asked again; then twice that
   back: 8, // seconds before the next try after the line has gone
 };

@@ -18,7 +18,7 @@ const px = (x) => ((HALF - x) / (2 * HALF)) * SIZE,
 const GROUND = {
   silk: ["#4a4040", 91, 118],
   park: ["#2c6244", 0, 101],
-  candy: ["#7a4a68", -91, 118],
+  candy: ["#5e4642", -91, 118],
   stadium: ["#4a6284", -91, -31],
   neon: ["#2a2266", -91, -91],
   yards: ["#4c4e52", 32, -99],

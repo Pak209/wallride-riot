@@ -14,7 +14,8 @@ const el = (tag, cls, text = "") => {
   return e;
 };
 export class Crowd {
-  // `host`: colors, connect() -> link or null, me() -> skater, meet(room, size),
+  // `host`: colors, connect() -> link or null, card() -> what the others are told,
+  // me() -> skater, meet(room, size),
   // note(text), wanted() -> whether there should be others at all
   constructor(host) {
     this.host = host;
@@ -38,6 +39,7 @@ export class Crowd {
   async join() {
     this.wait = SQUARE.back;
     this.busy = true;
+    this.told = this.seen = JSON.stringify(this.host.card());
     const link = await this.host.connect().catch(() => null);
     this.busy = false;
     // No server: ask again, less and less often.
@@ -118,6 +120,19 @@ export class Crowd {
     this.wait -= dt;
     if (on && !this.square && !this.busy && this.wait <= 0) this.join();
     if (!this.square) return;
+    // A new name, skater or outfit: the others are told who comes in, so come in
+    // anew, once it has stayed the same for a moment.
+    if ((this.look = (this.look || 0) + dt) > SQUARE.fresh) {
+      const card = JSON.stringify(this.host.card()),
+        still = card === this.seen;
+      this.look = 0;
+      this.seen = card;
+      if (still && card !== this.told && !this.asking) {
+        this.leave();
+        this.wait = 0;
+        return;
+      }
+    }
     this.square.tick(dt, this.host.me());
     if (this.asking && (this.left -= dt) < 0) this.answer(false);
     for (const q of this.square.here) {

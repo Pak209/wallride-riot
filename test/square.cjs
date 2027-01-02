@@ -90,7 +90,14 @@ const PORT = 9300 + (process.pid % 300),
       const [q] = riot.crowd.square.here;
       return q?.drawn && Math.hypot(q.a.x, q.a.z - 6) < 1.5 && !q.tag.hidden;
     });
-    assert.equal(await zed.textContent("#crowd .tag"), "Ana");
+    // The name was typed while they were in town already, so it may come later.
+    await zed.waitForSelector("#crowd .tag:text-is('Ana')");
+    await ana.evaluate(() => {
+      const i = document.querySelector('#lobby input[aria-label="Your name"]');
+      i.value = "Anabel";
+      i.onchange();
+    });
+    await zed.waitForSelector("#crowd .tag:text-is('Anabel')");
     await zed.waitForTimeout(700);
     await shot(zed, "see");
     // She says hello and challenges him from the talk.
@@ -106,11 +113,11 @@ const PORT = 9300 + (process.pid % 300),
     await ana.waitForSelector("text=Challenge, 1 against 1");
     await shot(ana, "talk");
     await ana.click("text=Hey!");
-    await zed.waitForSelector("text=Ana: Hey!");
+    await zed.waitForSelector("text=Anabel: Hey!");
     await ana.waitForFunction(() => riot.script.near?.act === "person");
     await talk();
     await ana.click("text=Challenge, 1 against 1");
-    await zed.waitForSelector("text=Ana wants a match");
+    await zed.waitForSelector("text=Anabel wants a match");
     await shot(zed, "asked");
     await zed.tap("#crowd .go");
     for (const p of [ana, zed])

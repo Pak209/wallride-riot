@@ -1,9 +1,14 @@
 # Changelog
 
+## Others in town see a new name and outfit at once
+
+- Who changed their name, skater or outfit while in the shared town kept the old one for everybody else until they came back. Now the others see it within two or three seconds.
+
 ## The Playhouse is now the Kagari Old Gym
 
 - The arena that looked like a children's playground is a sports hall that was locked up years ago: brick and concrete, worn court lines, plywood ramps, vaulting boxes, lockers, hoops, steel gantries and a roof with holes on the dusk. Its walls, ramps and rails stand where they did, so it plays the same.
 - In town the building is the same old gym, with half a court before the door. The lollipops, the pinwheel and the giant ice cream beside it are gone.
+- Candy Hill round it is worn brick now, with cracked slabs and plain shops in place of icing, sweets and toys. The pastel houses stay in Arcadia, the amusement district.
 - Recess have a court with a hoop and a lamp on their roof, as in the picture of their hideout.
 
 ## Three against three stays light, also with parts and decoys
