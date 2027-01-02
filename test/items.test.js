@@ -2,6 +2,7 @@
 // clean: large pieces, few colours.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import * as T from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -63,5 +64,15 @@ test("item models, their lighter twins and their paint", async () => {
   assert.deepEqual(
     seen.sort(),
     [...Object.keys(WEAPON), ...Object.keys(ITEMS)].sort(),
+  );
+});
+test("the pictures in the bag were taken from the models there are now", () => {
+  const made = JSON.parse(
+    readFileSync(new URL("../items/made-from.json", import.meta.url)),
+  );
+  assert.equal(
+    made["items.glb"],
+    createHash("sha256").update(read("items.glb")).digest("hex"),
+    "run node tools/item-art.cjs",
   );
 });

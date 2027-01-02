@@ -1,5 +1,9 @@
 # Changelog
 
+## Item pictures show the items
+
+- The ten pictures in the bag, the pause menu and the shop are taken from the 3D models again, now with ink, gloss and glowing coils like the drawn art. The knuckles are the gauntlet one wears, and shield, slingshot and turbo wheels have their real shapes. `node tools/item-art.cjs` makes them anew; a test fails when the models are newer.
+
 ## Settings
 
 - A page of its own, from the pause menu: steering, camera speed and music as before, and new ones for camera shake (full, less, off) and difficulty (easy, normal, hard).
