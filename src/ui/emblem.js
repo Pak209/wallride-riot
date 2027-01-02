@@ -2,6 +2,7 @@
 // skates when they are first seen.
 import kc01 from "../../items/parts/kc-01.webp";
 import { MAPS } from "../maps/index.js";
+import { COSMETICS } from "../progress/catalog.js";
 
 const el = (tag, cls = "", text = "") => {
   const e = document.createElement(tag);
@@ -23,7 +24,8 @@ export function emblem(crew) {
   return svg;
 }
 // `move`: what there is to win from them, if anything.
-export function crewCard(crew, move) {
+// `call`: what the boss still asks for, as lines { text, done }.
+export function crewCard(crew, move, call = null) {
   const card = el("div", "crewcard"),
     what = el("div"),
     facts = el("dl");
@@ -31,10 +33,17 @@ export function crewCard(crew, move) {
   for (const [k, v] of [
     ["Ground", MAPS.find((m) => m.id === crew.id).name],
     ["Boss", crew.boss],
+    move && ["Their mod", COSMETICS.mod[move.mod].name],
     move && ["Their move", move.name],
   ].filter(Boolean))
     facts.append(el("dt", "", k), el("dd", "", v));
   what.append(el("strong", "", crew.name), el("q", "", crew.creed), facts);
+  if (call) {
+    const list = el("ul");
+    for (const { text, done } of call)
+      list.append(el("li", done ? "on" : "", text));
+    what.append(list);
+  }
   card.append(emblem(crew), what);
   return card;
 }

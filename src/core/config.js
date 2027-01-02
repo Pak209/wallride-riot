@@ -465,11 +465,30 @@ export const WAR = {
   steps: [-0.25, 0.1, 0.4], // the three dares
   names: ["Easy", "Even", "Hard"],
 };
+// The Bell parry, White Bell's move.
+export const TOLL = {
+  reach: 4.5, // metres round whoever parried
+  push: 9, // metres a second at which the others fly off
+  up: 3.5,
+  stun: 0.35,
+  fuel: 1, // share of the tank it fills
+};
+// How one gets at the crews, by their tier (src/story/crews.js). The first tier can
+// be fought from the start. The others let in whoever has beaten every boss of the
+// tier before, has found their hideout up on the roofs, or has won enough matches.
+export const GANGS = {
+  invite: [0, 10, 24], // matches won that bring an invitation
+  fame: [5, 14, 30], // and those after which the boss fights you without more ado
+  street: 1.25, // health of a member one meets in the street, in shares of the usual
+  purse: 60, // volts for one of them, times the tier
+};
 // The intro, in which one gets the skates. See src/story/prologue.js.
 export const PROLOGUE = {
   from: [0, 52], // where the courier starts, north of the scramble
+  sight: [34, 6], // metres skated, or seconds, until they see who goes up the tower
+  skip: 0.7, // seconds of that which cannot be skipped
   ambush: 62, // metres from the garage at which the crew turns up
-  walk: 30, // or after so many seconds
+  walk: 30, // or so many seconds after that
   gap: 7, // how far off they stand
   rank: 0.3,
   damage: 0.3, // share of their usual blows

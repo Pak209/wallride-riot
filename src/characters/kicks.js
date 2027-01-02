@@ -760,6 +760,7 @@ export function pair(id, points, front, ankles, own = OWN[id]) {
       p.fromArray(normal, i).applyMatrix3(m).normalize().toArray(normal, i);
     }
     return {
+      out,
       at,
       normal,
       color: [...skate.color, ...rough.color],
@@ -792,6 +793,9 @@ function thin(points) {
   }
 }
 // Takes the boots off the body of a skater that `hang` has seen to, and puts these on.
+// Where the skates of each skater are: from a skate's space, in its size on the foot,
+// to the body's. What is mounted on them (gear.js) goes by it.
+export const FEET = [];
 // It changes the geometry itself, which copies of the skater share.
 export function refit(id, mesh, front) {
   const g = mesh.geometry,
@@ -836,6 +840,7 @@ export function refit(id, mesh, front) {
       .clampScalar(-1, 1);
     grown.position.setXYZ(i, p.x, p.y, p.z);
   }
+  FEET[id] = kicks.map((k) => k.out);
   let from = n;
   kicks.forEach((k, s) => {
     const foot = names.indexOf(sides[s] + "Foot"),

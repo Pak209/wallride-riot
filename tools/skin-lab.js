@@ -2,6 +2,7 @@
 // numbers for how much the skin is pulled about. POSES come from the game's own
 // pose library; ROM (rom.js) is a range of motion of its own, and SWAYS bends
 // what hangs loose.
+import * as Save from "../src/progress/save.js";
 import * as T from "three";
 import { scene, skater } from "../art.js";
 import { Sim } from "../src/core/sim.js";
@@ -69,10 +70,12 @@ const colors = [0xffbb19, 0xff2470, 0x12cddf, 0x9751eb],
     ),
   );
 let anims, skins;
+const puts = []; // dresses each of them
 const ready = Promise.all([
   Promise.all(
     roster.map(async (a, i) => {
       const m = await loadModel(i, colors[i]);
+      puts[i] = m.put;
       return new RetargetAnimator(a, m.model, m.height);
     }),
   ).then((l) => {
@@ -280,6 +283,8 @@ function stretch(id, name) {
   return { bad, awful, worst, by };
 }
 window.lab = {
+  wear: (id, kind, what) =>
+    puts[id]({ ...Save.lookFor(Save.newSave(), id), [kind]: what }),
   ready,
   draw,
   stretch,

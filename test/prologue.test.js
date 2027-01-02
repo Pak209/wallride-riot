@@ -6,6 +6,7 @@ import { useMap, collide, groundAt } from "../src/core/world.js";
 import { PROLOGUE } from "../src/core/config.js";
 import { route, way } from "../src/core/nav.js";
 import { Prologue, SCENES } from "../src/story/prologue.js";
+import { LONG, placeAt, lens } from "../src/story/sighting.js";
 import { CREW_LIST, holderAt, holderOf } from "../src/story/crews.js";
 import { CHAPTERS, isBoss } from "../src/story/chapters.js";
 import { SHOTS } from "../src/camera/shots.js";
@@ -48,7 +49,7 @@ function play(who, drive) {
   return { s, seen };
 }
 test("the intro comes to its end, skated through or stood through", () => {
-  const all = ["ambush", "rescue", "ready"];
+  const all = ["sight", "ambush", "rescue", "ready"];
   for (const who of [0, 1, 2, 3]) {
     const quick = play(who, (s, script, I) => {
       const p = s.player,
@@ -59,18 +60,37 @@ test("the intro comes to its end, skated through or stood through", () => {
       if (script.phase === "coils") I.boost = true;
     });
     assert.deepEqual(quick.seen, all);
-    assert.ok(quick.s.time < 45, "in " + quick.s.time);
+    assert.ok(quick.s.time < 55, "in " + quick.s.time);
     const idle = play(who, () => {});
     assert.deepEqual(idle.seen, all);
     assert.ok(
-      idle.s.time <= PROLOGUE.walk + PROLOGUE.chase + PROLOGUE.coils + 1,
+      idle.s.time <=
+        PROLOGUE.sight[1] +
+          LONG +
+          PROLOGUE.walk +
+          PROLOGUE.chase +
+          PROLOGUE.coils +
+          1,
     );
   }
+});
+test("the one on the tower goes up the outside of it, and the lens is never in it", () => {
+  useMap("town");
+  for (let t = 0; t < LONG; t += 1 / 30) {
+    const q = placeAt(t),
+      { eye } = lens(t),
+      at = t.toFixed(2) + " s";
+    assert.ok(q.y >= groundAt(q.x, q.z, 99) - 0.35, at + ": inside the tower");
+    assert.ok(eye[1] > groundAt(eye[0], eye[2], 99) + 0.3, at + ": lens in it");
+  }
+  assert.ok(Math.abs(placeAt(LONG).y - 59) < 0.01);
 });
 test("what is said in the intro has a speaker and a picture", () => {
   for (const id in SCENES)
     for (const [who, text, shot] of SCENES[id]) {
-      assert.ok(["dez", "you", "Pim", "Dash", "Otto"].includes(who) && text);
+      assert.ok(
+        ["dez", "you", "Pim", "Dash", "Otto", "tell"].includes(who) && text,
+      );
       assert.ok(SHOTS[shot], shot);
     }
 });

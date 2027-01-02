@@ -55,7 +55,13 @@ const { chromium } = require("playwright"),
           id,
         );
         await stand(q.x, q.z);
-        await reach(() => riot.script.near, "a door that answers: " + id);
+        // This one, and not the last one still.
+        await page
+          .waitForFunction((id) => riot.script.near?.id === id, id, {
+            timeout: 6000,
+            polling: 16,
+          })
+          .catch(() => assert.fail("a door that answers: " + id));
         await page.waitForTimeout(60);
         const hint = await page.textContent("#hint");
         await keys.press("KeyE");
@@ -97,7 +103,14 @@ const { chromium } = require("playwright"),
       });
     const [small] = await lit();
     await keys.press("KeyM");
-    await page.waitForTimeout(80);
+    // On the next picture, however long a busy machine takes for it.
+    await page
+      .waitForFunction(
+        () => document.querySelector("#radar").classList.contains("wide"),
+        null,
+        { timeout: 3000 },
+      )
+      .catch(() => {});
     const [large, wide] = await lit();
     assert.ok(wide && large > small * 2, "the map is larger than the radar");
     assert.equal(await state(), "play");

@@ -2,11 +2,14 @@
 // carries a switch for each in `can`; movement/skate.js asks it, and what a
 // skater without the move does instead is START in core/config.js.
 //
+// `mod`: what the crew built for it, one of COSMETICS.mod. Its boss wears it and
+// drops it. The move is the player's from then on, whichever mod the skates show.
 // `chapter`: the one whose boss gives the move. `level`: a move without a master
 // in the game yet comes with this level of one's best skater.
 export const EARNED = [
   {
     id: "boost",
+    mod: "redline",
     name: "Full boost",
     chapter: "rook",
     crew: "Night Shift",
@@ -14,6 +17,7 @@ export const EARNED = [
   },
   {
     id: "leap",
+    mod: "piston",
     name: "Boosted jump",
     chapter: "attic",
     crew: "Level Zero",
@@ -21,6 +25,7 @@ export const EARNED = [
   },
   {
     id: "ride",
+    mod: "grips",
     name: "Long wall ride",
     chapter: "sump",
     crew: "Low Tide",
@@ -28,6 +33,7 @@ export const EARNED = [
   },
   {
     id: "rail",
+    mod: "third",
     name: "Rail speed and hops",
     chapter: "vane",
     crew: "Last Train",
@@ -41,7 +47,16 @@ export const EARNED = [
     text: "Jump off a wall, far and high, to the next one",
   },
   {
+    id: "toll",
+    mod: "bells",
+    name: "Bell parry",
+    chapter: "kaze",
+    crew: "White Bell",
+    text: "A parry fills your rocket and throws back whoever is near",
+  },
+  {
     id: "dash",
+    mod: "vents",
     name: "Air dash",
     chapter: "hopscotch",
     crew: "Recess",
@@ -49,6 +64,7 @@ export const EARNED = [
   },
   {
     id: "top",
+    mod: "turbine",
     name: "Highest speed",
     chapter: "encore",
     crew: "Floodlight",
@@ -56,6 +72,7 @@ export const EARNED = [
   },
   {
     id: "second",
+    mod: "crown",
     name: "Second dash",
     chapter: "crown",
     crew: "Iron Crown",

@@ -1,4 +1,4 @@
-import { COMBAT, POWER, FOE, STUNT, STYLE } from "../core/config.js";
+import { COMBAT, POWER, FOE, STUNT, STYLE, TOLL } from "../core/config.js";
 import {
   sin,
   cos,
@@ -16,6 +16,7 @@ import {
 } from "../core/math.js";
 import { groundAt, canReach, clearance } from "../core/world.js";
 import { addFlow, leaveGround, speedOf, dashesOf } from "../movement/skate.js";
+import { refuel, tankOf } from "../movement/fuel.js";
 import { dropStunt, breakChain } from "../movement/stunts.js";
 import { MOVES } from "./moves.js";
 import { moveFor, endFor } from "../progress/styles.js";
@@ -29,6 +30,26 @@ import {
 import { ITEM, RUSH, TIERS } from "../core/config.js";
 import { strikeDrones, droneNear } from "../core/rush.js";
 
+// The Bell parry: a full rocket, and a push for everybody else who is near. Whoever
+// was parried reels already.
+function toll(b, sim) {
+  refuel(b, tankOf(b) * TOLL.fuel);
+  for (const q of sim.team) {
+    const d = dist(q, b);
+    if (!against(b, q) || q.stun > 0 || d > TOLL.reach) continue;
+    if (q.inv > 0 || q.down > 0 || abs(q.y - b.y) > 2.5) continue;
+    if (clearance(b.x, b.y + 1, b.z, q.x, q.y + 1, q.z, 0) < 1) continue;
+    const t = angle(b, q);
+    cancelAttack(q);
+    q.stun = q.stunMax = TOLL.stun;
+    q.vx = sin(t) * TOLL.push;
+    q.vz = cos(t) * TOLL.push;
+    leaveGround(q);
+    q.vy = TOLL.up;
+    q.lastHit = b;
+  }
+  sim.emit("toll", b);
+}
 // Best target by distance and by where the player is pointing.
 export function acquire(a, sim, I) {
   if (a.lock && a.lock.hp > 0 && dist(a, a.lock) < COMBAT.targetRange + 3)
@@ -297,6 +318,7 @@ export function hit(a, b, mv, sim, opt) {
     b.cool = 0;
     b.hp = min(b.maxHp, b.hp + b.mods.parryHeal);
     sim.emit(perfect ? "perfect" : "parry", b, a);
+    if (b.can.toll) toll(b, sim);
     return "parried";
   }
   const fast = opt

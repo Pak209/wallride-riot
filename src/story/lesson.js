@@ -370,6 +370,16 @@ export const PRIZES = {
     show: "grind",
     spot: "rail",
   },
+  toll: {
+    name: "Bell parry",
+    text: (k) =>
+      `Tap ${k("parry")} as the red ring closes. Your rocket is full`,
+    need: 1,
+    did: "toll",
+    show: "parry",
+    foe: true,
+    swings: true,
+  },
   dash: STEPS.find((s) => s.move === "dash"),
   top: {
     name: "Highest speed",

@@ -1,12 +1,20 @@
 // The eight crews who hold the city: who they are, how one meets them, and
 // which wards of Kagari are theirs. Each carries one of the first eight pairs of
 // Kick Coils. `mark` is their sign: shapes on a field of 100 by 100, each a path
-// for a canvas or an SVG; what `cut` holds is taken out of it. No DOM.
+// for a canvas or an SVG; what `cut` holds is taken out of it. `tier`: how far up
+// they are, see GANGS in core/config.js. `gang`: [kind, name] of the three one can
+// meet in the street. No DOM.
 import { wardAt } from "../maps/town.js";
 
 export const CREW_LIST = [
   {
     id: "district",
+    tier: 1,
+    gang: [
+      ["rookie", "Pim"],
+      ["rookie", "Dash"],
+      ["flyer", "Swift"],
+    ],
     name: "Night Shift",
     wear: { hair: "rose", top: "grape", legs: "coal", coils: "bubble" },
     color: "#ff5ad0",
@@ -18,6 +26,12 @@ export const CREW_LIST = [
   },
   {
     id: "parking",
+    tier: 1,
+    gang: [
+      ["rookie", "Ticket"],
+      ["flyer", "Spare"],
+      ["blocker", "Kerb"],
+    ],
     name: "Level Zero",
     wear: { hair: "raven", top: "moss", legs: "ash", coils: "volt" },
     color: "#b9e04a",
@@ -29,6 +43,12 @@ export const CREW_LIST = [
   },
   {
     id: "drain",
+    tier: 1,
+    gang: [
+      ["rookie", "Silt"],
+      ["slinger", "Newt"],
+      ["blocker", "Moss"],
+    ],
     name: "Low Tide",
     wear: { hair: "lagoon", top: "tangerine", legs: "olive", coils: "amber" },
     color: "#ffb35c",
@@ -40,6 +60,12 @@ export const CREW_LIST = [
   },
   {
     id: "metro",
+    tier: 2,
+    gang: [
+      ["rookie", "Transfer"],
+      ["flyer", "Token"],
+      ["blocker", "Turnstile"],
+    ],
     name: "Last Train",
     wear: { hair: "copper", top: "brick", legs: "ash", coils: "signal" },
     color: "#ff6b4a",
@@ -51,6 +77,12 @@ export const CREW_LIST = [
   },
   {
     id: "shrine",
+    tier: 2,
+    gang: [
+      ["blocker", "Stone"],
+      ["flyer", "Wren"],
+      ["ace", "Lark"],
+    ],
     name: "White Bell",
     wear: { hair: "rose", top: "bone", legs: "bone", coils: "snow" },
     color: "#ff9fc0",
@@ -62,6 +94,12 @@ export const CREW_LIST = [
   },
   {
     id: "playhouse",
+    tier: 2,
+    gang: [
+      ["slinger", "Marbles"],
+      ["flyer", "Pogo"],
+      ["rookie", "Tattle"],
+    ],
     name: "Recess",
     wear: { hair: "honey", top: "jade", legs: "denim", coils: "amber" },
     color: "#ffd23a",
@@ -73,6 +111,12 @@ export const CREW_LIST = [
   },
   {
     id: "dome",
+    tier: 3,
+    gang: [
+      ["blocker", "Usher"],
+      ["slinger", "Flash"],
+      ["ace", "Understudy"],
+    ],
     name: "Floodlight",
     wear: { hair: "silver", top: "cobalt", legs: "bone", coils: "sky" },
     color: "#8fd0ff",
@@ -84,6 +128,12 @@ export const CREW_LIST = [
   },
   {
     id: "harbor",
+    tier: 3,
+    gang: [
+      ["slinger", "Clamp"],
+      ["brute", "Anvil"],
+      ["ace", "Vesper"],
+    ],
     name: "Iron Crown",
     wear: { hair: "silver", top: "coal", legs: "coal", coils: "mint" },
     color: "#19e3f2",
@@ -102,3 +152,12 @@ const HELD = Object.fromEntries(
 // Bathhouse Row and the boulevard are nobody's.
 export const holderOf = (ward) => HELD[ward] || null;
 export const holderAt = (x, z) => holderOf(wardAt(x, z)?.id);
+// Which of a crew is out in the street: one at a time, somebody else after every
+// match, and nobody who is beaten. A number, or -1.
+export function lurking(crew, beaten, shift) {
+  for (let k = 0; k < crew.gang.length; k++) {
+    const i = (shift + CREW_LIST.indexOf(crew) + k) % crew.gang.length;
+    if (!beaten.includes(i)) return i;
+  }
+  return -1;
+}

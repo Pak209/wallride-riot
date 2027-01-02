@@ -381,7 +381,8 @@ export class Sim {
       a.px = a.x;
       a.py = a.y;
       a.pz = a.z;
-      if (!a.hp) continue;
+      // One whom the script leads goes where it says, and nowhere else.
+      if (!a.hp || this.script?.leads?.(a)) continue;
       a.comeback =
         a.hp === low && !this.practice && !a.side ? POWER.comeback : 1;
       a.near = null;

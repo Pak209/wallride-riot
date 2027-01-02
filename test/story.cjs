@@ -56,9 +56,17 @@ const { chromium } = require("playwright"),
       }
       return cards;
     };
+    // On the way somebody goes up the tower, and the sticks are not ours.
+    await reach(() => riot.script.star, "somebody on the tower", 20000);
+    assert.ok(await read(() => !document.querySelector("#watch").hidden));
+    await page.waitForTimeout(1200);
+    await page.keyboard.press("Space"); // in a hurry
+    await talked("sight", 3);
+    assert.ok(await read(() => document.querySelector("#watch").hidden));
+    await page.keyboard.press("KeyT");
     await talked("ambush", 3);
     assert.ok(await read(() => riot.script.phase === "chase"));
-    assert.ok((await talked("rescue", 7)).has("Kick Coils"));
+    assert.ok((await talked("rescue", 9)).has("Kick Coils"));
     assert.ok(await read(() => riot.script.phase === "coils"));
     await page.keyboard.down("KeyW");
     await page.keyboard.down("ShiftLeft");
@@ -146,7 +154,7 @@ const { chromium } = require("playwright"),
     await read(() => riot.openStory()); // Dez's garage
     assert.equal(await state(), "story");
     assert.equal(await page.locator("#chapters .chapter").count(), 20);
-    assert.equal(await page.locator("#chapters .chapter.locked").count(), 19);
+    assert.equal(await page.locator("#chapters .chapter.locked").count(), 17);
     await page.click("#chapters .chapter >> nth=4");
     assert.ok(await page.locator("#chapters .go").isDisabled(), "locked");
     await page.click("#chapters .chapter >> nth=0");
@@ -226,7 +234,7 @@ const { chromium } = require("playwright"),
     );
     await read(() => riot.openStory());
     assert.equal(await state(), "story");
-    assert.equal(await page.locator("#chapters .chapter.locked").count(), 18);
+    assert.equal(await page.locator("#chapters .chapter.locked").count(), 16);
     assert.ok((await page.textContent("#chapters .sum")).includes("of 60"));
     await page.keyboard.press("Escape");
     assert.ok(await read(() => riot.state === "play" && riot.script.town));
@@ -254,6 +262,15 @@ const { chromium } = require("playwright"),
     await page.keyboard.press("Escape");
     assert.equal(await state(), "result");
     assert.match(await page.textContent("#report"), /Full boost is yours/);
+    assert.match(
+      await page.textContent("#report"),
+      /Redline pipes dropped by Neon Rook/,
+    );
+    assert.equal(
+      await read(() => riot.save.avatars[riot.player.id].mod),
+      "redline",
+      "the mod is on the skates",
+    );
     assert.match(await page.textContent("#play"), /^Try your new move/);
     await shot("move-won");
     await page.click("#play");
@@ -282,6 +299,48 @@ const { chromium } = require("playwright"),
     await read(() => riot.openStory());
     assert.equal(await page.locator("#chapters .move.on").count(), 1);
     await shot("move-map");
+    // Somebody of a crew on their corner: a talk, a fight, and the boss hears of it.
+    await read(() => riot.openTown());
+    const met = await read(() => {
+      const q = riot.script.places.find(
+        (q) => q.act === "gang" && q.crew === "parking",
+      );
+      Object.assign(riot.player, { x: q.x, y: q.y, z: q.z + 1.5 });
+      riot.script.opened = q;
+      return q.n;
+    });
+    await reach(
+      () => document.querySelectorAll("#talk nav button").length === 2,
+      "they talk first",
+    );
+    assert.match(await page.textContent("#talk .card"), /0 of 3/);
+    await page.click("#talk nav .go");
+    await reach(() => riot.script.chapter?.street, "the fight");
+    const purse = await read(() => riot.save.volts);
+    for (let i = 0; i < 100 && (await state()) === "play"; i++) {
+      await read(() => {
+        riot.player.inv = 99;
+        for (const a of riot.sim.team) if (a.side) a.hp = 0;
+      });
+      await page.waitForTimeout(100);
+    }
+    await reach(() => riot.state === "talk", "Dez has a word");
+    await page.keyboard.press("Escape");
+    assert.equal(await state(), "result");
+    assert.match(await page.textContent("h1"), /Corner/);
+    assert.match(await page.textContent("#report"), /1 of 3 of Level Zero/);
+    assert.deepEqual(await read(() => riot.save.street), { parking: [met] });
+    assert.ok((await read(() => riot.save.volts)) >= purse + 60);
+    await shot("street-won");
+    await page.click("#play");
+    assert.ok(await read(() => riot.state === "play" && riot.script.town));
+    assert.notEqual(
+      await read(
+        () => riot.script.places.find((q) => q.id === "gang-parking").n,
+      ),
+      met,
+      "somebody else is out now",
+    );
     assert.deepEqual(errors, []);
     console.log(
       "Browser: first question, course, story map, chapter, stars, saving passed",

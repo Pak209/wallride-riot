@@ -96,6 +96,7 @@ export const DID = {
     on: (c, sim, e, a) =>
       (e.type === "parry" || e.type === "perfect") && e.a === a ? 1 : 0,
   },
+  toll: { on: by("toll") },
   // A slip, then a hit back.
   riposte: {
     on: (c, sim, e, a) =>

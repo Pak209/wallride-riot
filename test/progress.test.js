@@ -126,12 +126,14 @@ test("saves survive a round trip and damaged data is repaired", () => {
   assert.equal(S.store(no, s), false);
 });
 test("a branch forks into two paths and only one can be followed", () => {
-  const s = S.newSave(),
+  const s = S.clean({
+      ...S.newSave(),
+      story: Object.fromEntries(CHAPTERS.map((c) => [c.id, 1])), // every move is won
+    }),
     a = s.avatars[0],
     ride = treeOf(0)[0],
     [air, rail] = pathsOf(0, ride);
   a.level = a.points = 60;
-  for (const c of CHAPTERS) s.story[c.id] = 1; // every move is won
   assert.equal(status(a, air, 0), "locked");
   for (let i = 0; i < FORK; i++) assert.ok(S.learn(s, 0, ride, i));
   assert.ok(S.learn(s, 0, air, 0) && S.learn(s, 0, air, 1));

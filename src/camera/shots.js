@@ -19,6 +19,14 @@ const between = (...all) => {
 export const SHOTS = {
   you: ({ you }) => from(spot(you), you.yaw, 0.5, 2.6, 1.45, 0.62),
   foe: ({ foes: [a] }) => from(spot(a), a.yaw, -0.4, 2.6, 1.4, 0.62),
+  // Over their shoulder, up at the sky.
+  up: ({ you }) => {
+    const q = spot(you);
+    return {
+      eye: [q.x + 1.2, q.y + 1.1, q.z - 3.4],
+      at: [q.x + 2.6, q.y + 3.4, q.z + 6],
+    };
+  },
   gang: ({ foes }) => from(between(...foes), foes[1].yaw, 0.28, 4.6, 1.3, 0.3),
   dez: ({ dez }) => from(dez, dez.yaw, 0.42, 2.5, 1.5, 0.66),
   both: ({ you, dez }) => {
@@ -45,6 +53,12 @@ export class Shot {
     }
     this.now = s;
     this.t = 0;
+  }
+  // A place that moves: { eye, at }, for this picture only.
+  follow({ eye, at }) {
+    this.camera.position.set(...eye);
+    this.camera.lookAt(...at);
+    this.camera.updateMatrixWorld();
   }
   end() {
     this.now = null;

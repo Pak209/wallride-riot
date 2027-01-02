@@ -12,11 +12,20 @@ import {
 } from "./catalog.js";
 import { allOf, isOpen, status } from "./skills.js";
 import { combine } from "./mods.js";
-import { movesOf, held, byLevel, keptBy, ONCE, EARNED } from "./moves.js";
+import {
+  movesOf,
+  held,
+  byLevel,
+  keptBy,
+  ONCE,
+  EARNED,
+  WINNABLE,
+} from "./moves.js";
 import { TIERS, openTier, styleName } from "./styles.js";
 import { PARTS, SLOTS, WAS, COPIES, isPart } from "./parts.js";
-import { CHAPTERS } from "../story/chapters.js";
-import { LESSON, TOWN } from "../core/config.js";
+import { CHAPTERS, chaptersOf, bossOf } from "../story/chapters.js";
+import { CREW_LIST } from "../story/crews.js";
+import { GANGS, LESSON, TOWN } from "../core/config.js";
 import { MAPS } from "../maps/index.js";
 import { CAPSULES } from "../maps/town.js";
 export const KEY = "wallride-riot-save";
@@ -126,6 +135,8 @@ export const newSave = () => ({
   jam: {}, // best score in a Trick Jam, by arena
   lesson: 0, // the training course: see stagesDone
   story: {}, // stars of each finished chapter, as bits: 1 done, 2 quick, 4 healthy
+  street: {}, // who was beaten in the street, by crew: numbers in its `gang`
+  doors: [], // crews whose hideout was found
   tries: {}, // failed tries in a row, by chapter: the crew eases off
   town: { seen: 0, found: [] }, // been there, and the capsules opened, by number
 });
@@ -159,7 +170,18 @@ export function clean(raw) {
       const n = own(raw.jam, m.id) ? whole(raw.jam[m.id], 0, 1e9, 0) : 0;
       if (n) s.jam[m.id] = n;
     }
-  if (raw.story && typeof raw.story === "object")
+  if (raw.street && typeof raw.street === "object")
+    for (const k of CREW_LIST) {
+      const had = own(raw.street, k.id) ? raw.street[k.id] : null;
+      if (!Array.isArray(had)) continue;
+      const all = k.gang.map((_, i) => i).filter((i) => had.includes(i));
+      if (all.length) s.street[k.id] = all;
+    }
+  s.doors = list(raw.doors).filter(
+    (id, i, all) => CREW_LIST.some((k) => k.id === id) && all.indexOf(id) === i,
+  );
+  if (raw.story && typeof raw.story === "object") {
+    const done = {};
     for (const [i, c] of CHAPTERS.entries()) {
       let n = own(raw.story, c.id) ? whole(raw.story[c.id], 0, 7, 0) : 0;
       if (!(n & 1) && own(ADDED, c.id) && !(raw.version >= ADDED[c.id]))
@@ -168,9 +190,17 @@ export function clean(raw) {
         )
           ? 1
           : 0;
-      if (!(n & 1)) break; // chapters open one after the other
-      s.story[c.id] = n;
+      if (n & 1) done[c.id] = n;
     }
+    // Only what was open can be done, and each may open others.
+    for (let more = true; more;) {
+      more = false;
+      for (const [i, c] of CHAPTERS.entries())
+        if (done[c.id] && !s.story[c.id] && isOpenChapter(s, i))
+          ((s.story[c.id] = done[c.id]), (more = true));
+    }
+  }
+  drops(s);
   if (raw.tries && typeof raw.tries === "object")
     for (const c of CHAPTERS) {
       const n = own(raw.tries, c.id) ? whole(raw.tries[c.id], 0, 99, 0) : 0;
@@ -347,7 +377,13 @@ export function buyPart(s, id) {
 export function buyCosmetic(s, kind, id) {
   const c = COSMETICS[kind][id],
     key = kind + ":" + id;
-  if (c.skill || c.found || s.cosmetics.includes(key) || !pay(s, c.price))
+  if (
+    c.skill ||
+    c.found ||
+    c.won ||
+    s.cosmetics.includes(key) ||
+    !pay(s, c.price)
+  )
     return false;
   s.cosmetics.push(key);
   return true;
@@ -485,15 +521,78 @@ export function reward(
 }
 
 // ------------------------------------------------------------------- story
-export const isOpenChapter = (s, i) =>
-  i === 0 || !!(s.story[CHAPTERS[i - 1].id] & 1);
+const done = (s, i) => !!(s.story[CHAPTERS[i].id] & 1);
+export const isBeaten = (s, crew) => done(s, bossOf(crew));
+// May one go to this crew at all? See GANGS.
+export function isOpenCrew(s, id) {
+  const { tier } = CREW_LIST.find((k) => k.id === id);
+  return (
+    tier === 1 ||
+    s.doors.includes(id) ||
+    s.wins >= GANGS.invite[tier - 1] ||
+    CREW_LIST.every((k) => k.tier !== tier - 1 || isBeaten(s, k.id))
+  );
+}
+// What the boss of a crew asks for: one of the three will do. Their chapters, all who
+// stand in the street, or a name in the arenas.
+export function callFor(s, id) {
+  const { tier, gang } = CREW_LIST.find((k) => k.id === id),
+    before = chaptersOf(id).slice(0, -1);
+  return {
+    chapters: [before.filter((i) => done(s, i)).length, before.length],
+    street: [(s.street[id] || []).length, gang.length],
+    wins: [Math.min(s.wins, GANGS.fame[tier - 1]), GANGS.fame[tier - 1]],
+  };
+}
+export function isOpenChapter(s, i) {
+  if (!CHAPTERS[i]) return false;
+  const id = CHAPTERS[i].arena,
+    all = chaptersOf(id),
+    k = all.indexOf(i);
+  if (done(s, i)) return true;
+  if (!isOpenCrew(s, id)) return false;
+  if (!k || done(s, all[k - 1])) return true;
+  return (
+    k === all.length - 1 &&
+    Object.values(callFor(s, id)).some(([n, of]) => n >= of)
+  );
+}
+// Beat number `n` of a crew in the street. Returns the volts for it, once.
+export function beatStreet(s, id, n) {
+  const { tier, gang } = CREW_LIST.find((k) => k.id === id),
+    had = (s.street[id] ||= []);
+  if (!gang[n] || had.includes(n)) return 0;
+  had.push(n);
+  s.volts += GANGS.purse * tier;
+  return GANGS.purse * tier;
+}
+export function findDoor(s, id) {
+  if (s.doors.includes(id)) return false;
+  return !!s.doors.push(id);
+}
+// What the beaten bosses have dropped, and the full set for all eight.
+function drops(s) {
+  const all = WINNABLE.filter((m) => s.story[m.chapter] & 1).map((m) => m.mod);
+  if (all.length === WINNABLE.length) all.push("full");
+  for (const id of all)
+    if (!s.cosmetics.includes("mod:" + id)) s.cosmetics.push("mod:" + id);
+}
 export const count = (n) => (n & 1) + ((n >> 1) & 1) + ((n >> 2) & 1);
 export const starsOf = (s, c) => count(s.story[c.id] || 0);
 export const allStars = (s) => CHAPTERS.reduce((n, c) => n + starsOf(s, c), 0);
-// The first chapter that is open and not done, or the last one.
+// The first chapter that is open and not done, or the last one. Nobody is sent back
+// to a crew whose boss is beaten.
 export function nextChapter(s) {
-  const i = CHAPTERS.findIndex((c) => !(s.story[c.id] & 1));
+  const i = CHAPTERS.findIndex(
+    (c, i) => !done(s, i) && !isBeaten(s, c.arena) && isOpenChapter(s, i),
+  );
   return i < 0 ? CHAPTERS.length - 1 : i;
+}
+// Where the story goes on after chapter `i`, or -1.
+export function after(s, i) {
+  if (isOpenChapter(s, i + 1)) return i + 1;
+  const n = nextChapter(s);
+  return done(s, n) ? -1 : n;
 }
 // How often this chapter was failed since it was last won.
 export const triesOf = (s, c) => s.tries[c.id] || 0;
@@ -513,6 +612,7 @@ export function clearChapter(s, i, stars) {
   if (g.weapon && !own(s.weapons, g.weapon)) s.weapons[g.weapon] = 0;
   if (g.cosmetic && !s.cosmetics.includes(g.cosmetic))
     s.cosmetics.push(g.cosmetic);
+  drops(s);
   return g;
 }
 // The training course, in one number: 0 never asked, 2 asked, 3 to 7 one to

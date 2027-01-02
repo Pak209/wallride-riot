@@ -14,6 +14,15 @@ import headCap from "../../items/gear/head-cap.webp";
 import headEars from "../../items/gear/head-ears.webp";
 import headLid from "../../items/gear/head-lid.webp";
 import headPhones from "../../items/gear/head-phones.webp";
+import modBells from "../../items/gear/mod-bells.webp";
+import modCrown from "../../items/gear/mod-crown.webp";
+import modFull from "../../items/gear/mod-full.webp";
+import modGrips from "../../items/gear/mod-grips.webp";
+import modPiston from "../../items/gear/mod-piston.webp";
+import modRedline from "../../items/gear/mod-redline.webp";
+import modThird from "../../items/gear/mod-third.webp";
+import modTurbine from "../../items/gear/mod-turbine.webp";
+import modVents from "../../items/gear/mod-vents.webp";
 const ART = {
   "back-coils": backCoils,
   "back-pack": backPack,
@@ -30,6 +39,15 @@ const ART = {
   "head-ears": headEars,
   "head-lid": headLid,
   "head-phones": headPhones,
+  "mod-bells": modBells,
+  "mod-crown": modCrown,
+  "mod-full": modFull,
+  "mod-grips": modGrips,
+  "mod-piston": modPiston,
+  "mod-redline": modRedline,
+  "mod-third": modThird,
+  "mod-turbine": modTurbine,
+  "mod-vents": modVents,
 };
 // Undefined for what is not worn.
 export const wornArt = (kind, id) => ART[kind + "-" + id];

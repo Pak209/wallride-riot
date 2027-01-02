@@ -7,6 +7,8 @@ import * as Save from "../progress/save.js";
 import { COSMETICS } from "../progress/catalog.js";
 import { nameOf } from "../items/bag.js";
 import { movesOf, prizeOf } from "../progress/moves.js";
+import { GANGS } from "../core/config.js";
+import { HIDEOUTS } from "../maps/town.js";
 const el = (tag, cls = "", text = "") => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -32,6 +34,32 @@ export const giftText = (g) =>
   ]
     .filter(Boolean)
     .join(" + ");
+// What opens a chapter that is locked.
+function howTo(s, i) {
+  const k = CREW_LIST.find((c) => c.id === CHAPTERS[i].arena);
+  if (!Save.isOpenCrew(s, k.id))
+    return (
+      "Beat every boss of tier " +
+      (k.tier - 1) +
+      ", or win " +
+      GANGS.invite[k.tier - 1] +
+      " matches (" +
+      s.wins +
+      " so far)" +
+      (HIDEOUTS[k.id] ? ", or find their hideout up on the roofs" : "")
+    );
+  if (!isBoss(CHAPTERS[i])) return "Finish the chapter before this one";
+  const { street, wins } = Save.callFor(s, k.id);
+  return (
+    "Finish their chapters, or beat all three in the street (" +
+    street.join(" of ") +
+    "), or win " +
+    wins[1] +
+    " matches (" +
+    wins[0] +
+    " so far)"
+  );
+}
 export class StoryPage {
   constructor(root, o) {
     this.root = root;
@@ -86,7 +114,11 @@ export class StoryPage {
       col.append(
         emblem(crew),
         el("h3", "", crew.name),
-        el("small", "", MAPS.find((m) => m.id === id).name),
+        el(
+          "small",
+          "",
+          "Tier " + crew.tier + " · " + MAPS.find((m) => m.id === id).name,
+        ),
       );
       const move = CHAPTERS.filter((c) => c.arena === id)
         .map(prizeOf)
@@ -97,7 +129,10 @@ export class StoryPage {
           el(
             "span",
             "move" + (won ? " on" : ""),
-            (won ? "Won: " : "To win: ") + move.name,
+            (won ? "Won: " : "To win: ") +
+              COSMETICS.mod[move.mod].name +
+              ", " +
+              move.name,
           ),
         );
       }
@@ -140,7 +175,7 @@ export class StoryPage {
       list.append(li);
     });
     info.append(
-      el("b", "", open ? c.name : "Finish the chapter before this one"),
+      el("b", "", open ? c.name : howTo(save, this.at)),
       el("span", "", open ? c.task : ""),
       el(
         "em",

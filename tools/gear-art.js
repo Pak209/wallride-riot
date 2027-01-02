@@ -5,7 +5,14 @@ import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { build, GEAR } from "../src/characters/gear.js";
 const OWN = 0xffbb19,
   WHO = 1; // whose size they are drawn in
-const bones = { bones: [{ name: "Head" }, { name: "Spine" }] };
+const bones = {
+  bones: [
+    { name: "Head" },
+    { name: "Spine" },
+    { name: "LeftFoot" },
+    { name: "RightFoot" },
+  ],
+};
 const steps = new T.DataTexture(
   new Uint8Array([95, 95, 175, 235, 255, 255]),
   6,
@@ -33,7 +40,7 @@ function hull(geometry, w) {
   return m;
 }
 // Degrees round and up from where each is looked at.
-const SIDE = { head: [32, 12], face: [28, 8], back: [205, 12] };
+const SIDE = { head: [32, 12], face: [28, 8], back: [205, 12], mod: [128, 16] };
 window.drawGear = (w, h) => {
   const renderer = new T.WebGLRenderer({
       antialias: true,

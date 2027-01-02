@@ -1,5 +1,5 @@
-// What skaters wear from the shop: something on the head, on the face and on the
-// back. All of it is built here out of simple shapes, to the measures of who wears
+// What skaters wear: something on the head, on the face, on the back, and the mod of
+// a crew on their skates. All of it is built here out of simple shapes, to the measures of who wears
 // it (fit.js), in the resting pose, and hangs on a bone like the skin does. What one
 // skater wears is one mesh, so it costs one draw call, whatever it is.
 import * as T from "three";
@@ -9,7 +9,8 @@ import { BODY } from "../effects/shapes.js";
 import { steps } from "./steps.js";
 import { stiff } from "./skin.js";
 import { fits } from "./fit.js";
-const { sin, cos, abs, min, max, hypot, PI } = Math,
+import { FEET } from "./kicks.js";
+const { sin, cos, abs, sign, min, max, hypot, PI } = Math,
   RAD = PI / 180,
   INK = 0x1b1c2b,
   COAL = 0x2c2f42,
@@ -783,7 +784,335 @@ const BACKS = {
     sling(kit, -1);
   },
 };
-export const GEAR = { head: HEADS, face: FACES, back: BACKS };
+// ------------------------------------------------------- on the Kick Coils
+// The signature mods of the crews (COSMETICS.mod), one on each skate. Each is built
+// for a skate that stands at 0, in the size it has on the foot: x to its left, y up, z
+// to the toes, the heel at -0.17 and the collar at 0.3. The outside is
+// at `s`, 1 or -1.
+const PINK = 0xff5ad0,
+  LIME = 0xb9e04a,
+  AMBER = 0xffb35c,
+  RUST = 0xff6b4a,
+  GOLD = 0xf2b93b,
+  SUN = 0xffd23a,
+  SKY = 0x8fd0ff,
+  CYAN = 0x19e3f2;
+// A bent pipe through places.
+const pipe = (kit, color, list, r, glow = 0) =>
+  kit.add(
+    new T.TubeGeometry(
+      new T.CatmullRomCurve3(list.map((p) => new T.Vector3(...p))),
+      8,
+      r,
+      7,
+      false,
+    ),
+    color,
+    [0, 0, 0],
+    [0, 0, 0],
+    1,
+    glow,
+  );
+const ring = (kit, color, r, thick, at, turn, glow = 0) =>
+  kit.add(new T.TorusGeometry(r, thick, 5, 14), color, at, turn, 1, glow);
+const MODS = {
+  // Two exhausts a side, swept up behind the heel.
+  redline(kit) {
+    for (const s of [1, -1])
+      for (const [y, l] of [
+        [0.1, 0.075],
+        [0.15, 0.055],
+      ]) {
+        const end = [s * 0.066, y + 0.075, -0.2 - l];
+        pipe(
+          kit,
+          STEEL,
+          [
+            [s * 0.05, y - 0.01, -0.02],
+            [s * 0.064, y, -0.1],
+            [s * 0.066, y + 0.02, -0.17],
+            end,
+          ],
+          0.013,
+        );
+        const way = [0, 0.055, -0.03 - l];
+        kit.can(PINK, 0.019, 0.03, end, way, { sides: 12 });
+        kit.can(
+          0xffe0f6,
+          0.013,
+          0.032,
+          end.map((v, i) => v + way[i] * 0.03),
+          way,
+          { sides: 12, glow: 1 },
+        );
+      }
+  },
+  // A piston that stands behind the heel, and the plate it pushes off from.
+  piston(kit) {
+    kit.can(COAL, 0.03, 0.1, [0, 0.245, -0.182], [0, 1, -0.1], { sides: 14 });
+    kit.can(LIME, 0.034, 0.02, [0, 0.285, -0.186], [0, 1, -0.1], { sides: 14 });
+    kit.can(LIME, 0.034, 0.02, [0, 0.2, -0.178], [0, 1, -0.1], { sides: 14 });
+    kit.can(STEEL, 0.015, 0.13, [0, 0.13, -0.172], [0, 1, -0.1], { sides: 10 });
+    for (const y of [0.1, 0.125, 0.15, 0.175])
+      ring(kit, LIME, 0.026, 0.005, [0, y, -0.17], [PI / 2, 0, 0], 0.5);
+    kit.box(COAL, 0.1, 0.022, 0.07, [0, 0.062, -0.182]);
+    kit.box(LIME, 0.1, 0.01, 0.02, [0, 0.07, -0.218], [0, 0, 0], 0.6);
+    for (const s of [1, -1])
+      kit.box(STEEL, 0.014, 0.03, 0.08, [s * 0.04, 0.24, -0.147]);
+  },
+  // Three hooks a side that hold on to a wall.
+  grips(kit) {
+    for (const s of [1, -1]) {
+      kit.box(COAL, 0.016, 0.024, 0.24, [s * 0.056, 0.105, 0]);
+      for (const z of [-0.09, 0, 0.09]) {
+        pipe(
+          kit,
+          AMBER,
+          [
+            [s * 0.058, 0.108, z],
+            [s * 0.092, 0.112, z + 0.004],
+            [s * 0.108, 0.075, z + 0.008],
+          ],
+          0.011,
+          0.3,
+        );
+        kit.can(
+          CREAM,
+          0.011,
+          0.045,
+          [s * 0.106, 0.052, z + 0.009],
+          [-s * 0.25, -1, 0.1],
+          { top: 0.001, sides: 7 },
+        );
+      }
+    }
+  },
+  // A runner on each side that takes the current from a rail.
+  third(kit) {
+    for (const s of [1, -1]) {
+      kit.box(COAL, 0.02, 0.03, 0.34, [s * 0.066, 0.072, 0]);
+      kit.box(RUST, 0.008, 0.014, 0.33, [s * 0.079, 0.072, 0], [0, 0, 0], 1);
+      for (const z of [-0.17, 0.17])
+        kit.can(
+          STEEL,
+          0.02,
+          0.05,
+          [s * 0.066, 0.082, z * 1.08],
+          [0, 0.45, sign(z)],
+          { top: 0.006, sides: 8 },
+        );
+      for (const z of [-0.08, 0.08]) {
+        kit.can(CREAM, 0.016, 0.03, [s * 0.07, 0.112, z], [0, 1, 0], {
+          sides: 10,
+        });
+        ring(
+          kit,
+          RUST,
+          0.018,
+          0.004,
+          [s * 0.07, 0.112, z],
+          [PI / 2, 0, 0],
+          0.8,
+        );
+      }
+    }
+  },
+  // A bell on each side of the ankle, on a cord.
+  bells(kit) {
+    kit.add(
+      new T.TorusGeometry(0.066, 0.009, 5, 16),
+      0xd2405c,
+      [0, 0.262, -0.058],
+      [PI / 2, 0, 0],
+      [0.92, 1.1, 1],
+    );
+    for (const s of [1, -1]) {
+      const x = s * 0.082,
+        bell = [
+          [0.004, 0.032],
+          [0.014, 0.028],
+          [0.02, 0.006],
+          [0.024, -0.014],
+          [0.033, -0.03],
+          [0.027, -0.03],
+        ].map(([a, b]) => new T.Vector2(a, b).multiplyScalar(1.15));
+      pipe(
+        kit,
+        0xd2405c,
+        [
+          [s * 0.062, 0.262, -0.058],
+          [x, 0.256, -0.058],
+          [x, 0.235, -0.058],
+        ],
+        0.005,
+      );
+      kit.add(new T.LatheGeometry(bell, 12), GOLD, [x, 0.204, -0.058]);
+      kit.can(CREAM, 0.01, 0.02, [x, 0.166, -0.058], [0, 1, 0], { sides: 8 });
+      ring(kit, 0xffd6e4, 0.03, 0.003, [x, 0.18, -0.058], [PI / 2, 0, 0], 0.9);
+    }
+  },
+  // A nozzle at each side of the heel, aimed down and back, for a jump on nothing.
+  vents(kit) {
+    for (const s of [1, -1]) {
+      const at = (k) => [s * 0.072, 0.16 - k * 0.5, -0.13 - k],
+        way = [0, -0.5, -1];
+      kit.can(COAL, 0.03, 0.09, at(0), way, { top: 0.022, sides: 8 });
+      kit.can(SUN, 0.036, 0.022, at(0.035), way, { top: 0.033, sides: 8 });
+      kit.can(0xfff6c8, 0.026, 0.01, at(0.046), way, { sides: 8, glow: 1 });
+      for (const k of [-0.02, 0, 0.02])
+        kit.box(
+          SUN,
+          0.006,
+          0.03,
+          0.007,
+          at(k).map((v, i) => (i ? v : s * 0.1)),
+          [0.45, 0, 0],
+          0.6,
+        );
+      pipe(
+        kit,
+        STEEL,
+        [[s * 0.05, 0.13, 0.02], [s * 0.066, 0.17, -0.03], at(-0.04)],
+        0.01,
+      );
+    }
+  },
+  // A turbine on the outside of the heel.
+  turbine(kit, s) {
+    const at = (out) => [s * (0.062 + out), 0.17, -0.125],
+      side = [0, PI / 2, 0];
+    kit.can(COAL, 0.05, 0.04, at(0.006), [s, 0, 0], { sides: 20 });
+    ring(kit, STEEL, 0.05, 0.009, at(0.026), side);
+    ring(kit, SKY, 0.038, 0.005, at(0.028), side, 1);
+    for (let i = 0; i < 7; i++)
+      kit.box(
+        CREAM,
+        0.006,
+        0.03,
+        0.01,
+        at(0.029).map((v, k) =>
+          k === 1
+            ? v + cos((i * 2 * PI) / 7) * 0.02
+            : k === 2
+              ? v + sin((i * 2 * PI) / 7) * 0.02
+              : v,
+        ),
+        [(i * 2 * PI) / 7, 0, 0.3],
+      );
+    kit.can(SKY, 0.011, 0.02, at(0.033), [s, 0, 0], { top: 0.003, sides: 10 });
+    // The fin that guides the air into it.
+    kit.box(
+      SKY,
+      0.012,
+      0.022,
+      0.1,
+      [s * 0.066, 0.215, -0.185],
+      [0.5, 0, 0],
+      0.2,
+    );
+  },
+  // Five points round the collar, and a jet under the heel.
+  crown(kit) {
+    kit.add(
+      new T.TorusGeometry(0.07, 0.009, 5, 16),
+      GOLD,
+      [0, 0.272, -0.058],
+      [PI / 2, 0, 0],
+      [0.92, 1.12, 1],
+    );
+    for (let i = 0; i < 5; i++) {
+      const a = PI + ((i - 2) * PI) / 3.6,
+        tall = i === 2 ? 0.115 : 0.085,
+        out = [sin(a), cos(a)];
+      kit.can(
+        GOLD,
+        0.017,
+        tall,
+        [out[0] * 0.074, 0.272 + tall / 2, -0.058 + out[1] * 0.088],
+        [out[0] * 0.28, 1, out[1] * 0.28],
+        { top: 0.002, sides: 6 },
+      );
+      kit.can(
+        CYAN,
+        0.011,
+        0.016,
+        [out[0] * 0.083, 0.274, -0.058 + out[1] * 0.096],
+        [out[0], 0, out[1]],
+        { sides: 8 },
+      );
+    }
+    for (const s of [1, -1]) {
+      const at = [s * 0.032, 0.125, -0.19],
+        way = [0, -0.35, -1];
+      kit.can(COAL, 0.022, 0.06, at, way, { top: 0.016, sides: 10 });
+      kit.can(
+        CYAN,
+        0.017,
+        0.012,
+        at.map((v, i) => v + way[i] * 0.03),
+        way,
+        { sides: 10, glow: 1 },
+      );
+    }
+  },
+  // Something of every crew, as Magnus wears it.
+  full(kit, s) {
+    MODS.crown(kit);
+    MODS.turbine(kit, s);
+    MODS.third(kit);
+    // One pipe on the inside, where there is no turbine, and the hooks at the toes.
+    pipe(
+      kit,
+      STEEL,
+      [
+        [-s * 0.05, 0.13, -0.02],
+        [-s * 0.066, 0.15, -0.1],
+        [-s * 0.07, 0.19, -0.18],
+        [-s * 0.07, 0.245, -0.24],
+      ],
+      0.014,
+    );
+    kit.can(PINK, 0.02, 0.03, [-s * 0.07, 0.245, -0.24], [0, 0.055, -0.06], {
+      sides: 12,
+      glow: 0.6,
+    });
+    for (const q of [1, -1])
+      pipe(
+        kit,
+        AMBER,
+        [
+          [q * 0.04, 0.12, 0.13],
+          [q * 0.05, 0.125, 0.18],
+          [q * 0.05, 0.08, 0.205],
+        ],
+        0.011,
+        0.3,
+      );
+  },
+};
+// Without a model, for a picture, there is one skate that stands at 0.
+const STAND = [new T.Matrix4()];
+function mount(kit, draw, turn) {
+  (FEET[kit.fit.id] || STAND).forEach((foot, i) => {
+    // Which side of it is the outer one.
+    const s = sign(foot.elements[0] * foot.elements[12]) || 1,
+      from = kit.at.length,
+      // The end of `build` turns everything once more.
+      way = new T.Matrix4().makeScale(turn, 1, turn).multiply(foot),
+      flat = new T.Matrix3().getNormalMatrix(way),
+      p = new T.Vector3();
+    kit.on = i ? "RightFoot" : "LeftFoot";
+    draw(kit, s);
+    for (let k = from; k < kit.at.length; k += 3) {
+      const a = p.fromArray(kit.at, k).applyMatrix4(way);
+      [kit.at[k], kit.at[k + 1], kit.at[k + 2]] = [a.x, a.y, a.z];
+      p.fromArray(kit.normal, k).applyMatrix3(flat).normalize();
+      [kit.normal[k], kit.normal[k + 1], kit.normal[k + 2]] = [p.x, p.y, p.z];
+    }
+  });
+}
+
+export const GEAR = { head: HEADS, face: FACES, back: BACKS, mod: MODS };
 // Hats under which long hair is not drawn: where their edge is, front and back.
 const LIDS = {
   cap: [0.068, 0.016],
@@ -853,7 +1182,7 @@ export class Worn {
     this.key = "";
     this.mesh = null;
   }
-  // `look`: { head, face, back }, names in GEAR. Others mean nothing there.
+  // `look`: { head, face, back, mod }, names in GEAR. Others mean nothing there.
   put(look) {
     const list = Object.keys(GEAR).map((k) =>
         Object.hasOwn(GEAR[k], look[k] ?? "") ? look[k] : "",
@@ -883,7 +1212,7 @@ export class Worn {
   // A hologram wears nothing.
   hide(on) {
     this.hidden = on;
-    if (this.mesh) this.mesh.visible = !on && this.key !== ",,";
+    if (this.mesh) this.mesh.visible = !on && /[^,]/.test(this.key);
   }
   dispose() {
     this.mesh?.geometry.dispose();
@@ -895,7 +1224,9 @@ export function build(id, list, color, turn, skeleton) {
   const kit = new Kit(fits[id], color);
   Object.values(GEAR).forEach((all, i) => {
     kit.on = i < 2 ? "Head" : "Spine";
-    if (list[i]) all[list[i]](kit);
+    if (!list[i]) return;
+    if (all === MODS) mount(kit, all[list[i]], turn);
+    else all[list[i]](kit);
   });
   const g = new T.BufferGeometry(),
     n = kit.at.length / 3,

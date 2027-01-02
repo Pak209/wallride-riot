@@ -29,6 +29,8 @@ import {
   FINALE,
   WAR,
   TOWN,
+  TOLL,
+  GANGS,
   SIGNS,
   FUEL,
   JAM,
@@ -69,8 +71,17 @@ import { Lobby } from "./src/ui/lobby.js";
 import { TouchLayer } from "./src/ui/touch.js";
 import { Talk } from "./src/ui/talk.js";
 import { StoryPage, stars, giftText } from "./src/ui/story.js";
-import { CHAPTERS, rankOf, beatenBy } from "./src/story/chapters.js";
-import { crewOf, holderOf } from "./src/story/crews.js";
+import {
+  CHAPTERS,
+  rankOf,
+  isBoss,
+  beatenBy,
+  chaptersOf,
+  bossOf,
+  streetFight,
+} from "./src/story/chapters.js";
+import { CREW_LIST, crewOf, holderOf, lurking } from "./src/story/crews.js";
+import { lens, CUES } from "./src/story/sighting.js";
 import { Prologue, SCENES, OPENING, FOES } from "./src/story/prologue.js";
 import { Shot } from "./src/camera/shots.js";
 import { crewCard, coilsCard } from "./src/ui/emblem.js";
@@ -96,6 +107,7 @@ import { Hud } from "./src/ui/hud.js";
 import { CourseCard } from "./src/ui/course.js";
 import { keyName } from "./src/ui/keys.js";
 import { Bench } from "./src/ui/bench.js";
+import { Corners } from "./src/effects/corner.js";
 import { Music } from "./src/effects/music.js";
 import { TRACKS } from "./src/effects/tracks.js";
 import { Coach } from "./src/story/coach.js";
@@ -244,6 +256,8 @@ const modelsReady = Promise.all(
     }
   }),
 );
+// The town is behind the title while the models are still on their way.
+modelsReady.then(() => script?.town && corners.warm(p.id));
 // Signs are painted with the game's font, so wait for it.
 let city = null,
   drawn = null,
@@ -389,6 +403,8 @@ function drawCall(dt) {
 }
 const radar = new Radar($("#radar")),
   hud = new Hud($("#hud"));
+const corners = new Corners(colors, PLAIN); // the crews in the streets of the town
+let cued = 0; // sounds of the intro's climb so far
 const PAGES = ["play", "hub", "lobby", "story", "war", "talk"];
 function overlay(m) {
   state = m;
@@ -418,7 +434,11 @@ function overlay(m) {
     done = m === "result" && scripted && !script.war && !script.jam; // the big button leads home
   $("#play").hidden = $("details").hidden = m === "title";
   $("#home").hidden =
-    out || (done && (practice || (sim.won && !CHAPTERS[script.index + 1])));
+    out ||
+    (done &&
+      (practice ||
+        (sim.won &&
+          (script.chapter.street || Save.after(save, script.index) < 0))));
   $("#map").hidden =
     !scripted || out || intro || script.war || script.jam || practice;
   $("#skip").hidden = !(scripted && (practice || intro) && m === "pause");
@@ -577,6 +597,11 @@ onkeydown = (e) => {
     return;
   }
   if (state === "lobby") return; // typing a name or a code
+  // While something is shown, any key but Escape is in a hurry.
+  if (state === "play" && script?.star && e.code !== "Escape" && !e.metaKey) {
+    if (!e.repeat) script.seen();
+    return e.preventDefault();
+  }
   if (state === "talk") {
     // A held key must not answer a question that has only just appeared.
     if (e.repeat) return void e.preventDefault();
@@ -611,8 +636,13 @@ onkeydown = (e) => {
   input.down(e.code);
 };
 onkeyup = (e) => input.up(e.code);
+$("#watch").onpointerdown = (e) => {
+  e.preventDefault();
+  script?.seen?.();
+};
 canvas.onmousedown = (e) => {
   if (state !== "play") return;
+  if (script?.star) return script.seen();
   if (endT > 0) return hasten(performance.now());
   input.down(e.button === 2 ? "KeyX" : "KeyZ");
   canvas.requestPointerLock?.()?.catch(() => {});
@@ -828,9 +858,17 @@ function settleUp() {
   });
   if (script?.war) earned.war = closeWar(save, sim.won);
   else if (script?.jam) earned.jam = Save.noteJam(save, arena, p.score);
-  else if (script) {
+  else if (script?.chapter.street) {
+    const { crew, n } = script.chapter.street;
+    if (sim.won) earned.street = Save.beatStreet(save, crew, n);
+  } else if (script) {
     earned.gift = Save.clearChapter(save, script.index, script.stars);
     if (earned.gift) earned.move = prizeOf(script.chapter);
+    // What the boss had on goes straight on to the skates that beat them.
+    if (earned.move) {
+      const all = save.cosmetics.includes("mod:full");
+      Save.wear(save, p.id, "mod", all ? "full" : earned.move.mod);
+    }
     Save.noteTry(save, script.chapter, sim.won);
   }
   earned.risen = byLevel(was, best());
@@ -889,7 +927,24 @@ function drawReport() {
       "Level " + a.level,
     );
   if (r.gift) add(" gift", giftText(r.gift));
-  if (r.move) add(" is yours　 /　 " + r.move.text, r.move.name);
+  if (r.move) {
+    add(
+      " dropped by " + crewOf(script.chapter.arena).boss,
+      COSMETICS.mod[r.move.mod].name,
+    );
+    add(" is yours　 /　 " + r.move.text, r.move.name);
+  }
+  if (r.street) {
+    const k = crewOf(script.chapter.arena),
+      [n, of] = Save.callFor(save, k.id).street;
+    add(" volts from " + script.chapter.name, "+" + r.street);
+    add(
+      n < of
+        ? " of " + k.name + " beaten in the street"
+        : " has nobody left. " + k.boss + " will fight you now",
+      n < of ? n + " of " + of : k.name,
+    );
+  }
   for (const m of r.risen || []) add(" is yours　 /　 " + m.text, m.name);
   if (r.style) {
     add(" is yours　 /　 " + r.style.text, r.style.name);
@@ -928,7 +983,7 @@ function drawReport() {
   $("#report").replaceChildren(
     r.war
       ? prize(r.war)
-      : script && !script.jam
+      : script && !script.jam && !script.chapter?.street
         ? stars(script.stars)
         : line("div", grade(p.score), "grade"),
     table,
@@ -1146,6 +1201,22 @@ const HANDLERS = {
   },
   // The course set a hologram down: it builds up there, even where it stood.
   rez: ({ a }) => (holos[a.id].again = true),
+  // Who goes up the tower in the intro: no name, no fanfare.
+  star({ a, data: foe }) {
+    dress(a.id, { ...PLAIN, ...foeLook(foe), loud: { ...PLAIN.loud } });
+    a.who = "";
+    fx.trails[a.id].reset(a.x, a.y, a.z);
+  },
+  toll({ a }) {
+    fx.ring(a.x, a.y + 0.3, a.z, 0xffe2a0, TOLL.reach * 2, 0.5);
+    fx.ring(a.x, a.y + 1, a.z, 0xffffff, TOLL.reach, 0.35);
+    if (near(a))
+      for (const [f, v] of [
+        [660, 0.16],
+        [990, 0.09],
+      ])
+        sound.tone(f, f * 0.98, 0.9, v, "sine");
+  },
   arrive({ a, data: foe }) {
     const look = {
       ...PLAIN,
@@ -1607,8 +1678,17 @@ const HANDLERS = {
     if (a !== p) return;
     if (data === "on") sound.tone(520, 780, 0.1, 0.07, "triangle");
     const text =
-      data === "on" ? "Auto-skate" : data === "stuck" ? "No way through" : "";
+      data === "on"
+        ? "Auto-skate"
+        : data === "stuck"
+          ? "No way through"
+          : data === "there" && script?.foot
+            ? "Up there!"
+            : "";
     if (text) say(text, 0.7);
+    if (text !== "Up there!") return;
+    tip = "Their hideout is on this roof. Ride a wall up to it";
+    tipT = 6;
   },
   // A move that is not won yet was tried. Told now and then, not each time.
   shut({ a, data }) {
@@ -1952,10 +2032,23 @@ function render(dt, alpha) {
   if (script && practice && !sim.over) watchGuide(view, dt);
   chase.hold = touch.on && touch.chaining;
   chase.update(eye, eye.rx, eye.ry, eye.rz, dt, view, input.modern);
+  const star = script?.intro && script.star;
   if (state === "talk") shot.frame(dt);
+  else if (star) shot.follow(lens(script.t + alpha * STEP));
+  $("#watch").hidden = !star || state !== "play";
+  if (star && state === "play") {
+    // What one hears of it: the rocket, and each time they leave a wall.
+    const t = script.t,
+      n = CUES.filter((c) => c <= t).length;
+    if (n > cued && t < CUES.at(-1) + 0.5)
+      (sound.tone(150, 900, 0.45, 0.13, "sawtooth"),
+        fx.ring(star.rx, star.ry + 0.6, star.rz, 0x19e3f2, 3, 0.4));
+    cued = n;
+  } else cued = 0;
+  $("#hud").classList.toggle("watch", !!star);
   // Nothing may stand between the lens and him.
   camera.updateMatrixWorld();
-  veil.lens.value = 1;
+  veil.lens.value = star ? 0 : 1;
   veil.him.value.setFromMatrixPosition(eye.hips.matrixWorld).y += VEIL.up;
   veil.him.value.applyMatrix4(camera.matrixWorldInverse);
   // After the camera has moved: pickups are culled against this frame's view.
@@ -1968,6 +2061,7 @@ function render(dt, alpha) {
   drawEdge();
   drawCall(dt);
   if (bench) bench.update(dt, clock, camera);
+  corners.update(dt, clock, camera, script?.town ? script.places : null, p.id);
   renderer.render(scene, camera);
   drawHud();
   sound.ride(p, p.hp > 0 && state === "play");
@@ -2915,15 +3009,20 @@ function openTown(door = null, quiet = false) {
     found: save.town.found,
     at: outside(door) || ward.at,
     beaten: beatenBy(save),
-    story:
-      next < CHAPTERS.length
-        ? {
-            gate: CHAPTERS[next].arena,
-            name: "Chapter " + (next + 1) + ", " + CHAPTERS[next].name,
-          }
-        : null,
+    // The crews one may take on have somebody in the street.
+    out: Object.fromEntries(
+      CREW_LIST.filter((k) => !Save.isBeaten(save, k.id))
+        .map((k) => [k.id, lurking(k, save.street[k.id] || [], save.matches)])
+        .filter(([, n]) => n >= 0),
+    ),
+    story: {
+      gate: CHAPTERS[next].arena,
+      name: "Chapter " + (next + 1) + ", " + CHAPTERS[next].name,
+      boss: isBoss(CHAPTERS[next]),
+    },
   });
   begin([p, ...roster.filter((a) => a !== p)], false, script);
+  corners.warm(p.id);
   if (!quiet) go("Kagari Ward");
 }
 // Changes places with a friend: the player goes on as them, from where they
@@ -2952,6 +3051,7 @@ const VERBS = {
   jam: "Trick Jam: ",
   vend: "A can for " + TOWN.drink + " volts",
   noodle: "Eat at ",
+  gang: "Take on ",
 };
 const doorText = (q) =>
   q.act === "vend" ? VERBS.vend : (VERBS[q.act] || "") + q.name;
@@ -2966,7 +3066,11 @@ const pages = {
   workshop: () => openHub("workshop", true),
   loadout: () => openHub("loadout", true),
   practice: () => start(true),
-  chapter: () => startChapter(Save.nextChapter(save)),
+  chapter: () => {
+    const i = Save.nextChapter(save);
+    if (Save.findDoor(save, CHAPTERS[i].arena)) Save.store(disk, save);
+    startChapter(i);
+  },
   skills: () => openHub("skills", true),
 };
 function visit(q) {
@@ -3032,10 +3136,84 @@ function visit(q) {
       stay,
     ]);
   }
+  if (q.act === "gang") return takeOn(q);
+  if (q.act === "hideout") return knock(q);
   ward.door = q.id;
   if (q.act !== "arena") return pages[q.act]();
   setArena(q.id);
   start(false);
+}
+// ------------------------------------------------------------------ crews
+// The three ways to the boss of a crew, and how far along each of them one is.
+function callOf(k) {
+  const { chapters, street, wins } = Save.callFor(save, k.id),
+    row = ([n, of], text) => ({
+      text: text + ": " + n + " of " + of,
+      done: n >= of,
+    });
+  return [
+    row(chapters, "Win their chapters"),
+    row(street, "Or beat them in the street"),
+    row(wins, "Or win matches anywhere"),
+  ];
+}
+const cardFor = (k) =>
+  crewCard(
+    k,
+    prizeOf(CHAPTERS[bossOf(k.id)]),
+    Save.isBeaten(save, k.id) ? null : callOf(k),
+  );
+// Somebody of a crew on their corner.
+function takeOn(q) {
+  const k = crewOf(q.crew),
+    c = streetFight(k, q.n),
+    [line] = voices(c.before, c);
+  converse([{ ...line, card: cardFor(k) }], () => overlay("play"), [
+    ["Fight " + c.name, () => startStreet(k.id, q.n, true)],
+    ["Not now", () => overlay("play")],
+  ]);
+}
+// `again`: nothing is said any more.
+function startStreet(crewId, n, again = false) {
+  const c = streetFight(crewOf(crewId), n);
+  setMap(c.arena);
+  crew(new Story(c, c.rank), false);
+  script.index = -1;
+  if (again) return go(c.task);
+  converse(voices(c.before, c), () => go(c.task));
+}
+// The door of a hideout. Whoever gets up there has shown enough to be let in.
+function knock(q) {
+  const k = crewOf(q.crew),
+    fresh = Save.findDoor(save, k.id),
+    boss = bossOf(k.id),
+    stay = ["Leave", () => overlay("play")];
+  if (fresh) Save.store(disk, save);
+  const first = chaptersOf(k.id).find((i) => !(save.story[CHAPTERS[i].id] & 1)),
+    beaten = Save.isBeaten(save, k.id),
+    open = Save.isOpenChapter(save, boss),
+    text = beaten
+      ? k.boss + " again? For old times' sake."
+      : open
+        ? k.boss + " knows your name. The door is open."
+        : fresh
+          ? "You got up here on your own? Then you can come in. But " +
+            k.boss +
+            " fights nobody who is nobody."
+          : k.boss + " fights nobody who is nobody. Show me something.",
+    [line] = voices([["dez", text]]);
+  const ways = [];
+  if (open) ways.push(["Fight " + k.boss, () => startChapter(boss)]);
+  if (!beaten && first !== boss)
+    ways.push([
+      "Chapter " + (first + 1) + ", " + CHAPTERS[first].name,
+      () => startChapter(first),
+    ]);
+  converse(
+    [{ ...line, name: k.name, image: "", color: k.color, card: cardFor(k) }],
+    () => overlay("play"),
+    [...ways, stay],
+  );
 }
 // ------------------------------------------------------------- Parts Wars
 const warPage = new WarPage($("#war"), {
@@ -3312,10 +3490,14 @@ function afterwards() {
   if (practice) return script.after ? script.after() : openTown("dojo");
   if (script.war) return openWars();
   if (script.jam) return startJam(arena);
+  if (script.chapter.street) {
+    const { crew, n } = script.chapter.street;
+    return sim.won ? home() : startStreet(crew, n, true);
+  }
   if (!sim.won) return startChapter(script.index);
   if (unseen()) return welcome();
-  const next = script.index + 1,
-    on = () => (next < CHAPTERS.length ? startChapter(next) : openTown());
+  const next = Save.after(save, script.index),
+    on = () => (next < 0 ? openTown() : startChapter(next));
   if (earned.move) return startPrize(earned.move.id, on);
   on();
 }
@@ -3354,9 +3536,11 @@ function drawEnding() {
       ? "It is<br><em>yours</em>"
       : "Ready to<br><em>roll</em>"
     : won
-      ? script.index + 1 === CHAPTERS.length
-        ? "The city<br><em>is yours</em>"
-        : "Chapter<br><em>clear</em>"
+      ? script.chapter.street
+        ? "Corner<br><em>won</em>"
+        : beatenBy(save).length === CREW_LIST.length
+          ? "The city<br><em>is yours</em>"
+          : "Chapter<br><em>clear</em>"
       : !p.hp
         ? "Knockout"
         : sim.byTurf
@@ -3390,7 +3574,7 @@ function drawEnding() {
         ? "Try your new move　　 »"
         : unseen()
           ? "Into the town　　 »"
-          : script.index + 1 < CHAPTERS.length
+          : !script.chapter.street && Save.after(save, script.index) >= 0
             ? "Next chapter　　 »"
             : "Back to town";
 }

@@ -204,6 +204,60 @@ export const PLACES = [
   ...all("places"),
 ];
 
+// The corners on which the three of each crew can be met: x, z.
+export const CORNERS = {
+  district: [
+    [-51, -25],
+    [-31, -53],
+    [-88, -84],
+  ],
+  parking: [
+    [-1, -96],
+    [21, -94],
+    [-2, -228],
+  ],
+  drain: [
+    [57, 91],
+    [91, 93],
+    [-226, -252],
+  ],
+  metro: [
+    [73, 1],
+    [95, -1],
+    [115, 2],
+  ],
+  shrine: [
+    [-27, 20],
+    [-1, 95],
+    [174, 238],
+  ],
+  playhouse: [
+    [-96, 79],
+    [-104, 107],
+    [-228, -2],
+  ],
+  dome: [
+    [0, 248],
+    [-2, 270],
+    [-246, 228],
+  ],
+  harbor: [
+    [91, -90],
+    [115, -94],
+    [240, -250],
+  ],
+};
+// Where the crews of the upper tiers are at home: x, z and how high, and
+// x and z of the street below. The second tier
+// is on roofs that a beginner's wall ride does not reach, the third on terraces of
+// the spires.
+export const HIDEOUTS = {
+  metro: [115, 45, 9, 121, 45],
+  shrine: [156.5, 249, 9, 163.5, 249],
+  playhouse: [-67.5, 115, 9.2, -61.5, 115],
+  dome: [19.4, 168, 30, 16.5, 168.6],
+  harbor: [81.8, 210, 52, 73.5, 213.4],
+};
 // The drinks machines stand in pairs, their backs against the wall: `at` is in
 // front of them, this much from their middle.
 const BACK = { vend1: 1.35, vend2: 1.35, vend3: 1.95, vend4: 1.6 };

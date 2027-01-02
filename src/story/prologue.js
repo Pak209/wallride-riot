@@ -1,5 +1,6 @@
 // How one gets the skates. A courier on plain ones brings a parcel across town;
 // the Night Shift want it; Dez opens it. Played in Kagari, before the first fight.
+// On the way they see what the skates can do (sighting.js).
 // The script says when a scene is due (`scene`), the game shows it and calls
 // `resume`. It cannot be lost. No DOM.
 import { PROLOGUE as P } from "../core/config.js";
@@ -7,14 +8,17 @@ import { hypot, sin, cos, atan2, PI } from "../core/math.js";
 import { groundAt, collide, clearance } from "../core/world.js";
 import { foeBuild } from "./foes.js";
 import { NONE } from "../progress/moves.js";
-import { dressed } from "./chapters.js";
 import { PLACES } from "../maps/town.js";
+import { lead, LONG } from "./sighting.js";
+import { CHAPTERS, bossOf, dressed } from "./chapters.js";
 
 const DOOR = PLACES.find((p) => p.id === "garage").at;
 export const FOES = ["Pim", "Dash", "Otto"].map((name) =>
   // They are not to be beaten yet.
   dressed({ kind: "rookie", name, hp: 9 }, "district"),
 );
+// Who is seen on the tower: the last boss there is.
+export const STAR = CHAPTERS[bossOf("harbor")].waves[0][0];
 // What is said: [who, text, where the camera is, what is on the card]. `who` may
 // be "tell", the voice of nobody.
 export const OPENING = [
@@ -22,6 +26,15 @@ export const OPENING = [
   "Kagari Ward, ten to midnight. A new city, cheap skates, and one last parcel: for a garage called Dez's.",
 ];
 export const SCENES = {
+  sight: [
+    ["you", "Somebody just skated up a skyscraper. All the way up.", "you"],
+    [
+      "tell",
+      "Up there a light goes on, one of eight over the city. Then it is only a tower again.",
+      "up",
+    ],
+    ["you", "I want to do that.", "you"],
+  ],
   ambush: [
     ["Pim", "Nice box. Is it heavy?", "foe"],
     ["you", "It is only a parcel.", "you"],
@@ -45,9 +58,15 @@ export const SCENES = {
       "you",
       "coils",
     ],
+    ["you", "There was one on the tower tonight.", "you"],
     [
       "dez",
-      "This is the ninth, and the only pair that learns. Beat a crew, and it learns from them.",
+      "Magnus. Each crew came up with one mod, and with it one thing nobody else can do. Magnus wears all eight.",
+      "dez",
+    ],
+    [
+      "dez",
+      "This is the ninth pair, and it takes every mod. Beat a boss, and theirs is yours, and the move with it.",
       "you",
       "coils",
     ],
@@ -69,6 +88,7 @@ const AIMS = {
     glass: "Left thumb: skate to the marker",
     keys: "{move}: skate to the marker",
   },
+  sight: { glass: "Look up", keys: "Look up" },
   chase: { glass: "Get to the garage!", keys: "Get to the garage!" },
   coils: {
     glass: "Your rocket works now: hold Dash and skate",
@@ -84,6 +104,8 @@ export class Prologue {
     this.scene = "";
     this.t = 0; // seconds in this phase
     this.lit = 0; // seconds the rocket has burnt
+    this.gone = 0; // metres skated
+    this.star = null; // who is on the tower, while they are
   }
   begin(sim) {
     for (const a of sim.team) if (a !== sim.player) a.hp = 0;
@@ -99,6 +121,36 @@ export class Prologue {
     a.stun = a.down = 0;
   }
   event() {}
+  // While the lens is at the tower nobody has the sticks.
+  before(sim) {
+    if (this.phase !== "sight") return;
+    const I = sim.player.intent;
+    for (const k in I) if (typeof I[k] === "boolean") I[k] = false;
+    I.steer = I.look = I.slot = I.trick = 0;
+    I.aim = null;
+    I.idle = I.brake = true;
+  }
+  leads(a) {
+    return a === this.star;
+  }
+  climb(sim) {
+    const a = (this.star = sim.team[3]);
+    this.phase = "sight";
+    this.t = 0;
+    a.build = foeBuild(STAR, a.id, 1, sim.random);
+    sim.place(a, { x: 61, y: 0, z: 245 }, PI - 0.4, true);
+    a.bag.fill(null);
+    a.gear = null;
+    lead(a, 0);
+    a.px = a.rx = a.x;
+    a.py = a.ry = a.y;
+    a.pz = a.rz = a.z;
+    sim.emit("star", a, null, STAR);
+  }
+  // The tower has been seen, or somebody is in a hurry.
+  seen() {
+    if (this.phase === "sight" && this.t > P.skip) this.t = LONG;
+  }
   // The marker is also where auto-skate goes.
   ride() {
     const s = this.spot;
@@ -110,7 +162,17 @@ export class Prologue {
     if (this.scene) return;
     if (this.phase !== "coils") p.fuel = 0; // plain skates have no rocket
     const far = hypot(p.x - DOOR[0], p.z - DOOR[1]);
+    this.gone += hypot(p.x - p.px, p.z - p.pz);
     if (this.phase === "walk") {
+      if (this.gone > P.sight[0] || this.t > P.sight[1]) this.climb(sim);
+    } else if (this.phase === "sight") {
+      lead(this.star, this.t);
+      if (this.t >= LONG) {
+        this.star.hp = this.star.ko = 0;
+        this.star = null;
+        this.scene = "sight";
+      }
+    } else if (this.phase === "on") {
       if (p.mode === "ground" && (far < P.ambush || this.t > P.walk))
         ((this.scene = "ambush"), this.surround(sim));
     } else if (this.phase === "chase") {
@@ -168,7 +230,8 @@ export class Prologue {
     this.scene = "";
     this.t = 0;
     if (was === "ready") return false;
-    if (was === "ambush") this.phase = "chase";
+    if (was === "sight") this.phase = "on";
+    else if (was === "ambush") this.phase = "chase";
     else {
       this.phase = "coils";
       this.scatter(sim);
@@ -184,14 +247,17 @@ export class Prologue {
   }
   // The line for the screen. `key` names a control.
   aim(glass, key) {
-    return AIMS[this.phase][glass ? "glass" : "keys"].replace(
-      /\{(\w+)\}/g,
-      (_, k) => key(k),
-    );
+    return AIMS[this.phase === "on" ? "walk" : this.phase][
+      glass ? "glass" : "keys"
+    ].replace(/\{(\w+)\}/g, (_, k) => key(k));
   }
   progress() {
-    return { walk: "Last parcel", chase: "Run!", coils: "Kick Coils" }[
-      this.phase
-    ];
+    return {
+      walk: "Last parcel",
+      sight: "",
+      on: "Last parcel",
+      chase: "Run!",
+      coils: "Kick Coils",
+    }[this.phase];
   }
 }

@@ -29,7 +29,8 @@ const gear = (list) => ({
   none: { name: "None", price: 0 },
   ...Object.fromEntries(list.map(([id, name, price]) => [id, { name, price }])),
 });
-// `skill` marks things only a skill can unlock, `found` those that lie on a spire.
+// `skill` marks things only a skill can unlock, `found` those that lie on a spire,
+// `won` those that somebody drops.
 export const COSMETICS = {
   finish: {
     none: { name: "Original", price: 0 },
@@ -105,6 +106,19 @@ export const COSMETICS = {
     ["coils", "Spark coils", 900],
     ["wings", "Glide fins", 1200],
   ]),
+  // The signature mods of the crews: only their bosses have them (moves.js).
+  mod: {
+    none: { name: "None", price: 0 },
+    redline: { name: "Redline pipes", won: "Neon Rook" },
+    piston: { name: "Piston heels", won: "Attic" },
+    grips: { name: "Tide grips", won: "Old Sump" },
+    third: { name: "Third rail shoes", won: "Conductor Vane" },
+    bells: { name: "Silent bells", won: "Sister Kaze" },
+    vents: { name: "Skip vents", won: "Hopscotch" },
+    turbine: { name: "Encore turbines", won: "Encore" },
+    crown: { name: "Crown jets", won: "Magnus" },
+    full: { name: "The full set", won: "all eight bosses" },
+  },
   trail: {
     own: { name: "Skater colour", price: 0, colors: null },
     ember: { name: "Ember", price: 200, colors: [0xff5a1f, 0xffd23a] },
@@ -184,6 +198,7 @@ export const KINDS = {
   head: "Head",
   face: "Face",
   back: "Back",
+  mod: "Signature mods",
   trail: "Trails",
   ko: "Knockout bursts",
   aura: "Auras",

@@ -11,11 +11,12 @@ import { Guest, pair, PROTOCOL } from "../src/net/room.js";
 import { foeLook } from "../src/story/foes.js";
 const { GEAR, build, lidOf } = await import("../src/characters/gear.js"),
   { fits, lightOf } = await import("../src/characters/fit.js");
+const { refit } = await import("../src/characters/kicks.js");
 const read = (f) => readFileSync(new URL("../" + f, import.meta.url)),
   NEW = [...DYES, "head", "face", "back"];
 
 test("everything to wear has a shape, a price and a picture", () => {
-  assert.deepEqual(Object.keys(GEAR), ["head", "face", "back"]);
+  assert.deepEqual(Object.keys(GEAR), ["head", "face", "back", "mod"]);
   for (const kind in GEAR) {
     const ids = Object.keys(COSMETICS[kind]);
     assert.equal(ids[0], "none");
@@ -26,7 +27,10 @@ test("everything to wear has a shape, a price and a picture", () => {
       kind + ": the stripe is paint, all others are built",
     );
     for (const id of ids.slice(1)) {
-      assert.ok(COSMETICS[kind][id].price > 0, id);
+      if (kind === "mod") {
+        assert.ok(COSMETICS.mod[id].won, id + " has an owner");
+        assert.ok(!S.buyCosmetic({ ...S.newSave(), volts: 9999 }, kind, id));
+      } else assert.ok(COSMETICS[kind][id].price > 0, id);
       assert.ok(read(`items/gear/${kind}-${id}.webp`).length > 500, id);
     }
   }
@@ -183,31 +187,48 @@ test("every thing fits every skater", async () => {
     const model = await load(NAMES[id]);
     let skin;
     model.traverse((o) => o.isSkinnedMesh && (skin = o));
+    // The mods stand where the skates are, which are put on by this.
+    const turn = [1, -1, -1, -1][id];
+    refit(id, skin, turn);
     const { bones } = skin.skeleton,
       { mid, shoulder } = fits[id];
     for (const kind in GEAR)
       for (const k in GEAR[kind]) {
         const why = NAMES[id] + " " + k,
           list = Object.keys(GEAR).map((q) => (q === kind ? k : "")),
-          g = build(id, list, 0xffbb19, 1, skin.skeleton),
+          g = build(
+            id,
+            list,
+            0xffbb19,
+            kind === "mod" ? turn : 1,
+            skin.skeleton,
+          ),
           { position, normal, skinIndex } = g.attributes;
-        assert.ok(g.index.count / 3 < 3000, why + ": " + g.index.count / 3);
+        assert.ok(
+          g.index.count / 3 < (k === "full" ? 5000 : 3000),
+          why + ": " + g.index.count / 3,
+        );
         assert.ok([...position.array, ...normal.array].every(Number.isFinite));
         assert.ok(
           g.index.array.every((i) => i < position.count),
           why,
         );
         const on = bones[skinIndex.getX(0)].name;
-        assert.equal(on, kind === "back" ? "Spine" : "Head", why);
+        const where = { back: "Spine", mod: "LeftFoot" };
+        assert.equal(on, where[kind] || "Head", why);
         g.computeBoundingBox();
         const { min, max } = g.boundingBox;
         // Most things are as wide to the left as to the right, and where they belong.
-        if (kind !== "back")
+        if (kind === "mod") {
+          assert.ok(min.y > -0.03 && max.y < 0.46, why + " is on the skates");
+          assert.ok(min.x < -0.05 && max.x > 0.05, why + " is on both");
+        } else if (kind !== "back")
           assert.ok(Math.abs(min.x + max.x) < 0.05, why + " sits askew");
         if (kind === "head") {
           assert.ok(max.y > mid[1] + 0.08 && max.y < mid[1] + 0.34, why);
           assert.ok(max.x < 0.24, why);
-        } else if (kind === "face")
+        } else if (kind === "mod") continue;
+        else if (kind === "face")
           assert.ok(
             max.z > mid[2] + 0.08 &&
               max.z < mid[2] + 0.2 &&

@@ -1,5 +1,16 @@
 # Changelog
 
+## Eight gangs, eight mods
+
+- The intro has something to aim for. On the way with the last parcel you see somebody skate up a skyscraper: Magnus of Iron Crown, with every mod there is on their Kick Coils. A tap skips it. Dez tells later who that was, and what a mod is.
+- Each boss wears a signature mod that one can see on the skates, and drops it when beaten: Redline pipes, Piston heels, Tide grips, Third rail shoes, Silent bells, Skip vents, Encore turbines, Crown jets. The move of the crew comes with it and is yours for good, whether you wear the mod or not. All eight make the full set. They are not for sale.
+- White Bell has a move now, the Bell parry: a parry fills your rocket and throws back whoever else is near.
+- The crews stand in three tiers. Three can be fought from the start. The next tier opens when all bosses of the one before are beaten, with 10 or 24 match wins, or when you find their hideout.
+- Hideouts of the upper tiers are up on roofs, and those of the third on skyscrapers, 30 and 52 m high. A beginner gets there only with Lift. Auto-skate leads to the foot of it.
+- A boss fights whoever has won their chapters, beaten all three of the crew in the street, or won enough matches anywhere (5, 14 or 30).
+- Members of each crew stand on their corners in town, one at a time and somebody else after every match. Each pays volts once. The story alone still leads through everything.
+- Timing: no blow, guard, parry or speed changed. The Bell parry is new, so online `PROTOCOL` is 14: everybody needs this version.
+
 ## KC-01 and real songs
 
 - All four skaters wear the same Kick Coils now, the KC-01, each in their own colours: two fat wheels with light rings, a steel bridge, a strap with a buckle and a heel brace with two chevrons. They are as long as the old boots, with a sock and a slim ankle. Colours from the shop paint the brace. Before the intro hands them over, the skates are plain and dark.

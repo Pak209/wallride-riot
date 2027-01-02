@@ -11,6 +11,16 @@ const ARENA = {
   metro: "#2fd0a8",
 };
 const SPOTS = {
+  // Somebody of a crew, who can be fought: a face behind a mask.
+  gang: [
+    "#ff5a6e",
+    "M12 1.500C6 1.500 3 5.500 3 10v5l4 3v4h10v-4l4-3v-5c0-4.500-3-8.500-9-8.500zM6 9.500l5 1.800v2.400H6.800zM18 9.500l-5 1.800v2.400h4.200zM9 17h1.500v3H9zM13.500 17H15v3h-1.500z",
+  ],
+  // Where a crew is at home: a flag on a roof.
+  hideout: [
+    "#ffc029",
+    "M5 1h2.500v1.500H21L17.500 7 21 11.500H7.500V17H23v5H1v-5h4z",
+  ],
   chapter: [
     "#ffc029",
     "M12 1.500l3.200 7.200 7.800.8-5.900 5.200 1.700 7.700L12 18.400l-6.800 4 1.700-7.700L1 9.500l7.800-.8z",
@@ -62,7 +72,7 @@ const SPOTS = {
   vend: ["#8fd8ff", "M8 2h8l1.500 3v14L16 22H8l-1.500-3V5z"],
 };
 export const colorOf = (q) =>
-  (q.act === "arena" && ARENA[q.id]) || SPOTS[q.act][0];
+  q.color || (q.act === "arena" && ARENA[q.id]) || SPOTS[q.act][0];
 const paths = {};
 // The symbol of a place on a dark disc of radius `r`, its middle at x, y.
 export function drawSpot(g, q, x, y, r) {

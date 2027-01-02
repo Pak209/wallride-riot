@@ -370,6 +370,11 @@ test("the course leaves out what is not won, and a won move has a drill", () => 
           });
         if (m.id === "top")
           Object.assign(I, { push: true, boost: true, aim: p.yaw + 0.03 });
+        if (m.id === "toll") {
+          const f = s.team[1];
+          p.yaw = atan2(f.x - p.x, f.z - p.z);
+          I.parry = !!f.move && f.mt > f.move.w - 0.05 && f.mt < f.move.w;
+        }
         if (m.id === "dash" || m.id === "second")
           Object.assign(I, {
             push: true,

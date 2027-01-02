@@ -25,7 +25,7 @@ import { sync, newSlot } from "../items/bag.js";
 import { startMove } from "../combat/combat.js";
 import { nodes, nodeAt, fieldTo, rollsTo } from "../core/nav.js";
 import { KINDS, foeBuild } from "./foes.js";
-import { CHAPTERS } from "./chapters.js";
+import { CHAPTERS, bossOf } from "./chapters.js";
 import { crewMoves } from "../progress/moves.js";
 
 // Who turns up in which skater's body when the chapter opens, for a player
@@ -53,7 +53,10 @@ export class Story {
     this.goal = chapter.goal;
     this.moves = crewMoves(
       CHAPTERS,
-      CHAPTERS.findIndex((c) => c.id === chapter.id),
+      // Who is met in the street knows what their crew knows.
+      chapter.street
+        ? bossOf(chapter.arena)
+        : CHAPTERS.findIndex((c) => c.id === chapter.id),
     );
     this.live = true;
     this.turf = this.goal.kind === "turf"; // tags count in this chapter only

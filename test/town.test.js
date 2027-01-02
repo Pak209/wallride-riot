@@ -18,7 +18,9 @@ import {
   DISTRICTS,
   SPIRES,
   wardAt,
+  HIDEOUTS,
 } from "../src/maps/town.js";
+import { CREW_LIST } from "../src/story/crews.js";
 import { storeys, topOf, RISE } from "../src/maps/spires.js";
 import { ALL, movesOf } from "../src/progress/moves.js";
 import * as Save from "../src/progress/save.js";
@@ -54,6 +56,14 @@ test("nothing in town is buried, and there is a way everywhere and back", () => 
     s0 = W.spawns[0];
   for (const s of W.spawns)
     assert.ok(!W.collide({ ...s }, 0.3).hit, "clear start " + [s.x, s.z]);
+  // A terrace of a spire: how those are climbed has a test of its own below.
+  const terrace = (q) =>
+    SPIRES.some((s) =>
+      storeys(s).some(
+        ([x0, x1, z0, z1, , top]) =>
+          q.x > x0 && q.x < x1 && q.z > z0 && q.z < z1 && abs(q.y - top) < 0.01,
+      ),
+    );
   for (const q of [...t.places, ...t.capsules]) {
     const at = (q.id ?? "capsule " + q.i) + " at " + [q.x, q.y, q.z];
     assert.ok(!W.collide({ x: q.x, y: q.y, z: q.z }).touch, at + " in a wall");
@@ -61,6 +71,7 @@ test("nothing in town is buried, and there is a way everywhere and back", () => 
     // so it may set out from those too.
     assert.ok(
       distanceTo(s0.x, s0.y, s0.z, q.x, q.y, q.z) < 700 ||
+        (q.act === "hideout" && terrace(q)) ||
         ROOFS.some(([x0, x1, z0, z1, top]) => {
           const x = (x0 + x1) / 2,
             z = (z0 + z1) / 2;
@@ -459,4 +470,36 @@ test("auto-skate rides to the next chapter from every door, and stops there", ()
       rides++;
     }
   assert.ok(rides > 100, `${rides} rides`);
+});
+test("a boss of the upper tiers waits on a roof, and auto-skate leads to its foot", () => {
+  for (const [id, [x, z, y, fx, fz]] of Object.entries(HIDEOUTS)) {
+    const [s, t, p] = visit({
+      at: outside("dojo"),
+      story: { gate: id, name: "Boss", boss: true },
+    });
+    const q = t.places.find((q) => q.id === "chapter");
+    assert.deepEqual([q.x, q.y, q.z], [x, y, z], id);
+    assert.ok(!t.places.some((q) => q.id === "hide-" + id), "one sign there");
+    p.intent.rest = p.intent.auto = true;
+    let why = "";
+    for (let k = 0; k < 60 * 60 && !why; k++) {
+      s.tick(1 / 60);
+      p.intent.auto = false;
+      s.drain((e) => e.type === "auto" && e.data !== "on" && (why = e.data));
+    }
+    assert.equal(why, "there", id);
+    assert.ok(hypot(p.x - fx, p.z - fz) < 7 && p.y < 0.5, id);
+  }
+});
+test("one of each crew is out, on free ground, until all three are beaten", () => {
+  for (const k of CREW_LIST)
+    for (const n of [0, 1, 2]) {
+      const [s, t, p] = visit({ out: { [k.id]: n } }),
+        q = t.places.find((q) => q.act === "gang");
+      assert.ok(q.name.startsWith(k.gang[n][1]) && q.foe && q.y < 0.3, q.name);
+      assert.ok(!W.collide({ x: q.x, y: q.y, z: q.z }, 0.5).hit, q.name);
+      put(p, q.x, q.y, q.z + 1, 0);
+      s.tick(STEP);
+      assert.equal(t.near.id, q.id, "nothing else answers there");
+    }
 });

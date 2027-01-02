@@ -3,8 +3,17 @@
 // `say` lines are [speaker, text]. Speakers: "dez" (on the radio), "you", or
 // a foe of the chapter by name.
 import { CREW_LIST } from "./crews.js";
+import { GANGS } from "../core/config.js";
+import { WINNABLE } from "../progress/moves.js";
 const f = (kind, name, o = {}) => ({ kind, name, ...o });
 export const CREWS = Object.fromEntries(CREW_LIST.map((c) => [c.id, c.name]));
+// What the boss of each crew has on their skates. Magnus took one of every kind.
+const MOD = {
+  ...Object.fromEntries(
+    WINNABLE.map((m) => [CREW_LIST.find((c) => c.name === m.crew).id, m.mod]),
+  ),
+  harbor: "full",
+};
 // What the kinds of foe wear: it tells them apart, and the colours the crews.
 const WORN = {
   rookie: {},
@@ -17,7 +26,7 @@ const WORN = {
 // A foe in the clothes of crew `id`. A boss has paint of its own.
 export const dressed = (foe, id) =>
   foe.boss
-    ? foe
+    ? { ...foe, look: { ...foe.look, mod: MOD[id] } }
     : {
         ...foe,
         look: {
@@ -116,7 +125,10 @@ const LIST = [
     ],
     after: [
       ["Neon Rook", "Fine. You are fast now. But fast is not high."],
-      ["dez", "One down. Next stop is a car park. Do not laugh."],
+      [
+        "dez",
+        "One boss down. Level Zero is next door, in a car park. Do not laugh.",
+      ],
     ],
     gift: { volts: 400, cosmetic: "aura:static" },
   },
@@ -184,7 +196,10 @@ const LIST = [
     ],
     after: [
       ["Attic", "Hold your boost. Now jump, and do not let go. See? Higher."],
-      ["dez", "Two down. Now under the street."],
+      [
+        "dez",
+        "Higher than that it does not go. So now we look under the street.",
+      ],
     ],
     gift: { volts: 400 },
   },
@@ -329,7 +344,10 @@ const LIST = [
         "Conductor Vane",
         "Lean in on a rail. Do not balance, push. Yes. Now you are on my line.",
       ],
-      ["dez", "Four down. Next stop is a mountain. Bring a coat."],
+      [
+        "dez",
+        "The line is ours. There is a crew up on the mountain, too. Bring a coat.",
+      ],
     ],
     gift: { volts: 550, cosmetic: "aura:embers" },
   },
@@ -410,7 +428,7 @@ const LIST = [
     ],
     after: [
       ["Sister Kaze", "You listened, at the end. Go. The gate is open."],
-      ["dez", "Five. Five! I am ordering a cake."],
+      ["dez", "You beat Kaze. Kaze! I am ordering a cake."],
     ],
     gift: { volts: 650, cosmetic: "aura:petals" },
   },
@@ -473,7 +491,10 @@ const LIST = [
         "Hopscotch",
         "Fine, you can play. Jump. Now jump on nothing. See? Easy.",
       ],
-      ["dez", "Six! Put on something nice. We are going to the Dome."],
+      [
+        "dez",
+        "Another one! Put on something nice. The Dome is watching you now.",
+      ],
     ],
     gift: { volts: 600, cosmetic: "aura:stardust" },
   },
@@ -545,7 +566,10 @@ const LIST = [
         "Encore",
         "They are shouting your name. Mine is shorter. Go on, run. Nothing holds you back now.",
       ],
-      ["dez", "Seven. There is only one left, and the other seven pay them."],
+      [
+        "dez",
+        "That was the star of the Dome. And who does the star pay? The Crown.",
+      ],
     ],
     gift: { volts: 650, cosmetic: "finish:chrome" },
   },
@@ -557,8 +581,8 @@ const LIST = [
     task: "Clear the Iron Crown docks",
     par: 190,
     waves: [
-      [f("brute", "Anvil"), f("slinger", "Rivet")],
-      [f("blocker", "Hatch"), f("flyer", "Gull"), f("slinger", "Rivet")],
+      [f("brute", "Anvil"), f("slinger", "Clamp")],
+      [f("blocker", "Hatch"), f("flyer", "Gull"), f("slinger", "Clamp")],
       [f("ace", "Vesper"), f("brute", "Anvil"), f("blocker", "Hatch")],
     ],
     before: [
@@ -580,7 +604,7 @@ const LIST = [
     task: "Hold out for 90 seconds while Dez chains the boat",
     kos: 4,
     waves: [
-      [f("ace", "Vesper"), f("flyer", "Gull"), f("slinger", "Rivet")],
+      [f("ace", "Vesper"), f("flyer", "Gull"), f("slinger", "Clamp")],
       [f("brute", "Anvil"), f("blocker", "Hatch")],
     ],
     before: [
@@ -622,7 +646,7 @@ const LIST = [
             {
               say: "You think this is a game?",
               gear: "KNUCKLES",
-              call: [f("slinger", "Rivet")],
+              call: [f("slinger", "Clamp")],
             },
             {
               say: "Iron Crown, end this!",
@@ -644,7 +668,7 @@ const LIST = [
       ["Magnus", "Rook. Attic. Sump. Kaze. You did my work for me."],
       [
         "Magnus",
-        "Four crews without a leader. I should pay you. Kneel, and I will.",
+        "All those crews without a leader. I should pay you. Kneel, and I will.",
       ],
       ["you", "I do not kneel. It is bad for the Coils."],
       ["dez", "Everything you have learned. All of it. Go!"],
@@ -691,4 +715,34 @@ export const starText = (c) => [
     ? "In " + Math.floor(c.par / 60) + ":" + String(c.par % 60).padStart(2, "0")
     : c.kos + " knockouts",
   "Keep half your health",
+];
+
+// The chapters of a crew, by their number, and its boss among them.
+export const chaptersOf = (id) =>
+  CHAPTERS.flatMap((c, i) => (c.arena === id ? [i] : []));
+export const bossOf = (id) => chaptersOf(id).at(-1);
+// A member of crew `k` who is met in the street, as a chapter of its own. It has no
+// number and no gift: the boss hears of it (`street` in a save).
+export function streetFight(k, n) {
+  const [kind, name] = k.gang[n],
+    i = chaptersOf(k.id)[0];
+  return {
+    id: "street",
+    street: { crew: k.id, n },
+    arena: k.id,
+    name,
+    goal: { kind: "waves" },
+    task: "Beat " + name + " of " + k.name,
+    par: 40,
+    rank: rankOf(i),
+    waves: [[dressed(f(kind, name, { hp: GANGS.street }), k.id)]],
+    before: [[name, STREET[(n + CREW_LIST.indexOf(k)) % STREET.length]]],
+    after: [["dez", "Good. " + k.boss + " will hear about that."]],
+  };
+}
+const STREET = [
+  "You want the boss? You get me first.",
+  "New Coils on our corner. That costs.",
+  "I do not even need the others for this.",
+  "Go on then. Show me one thing I have not seen.",
 ];

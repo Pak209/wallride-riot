@@ -538,15 +538,17 @@ export class Hub {
             sub:
               q.skill && !has
                 ? "Unlocked in the skill tree"
-                : q.found && !has
-                  ? "Lies on top of a spire in the town"
-                  : ONE[kind] +
-                    (DYES.includes(kind) && a.finish !== FREE.finish
-                      ? ". Takes off " + COSMETICS.finish[a.finish].name
-                      : "") +
-                    (S.loudness(s, key)
-                      ? " · " + LOUD.names[S.loudness(s, key)]
-                      : ""),
+                : q.won && !has
+                  ? "Dropped by " + q.won
+                  : q.found && !has
+                    ? "Lies on top of a spire in the town"
+                    : ONE[kind] +
+                      (DYES.includes(kind) && a.finish !== FREE.finish
+                        ? ". Takes off " + COSMETICS.finish[a.finish].name
+                        : "") +
+                      (S.loudness(s, key)
+                        ? " · " + LOUD.names[S.loudness(s, key)]
+                        : ""),
             art: pattern(kind, k, q, this.id),
             more: has && this.louder(key, q.name),
             look: tried(kind, k),
@@ -554,14 +556,16 @@ export class Hub {
               ? wear(kind, k, q.name)
               : q.skill
                 ? { short: "Skill tree", label: "Skill tree only", off: " " }
-                : q.found
-                  ? { short: "Spire", label: "On top of a spire", off: " " }
-                  : buy(q.price, "Buy", () => {
-                      if (S.buyCosmetic(s, kind, k))
-                        this.commit(
-                          q.name + " bought and equipped" + this.put(kind, k),
-                        );
-                    }),
+                : q.won
+                  ? { short: "Crew", label: "Dropped by " + q.won, off: " " }
+                  : q.found
+                    ? { short: "Spire", label: "On top of a spire", off: " " }
+                    : buy(q.price, "Buy", () => {
+                        if (S.buyCosmetic(s, kind, k))
+                          this.commit(
+                            q.name + " bought and equipped" + this.put(kind, k),
+                          );
+                      }),
             worn: a[kind] === k,
           }),
         );
