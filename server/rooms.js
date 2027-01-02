@@ -1,7 +1,9 @@
 // Quick matches: finds a room for whoever asks, and brings back those who
 // dropped out. `online(server)` adds it to an HTTP server; the page itself is
-// handed out by whoever made that (tools/phone.cjs). The matches run in
-// match.js. Nothing is kept: no names, no addresses, no saves.
+// handed out by whoever made that (tools/phone.cjs at home, main.js on the
+// internet). The matches run in match.js. Nothing is kept: no names, no addresses,
+// no saves. `origins`: other pages that may use it, such as the iPhone app's.
+// `proxied`: it stands behind a proxy of ours, which says who is calling.
 import { Worker } from "node:worker_threads";
 import { randomBytes } from "node:crypto";
 import { accept } from "./ws.js";
@@ -15,12 +17,41 @@ const LIMITS = {
   each: 8, // lines from one address: a household
   rate: 240, // messages a second from one line; a game sends 60
   hello: 10, // seconds to say what one wants
+  tries: 60, // new lines and questions a minute from one address
 };
-export function online(server, { limits = {}, log = NOTHING } = {}) {
+export function online(
+  server,
+  { limits = {}, log = NOTHING, origins = [], proxied = false } = {},
+) {
   const most = { ...LIMITS, ...limits },
     rooms = new Map(),
     lines = new Map();
   let count = 0;
+  const tries = new Map(); // from each address, in this minute
+  // The last address in the list is the one our own proxy has seen.
+  const caller = (req) =>
+    (proxied &&
+      String(req.headers["x-forwarded-for"] || "")
+        .split(",")
+        .pop()
+        .trim()) ||
+    req.socket.remoteAddress;
+  const often = (ip) => {
+    tries.set(ip, (tries.get(ip) || 0) + 1);
+    return tries.get(ip) > most.tries;
+  };
+  const fresh = setInterval(() => tries.clear(), 60000);
+  fresh.unref();
+  // No other web page. Programs send no origin, and could claim any.
+  const welcome = (req) => {
+    const from = req.headers.origin;
+    if (from === undefined || origins.includes(from)) return true;
+    try {
+      return new URL(from).host === req.headers.host;
+    } catch {
+      return false;
+    }
+  };
   const post = (room, m) => room.worker.postMessage(m);
   // How many are in a room or on their way there.
   const load = (r) => r.people + r.sent - r.took;
@@ -55,7 +86,7 @@ export function online(server, { limits = {}, log = NOTHING } = {}) {
   function drop(r) {
     if (!load(r)) (rooms.delete(r.id), r.worker.terminate());
   }
-  const town = makeTown({ arena: () => make(1, true)?.id ?? null }),
+  const town = makeTown({ arena: () => make(1, true)?.id ?? null, log }),
     beat = setInterval(town.send, 1000 / OTHERS.rate);
   beat.unref();
   function put(l, r) {
@@ -147,17 +178,11 @@ export function online(server, { limits = {}, log = NOTHING } = {}) {
   }
   server.on("upgrade", (req, socket) => {
     socket.on("error", NOTHING);
-    const ip = req.socket.remoteAddress,
-      from = req.headers.origin;
-    let host = "";
-    try {
-      host = new URL(from).host;
-    } catch {}
+    const ip = caller(req);
     const refuse = (code) => socket.end("HTTP/1.1 " + code + "\r\n\r\n");
     if (req.url !== "/online") return refuse("404 Not Found");
-    // No other web page. Programs send no origin, and could claim any.
-    if (from !== undefined && host !== req.headers.host)
-      return refuse("403 Forbidden");
+    if (!welcome(req)) return refuse("403 Forbidden");
+    if (often(ip)) return refuse("429 Too Many Requests");
     const same = [...lines.values()].filter((l) => l.ip === ip).length;
     if (lines.size >= most.lines || same >= most.each)
       return refuse("503 Service Unavailable");
@@ -186,7 +211,25 @@ export function online(server, { limits = {}, log = NOTHING } = {}) {
   return {
     rooms,
     lines,
-    // For the page: is there a server, and is a seat still kept?
+    // For the page: is there a server, and is a seat still kept? `answer` is its
+    // request to /online, `about` what it is told.
+    answer(req, res) {
+      const from = req.headers.origin;
+      if (!welcome(req)) return res.writeHead(403).end();
+      if (often(caller(req))) return res.writeHead(429).end();
+      let text = "";
+      req.on("data", (d) => {
+        if ((text += d).length > 500) req.destroy();
+      });
+      req.on("end", () => {
+        res.writeHead(200, {
+          "content-type": "application/json",
+          "cache-control": "no-store",
+          ...(from && { "access-control-allow-origin": from, vary: "origin" }),
+        });
+        res.end(JSON.stringify(this.about(parse(text))));
+      });
+    },
     about: ({ room, key } = {}) => ({
       v: PROTOCOL,
       waiting: [...rooms.values()].reduce(
@@ -199,6 +242,7 @@ export function online(server, { limits = {}, log = NOTHING } = {}) {
     async close() {
       clearInterval(pulse);
       clearInterval(beat);
+      clearInterval(fresh);
       for (const l of [...lines.values()]) l.ws.close();
       await Promise.all([...rooms.values()].map((r) => r.worker.terminate()));
     },

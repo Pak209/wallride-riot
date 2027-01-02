@@ -1,5 +1,11 @@
 # Changelog
 
+## Ready for the internet, not deployed
+
+- The game server can run on its own (`server/main.js`), with files for Docker and steps in `server/HOSTING.md`. The iPhone app gets its address when it is built with `SERVER=https://...`. Nothing has been rented or deployed.
+- Names are filtered: no rude words in several languages, also with figures or dots in between, and nobody can call themselves Admin. Such a name becomes Skater.
+- In town a name can be reported. Whoever runs the server sees it in the log.
+
 ## A shared town
 
 - Whoever opens the game from the same server (`npm run phone`, your own Wi-Fi) is in the same Kagari Ward: you see each other skate, with names and dots on the map, up to 20 in one town.

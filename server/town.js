@@ -13,7 +13,7 @@ const whole = (v, lo, hi) =>
   Number.isFinite(v) ? Math.min(hi, Math.max(lo, Math.round(v))) : lo;
 
 // `arena()` makes a room for two and returns its id, or null.
-export function makeTown({ arena, now = () => Date.now() }) {
+export function makeTown({ arena, log = () => {}, now = () => Date.now() }) {
   const squares = new Set();
   const tell = (q, m) => q.l.ws.send(JSON.stringify(m));
   const all = (s, m, but) => {
@@ -77,7 +77,12 @@ export function makeTown({ arena, now = () => Date.now() }) {
       q.said = t;
       all(q.s, { t: "said", n, k: m.k }, q);
     } else if (!o || o === q) return;
-    else if (m.t === "dare" && t - q.asked > SQUARE.ask * 1000) {
+    else if (m.t === "report") {
+      // For whoever runs the server: the name, and nothing about who it is.
+      if (q.told?.has(o)) return;
+      (q.told ||= new WeakSet()).add(o);
+      log("Reported name: " + JSON.stringify(o.who.name));
+    } else if (m.t === "dare" && t - q.asked > SQUARE.ask * 1000) {
       // Who has said no is not asked again and again.
       if (t - (o.no?.get(q) ?? -1e9) < SQUARE.peace * 1000)
         return tell(q, { t: "refused", n: m.to });

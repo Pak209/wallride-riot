@@ -3629,6 +3629,15 @@ function visit(q) {
             back();
           },
         ],
+        [
+          "Report the name",
+          () => {
+            crowd.square?.tell("report", { to: w.n });
+            crowd.hide(w);
+            back();
+            say("Reported and hidden", 1.4);
+          },
+        ],
         ["Skate on", back],
       ],
     );

@@ -1148,7 +1148,9 @@ export const QUICK = {
   four: 3, // and once the room is full
   late: 5, // at least so many after somebody has come in
   report: 20, // after a match, for those who are still reading the report
-  address: "", // of the server, for pages that do not come from it
+  // Of the server, for pages that do not come from it, as the app. The build puts it
+  // in: SERVER=https://play.example.com npm run build (server/HOSTING.md).
+  address: typeof SERVER === "undefined" ? "" : SERVER,
 };
 // The rating against other people (src/net/rating.js).
 export const RATING = {

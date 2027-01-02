@@ -2,12 +2,18 @@ const fs = require("fs");
 const debug = process.argv.includes("--debug");
 // `--out FILE` writes somewhere else, so two builds can run at once.
 const out = process.argv.indexOf("--out");
+// Where the game server is, for pages that do not come from it, as the app.
+const server = process.env.SERVER ? new URL(process.env.SERVER).origin : "";
+if (server && !server.startsWith("https:") && !debug)
+  throw Error(
+    "SERVER must begin with https://, the iPhone allows nothing else",
+  );
 const code = require("esbuild").buildSync({
   entryPoints: ["game.js"],
   bundle: true,
   write: false,
   minify: true,
-  define: { DEBUG: String(debug) },
+  define: { DEBUG: String(debug), SERVER: JSON.stringify(server) },
   loader: {
     ".png": "dataurl",
     ".webp": "dataurl",

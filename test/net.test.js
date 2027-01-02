@@ -195,7 +195,7 @@ test("lobby: seats, names, full rooms and picking a skater", () => {
   );
   for (let i = 0; i < 5; i++) wire.run(DT);
   assert.match(why, /full/);
-  assert.equal(cleanName("  <b>Zed</b>\n  the long name "), "bZedb  the lon");
+  assert.equal(cleanName("  <b>Zed</b>\n  the long name "), "bZedb the long");
   assert.equal(cleanName("<>"), "Skater");
 });
 test("a guest on a poor line stays with the host and answers at once", () => {
