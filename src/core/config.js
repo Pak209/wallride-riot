@@ -560,6 +560,12 @@ export const ASSIST = {
 };
 // Crossover: skaters of the eight crews who come over to yours
 // (src/progress/crossover.js).
+// The three of the four skaters one did not choose (src/progress/friends.js). They are
+// a help at the start and weaker than any recruit.
+export const FRIENDS = {
+  hp: 0.85, // shares of what somebody of their kind has
+  rank: -0.15, // how much worse they are than the match they are in
+};
 export const CROSS = {
   call: 3, // after so many crew cup matches an old crew wants somebody back
   rank: 0.12, // how much better a recruit is than they were in the street

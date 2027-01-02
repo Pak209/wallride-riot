@@ -1,5 +1,6 @@
 // The locker: loadout, workshop, skill trees and shop. It edits the save and tells the
 // game to repaint the skater; it knows nothing about the match itself.
+import { plays } from "../progress/friends.js";
 import * as S from "../progress/save.js";
 import { treeOf, pathsOf, taken, status, FORK } from "../progress/skills.js";
 import * as Stats from "../progress/stats.js";
@@ -168,6 +169,9 @@ export class Hub {
       b.style.setProperty("--c", hex(host.colors[i]));
       b.append(img, el("span", "", s.avatars[i].level));
       b.title = n + ", level " + s.avatars[i].level;
+      b.disabled = !plays(s, i);
+      if (b.disabled)
+        ((b.title = n + ", not found yet"), (b.lastChild.textContent = "?"));
       b.onclick = () => {
         host.pick(i);
         this.open(i);

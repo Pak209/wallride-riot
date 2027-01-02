@@ -109,9 +109,16 @@ import { homeOf, portrait } from "./src/ui/portraits.js";
 import { CupPage } from "./src/ui/cups.js";
 import * as Cups from "./src/progress/cups.js";
 import * as Cross from "./src/progress/crossover.js";
+import { HAUNTS, wardAt } from "./src/maps/town.js";
 import { Jam, CREW } from "./src/story/jam.js";
 import { Town, outside, SIDE } from "./src/story/town.js";
-import { COOK, FRIEND_LINES, NOODLES, WELCOME } from "./src/story/townsfolk.js";
+import {
+  COOK,
+  FRIEND_LINES,
+  FOUND_LINES,
+  NOODLES,
+  WELCOME,
+} from "./src/story/townsfolk.js";
 import { foeBuild } from "./src/story/foes.js";
 import { WarPage, partPic, listed } from "./src/ui/war.js";
 import { leftOf, pointsAt } from "./src/progress/stats.js";
@@ -150,6 +157,7 @@ import { Host, Guest, cleanName } from "./src/net/room.js";
 import * as online from "./src/net/online.js";
 import * as rtc from "./src/net/rtc.js";
 import * as Save from "./src/progress/save.js";
+import * as Friends from "./src/progress/friends.js";
 import { COSMETICS } from "./src/progress/catalog.js";
 import { PARTS } from "./src/progress/parts.js";
 const $ = (q) => document.querySelector(q),
@@ -187,7 +195,14 @@ const remember = (what, value) => {
     localStorage.setItem("wallride-riot-" + what, value);
   } catch {} // private windows: just not remembered
 };
-const setSkater = (i) => remember("skater", (me = i)),
+const setSkater = (i) => {
+    // Not one of the four who has yet to be found.
+    if (!Friends.plays(save, i)) return;
+    save.as = i;
+    remember("skater", (me = i));
+  },
+  short = (i) => names[i].split(" ")[0],
+  haunt = (i) => wardAt(...HAUNTS[i]).name,
   setArena = (id) => remember("arena", (arena = id));
 try {
   const who = +localStorage.getItem("wallride-riot-skater"),
@@ -254,6 +269,8 @@ const drops = feels.map((q) =>
 const { sin, cos, max, min, floor, ceil } = Math;
 const disk = () => localStorage,
   save = Save.load(disk);
+if (!Friends.plays(save, me)) me = save.as;
+save.as = me;
 let earned = null;
 const sim = new Sim(),
   input = new Input(),
@@ -634,6 +651,9 @@ function start(training, quiet = false) {
 // Resets everything for a new match between these skaters.
 function begin(team, training, story = null) {
   practice = training;
+  // Whoever got past the question some other way is whom they skate as.
+  if (save.first < 0 && !room && !training && !story?.town)
+    Friends.choose(save, me);
   freeze = slow = endT = acc = 0;
   earned = null;
   for (const a of everyone) {
@@ -3367,10 +3387,56 @@ function converse(lines, done, choices) {
 // leaving with Escape does not. The course waits in its hall.
 function invite(then) {
   if (save.lesson || save.matches) return then();
+  if (save.first < 0) return chooseSkater(() => invite(then));
   converse(voices([OPENING]), null, [
     ["Deliver it", startIntro],
     ["Look around first", () => (settle(), then())],
   ]);
+}
+// Who one is. The other three are then somewhere in the city.
+function chooseSkater(then, since = performance.now()) {
+  const row = document.createElement("div");
+  row.className = "four";
+  names.forEach((name, i) => {
+    const b = document.createElement("button"),
+      img = document.createElement("img");
+    img.src = faces[i];
+    img.alt = "";
+    b.style.setProperty("--c", css(i));
+    b.setAttribute("aria-pressed", i === me);
+    b.append(img, line("b", short(i)), line("span", styles[i]));
+    b.onclick = (e) => {
+      e.stopPropagation();
+      // The tap on the picture before this ends here, and means nobody.
+      if (performance.now() - since < 400) return;
+      setSkater(i);
+      openTown(null, true);
+      chooseSkater(then, 0);
+      talk.reveal();
+      talk.card.querySelectorAll("button")[i].focus();
+    };
+    row.append(b);
+  });
+  converse(
+    voices([
+      [
+        "dez",
+        "Who is skating tonight? The other three are out there somewhere.",
+      ],
+    ]).map((q) => ({ ...q, card: row })),
+    null,
+    [
+      [
+        "Skate as " + short(me) + "　 »",
+        () => {
+          Friends.choose(save, me);
+          Save.store(disk, save);
+          openTown(null, true);
+          then();
+        },
+      ],
+    ],
+  );
 }
 // The question about the intro is answered for good.
 function settle() {
@@ -3502,6 +3568,7 @@ function openTown(door = null, quiet = false) {
     beaten: beatenBy(save),
     mine: save.turf.mine,
     emblem: Claims.emblemOf(save),
+    lost: Friends.lost(save),
     // The crews one may take on have somebody in the street.
     out: Object.fromEntries(
       CREW_LIST.map((k) => [k.id, Cross.waiting(save, k)]).filter(
@@ -3645,6 +3712,37 @@ function visit(q) {
   if (q.act === "friend") {
     const { id } = q.friend,
       list = FRIEND_LINES[id];
+    if (!Friends.plays(save, id))
+      return converse(
+        [
+          {
+            name: names[id],
+            text: FOUND_LINES[id],
+            image: faces[id],
+            color: css(id),
+          },
+        ],
+        () => overlay("play"),
+        [
+          [
+            "Come along",
+            () => {
+              Friends.meet(save, id);
+              Save.store(disk, save);
+              script.lost = Friends.lost(save);
+              overlay("play");
+              sound.tone(330, 990, 0.25, 0.14, "triangle");
+              say(short(id) + " skates with you", 2);
+              tip =
+                "Skate as " +
+                short(id) +
+                " from now on, or take them along to the Tag Cup";
+              tipT = 8;
+            },
+          ],
+          stay,
+        ],
+      );
     said[id] = (said[id] ?? -1) + 1;
     return converse(
       [
@@ -3884,6 +3982,7 @@ const cupPage = new CupPage($("#cups"), {
   faces,
   who: () => me,
   arenaName: (id) => MAPS.find((m) => m.id === id).name,
+  where: haunt,
   enter(id) {
     Cups.enterCup(save, id);
     Save.store(disk, save);
@@ -4004,20 +4103,27 @@ function startTeam(q) {
       const a = seat(who);
       a.build = teamBuild(
         { ...who, body: a.body },
-        ours ? Cups.mateRank(rank) : rank,
+        ours ? Cups.mateRank(rank, who.key) : rank,
         Math.random,
         { ours, moves },
       );
       a.who = who.name;
-      dress(a.id, {
-        ...PLAIN,
-        ...foeLook(who),
-        loud: { ...PLAIN.loud, finish: 1 },
-      });
+      // A friend comes in their own clothes.
+      dress(
+        a.id,
+        who.key?.startsWith("own:")
+          ? Save.lookFor(save, who.body)
+          : {
+              ...PLAIN,
+              ...foeLook(who),
+              loud: { ...PLAIN.loud, finish: 1 },
+            },
+      );
       return a;
     },
-    foes = q.foes.map((w) => place(w, false)),
-    mates = q.mates.map((k) => place(Cross.recruit(k), true));
+    // Mates first: a friend has their own body and no other.
+    mates = q.mates.map((k) => place({ ...Cross.recruit(k), key: k }, true)),
+    foes = q.foes.map((w) => place(w, false));
   script = Object.assign(new TeamMatch({ size, need, rank }), {
     cup: q.cup || null,
     callout: q.callout || "",

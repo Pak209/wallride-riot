@@ -1,4 +1,5 @@
 // The table of a Coil Duel: three dares, and what you put up for one.
+import { plays } from "../progress/friends.js";
 import { PARTS, effects } from "../progress/parts.js";
 import {
   offers,
@@ -94,6 +95,7 @@ export class WarPage {
         img = el("img");
       b.style.setProperty("--c", colors[i]);
       b.setAttribute("aria-label", names[i]);
+      b.disabled = !plays(this.o.save, i);
       b.setAttribute("aria-pressed", i === this.o.who());
       img.src = src;
       img.alt = "";

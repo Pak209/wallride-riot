@@ -333,6 +333,10 @@ Every side has pads or ramps up from the ring road, each corner has a landmark, 
 
 ## Playing with friends
 
+### The other three
+
+You start as one of four skaters. The other three wait in the quarters further out. Talk to one and they come along: you can skate as them, and take them to the Tag Cup. They are a help at the start; recruits from the crews are stronger.
+
 ### Others in town
 
 Opened from the same server, Kagari Ward is shared by up to 20 people. Nobody can hurt or push anybody. Next to somebody the weapon button talks to them: greet, challenge them to one against one, or hide them. Settings, Town, Just me turns it off.

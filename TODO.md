@@ -31,6 +31,7 @@
 
 ## Done
 
+- [x] Pick one skater, find the other three
 - [x] Matchmaking ready to host, names filtered
 - [x] A shared town on one server: see, greet and challenge each other
 - [x] Online two and three a side, and a rating against people

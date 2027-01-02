@@ -1,11 +1,12 @@
 // Cups: eight enter, three rounds, one wins. What they cost and pay, who one meets
 // and which badge comes of it. Pure functions over the save.
 // One may stop between two rounds; whoever leaves in the middle of a match has lost it.
-import { CUP, CROSS } from "../core/config.js";
+import { CUP, CROSS, FRIENDS } from "../core/config.js";
 import { CREW_LIST } from "../story/crews.js";
 import { KINDS } from "../story/foes.js";
 import { RIVALS } from "./wars.js";
 import { member, recruit, fit, notePlayed } from "./crossover.js";
+import { along } from "./friends.js";
 import { isBeaten } from "./save.js";
 
 // `rank`: how good the others are in each round. `crews`: recruits one needs.
@@ -157,8 +158,10 @@ export function shut(s, c) {
   if (c.after && !badge(s, c.after)) return "Win the " + cupOf(c.after).name;
   if (c.tier && !CREW_LIST.some((k) => k.tier === c.tier && isBeaten(s, k.id)))
     return "Beat a boss of tier " + c.tier;
-  if (c.crew && s.cross.done.length - s.cross.gone.length < c.crew)
-    return c.crew > 1 ? c.crew + " recruits" : "One recruit";
+  // Two a side a friend is enough for, the cups after that want recruits.
+  const own = s.cross.done.length - s.cross.gone.length;
+  if (c.crew && own < c.crew && !(c.crew === 1 && along(s).length))
+    return c.crew > 1 ? c.crew + " recruits" : "A recruit or a friend";
   return "";
 }
 // And what stops one from entering it just now.
@@ -266,7 +269,7 @@ export function enterCup(s, id) {
     round: 0,
     tries: 0,
     live: false,
-    mine: [...s.cross.crew], // they skate for nobody else in this cup
+    mine: [...s.cross.crew, ...[0, 1, 2, 3].map((i) => "own:" + i)], // they skate for nobody else in this cup
   };
   return true;
 }
@@ -339,4 +342,9 @@ export function quitCup(s) {
 }
 // How good a recruit is in a match of this rank: a little better than in the street,
 // and never left far behind by the others.
-export const mateRank = (rank) => Math.min(1, rank + CROSS.rank);
+// A friend is a little worse.
+export const mateRank = (rank, key = "") =>
+  Math.max(
+    0,
+    Math.min(1, rank + (key.startsWith("own:") ? FRIENDS : CROSS).rank),
+  );

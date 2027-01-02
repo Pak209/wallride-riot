@@ -1,5 +1,11 @@
 # Changelog
 
+## Pick one skater, find the other three
+
+- A new game asks who you are: Kiri, Bo, Juno or Vale. The other three are somewhere in the city, one in each quarter further out: Neon Core, Silk Lanes, Rust Docks and Candy Hill. They show on the round map when you are near, and Your Crew says which quarter.
+- Found, they skate with you. You can skate as them, each with their own level, and take them along to the Tag Cup, so there is somebody at your side before the first recruit. They are weaker than any recruit and the bigger crew cups still want recruits.
+- Anybody who has played before keeps all four.
+
 ## Ready for the internet, not deployed
 
 - The game server can run on its own (`server/main.js`), with files for Docker and steps in `server/HOSTING.md`. The iPhone app gets its address when it is built with `SERVER=https://...`. Nothing has been rented or deployed.

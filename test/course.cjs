@@ -497,6 +497,9 @@ async function odd(browser) {
   // The first question: Escape leaves it, also once its answers are there.
   await k.press("Space");
   await run(150);
+  assert.equal(await page.locator(".four button").count(), 4);
+  await k.press("Enter");
+  await run(150);
   assert.equal(await page.locator("#talk nav button").count(), 2);
   assert.ok((await page.textContent("#talk p")).includes("one last parcel"));
   await k.press("Escape");

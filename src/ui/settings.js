@@ -78,7 +78,9 @@ export class Settings {
       (e) => {
         if (root.hidden) return;
         if (!this.waiting) {
-          if (e.code === "Escape") (e.stopPropagation(), this.o.close());
+          // An open list closes first, by itself.
+          if (e.code === "Escape" && !document.querySelector(".droplist"))
+            (e.stopPropagation(), this.o.close());
           return;
         }
         e.preventDefault();

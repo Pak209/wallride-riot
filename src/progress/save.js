@@ -1,6 +1,7 @@
 // The player's saved progress: volts, what they own, and each skater's level,
 // skills and outfit. Pure functions over one plain object, so it runs in
 // tests; the browser's storage is touched only by load() and store().
+import { cleanFriends } from "./friends.js";
 import { WEAPON } from "../items/bag.js";
 import {
   COSMETICS,
@@ -144,6 +145,9 @@ export const newSave = () => ({
   cosmetics: Object.entries(FREE).map(([kind, id]) => kind + ":" + id),
   loud: {}, // cosmetics made louder: 1 is deluxe, 2 is ultra
   avatars: [0, 1, 2, 3].map(newAvatar),
+  first: -1, // who was chosen at the start, see friends.js
+  friends: [], // and which of the others have been found
+  as: 0, // whom one skates as just now
   matches: 0,
   wins: 0,
   best: 0,
@@ -284,6 +288,7 @@ export function clean(raw) {
     for (const k in COSMETICS)
       if (s.cosmetics.includes(k + ":" + r[k])) a[k] = r[k];
   });
+  cleanFriends(s, raw);
   s.kept = (
     raw.version >= 3
       ? list(raw.kept)

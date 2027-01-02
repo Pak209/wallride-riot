@@ -12,6 +12,7 @@ import {
   LOOP,
   CORNERS,
   HIDEOUTS,
+  HAUNTS,
   capsuleAt,
   wardAt,
 } from "../maps/town.js";
@@ -32,6 +33,7 @@ export class Town {
   // chapter waits and what it is called.
   // `beaten`: ids of the crews whose boss has been.
   // `mine`: wards under the player's own `emblem` (progress/claims.js).
+  // `lost`: bodies of the skaters one has yet to find.
   // `out`: { crew id: number in its `gang` } of who is in the street.
   constructor({
     found = [],
@@ -41,10 +43,12 @@ export class Town {
     out = {},
     mine = [],
     emblem = null,
+    lost = [],
   } = {}) {
     this.beaten = beaten;
     this.mine = mine;
     this.emblem = emblem;
+    this.lost = lost;
     this.town = true;
     this.calm = true; // nobody fights here: tricks have their button at all times
     this.live = true;
@@ -109,6 +113,12 @@ export class Town {
       p.py = p.y;
       p.pz = p.z;
     }
+    for (const a of sim.team)
+      if (a !== p && this.lost.includes(a.id)) {
+        const [x, z] = HAUNTS[a.id];
+        Object.assign(a, { x, z, y: groundAt(x, z, 0.5), yaw: atan2(-x, -z) });
+        ((a.px = a.x), (a.py = a.y), (a.pz = a.z));
+      }
     this.keep(p);
     this.lead();
   }
@@ -143,7 +153,10 @@ export class Town {
     I.aim = null;
     const p = sim.player,
       d = hypot(p.x - a.x, p.z - a.z),
-      rounds = a === sim.team[sim.team.length - 1] && d > TOWN.reach + 0.8;
+      rounds =
+        a === sim.team[sim.team.length - 1] &&
+        !this.lost.includes(a.id) &&
+        d > TOWN.reach + 0.8;
     if (!rounds) {
       I.idle = I.brake = true;
       if (d < TOWN.friend && hypot(a.vx, a.vz) < 1)
@@ -212,6 +225,10 @@ export class Town {
     if (!c) return null;
     const quarter = wardAt(c.x, c.z)?.name || "the ring street";
     return { ...c, quarter };
+  }
+  // Where somebody is who has not been found.
+  where(id) {
+    return wardAt(...HAUNTS[id])?.name;
   }
   progress() {
     return "Capsules " + this.found.size + " of " + CAPSULES.length;

@@ -97,6 +97,10 @@ async function shipped(browser, errors) {
 // From the picture onto the street: a tap, no course yet, and the welcome.
 async function intoTown(page, hand) {
   await hand.tap([600, 200]);
+  // The tap that began it has chosen nobody.
+  await page.waitForTimeout(500);
+  assert.match(await page.textContent("#talk nav .go"), /Kiri/);
+  await page.tap("#talk nav .go");
   await page.tap("#talk nav button >> nth=1");
   await page.tap("#talk .skip");
   await page.waitForSelector("#radar:visible");
