@@ -1,4 +1,4 @@
-// Item portraits, made in Sorceress and cut out for the bag, shop and loadout.
+// Item pictures for the bag, shop and loadout, drawn by tools/item-art.cjs.
 import knuckles from "../../items/knuckles.webp";
 import bat from "../../items/bat.webp";
 import stick from "../../items/stick.webp";

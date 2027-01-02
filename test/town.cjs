@@ -55,7 +55,13 @@ const { chromium } = require("playwright"),
           id,
         );
         await stand(q.x, q.z);
-        await reach(() => riot.script.near, "a door that answers: " + id);
+        // This one, and not the last one still.
+        await page
+          .waitForFunction((id) => riot.script.near?.id === id, id, {
+            timeout: 6000,
+            polling: 16,
+          })
+          .catch(() => assert.fail("a door that answers: " + id));
         await page.waitForTimeout(60);
         const hint = await page.textContent("#hint");
         await keys.press("KeyE");
@@ -85,7 +91,7 @@ const { chromium } = require("playwright"),
     await keys.press("Escape");
     assert.equal(await state(), "play");
     assert.ok(await read(() => riot.script.town && riot.save.town.seen === 1));
-    assert.match(await page.textContent("#clock"), /Capsules 0 of 60/);
+    assert.match(await page.textContent("#clock"), /Capsules 0 of \d+/);
     await page.waitForTimeout(400);
     await shot("town-street");
     // The radar, and the whole map on a key, while the town goes on.
@@ -97,7 +103,14 @@ const { chromium } = require("playwright"),
       });
     const [small] = await lit();
     await keys.press("KeyM");
-    await page.waitForTimeout(80);
+    // On the next picture, however long a busy machine takes for it.
+    await page
+      .waitForFunction(
+        () => document.querySelector("#radar").classList.contains("wide"),
+        null,
+        { timeout: 3000 },
+      )
+      .catch(() => {});
     const [large, wide] = await lit();
     assert.ok(wide && large > small * 2, "the map is larger than the radar");
     assert.equal(await state(), "play");
@@ -107,7 +120,13 @@ const { chromium } = require("playwright"),
     assert.equal((await lit())[1], false, "Escape closes the map first");
     assert.equal(await state(), "play");
 
-    // Up the front of the bookshop, by keys alone, with nobody to fight.
+    // Up the front of the bookshop, by keys alone, with nobody to fight, for
+    // somebody who has won the moves.
+    await read(() => {
+      riot.player.can = Object.fromEntries(
+        Object.keys(riot.player.can).map((k) => [k, true]),
+      );
+    });
     await stand(5, 47, Math.PI / 2);
     const volts = await read(() => riot.save.volts);
     await keys.down("KeyW");
@@ -120,10 +139,27 @@ const { chromium } = require("playwright"),
       "a capsule on the roof",
     );
     for (const k of ["Space", "ShiftLeft", "KeyW"]) await keys.up(k);
-    assert.ok(await read(() => riot.player.y > 7), "up on the roof");
-    assert.equal(await read(() => riot.save.volts), volts + 80);
-    await page.waitForTimeout(100);
-    assert.match(await page.textContent("#clock"), /Capsules 1 of 60/);
+    // (The way on may lead off the roof again by now.)
+    assert.ok(
+      await read(() => riot.script.capsules[2].y > 6),
+      "up on the roof",
+    );
+    // At that speed the next roof's capsule may come along too. Then stand still.
+    await stand(0, -14, 0);
+    await page.waitForTimeout(150);
+    const [paid, found, grades] = await read(() => [
+      riot.save.volts,
+      riot.save.town.found,
+      riot.save.town.found.map((i) => riot.script.capsules[i].grade),
+    ]);
+    assert.equal(
+      paid,
+      grades.reduce((n, g) => n + [40, 80, 160][g], volts),
+    );
+    assert.match(
+      await page.textContent("#clock"),
+      new RegExp("Capsules " + grades.length + " of \\d+"),
+    );
     await shot("town-roof");
 
     // Shops open the locker at their own page and lead back to their door.
@@ -143,7 +179,7 @@ const { chromium } = require("playwright"),
         await page.$$eval("#hub nav [data-tab]", (l) =>
           l.map((b) => b.dataset.tab),
         ),
-        [tab],
+        tab === "skills" ? [tab, "stats"] : [tab],
         "a shop sells its own things only",
       );
       await page.waitForTimeout(150);
@@ -210,7 +246,7 @@ const { chromium } = require("playwright"),
     await shot("town-swap");
     await read((i) => (riot.setSkater(i), riot.openTown()), them.me);
 
-    // Pages for the story and Parts Wars, and back out.
+    // Pages for the story and Coil Duels, and back out.
     for (const [id, page_] of [
       ["garage", "story"],
       ["wars", "war"],
@@ -272,6 +308,12 @@ const { chromium } = require("playwright"),
     await page.click("#home");
     // The next chapter waits before its own gate.
     assert.match(await door("chapter"), /Chapter 1, /);
+    // Who looked round the town first hears how it began, and can leave that.
+    assert.ok(await read(() => riot.state === "play" && riot.script.intro));
+    await keys.press("Escape");
+    await page.click("#home");
+    await read(() => (riot.save.intro = 1));
+    await door("chapter");
     assert.equal(await state(), "talk");
     assert.equal(await read(() => riot.script.index), 0);
     await keys.press("Escape");
@@ -312,7 +354,7 @@ const { chromium } = require("playwright"),
     // All of it is still there after a reload.
     await page.reload();
     await ready();
-    assert.deepEqual(await read(() => riot.save.town), { seen: 1, found: [2] });
+    assert.deepEqual(await read(() => riot.save.town), { seen: 1, found });
     // This time with a (made-up) controller: any button, then Select.
     await read(() => {
       window.fake = {

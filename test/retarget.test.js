@@ -20,7 +20,14 @@ for (const [id, name] of names.entries()) {
     const a = Object.assign(sim.player, skater(id, 0xffffff), {
       id: sim.player.id,
     });
+    // The game runs on while a model loads: he is somewhere, and turned.
+    a.root.position.set(4, 3, -7);
+    a.root.rotation.y = 2.5;
     const anim = new RetargetAnimator(a, await load(name), 2);
+    assert.ok(
+      Math.abs(Math.sin(anim.model.rotation.y)) < 0.05,
+      "square to the front, wherever he was",
+    );
     // Checked by eye: only Kiri was rigged facing the way the body does.
     assert.equal(anim.reversed, id > 0, "reversed rig detected");
     assert.equal(meshFront(anim.model), 1, "body faces forward");
@@ -154,8 +161,12 @@ test("on a wall a bat goes past trunk, neck and head, not through them", async (
         if (t < 0.8) return;
         a.root.updateMatrixWorld(true);
         // The middle of the bat, from the hand to its end.
-        const hand = pos(a.grip),
-          { tilt } = HOLD.BAT,
+        const { tilt, r } = HOLD.BAT,
+          hand = pos(a.grip).add(
+            new T.Vector3(a.grip.userData.palm * r, 0, 0).applyQuaternion(
+              a.grip.getWorldQuaternion(new T.Quaternion()),
+            ),
+          ),
           end = new T.Vector3(0, -Math.sin(tilt), Math.cos(tilt))
             .multiplyScalar(1.1)
             .applyQuaternion(a.grip.getWorldQuaternion(new T.Quaternion()))
@@ -170,7 +181,23 @@ test("on a wall a bat goes past trunk, neck and head, not through them", async (
               .lerp(line[j > 14 ? 2 : 1], j > 14 ? (j - 14) / 6 : j / 14);
             gap = Math.min(gap, p.distanceTo(hand.clone().lerp(end, i / 40)));
           }
-        assert.ok(gap > 0.1, `${text}: ${(gap * 100).toFixed(1)} cm`);
+        assert.ok(gap > 0.075, `${text}: ${(gap * 100).toFixed(1)} cm`);
       });
+    }
+});
+
+// The bodies come one by one while the title is on: whoever is on the move then
+// stood in the street with their back to where they were going.
+test("a body fits whichever way its skater is turned when it arrives", async () => {
+  for (const [id, name] of names.entries())
+    for (const yaw of [Math.PI, 0.9]) {
+      const a = skater(id);
+      a.root.position.set(4, 2, -9);
+      a.root.rotation.y = yaw;
+      a.root.updateMatrixWorld(true);
+      const anim = new RetargetAnimator(a, await load(name), 2);
+      a.root.updateMatrixWorld(true);
+      assert.equal(anim.reversed, id > 0, name + " reversed");
+      assert.equal(meshFront(anim.model), 1, name + " faces forward");
     }
 });

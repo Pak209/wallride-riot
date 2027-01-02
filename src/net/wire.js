@@ -3,6 +3,7 @@
 // not. Fields come from a freshly started match, so new ones join by themselves.
 import { Sim, newIntent } from "../core/sim.js";
 import { boxes, rails, wedges } from "../core/world.js";
+import { STUNTS } from "../core/config.js";
 import { newRush } from "../core/rush.js";
 import { MOVES } from "../combat/moves.js";
 import { WEAPON, ITEMS } from "../items/bag.js";
@@ -29,11 +30,12 @@ export const TAPS = [
   "next",
   "quick",
   "drop",
+  "call",
 ];
 const FLAGS = Object.keys(newIntent()).filter(
   (k) => typeof newIntent()[k] === "boolean",
 );
-export const INTENT_SIZE = 5;
+export const INTENT_SIZE = 6;
 export function writeIntent(I, out, o = 0) {
   let f = 0;
   for (let i = 0; i < FLAGS.length; i++) if (I[FLAGS[i]]) f |= 1 << i;
@@ -42,6 +44,7 @@ export function writeIntent(I, out, o = 0) {
   out[o + 2] = I.look;
   out[o + 3] = I.aim == null ? 99 : I.aim;
   out[o + 4] = I.slot;
+  out[o + 5] = I.trick;
 }
 const within = (v, m) => (v > -m ? (v < m ? v : m) : v <= -m ? -m : 0); // NaN is 0
 export function readIntent(I, src, o = 0) {
@@ -51,15 +54,16 @@ export function readIntent(I, src, o = 0) {
   I.look = within(src[o + 2], 1);
   I.aim = src[o + 3] > 90 ? null : within(src[o + 3], 7);
   I.slot = within(src[o + 4], 5) | 0;
+  I.trick = Math.max(0, within(src[o + 5], STUNTS.length - 1) | 0);
 }
 export function clearTaps(I) {
   for (const k of TAPS) I[k] = false;
-  I.slot = 0;
+  I.slot = I.trick = 0;
   I.look = 0;
 }
 
 let fields = null;
-function schema() {
+export function schema() {
   if (fields) return fields;
   const s = new Sim(() => 0.5);
   s.start(
@@ -70,7 +74,7 @@ function schema() {
   const a = s.team[0],
     of = (o, t) => Object.keys(o).filter((k) => typeof o[k] === t);
   return (fields = {
-    nums: of(a, "number").filter((k) => k !== "id"),
+    nums: of(a, "number").filter((k) => k !== "id" && k !== "body"),
     bools: of(a, "boolean").filter((k) => k !== "bot"),
     shotNums: of(a.shot, "number"),
     tally: of(a.tally, "number"),

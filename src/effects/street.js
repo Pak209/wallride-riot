@@ -94,7 +94,7 @@ const limb = (points, sides = 7) =>
 // Gathers coloured shapes into one. `lit`: how much of its colour shines by itself.
 class Mold {
   constructor() {
-    Object.assign(this, { p: [], n: [], c: [], l: [], i: [] });
+    Object.assign(this, { p: [], n: [], c: [], l: [], i: [], fine: [] });
   }
   add(g, color, at = [0, 0, 0], turn = null, lit = 0, size = 1) {
     const m = new T.Matrix4().compose(
@@ -104,6 +104,8 @@ class Mold {
       ),
       flat = new T.Matrix3().getNormalMatrix(m),
       from = this.p.length / 3,
+      first = this.i.length,
+      room = BOX.makeEmpty(),
       P = g.attributes.position,
       N = g.attributes.normal,
       paint = new T.Color(color),
@@ -111,6 +113,7 @@ class Mold {
     for (let i = 0; i < P.count; i++) {
       v.fromBufferAttribute(P, i).applyMatrix4(m);
       this.p.push(v.x, v.y, v.z);
+      room.expandByPoint(v);
       const y = v.y;
       v.fromBufferAttribute(N, i).applyMatrix3(flat).normalize();
       this.n.push(v.x, v.y, v.z);
@@ -124,6 +127,8 @@ class Mold {
     }
     if (g.index) for (const k of g.index.array) this.i.push(from + k);
     else for (let k = 0; k < P.count; k++) this.i.push(from + k);
+    room.getSize(v);
+    if (max(v.x, v.y, v.z) < FINE) this.fine.push([first, this.i.length]);
     return this;
   }
   // Leaves round a middle: a dark core with hundreds of small blades on it.
@@ -189,6 +194,28 @@ class Mold {
     put("lit", this.l, 1);
     g.setIndex(this.i);
     return g;
+  }
+  // The same without its small pieces, or null if that saves too little.
+  simple() {
+    const few = new Mold(),
+      to = new Map();
+    let k = 0;
+    for (const [a, b] of [...this.fine, [this.i.length]]) {
+      for (; k < a; k++) {
+        const i = this.i[k];
+        if (!to.has(i)) {
+          to.set(i, few.l.length);
+          for (const q of ["p", "n", "c"])
+            few[q].push(...this[q].slice(i * 3, i * 3 + 3));
+          few.l.push(this.l[i]);
+        }
+        few.i.push(to.get(i));
+      }
+      k = b;
+    }
+    return few.i.length && few.i.length < this.i.length * 0.7
+      ? few.geometry()
+      : null;
   }
 }
 const wheel = (m, x, y, r, wide, hub = STEEL, z = 0) => {
@@ -645,6 +672,202 @@ const THINGS = {
     }
     for (let x = -2.1; x < 1.2; x += 0.55)
       m.add(box(0.06, 0.04, 1.9, 0), STEEL, [x, 2.78, 0]);
+  },
+  // A parked car 4.4 m long, its nose towards +x. 0 saloon, 1 hatchback, 2 a low
+  // coupe with a wing, 3 a small tall box, 4 a taxi. Half sizes in metres.
+  car(m, form, color) {
+    const [L, wide, bonnet, belt, roof, a0, a1, b1, b0] = [
+      [2.2, 0.94, 0.86, 0.95, 1.42, 0.92, 0.28, -1.02, -1.5],
+      [2.02, 0.92, 0.9, 0.98, 1.45, 0.96, 0.36, -1.5, -1.86],
+      [2.18, 0.96, 0.74, 0.86, 1.2, 0.72, -0.08, -0.98, -1.72],
+      [1.78, 0.84, 1.02, 1.08, 1.72, 1.3, 1.02, -1.56, -1.72],
+      [2.25, 0.94, 0.88, 0.97, 1.46, 0.98, 0.4, -1.06, -1.5],
+    ][form];
+    // The body from the side, its corners rounded off.
+    m.add(
+      slab(
+        [
+          [-L, 0.34],
+          [-L - 0.02, belt - 0.16],
+          [-L + 0.1, belt],
+          [b0, belt + 0.02],
+          [a0, belt],
+          [L - 0.34, bonnet],
+          [L - 0.02, bonnet - 0.16],
+          [L, 0.34],
+        ],
+        wide * 2,
+        0.09,
+      ),
+      color,
+    );
+    m.add(box(L * 2 - 0.3, 0.2, wide * 2 - 0.16, 0), 0x12141c, [0, 0.27, 0]);
+    // The glass house leans in on all sides; roof and posts are of the body.
+    const rim = (y, x0, x1, z) => [
+        [x0, y, z],
+        [x1, y, z],
+        [x1, y, -z],
+        [x0, y, -z],
+      ],
+      low = wide - 0.1,
+      high = wide - 0.27,
+      glass = loft([
+        rim(belt - 0.02, b0, a0, low),
+        rim(roof - 0.05, b1, a1, high),
+      ]).toNonIndexed();
+    glass.computeVertexNormals();
+    glass.setIndex(
+      [...glass.attributes.position.array.keys()].filter(
+        (i) => i < glass.attributes.position.count,
+      ),
+    );
+    m.add(glass, GLASS);
+    m.add(box(a1 - b1 + 0.14, 0.08, high * 2 + 0.06, 0.03), color, [
+      (a1 + b1) / 2,
+      roof - 0.02,
+      0,
+    ]);
+    const post = (x0, x1, t = 0.07) => {
+      for (const s of [-1, 1])
+        m.add(
+          limb(
+            [
+              [x0, belt - 0.02, s * low, t],
+              [x1, roof - 0.04, s * high, t * 0.8],
+            ],
+            4,
+          ),
+          color,
+        );
+    };
+    post(a0, a1);
+    post(b0, b1, 0.1);
+    post((a0 + b0) / 2 - 0.1, (a1 + b1) / 2, 0.055);
+    // Light in the windscreen and the side panes.
+    for (const s of [-1, 1]) {
+      const tilt = Math.atan2(low - high, roof - belt);
+      for (const x of [0.3, -0.55])
+        m.add(
+          box(0.12, (roof - belt) * 0.8, 0.012, 0),
+          0x6f94bc,
+          [
+            (a1 + b1) / 2 + x,
+            (belt + roof) / 2 - 0.02,
+            s * ((low + high) / 2 + 0.012),
+          ],
+          [-s * tilt, 0, -0.5],
+        );
+      // Sill, door lines, handles and mirrors.
+      m.add(box(L * 1.1, 0.09, 0.05, 0), IRON, [0, 0.38, s * (wide - 0.01)]);
+      m.add(box(L * 1.7, 0.035, 0.02, 0), 0x20242e, [
+        0,
+        belt - 0.2,
+        s * (wide + 0.002),
+      ]);
+      for (const x of [a0 - 0.25, (a0 + b0) / 2 - 0.1])
+        m.add(box(0.018, belt - 0.5, 0.012, 0), IRON, [
+          x,
+          belt / 2 + 0.22,
+          s * (wide + 0.002),
+        ]);
+      m.add(box(0.16, 0.035, 0.03, 0), STEEL, [
+        (a0 + b0) / 2 + 0.06,
+        belt - 0.11,
+        s * (wide + 0.005),
+      ]);
+      m.add(box(0.12, 0.11, 0.16, 0.03), color, [
+        a0 - 0.16,
+        belt + 0.07,
+        s * (wide + 0.05),
+      ]);
+      // Wheels in dark arches.
+      for (const x of [-L * 0.62, L * 0.62]) {
+        m.add(
+          rod(0.41, 0.03, 18),
+          0x12141c,
+          [x, 0.38, s * (wide - 0.004)],
+          [PI / 2, 0, 0],
+        );
+        wheel(
+          m,
+          x,
+          0.32,
+          0.32,
+          0.22,
+          form === 2 ? 0xffd27a : 0xd0d6e0,
+          s * (wide - 0.1),
+        );
+      }
+      // Lamps at both ends.
+      m.add(
+        box(0.06, 0.15, form === 3 ? 0.24 : 0.4, 0.02),
+        0xfff3cc,
+        [L - 0.01, bonnet - 0.26, s * (wide - 0.34)],
+        null,
+        0.9,
+      );
+      m.add(
+        box(0.05, 0.1, 0.1, 0),
+        0xffa030,
+        [L - 0.02, bonnet - 0.28, s * (wide - 0.07)],
+        null,
+        0.6,
+      );
+      m.add(
+        box(0.05, 0.15, 0.42, 0),
+        0xff2a2a,
+        [-L - 0.01, belt - 0.26, s * (wide - 0.3)],
+        null,
+        0.85,
+      );
+    }
+    m.add(box(0.04, 0.13, wide * 0.8, 0), IRON, [L + 0.005, bonnet - 0.27, 0]);
+    for (const x of [-L - 0.03, L + 0.03]) {
+      m.add(
+        box(0.14, 0.17, wide * 2 - 0.04, 0.05),
+        form === 3 ? CREAM : 0x3a404e,
+        [x, 0.42, 0],
+      );
+      m.add(box(0.03, 0.12, 0.4, 0), 0xf4f2e4, [x * 1.032, 0.47, 0]);
+    }
+    if (form === 2) {
+      for (const s of [-1, 1])
+        m.add(box(0.06, 0.2, 0.05, 0), IRON, [
+          -L + 0.22,
+          belt + 0.08,
+          s * 0.62,
+        ]);
+      m.add(box(0.3, 0.05, wide * 1.8, 0.02), color, [
+        -L + 0.18,
+        belt + 0.19,
+        0,
+      ]);
+      for (const s of [-0.24, 0.24])
+        m.add(
+          box(1.1, 0.012, 0.2, 0),
+          CREAM,
+          [1.35, bonnet + 0.055, s],
+          [0, 0, -0.1],
+        );
+    } else if (form === 4) {
+      m.add(
+        box(0.3, 0.17, 0.62, 0.05),
+        0xfff0b0,
+        [-0.2, roof + 0.1, 0],
+        null,
+        0.9,
+      );
+      for (const s of [-1, 1])
+        m.add(box(2.9, 0.16, 0.012, 0), 0x1f8f6a, [
+          -0.1,
+          0.62,
+          s * (wide + 0.004),
+        ]);
+    } else if (form === 1)
+      m.add(box(0.16, 0.05, high * 2, 0.02), color, [b1 - 0.1, roof + 0.01, 0]);
+    else if (form === 3)
+      for (const s of [-0.5, 0.5])
+        m.add(rod(0.025, 2, 5), STEEL, [-0.3, roof + 0.06, s], [0, 0, PI / 2]);
   },
   // The box of a cooler on a wall, its back at z = 0.
   cooler(m) {
@@ -1651,10 +1874,18 @@ const THINGS = {
 
 // ------------------------------------------------------------------ the batch
 const FAR = " far",
-  NEAR = 42, // metres from the lens to where a tree gets its simple shape
+  SQUARE = 24, // metres to the side of what is looked at as one
+  NEAR = 30, // metres from the lens to where a thing gets its simple shape
   // and beyond which small things are left out: times their radius, and at most
-  LAST = 45,
-  MOST = 190;
+  LAST = 38,
+  MOST = 160,
+  // and pieces of a thing that are less than this across are not in that shape
+  FINE = 0.34,
+  BOX = new T.Box3();
+export const PAINTS = [
+  0xd8dce2, 0xc8442c, 0x2a6ab8, 0xe8b02a, 0x3a3f48, 0x4f9a72, 0xf0ece0,
+  0x7a4a9a,
+];
 export class Street {
   constructor() {
     this.kinds = new Map();
@@ -1668,11 +1899,14 @@ export class Street {
       const make = (far) => {
         const m = new Mold();
         THINGS[name].call({ far }, m, ...how);
-        return m.geometry();
+        return m;
       };
-      this.kinds.set(key, make(false));
-      // A second one with a seventh of the leaves, for trees far away.
-      if (name === "tree") this.kinds.set(key + FAR, make(true));
+      const m = make(false);
+      this.kinds.set(key, m.geometry());
+      // A second one for far away: of trees with a seventh of the leaves, of all
+      // else without what is small.
+      const far = name === "tree" ? make(true).geometry() : m.simple();
+      if (far) this.kinds.set(key + FAR, far);
     }
     this.all.push([
       key,
@@ -1714,44 +1948,86 @@ export class Street {
             "#include <emissivemap_fragment>\ntotalEmissiveRadiance += shine;",
           );
     };
+    // Which of them are in the picture is found out here, by squares: one by one
+    // takes too long for thousands.
     const batch = new T.BatchedMesh(this.all.length * 2, corners, index, skin),
       ids = new Map(),
       wide = new Map();
     // Nothing here is seen through, so the order does not matter.
     batch.sortObjects = false;
+    batch.perObjectFrustumCulled = false;
     for (const [key, g] of this.kinds) {
       g.computeBoundingSphere();
       wide.set(key, g.boundingSphere.radius);
       ids.set(key, batch.addGeometry(g));
       g.dispose();
     }
-    const seen = [],
+    const squares = new Map(),
+      ball = new T.Sphere(),
       add = (key, m, from, to) => {
         const id = batch.addInstance(ids.get(key)),
-          e = m.elements;
+          e = m.elements,
+          at = floor(e[12] / SQUARE) + "," + floor(e[14] / SQUARE);
         batch.setMatrixAt(id, m);
-        seen.push({ id, x: e[12], z: e[14], from, to, on: true });
+        batch.setVisibleAt(id, false);
+        if (!squares.has(at))
+          squares.set(at, { room: new T.Box3(), things: [], any: false });
+        const q = squares.get(at);
+        batch.getBoundingSphereAt(ids.get(key), ball).applyMatrix4(m);
+        q.room.union(ball.getBoundingBox(BOX));
+        q.things.push({ id, x: e[12], z: e[14], from, to, on: false });
       };
     for (const [key, m] of this.all) {
-      const reach = min(MOST, wide.get(key) * m.getMaxScaleOnAxis() * LAST);
-      if (ids.has(key + FAR)) {
+      const reach = key.startsWith("tree,")
+        ? MOST
+        : min(MOST, wide.get(key) * m.getMaxScaleOnAxis() * LAST);
+      if (ids.has(key + FAR) && reach > NEAR) {
         add(key, m, 0, NEAR);
-        add(key + FAR, m, NEAR, MOST);
+        add(key + FAR, m, NEAR, reach);
       } else add(key, m, 0, reach);
     }
-    batch.computeBoundingSphere();
+    this.all = [];
+    this.kinds.clear();
     batch.frustumCulled = false;
     scene.add(batch);
-    // Call it with where the lens is. A tenth of them are looked at each time.
-    let turn = 0;
-    return (eye) => {
-      turn = (turn + 1) % 10;
-      for (let i = turn; i < seen.length; i += 10) {
-        const q = seen[i],
-          d = hypot(q.x - eye.x, q.z - eye.z),
-          on = d >= q.from && d < q.to;
-        if (on !== q.on) batch.setVisibleAt(q.id, (q.on = on));
+    const all = [...squares.values()],
+      view = new T.Frustum(),
+      both = new T.Matrix4();
+    let lens = null;
+    batch.onBeforeRender = function (renderer, _, camera, ...more) {
+      const eye = lens || camera.position;
+      view.setFromProjectionMatrix(
+        both.multiplyMatrices(
+          camera.projectionMatrix,
+          camera.matrixWorldInverse,
+        ),
+      );
+      for (const q of all) {
+        const { min: a, max: b } = q.room,
+          dx = max(0, a.x - eye.x, eye.x - b.x),
+          dz = max(0, a.z - eye.z, eye.z - b.z),
+          seen = dx * dx + dz * dz < MOST * MOST && view.intersectsBox(q.room);
+        if (!seen && !q.any) continue;
+        q.any = seen;
+        for (const t of q.things) {
+          const d = seen ? hypot(t.x - eye.x, t.z - eye.z) : 0,
+            on = seen && d >= t.from && d < t.to;
+          if (on !== t.on) batch.setVisibleAt(t.id, (t.on = on));
+        }
       }
+      T.BatchedMesh.prototype.onBeforeRender.call(
+        this,
+        renderer,
+        _,
+        camera,
+        ...more,
+      );
     };
+    // Call it with where the lens is.
+    return (eye) => (lens = eye);
   }
 }
+// For districts with things of their own: what they are modelled with, and how
+// `put` comes to know them. `make(m, ...how)` gets a Mold, as those above do.
+export { box, rod, slab, loft, pipe, turned, limb, wheel, round };
+export const learn = (things) => Object.assign(THINGS, things);

@@ -7,13 +7,14 @@
 // those; "sway": what hangs loose, bent). A view is what to look at, the angle,
 // how to draw it ("", "clay", "heat" or "bones") and the angle from above.
 // NOPICS=1 only measures, NUMBERS=0 only draws, SIZE=800 draws larger.
+// WEAR=mod:crown puts something on them, a kind and a name out of the catalog.
 const { chromium } = require("playwright"),
   fs = require("fs"),
   path = require("path"),
   launch = require("../test/browser.cjs");
 const [, , out = "shots", ids = "0,1,2,3", poses = "lib", views = ""] =
     process.argv,
-  { NOPICS, NUMBERS = "1", SIZE = "420" } = process.env;
+  { NOPICS, NUMBERS = "1", SIZE = "420", WEAR = "" } = process.env;
 (async () => {
   fs.mkdirSync(out, { recursive: true });
   const code = require("esbuild").buildSync({
@@ -56,6 +57,11 @@ const [, , out = "shots", ids = "0,1,2,3", poses = "lib", views = ""] =
             ),
           poses.split(","),
         );
+        if (WEAR)
+          await page.evaluate(
+            ([id, w]) => lab.wear(id, ...w),
+            [+id, WEAR.split(":")],
+          );
         const sum = { long: 0, torn: 0, flat: 0, over: 0, shade: 0, pit: 0 },
           log = {};
         let thin = 1;

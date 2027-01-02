@@ -1,6 +1,7 @@
 // Levels, skills, shop and saves.
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { CHAPTERS } from "../src/story/chapters.js";
 import * as S from "../src/progress/save.js";
 import {
   treeOf,
@@ -15,6 +16,7 @@ import {
   UPGRADE,
   LOUD,
 } from "../src/progress/catalog.js";
+import { STATS } from "../src/core/config.js";
 import { PARTS } from "../src/progress/parts.js";
 import { BASE } from "../src/progress/mods.js";
 import { WEAPON } from "../src/items/bag.js";
@@ -40,6 +42,8 @@ test("skills open in order, cost points and reach the build", () => {
   assert.equal(S.buildFor(s, 0).mods.accel, 1.12);
   assert.equal(S.buildFor(s, 1).mods.accel, 1);
   s.avatars[0].points = 99;
+  for (const c of CHAPTERS) s.story[c.id] = 1; // the moves that some of them improve
+  s.avatars[0].level = 8;
   for (let i = 1; i < ride.skills.length; i++)
     assert.ok(S.learn(s, 0, ride, i));
   assert.ok(s.cosmetics.includes("trail:comet"));
@@ -62,6 +66,7 @@ test("every tree is affordable, valid and uses each modifier somewhere", () => {
     assert.ok(cost <= S.LEVEL_MAX && cost > 80, "tree costs " + cost);
   }
   for (const k in PARTS) for (const m in PARTS[k].mod) used.add(m);
+  for (const k in STATS.gives) for (const m in STATS.gives[k]) used.add(m);
   assert.deepEqual(
     Object.keys(BASE).filter((k) => !used.has(k)),
     [],
@@ -123,7 +128,10 @@ test("saves survive a round trip and damaged data is repaired", () => {
   assert.equal(S.store(no, s), false);
 });
 test("a branch forks into two paths and only one can be followed", () => {
-  const s = S.newSave(),
+  const s = S.clean({
+      ...S.newSave(),
+      story: Object.fromEntries(CHAPTERS.map((c) => [c.id, 1])), // every move is won
+    }),
     a = s.avatars[0],
     ride = treeOf(0)[0],
     [air, rail] = pathsOf(0, ride);
@@ -210,4 +218,41 @@ test("the training course is kept as one number, stage by stage", () => {
   S.passStage(s, 0);
   assert.equal(S.passLesson(s), 0);
   assert.deepEqual([s.lesson, s.volts], [1, volts + 300]);
+});
+test("what comes next, and how far it is", () => {
+  const s = S.newSave(),
+    a = s.avatars[0];
+  let q = S.ahead(s, 0);
+  assert.deepEqual([q.name, q.level, q.share], ["Wall launch", 2, 0]);
+  assert.equal(q.left, S.need(1));
+  a.xp = S.need(1) / 2;
+  assert.equal(S.ahead(s, 0).share, 0.5);
+  // Two levels to the next move: the bar runs over both.
+  Object.assign(a, { level: 5, xp: 0 });
+  assert.deepEqual(
+    [S.ahead(s, 0).name, S.ahead(s, 0).feat],
+    ["Slip behind", "chase"],
+  );
+  a.style = 1;
+  q = S.ahead(s, 0);
+  // The other moves are a crew's to give, so the next style comes first.
+  assert.equal(q.level, 12);
+  assert.equal(
+    q.left,
+    [5, 6, 7, 8, 9, 10, 11].reduce((n, l) => n + S.need(l), 0),
+  );
+  // Moves go by the best skater; another looks forward to a style, or a point.
+  assert.deepEqual(
+    [S.ahead(s, 1).name, S.ahead(s, 1).level],
+    ["Shoulder in", 5],
+  );
+  s.avatars[1].style = 3;
+  assert.equal(S.ahead(s, 1).name, "Skill point");
+  Object.assign(a, { level: 9, style: 3 });
+  assert.deepEqual(
+    [S.ahead(s, 0).name, S.ahead(s, 0).level],
+    ["Skill point", 10],
+  );
+  a.level = S.LEVEL_MAX;
+  assert.equal(S.ahead(s, 0), null);
 });

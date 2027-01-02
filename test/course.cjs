@@ -146,6 +146,21 @@ async function keys(browser) {
     click = async () => (await page.mouse.click(700, 400), run(2)),
     text = (q) => page.textContent(q);
   // A newcomer goes straight in.
+  // With the moves won that have a drill in the course.
+  await read(
+    () => (
+      (riot.save.avatars[0].level = 8),
+      Object.assign(riot.save.story, {
+        rook: 1,
+        attic: 1,
+        sump: 1,
+        vane: 1,
+        hopscotch: 1,
+        encore: 1,
+        crown: 1,
+      })
+    ),
+  );
   await read(() => riot.openCourse());
   await run(3);
   assert.equal(await read(() => riot.state), "play");
@@ -483,7 +498,7 @@ async function odd(browser) {
   await k.press("Space");
   await run(150);
   assert.equal(await page.locator("#talk nav button").count(), 2);
-  assert.ok((await page.textContent("#talk p")).includes("seven minutes"));
+  assert.ok((await page.textContent("#talk p")).includes("one last parcel"));
   await k.press("Escape");
   assert.ok(await read(() => riot.state === "play" && riot.script.town));
   assert.equal(await read(() => riot.save.lesson), 0);
@@ -679,6 +694,21 @@ async function pad(browser) {
       await run(2);
     },
     state = () => read(() => riot.state);
+  // With the moves won that have a drill in the course.
+  await read(
+    () => (
+      (riot.save.avatars[0].level = 8),
+      Object.assign(riot.save.story, {
+        rook: 1,
+        attic: 1,
+        sump: 1,
+        vane: 1,
+        hopscotch: 1,
+        encore: 1,
+        crown: 1,
+      })
+    ),
+  );
   await read(() => (riot.save.lesson = 4));
   await read(() => riot.openCourse());
   await run(150);

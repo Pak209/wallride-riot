@@ -1,0 +1,429 @@
+#cups {
+  position: fixed;
+  inset: 0;
+  padding: 3vh 4vw;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: linear-gradient(120deg, #0b1120f7, #10283af2);
+}
+#cups > * {
+  position: static;
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+}
+#cups button {
+  min-width: 0;
+  margin: 0;
+  transform: none;
+  border: 0;
+  background: #1a2338;
+}
+#cups button:not(:disabled):hover {
+  background: #2c3957;
+  color: #fff;
+}
+#cups button:focus-visible {
+  outline: 3px solid #19e3f2;
+  outline-offset: 2px;
+}
+#cups :is(b, em, small, span) {
+  font-weight: inherit;
+  text-transform: none;
+}
+#cups header {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  justify-content: flex-start;
+}
+#cups nav {
+  display: flex;
+  gap: 6px;
+}
+#cups .tab {
+  font-size: 26px;
+  padding: 8px 20px;
+  position: relative;
+}
+#cups .tab.on,
+#cups .tab.on:hover {
+  background: #ffc029;
+  color: #101726;
+}
+#cups .tab.news:after {
+  content: "";
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #ff3f9e;
+}
+#cups .ranks {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+#cups .rank small {
+  display: block;
+  padding: 0;
+  font-size: 14px;
+  opacity: 0.75;
+  line-height: 1.1;
+}
+#cups .rank b {
+  display: block;
+  font-size: 23px;
+  line-height: 1.1;
+  color: #dfe6f5;
+}
+#cups .r1 b {
+  color: #7dffb0;
+}
+#cups .r2 b {
+  color: #19e3f2;
+}
+#cups .r3 b {
+  color: #c98bff;
+}
+#cups .r4 b {
+  color: #ffc029;
+}
+#cups .purse {
+  margin-left: auto;
+  font-size: 20px;
+  color: #ffc029;
+}
+#cups .body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 4px;
+}
+#cups h3 {
+  margin: 10px 0 8px;
+  font: inherit;
+  font-size: 21px;
+  color: #ffc029;
+}
+#cups .cups {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 10px;
+}
+#cups .cup {
+  --c: #7dffb0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  text-align: left;
+  padding: 12px;
+  line-height: 1.15;
+  border-top: 5px solid var(--c);
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--c) 20%, #101726),
+    #101726 70%
+  );
+}
+#cups .t2 {
+  --c: #19e3f2;
+}
+#cups .t3 {
+  --c: #c98bff;
+}
+#cups .t4 {
+  --c: #ffc029;
+}
+#cups .spar {
+  --c: #7f8dab;
+}
+#cups .cup em {
+  color: var(--c);
+  font-size: 16px;
+}
+#cups .cup b {
+  font-size: 23px;
+}
+#cups .cup span {
+  font-size: 16px;
+}
+#cups .cup small {
+  padding: 0;
+  font-size: 14px;
+  opacity: 0.8;
+}
+#cups .shut > * {
+  opacity: 0.55;
+}
+#cups .cup.sel {
+  outline: 3px solid #fff1cf;
+}
+#cups .bracket {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px;
+  background: #0b1120;
+  padding: 10px 14px;
+}
+#cups .col {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  gap: 4px;
+}
+#cups .col i {
+  position: static;
+  transform: none;
+  width: auto;
+  height: auto;
+  min-height: 1.45em;
+  border: 0;
+  border-left: 4px solid var(--c, #4a587a);
+  background: #1a2338;
+  font-style: normal;
+  font-size: 16px;
+  line-height: 1.45;
+  padding: 0 9px;
+  color: #dfe6f5;
+}
+#cups .col .you {
+  --c: #ffc029;
+  color: #ffc029;
+}
+#cups .col .out {
+  opacity: 0.42;
+  text-decoration: line-through;
+}
+#cups footer {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: #101726;
+  padding: 12px 18px;
+  min-height: 84px;
+}
+#cups footer > div:first-child {
+  flex: 1;
+}
+#cups footer div > b,
+#cups footer div > span {
+  display: block;
+  line-height: 1.2;
+}
+#cups footer div > b {
+  font-size: 25px;
+}
+#cups footer div > span {
+  font-size: 17px;
+  opacity: 0.9;
+}
+#cups .go {
+  background: #ffc029;
+  color: #101726;
+  font-size: 24px;
+  padding: 12px 28px;
+}
+#cups .go:not(:disabled):hover {
+  background: #fff;
+  color: #101726;
+}
+#cups .go:disabled {
+  background: #39415a;
+  color: #c3cadb;
+  cursor: default;
+}
+#cups .picks {
+  display: flex;
+  gap: 6px;
+}
+#cups .pick {
+  padding: 0;
+  width: 52px;
+  height: 52px;
+  opacity: 0.55;
+  background: color-mix(in srgb, var(--c) 40%, #101726);
+}
+#cups .pick.on {
+  opacity: 1;
+  outline: 3px solid var(--c);
+}
+#cups .pick img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+#cups .roster {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+#cups .gang {
+  display: grid;
+  grid-template-columns: 150px repeat(3, 1fr);
+  gap: 8px;
+  border-left: 5px solid var(--c);
+  background: color-mix(in srgb, var(--c) 10%, #0b1120);
+  padding: 8px;
+}
+#cups .sign svg {
+  width: 40px;
+  height: 40px;
+  display: block;
+  fill: var(--c);
+}
+#cups .sign b {
+  display: block;
+  font-size: 20px;
+  line-height: 1.1;
+}
+#cups .sign small {
+  padding: 0;
+  font-size: 14px;
+  opacity: 0.75;
+}
+#cups .skater {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  text-align: left;
+  padding: 8px;
+  line-height: 1.15;
+  cursor: pointer;
+}
+#cups .skater:disabled {
+  cursor: default;
+  opacity: 0.7;
+}
+#cups .skater img {
+  flex: none;
+  width: 58px;
+  height: 58px;
+  background: color-mix(in srgb, var(--c) 40%, #101726);
+}
+#cups .skater b {
+  font-size: 20px;
+  margin-right: 8px;
+}
+#cups .skater em {
+  color: var(--c);
+  font-size: 16px;
+}
+#cups .skater span,
+#cups .skater small {
+  display: block;
+  padding: 0;
+  font-size: 14px;
+}
+#cups .skater small {
+  color: #ffc029;
+}
+#cups .skater.mine,
+#cups .skater.call {
+  opacity: 1;
+  outline: 3px solid var(--c);
+}
+#cups .skater.on {
+  opacity: 1;
+}
+@media (max-width: 900px) {
+  #cups .tab {
+    font-size: 19px;
+    padding: 6px 13px;
+  }
+  #cups .ranks {
+    gap: 12px;
+  }
+  #cups .rank b {
+    font-size: 17px;
+  }
+  #cups .rank small,
+  #cups .cup small,
+  #cups .skater :is(span, small) {
+    font-size: 12px;
+  }
+  #cups .purse {
+    font-size: 16px;
+  }
+  #cups .cups {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+  #cups .cup {
+    padding: 8px;
+  }
+  #cups .cup b {
+    font-size: 18px;
+  }
+  #cups .cup span {
+    font-size: 14px;
+  }
+  #cups h3 {
+    margin: 6px 0 4px;
+    font-size: 17px;
+  }
+  #cups .gang {
+    grid-template-columns: 92px repeat(3, 1fr);
+    gap: 5px;
+    padding: 5px;
+  }
+  #cups .sign svg {
+    width: 26px;
+    height: 26px;
+  }
+  #cups .sign b {
+    font-size: 15px;
+  }
+  #cups .skater {
+    padding: 5px;
+    gap: 7px;
+  }
+  #cups .skater img {
+    width: 40px;
+    height: 40px;
+  }
+  #cups .skater b {
+    font-size: 16px;
+  }
+  #cups .skater em {
+    font-size: 13px;
+  }
+  #cups footer {
+    padding: 7px 12px;
+    min-height: 0;
+    gap: 9px;
+  }
+  #cups footer div > b {
+    font-size: 18px;
+  }
+  #cups footer div > span {
+    font-size: 13px;
+  }
+  #cups .go {
+    font-size: 17px;
+    padding: 9px 15px;
+  }
+  #cups .pick {
+    width: 40px;
+    height: 40px;
+  }
+  #cups .col i {
+    font-size: 13px;
+  }
+}
+@media (max-width: 560px) {
+  #cups header,
+  #cups footer {
+    flex-wrap: wrap;
+  }
+  #cups .cups {
+    grid-template-columns: 1fr 1fr;
+  }
+  #cups .gang {
+    grid-template-columns: 1fr;
+  }
+}

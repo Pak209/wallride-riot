@@ -22,7 +22,7 @@ import { Shells, pop } from "./shell.js";
 import { lights } from "./safe.js";
 import { faint } from "./veil.js";
 import { USE_TIME } from "../animation/poses.js";
-import { HOLD, held } from "../animation/hands.js";
+import { HOLD, held, pastOf, sizeOf } from "../animation/hands.js";
 const M = new T.Matrix4(),
   P = new T.Vector3(),
   Q = new T.Quaternion(),
@@ -144,8 +144,9 @@ export class Loot {
     this.reach[k] = center.length() + radius;
   }
   // Swaps the simple shapes for the real models once they have loaded.
-  adopt({ geo, far, map }) {
+  adopt({ geo, far, bare, map }) {
     this.material = itemMaterial(map);
+    this.bare = bare;
     for (const k of kinds) {
       if (!geo[k]) continue;
       this.geo[k] = this.items[k].geometry = geo[k];
@@ -325,8 +326,8 @@ export class Loot {
     if (o.kind !== kind) {
       o.kind = kind;
       o.drawn = 0;
-      o.geometry = this.geo[kind];
     }
+    o.geometry = (o.light && this.bare?.[kind]) || this.geo[kind];
     o.size = own ? max(0.001, way.size) : 1;
     // One that is picked up grows into the hand, but no blow waits for that.
     o.drawn = own || (mv && mv.gear) ? 1 : min(1, o.drawn + dt * 5);
@@ -403,13 +404,19 @@ export class Loot {
       o.position.addScaledVector(
         V.set(
           grip.userData.palm * real.r,
-          -(real.past || 0),
+          -pastOf(real, grip.userData.span),
           0,
         ).applyQuaternion(o.quaternion),
         1,
       );
-      if (real.size) o.scale.multiplyScalar(real.size);
+      o.scale.multiplyScalar(sizeOf(real, grip.userData.span));
       o.rotateX(PI / 2 + real.tilt + (o.drawn - 1) * 1.2);
+      if (real.by) {
+        o.rotateY(real.turn[0]);
+        o.rotateZ(real.turn[1]);
+        V.set(-real.by[0], -real.by[1], 0).multiply(o.scale);
+        o.position.add(V.applyQuaternion(o.quaternion));
+      }
       o.updateMatrixWorld();
       return;
     }

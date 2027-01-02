@@ -5,7 +5,19 @@ import { TOWN, POWER } from "../core/config.js";
 import { hypot, abs, min, max, atan2, wrap, exp } from "../core/math.js";
 import { groundAt, collide, map } from "../core/world.js";
 import { route, way } from "../core/nav.js";
-import { PLACES, CAPSULES, LOOP, capsuleAt, wardAt } from "../maps/town.js";
+import { refuel } from "../movement/fuel.js";
+import {
+  PLACES,
+  CAPSULES,
+  LOOP,
+  CORNERS,
+  HIDEOUTS,
+  capsuleAt,
+  wardAt,
+} from "../maps/town.js";
+import { CREW_LIST } from "./crews.js";
+import { streetFight } from "./chapters.js";
+import { KINDS } from "./foes.js";
 export const SIDE = 9; // all who skate here: they cannot hurt each other
 // Where the next chapter waits: on this side of a gate, off its middle.
 const before = ([x, z]) => {
@@ -18,8 +30,18 @@ export class Town {
   // `found`: numbers of the capsules that are open. `at`: { x, y, z, yaw } to
   // come back to. `story`: { gate, name }, the arena at whose gate the next
   // chapter waits and what it is called.
-  constructor({ found = [], at = null, story = null } = {}) {
+  // `beaten`: ids of the crews whose boss has been.
+  // `out`: { crew id: number in its `gang` } of who is in the street.
+  constructor({
+    found = [],
+    at = null,
+    story = null,
+    beaten = [],
+    out = {},
+  } = {}) {
+    this.beaten = beaten;
     this.town = true;
+    this.calm = true; // nobody fights here: tricks have their button at all times
     this.live = true;
     this.turf = false;
     this.found = new Set(found);
@@ -35,7 +57,9 @@ export class Town {
     this.leg = 0;
     this.stuck = 0;
     this.capsules = CAPSULES.map((c, i) => ({ i, ...capsuleAt(c, groundAt) }));
-    const gate = story && PLACES.find((p) => p.id === story.gate);
+    // The story waits at the gate of an arena, a boss up where the crew lives.
+    const up = story?.boss && HIDEOUTS[story.gate],
+      gate = story && PLACES.find((p) => p.id === story.gate);
     this.places = [
       ...PLACES,
       ...(gate
@@ -44,14 +68,30 @@ export class Town {
               id: "chapter",
               act: "chapter",
               name: story.name,
-              at: before(gate.at),
+              at: up || before(gate.at),
+              crew: story.gate,
             },
           ]
         : []),
+      ...CREW_LIST.flatMap((k) => [
+        ...(HIDEOUTS[k.id] && !(up && story.gate === k.id)
+          ? [
+              {
+                id: "hide-" + k.id,
+                act: "hideout",
+                crew: k.id,
+                color: k.color,
+                name: "Hideout of " + k.name,
+                at: HIDEOUTS[k.id],
+              },
+            ]
+          : []),
+        ...(k.id in out ? [corner(k, out[k.id])] : []),
+      ]),
     ].map((p) => ({
       ...p,
       x: p.at[0],
-      y: groundAt(...p.at, 0.5),
+      y: p.at[2] ?? groundAt(p.at[0], p.at[1], 0.5),
       z: p.at[1],
     }));
   }
@@ -72,11 +112,14 @@ export class Town {
   lead() {
     const g = this.places.find((q) => q.id === "chapter");
     this.spot = g ? { x: g.x, y: g.y + 1.5, z: g.z } : null;
+    // The street below it, if it is up on a roof.
+    this.foot = g && g.at.length > 3 ? { x: g.at[3], y: 0, z: g.at[4] } : null;
   }
   event() {}
   // Where auto-skate takes the player: the marked place, or the foot of what
-  // floats there.
+  // floats there. Up to a hideout one has to climb by oneself.
   ride() {
+    if (this.foot) return this.foot;
     const s = this.spot;
     return s && { x: s.x, y: groundAt(s.x, s.z, s.y), z: s.z };
   }
@@ -90,7 +133,7 @@ export class Town {
   // Friends stand about, and the last one skates his rounds.
   intent(a, I, sim, dt) {
     for (const k in I) if (typeof I[k] === "boolean") I[k] = false;
-    I.steer = I.look = I.slot = 0;
+    I.steer = I.look = I.slot = I.trick = 0;
     I.aim = null;
     const p = sim.player,
       d = hypot(p.x - a.x, p.z - a.z),
@@ -118,6 +161,7 @@ export class Town {
   tick(sim, dt) {
     const p = sim.player;
     p.power = min(POWER.max, p.power + TOWN.power * dt);
+    refuel(p, TOWN.fuel * dt);
     this.still = p.mode === "ground" && !p.down ? this.still + dt : 0;
     if (this.still > TOWN.safe) this.keep(p);
     // Whoever comes into another part of town, and stays, is told its name.
@@ -161,6 +205,24 @@ export class Town {
   progress() {
     return "Capsules " + this.found.size + " of " + CAPSULES.length;
   }
+}
+// Somebody of crew `k` on their corner.
+function corner(k, n) {
+  const at = CORNERS[k.id][n],
+    { name, waves } = streetFight(k, n);
+  return {
+    id: "gang-" + k.id,
+    act: "gang",
+    crew: k.id,
+    n,
+    color: k.color,
+    name: name + " of " + k.name,
+    foe: waves[0][0],
+    bodies: waves[0][0].bodies || KINDS[waves[0][0].kind].bodies,
+    at,
+    // They look where most people come from.
+    yaw: atan2(-at[0], -at[1]),
+  };
 }
 // Stand a little in front of a door, looking at the street, when coming back.
 export function outside(id) {

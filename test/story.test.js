@@ -70,8 +70,8 @@ const beat = (s) => {
 };
 
 test("every chapter is complete and names things that exist", () => {
-  assert.equal(CHAPTERS.length, 12);
-  assert.equal(new Set(CHAPTERS.map((c) => c.id)).size, 12);
+  assert.equal(CHAPTERS.length, 20);
+  assert.equal(new Set(CHAPTERS.map((c) => c.id)).size, 20);
   for (const c of CHAPTERS) {
     assert.ok(MAPS.some((m) => m.id === c.arena) && CREWS[c.arena], c.id);
     assert.ok(c.waves.length && c.task && c.name, c.id);
@@ -98,7 +98,7 @@ test("every chapter is complete and names things that exist", () => {
 });
 test("foes get harder from chapter to chapter", () => {
   let last = witsFor(0);
-  for (let i = 1; i < 12; i++) {
+  for (let i = 1; i < CHAPTERS.length; i++) {
     const w = witsFor(rankOf(i));
     assert.ok(w.react < last.react && w.damage > last.damage);
     assert.ok(w.parry > last.parry && w.attackers >= last.attackers);
@@ -758,6 +758,8 @@ function obey(s, i) {
       return s.go(1, { push: true }, { jump: i % 60 === 0 || i % 60 === 14 });
     case "Boosted jump": {
       const k = i % 200;
+      // On the street, with nothing near: not where the drill before it ended.
+      if (!k) put(p, 0, 0, -20, 0);
       return s.go(
         1,
         { push: true, boost: k > 20 && k < 60, jumpHeld: k > 30 && k < 60 },
@@ -1629,14 +1631,19 @@ test("a lost chapter gets nothing for its health and the time it took", () => {
   w.script.end(w.s, true);
   assert.ok(w.p.tally.bonus > SCORE.win);
 });
-test("a crew eases off after failed tries, up to a limit", () => {
+test("guardrail: failed tries make the player tougher and no foe weaker", () => {
   const hard = fresh("sump", 0, 7, 0),
     soft = fresh("sump", 0, 7, 2),
     most = fresh("sump", 0, 7, 9);
   for (const x of [hard, soft, most]) x.s.run(150);
   const [a, b, c] = [hard, soft, most].map((x) => foes(x.s)[0]);
-  assert.ok(b.maxHp < a.maxHp && b.wits.damage < a.wits.damage);
-  assert.ok(c.maxHp < b.maxHp && most.script.ease === 3);
+  for (const x of [b, c]) {
+    assert.equal(x.maxHp, a.maxHp);
+    assert.deepEqual(x.wits, a.wits);
+  }
+  const [p, q, r] = [hard, soft, most].map((x) => x.p);
+  assert.ok(q.maxHp > p.maxHp && q.mods.damage > p.mods.damage);
+  assert.ok(r.maxHp > q.maxHp && most.script.ease === 3, "up to a limit");
 });
 test("on keys, F and a turn pressed together slide; in a turn under way F guards", async () => {
   const { Input } = await import("../src/core/input.js");

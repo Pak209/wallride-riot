@@ -190,6 +190,7 @@ export class Animator {
       use: "",
       guard: 0,
       dodge: false,
+      stunt: 0,
       hurt: "",
       stun: 0,
       string: 0,
@@ -514,6 +515,9 @@ export class Animator {
     if (guard !== s.guard)
       this.due = guard & 2 && !(s.guard & 2) ? B.parry : B.guard;
     if (dodge !== s.dodge) this.due = dodge ? B.dodge : B.ride;
+    const stunt = a.stunt ? a.stuntN : 0;
+    if (stunt !== s.stunt) this.due = B.any;
+    s.stunt = stunt;
     this.rested = snap ? 9 : mv && !this.restart ? 0 : this.rested + dt;
     if (this.restart) {
       if (this.clip) this.struck = this.clip;
@@ -1332,7 +1336,8 @@ export class Animator {
   berth(foe) {
     const { build } = ANIM;
     return (
-      R.beside + max(build[this.a.id]?.girth || 0, build[foe.id]?.girth || 0)
+      R.beside +
+      max(build[this.a.body]?.girth || 0, build[foe.body]?.girth || 0)
     );
   }
   // The arm or the leg that lands has that much more to do.

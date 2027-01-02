@@ -20,7 +20,12 @@ import {
   OUTER_WARDS,
   buildOuter,
 } from "./wards.js";
-export { VENUES };
+import { DISTRICTS } from "./districts/index.js";
+import { buildSkyloop } from "./skyloop.js";
+import { SPIRES, buildSpires, topOf } from "./spires.js";
+import { buildThings } from "./things.js";
+export { VENUES, DISTRICTS, SPIRES };
+const all = (what) => DISTRICTS.flatMap((d) => d[what]);
 
 // [x0, x1, z0, z1, top, style, front, shop]. `front` lists the faces with a shop
 // front: n +z, s -z, w +x, e -x. `shop` picks what is painted there.
@@ -42,7 +47,7 @@ export const BUILDINGS = [
   // Electric Block
   [-24, -11, -22, -11, 14, "glass", "nw", "electric"],
   [-38, -28, -22, -11, 10, "tile", "n", "boutique"],
-  [-49, -42, -22, -11, 7, "plaster", "ne", "records"],
+  [-49, -42, -22, -11, 7, "plaster", "ne", "cups"],
   [-24, -11, -49, -35, 11.5, "tile", "ws", "garage"],
   [-36, -28, -49, -35, 16, "glass", "s", "electric"],
   [-49, -40, -49, -35, 8.5, "metal", "se", "records"],
@@ -54,7 +59,10 @@ export const BUILDINGS = [
   [24, 32, -45, -36, 4.8, "wood", "s", "tea"],
   [36, 49, -49, -36, 9.2, "plaster", "ws", "laundry"],
   ...OUTER,
+  ...all("buildings"),
 ];
+// Drawn like houses, but too high to climb.
+export const TOWERS = all("towers");
 
 // Doors one can walk up to. `act` is what the game opens; `at` is where to
 // stand, `face` the way the door looks.
@@ -97,9 +105,16 @@ export const PLACES = [
   {
     id: "wars",
     act: "wars",
-    name: "Parts Wars den",
+    name: "Coil Duels den",
     at: [50.6, 32.5],
     face: "w",
+  },
+  {
+    id: "cups",
+    act: "cups",
+    name: "Cup hall",
+    at: [-45.5, -9.4],
+    face: "n",
   },
   {
     id: "dojo",
@@ -125,7 +140,7 @@ export const PLACES = [
   {
     id: "wheels",
     act: "workshop",
-    name: "Wheel workshop",
+    name: "Coil workshop",
     at: [31.5, -9.4],
     face: "n",
   },
@@ -185,9 +200,71 @@ export const PLACES = [
     at: [35.95, 46],
     face: "e",
   },
+  {
+    id: "jam",
+    act: "jam",
+    name: "Skate garden",
+    at: [-33, 112],
+    face: "e",
+  },
   ...OUTER_PLACES,
+  ...all("places"),
 ];
 
+// The corners on which the three of each crew can be met: x, z.
+export const CORNERS = {
+  district: [
+    [-51, -25],
+    [-31, -53],
+    [-88, -84],
+  ],
+  parking: [
+    [-1, -96],
+    [21, -94],
+    [-2, -228],
+  ],
+  drain: [
+    [57, 91],
+    [91, 93],
+    [-226, -252],
+  ],
+  metro: [
+    [73, 1],
+    [95, -1],
+    [115, 2],
+  ],
+  shrine: [
+    [-27, 20],
+    [-1, 95],
+    [174, 238],
+  ],
+  playhouse: [
+    [-96, 79],
+    [-104, 107],
+    [-228, -2],
+  ],
+  dome: [
+    [0, 248],
+    [-2, 270],
+    [-246, 228],
+  ],
+  harbor: [
+    [91, -90],
+    [115, -94],
+    [240, -250],
+  ],
+};
+// Where the crews of the upper tiers are at home: x, z and how high, and
+// x and z of the street below. The second tier
+// is on roofs that a beginner's wall ride does not reach, the third on terraces of
+// the spires.
+export const HIDEOUTS = {
+  metro: [115, 45, 9, 121, 45],
+  shrine: [156.5, 249, 9, 163.5, 249],
+  playhouse: [-67.5, 115, 9.2, -61.5, 115],
+  dome: [19.4, 168, 30, 16.5, 168.6],
+  harbor: [81.8, 210, 52, 73.5, 213.4],
+};
 // The drinks machines stand in pairs, their backs against the wall: `at` is in
 // front of them, this much from their middle.
 const BACK = { vend1: 1.35, vend2: 1.35, vend3: 1.95, vend4: 1.6 };
@@ -196,7 +273,7 @@ export const MACHINES = PLACES.filter((q) => q.act === "vend").map((q) => {
     d = (BACK[q.id] ?? 1.45) - 0.12;
   return { x: q.at[0] - ox * d, z: q.at[1] - oz * d, ox, oz };
 });
-// Hidden capsules: x, z, grade 0 to 2, and a height for those that are not on
+// Hidden capsules: x, z, grade 0 to 2 (3: rare), and a height for those that are not on
 // the topmost surface there. Their number is what a save remembers, so new ones
 // go at the end.
 export const CAPSULES = [
@@ -236,6 +313,12 @@ export const CAPSULES = [
   [36, -28.5, 0],
   [0, -29.7, 0, 0], // under the deck, in the middle of the avenue
   ...OUTER_CAPSULES,
+  ...all("capsules"),
+  // The rare ones, each on top of a spire.
+  ...SPIRES.map((s) => {
+    const [x, z, y] = topOf(s);
+    return [x, z, 3, y];
+  }),
 ];
 
 // Where friends stand, and the streets the one who never stands still skates.
@@ -261,13 +344,14 @@ export default {
   id: "town",
   name: "Kagari Ward",
   text: "Shops, friends and places to fight",
-  limit: 136,
+  limit: 360,
+  plan: 136, // half the side of the picture of the old wards' ground
   hole: 62, // half the side of the old town, whose ground is drawn finer
   wallTop: 7,
   spawns: [[0, -14], ...FRIENDS],
   stage: [40, -46, 3.14],
-  build({ block, wedge, rail, pad }) {
-    for (const [x0, x1, z0, z1, top] of BUILDINGS)
+  build({ block, wedge, rail, pad, thing }) {
+    for (const [x0, x1, z0, z1, top] of [...BUILDINGS, ...TOWERS])
       block(x0, x1, z0, z1, top, "house");
 
     // Shrine Hill: a stone terrace with the hall on it, and stairs up from the
@@ -389,6 +473,10 @@ export default {
     // One launch pad, up onto the railway.
     pad(5.2, -20.5, 5.2, -28.5);
     buildOuter({ block, wedge, rail, pad });
+    buildSkyloop({ block, wedge, rail, pad });
+    for (const d of DISTRICTS) d.build({ block, wedge, rail, pad });
+    buildSpires({ block, rail });
+    buildThings({ block, rail, thing });
   },
   tags: [],
   loot: [],
@@ -405,6 +493,7 @@ export const WALKS = [
   [9.8, 50.2, -50.2, -33, 5],
   [22.4, 36.6, 21.8, 34, 3],
   ...OUTER_WALKS,
+  ...all("walks"),
 ];
 // What each part of town is called. The first that holds a place names it.
 export const WARDS = [
@@ -414,6 +503,8 @@ export const WARDS = [
   { id: "electric", name: "the Electric Block", at: [-61, 0, -61, 0] },
   { id: "baths", name: "Bathhouse Row", at: [0, 61, -61, 0] },
   ...OUTER_WARDS,
+  ...DISTRICTS.map(({ id, name, at }) => ({ id, name, at })),
+  { id: "boulevard", name: "the boulevard", at: [-360, 360, -360, 360] },
 ];
 export const wardAt = (x, z) =>
   WARDS.find(

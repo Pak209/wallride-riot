@@ -308,6 +308,7 @@ export class Hologram {
     this.a.root.traverse((o) => {
       if (!o.isMesh) return;
       const d = o.userData;
+      if (d.gear) return;
       if (!d.light) {
         d.paint = o.material;
         d.light = o.material.map

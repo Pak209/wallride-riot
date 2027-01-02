@@ -1,0 +1,643 @@
+/* The display of a match and of the town: dark glass with lit edges, all at a
+   slant. Sizes are in `em` of --u, which grows with the window; on a touch
+   screen it is fixed, and touch.css puts things round the thumbs. */
+#hud {
+  --u: clamp(11px, 0.95vw, 19px);
+  --glass: linear-gradient(180deg, #141c3aeb, #090d20eb);
+  --edge: #6f8cff;
+  --glow: 0 0 10px #4a6cff66;
+  color: #fff;
+}
+#hud.hyped #clock > span:first-child {
+  --plate: var(--hot);
+}
+#hud header {
+  position: static;
+}
+#hud {
+  font-family: plate, race, sans-serif;
+  letter-spacing: 0.01em;
+}
+#hud :is(#life, #clock, #weapon, #speed, #skills, #score) {
+  background: none;
+  border: 0;
+}
+/* A drawn plate: its ends keep their shape, the middle grows. */
+#hud
+  :is(
+    #clock > span,
+    #weapon,
+    #score,
+    #skills,
+    #speed,
+    #rush:not(:empty),
+    #hype:not(:empty),
+    #hint,
+    #mark,
+    #chain,
+    #pause
+  ) {
+  background: none;
+  border: solid #0000;
+  border-width: 0 1px;
+  border-image: var(--plate, var(--cut)) 0 72 fill / 0 0.95em;
+  box-shadow: none;
+  text-shadow: 0 1px 2px #000a;
+}
+#hud :is(#hype, #mark) {
+  --plate: var(--gold);
+}
+#hud #hint:empty {
+  display: none;
+}
+
+/* ---- who one is ---- */
+#hud #life {
+  position: absolute;
+  left: calc(3% + var(--l, 0px));
+  top: 3%;
+  width: 25em;
+  height: 6.4em;
+  min-width: 0;
+  padding: 0;
+  transform: none;
+  font-size: var(--u);
+}
+#life .glass {
+  position: absolute;
+  inset: 0 0 0 2.2em;
+  background: var(--life) 0 0/100% 100% no-repeat;
+}
+#life .face {
+  position: absolute;
+  left: 0;
+  top: -0.35em;
+  width: 6.9em;
+  height: 7.3em;
+  padding: 0;
+  background: var(--hex) 0 0/100% 100% no-repeat;
+  filter: none;
+}
+/* The head looks out over the top of the frame, the shoulders stay in it. */
+#life .face img {
+  position: absolute;
+  left: 5%;
+  bottom: 4%;
+  width: 90%;
+  height: 102%;
+  object-fit: cover;
+  object-position: top;
+  background: none;
+  clip-path: polygon(0 0, 100% 0, 100% 75%, 50% 100%, 0 75%);
+}
+#life .info {
+  position: absolute;
+  left: 7.4em;
+  right: 2.3em;
+  top: 0.5em;
+}
+#life .info > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6em;
+  line-height: 1.15;
+}
+#life b,
+#life span {
+  font-weight: inherit;
+  white-space: nowrap;
+}
+#life .name {
+  font-size: 1.5em;
+}
+#life .hp {
+  font-size: 1.12em;
+}
+#life small {
+  flex: 0 0 auto;
+  padding: 0;
+  color: #fff;
+  font-size: 1.1em;
+  letter-spacing: 0;
+}
+#life small.flow {
+  color: #19e3f2;
+}
+#life .bar {
+  position: relative;
+  flex: 1;
+  height: 0.95em;
+  transform: skewX(-20deg);
+  background: #26304f;
+  overflow: hidden;
+  /* Cut into cells. */
+  -webkit-mask: linear-gradient(90deg, #000 calc(100% - 2px), #0000 0) 0 0 /
+    calc((100% + 2px) / var(--n, 6)) 100%;
+  mask: linear-gradient(90deg, #000 calc(100% - 2px), #0000 0) 0 0 /
+    calc((100% + 2px) / var(--n, 6)) 100%;
+}
+#life .bar u,
+#life .bar s {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  background: linear-gradient(180deg, #d4ff6a, #6fe01c 55%, #3fae0e);
+}
+#life .bar s {
+  bottom: auto;
+  height: 38%;
+  background: #d8f6ff;
+  box-shadow: 0 0 4px #19e3f2;
+}
+#life .bar.mid u {
+  background: linear-gradient(180deg, #ffe68a, #ffb31c 55%, #e07c00);
+}
+#life .bar.low u {
+  background: linear-gradient(180deg, #ff9a9a, #ff3b4c 55%, #c00d2c);
+}
+#life .bar.low {
+  animation: dry 0.5s steps(2) infinite;
+}
+#life .bar.gas {
+  height: 0.72em;
+  margin: 0.22em 0 0;
+  box-shadow: none;
+}
+#life .gas u {
+  background: linear-gradient(180deg, #a6fbff, #19c8f2 55%, #0a86d8);
+}
+#life .gas.turbo u {
+  background: linear-gradient(180deg, #ffc4f0, #ff5ad0);
+}
+#life .gas.low u {
+  background: linear-gradient(180deg, #ffe68a, #ffb31c);
+}
+#life .gas.dry u {
+  background: #ff3b28;
+}
+#life .gas.low {
+  animation: none;
+}
+#life .power {
+  position: absolute;
+  left: 7.2em;
+  right: 2.6em;
+  bottom: 0.62em;
+  height: 2px;
+  background: #26304f;
+}
+#life .power u {
+  position: absolute;
+  inset: 0;
+  transform-origin: left;
+  background: linear-gradient(90deg, #8a5aff, #ff5ad0);
+}
+
+/* ---- the clock, with a wing at each side ---- */
+#hud #clock {
+  position: absolute;
+  left: 50%;
+  top: 3%;
+  display: flex;
+  align-items: flex-start;
+  padding: 0;
+  transform: translateX(-50%);
+  font-size: var(--u);
+  white-space: nowrap;
+}
+#clock > span {
+  --plate: var(--right);
+  order: 2;
+  margin: 0.3em 0 0 -0.75em;
+  padding: 0.34em 1.9em 0.34em 1.5em;
+  font-size: 1.25em;
+  line-height: 1.25;
+}
+#clock > span:first-child {
+  --plate: var(--mid);
+  order: 1;
+  z-index: 1;
+  margin: 0;
+  padding: 0.08em 0.95em;
+  font-size: 2.1em;
+  line-height: 1.2;
+}
+#clock > span:nth-of-type(2) {
+  --plate: var(--left);
+  order: 0;
+  margin: 0.3em -0.75em 0 0;
+  padding: 0.34em 1.5em 0.34em 1.9em;
+}
+#clock.long > span:first-child {
+  font-size: 1.5em;
+}
+#clock > s {
+  position: absolute;
+  opacity: 0;
+}
+#clock svg {
+  width: 1.05em;
+  height: 1.05em;
+  margin-right: 0.4em;
+  vertical-align: -0.16em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---- what is going on, under the clock ---- */
+#hud #scorebox {
+  top: calc(3% + var(--u) * 3.1);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: calc(var(--u) * 1.25);
+}
+#hud :is(#rush, #hype) {
+  position: relative;
+  margin-top: 3px;
+  font-size: 1em;
+  padding: 2px 14px;
+}
+#hud #rush {
+  color: #fff;
+}
+#hud #rush:not(:empty) {
+  padding-bottom: 9px;
+  min-width: 15em;
+}
+#rush:not(:empty):after {
+  content: "";
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 3px;
+  height: 4px;
+  background: linear-gradient(
+    90deg,
+    #19e3f2 calc(var(--v, 0) * 100%),
+    #26304f 0
+  );
+}
+
+/* ---- points, weapon, speed ---- */
+#hud #score {
+  position: absolute;
+  right: calc(3% + var(--r, 0px));
+  top: 3%;
+  padding: 0.25em 1em 0.25em 0.85em;
+  transform: none;
+  font-size: calc(var(--u) * 1.5);
+  line-height: 1.15;
+}
+#hud #score:empty {
+  display: none;
+}
+#score:before {
+  content: "";
+  display: inline-block;
+  width: 0.72em;
+  height: 0.95em;
+  margin-right: 0.5em;
+  vertical-align: -0.1em;
+  background: linear-gradient(135deg, #dfd0ff, #7a6bff 45%, #19c8f2);
+  clip-path: polygon(50% 0, 100% 32%, 78% 100%, 22% 100%, 0 32%);
+}
+#hud #score.volts:before {
+  background: #ffd23a;
+  clip-path: polygon(62% 0, 8% 58%, 44% 58%, 32% 100%, 92% 38%, 54% 38%);
+}
+#hud #weapon {
+  position: absolute;
+  right: calc(3% + var(--r, 0px));
+  top: calc(3% + var(--u) * 8.6);
+  padding: 0.25em 0.9em;
+  transform: none;
+  font-size: calc(var(--u) * 1.15);
+  color: #ffd23a;
+}
+#hud :is(#speed, #skills) {
+  padding: 0.35em 1em;
+  transform: none;
+  font-size: calc(var(--u) * 1.25);
+}
+#hud #pause {
+  transform: none;
+  font-size: calc(var(--u) * 1.25);
+}
+
+/* ---- the bag ---- */
+#hud #bagbar {
+  right: calc(3% + var(--r, 0px));
+  top: calc(3% + var(--u) * 3.2);
+  gap: 5px;
+}
+#hud #bagbar b {
+  width: calc(var(--u) * 4.8);
+  height: calc(var(--u) * 4.8);
+  border: 1.5px solid #6f8cff;
+  border-radius: 5px;
+  transform: skewX(-9deg);
+  background-color: #0b1026d9;
+  background-size: 80%;
+  box-shadow: inset 0 -2px 0 var(--t, #0000);
+}
+#hud #bagbar b:not([style*="url"]):after {
+  content: "+";
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 1.5em;
+  opacity: 0.55;
+}
+#hud #bagbar b.on {
+  outline: 0;
+  border: 2px solid #ffc43a;
+  box-shadow:
+    0 0 9px #ffb02a99,
+    inset 0 0 10px #ffb02a40;
+}
+#hud #bagbar s {
+  font-size: 14px;
+}
+
+/* ---- a chain of hits or tricks ---- */
+#chain {
+  position: absolute;
+  left: 50%;
+  bottom: 9%;
+  display: flex;
+  align-items: center;
+  gap: 1em;
+  padding: 0.3em 1.7em;
+  transform: translateX(-50%);
+  font-size: calc(var(--u) * 1.35);
+  white-space: nowrap;
+}
+#hud #chain {
+  --plate: var(--hot);
+}
+#chain[hidden] {
+  display: none;
+}
+#chain b {
+  font-weight: inherit;
+}
+#chain b u {
+  text-decoration: none;
+  font-size: 1.35em;
+  color: #ffb8dc;
+}
+#chain .cells {
+  display: flex;
+  gap: 3px;
+  transform: skewX(-18deg);
+}
+#chain .cells u {
+  width: 1.9em;
+  height: 0.75em;
+  background: #2b1230;
+  box-shadow: inset 0 0 0 1px #ff2f8f88;
+}
+#chain .cells u.on {
+  background: linear-gradient(180deg, #ffc4e2, #ff4fa4);
+}
+#chain .plus {
+  color: #ffe23a;
+}
+#hud #chain.tricks {
+  --plate: var(--ice);
+}
+#chain.tricks b u {
+  color: #b8f8ff;
+}
+#chain.tricks .cells u {
+  background: #10283a;
+  box-shadow: inset 0 0 0 1px #19e3f288;
+}
+#chain.tricks .cells u.on {
+  background: linear-gradient(180deg, #c8fdff, #19c8f2);
+}
+#hud:has(#chain:not([hidden])) #hint {
+  display: none;
+}
+
+/* What the next levels bring: under the plate, where nobody fights. */
+#life .next:not([hidden]) {
+  position: absolute;
+  left: 7em;
+  right: 2.6em;
+  top: 6.5em;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding: 0.15em 0.7em 0.35em;
+  background: #0b1026d9;
+  line-height: 1.25;
+}
+#life .next :is(b, span) {
+  font-size: 1.15em;
+}
+#life .next span {
+  color: #ffd23a;
+}
+#life .next div {
+  flex: 0 0 100%;
+  height: 0.4em;
+  background: #2c3658;
+}
+#life .next u {
+  display: block;
+  height: 100%;
+  background: #ffc43a;
+  transform-origin: left;
+}
+#report .ahead {
+  margin-top: 6px;
+  max-width: 300px;
+  font-size: 16px;
+}
+#report .ahead div {
+  height: 7px;
+  margin: 3px 0;
+  background: #2c3658;
+}
+#report .ahead u {
+  display: block;
+  height: 100%;
+  background: #ffc43a;
+}
+
+/* ---- over the others' heads ---- */
+#bars i:not(.guide) {
+  width: 64px;
+  height: 7px;
+  border: 1.5px solid #0b1026;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px #ffd9e6cc;
+  transform: translateX(-50%) skewX(-14deg);
+}
+#bars i.off:not(.guide) {
+  box-shadow:
+    0 0 0 1.5px #ff5a6e,
+    0 0 12px #ff5a6e;
+}
+#bars i[data-who]:not(.guide):before {
+  bottom: 13px;
+}
+/* Brackets of light round whoever is locked. */
+#bars i.lock:after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: calc(var(--s, 90px) * 0.14 + 8px);
+  width: var(--s, 90px);
+  height: var(--s, 90px);
+  transform: translateX(-50%) skewX(10deg);
+  border: 3px solid #ff4f7a;
+  border-radius: 50%;
+  filter: drop-shadow(0 0 5px #ff2f5c);
+  -webkit-mask: conic-gradient(
+    #0000 0deg 40deg,
+    #000 40deg 140deg,
+    #0000 140deg 220deg,
+    #000 220deg 320deg,
+    #0000 320deg 360deg
+  );
+  mask: conic-gradient(
+    #0000 0deg 40deg,
+    #000 40deg 140deg,
+    #0000 140deg 220deg,
+    #000 220deg 320deg,
+    #0000 320deg 360deg
+  );
+}
+#bars i.lock.off:after {
+  display: none;
+}
+#hud #boss .hp {
+  border: 1.5px solid #ffd0dc;
+  border-radius: 3px;
+  background: #1c0d20e0;
+  box-shadow: 0 0 12px #ff2f5c66;
+}
+#hud #boss u {
+  background: linear-gradient(180deg, #ff9aa8, #ff2f4c 55%, #b80a2c);
+}
+#hud #mark {
+  padding: 4px 13px;
+  color: #ffe9a8;
+}
+#hud #hint {
+  padding: 5px 20px;
+  transform: translateX(-50%);
+}
+/* What is called out: the same letters, lit rather than blocked out. */
+#hud #msg {
+  font-family: race;
+  text-shadow:
+    0 2px 0 #3a1650,
+    0 0 14px #ff8a1f80;
+}
+#hud #coach {
+  background: linear-gradient(180deg, #141c3af2, #090d20f2);
+  border: 1.5px solid var(--edge);
+  border-left: 5px solid var(--s);
+  border-radius: 4px;
+  box-shadow: var(--glow);
+}
+#hud canvas#radar:not(.wide) {
+  border-radius: 50%;
+  box-shadow: 0 0 12px #19e3f255;
+}
+
+/* ---- the fighting style, over the skill trees ---- */
+#hub .style {
+  grid-column: 1/-1;
+  display: grid;
+  grid-template-columns: max-content repeat(4, 1fr);
+  gap: 14px;
+  align-items: center;
+}
+#hub .style h3 {
+  margin: 0;
+}
+#hub .style .node {
+  margin: 0;
+}
+#hub .style .node:after {
+  display: none;
+}
+
+/* ---- who skates beside one ---- */
+#hud #mates {
+  position: absolute;
+  left: 0;
+  top: 100%;
+  display: flex;
+  gap: 0.6em;
+}
+#hud #mates > div {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.3em 0.7em 0.3em 0.3em;
+  background: #0b1120c8;
+}
+#hud #mates i {
+  position: static;
+  transform: none;
+  display: block;
+  width: 2.7em;
+  height: 2.7em;
+  border: 0;
+  border-radius: 50%;
+  padding: 0.22em;
+  background: conic-gradient(#7be82c calc(var(--call, 0) * 360deg), #2c3957 0);
+}
+#hud #mates img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  background: #1a2338;
+}
+#hud #mates b,
+#hud #mates small {
+  display: block;
+  font-weight: inherit;
+  font-size: 1.05em;
+  line-height: 1.05;
+  padding: 0;
+}
+#hud #mates small {
+  font-size: 0.8em;
+  color: #9fb0cc;
+}
+#hud #mates .bar {
+  width: 6em;
+  height: 0.45em;
+  background: #1a2338;
+  margin-top: 0.2em;
+}
+#hud #mates .bar u {
+  display: block;
+  height: 100%;
+  background: #7be82c;
+  transform-origin: 0 0;
+}
+#hud #mates .down :is(small) {
+  color: #ff5a6e;
+}
+#hud #mates .down .bar u {
+  background: #fff1cf;
+}
+#hud #mates .gone {
+  opacity: 0.45;
+  filter: grayscale(1);
+}

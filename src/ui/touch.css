@@ -54,9 +54,15 @@
     opacity 0.15s;
   border-radius: 50%;
   pointer-events: none;
-  background: #0d132599 center/74% no-repeat;
-  box-shadow: inset 0 0 0 1.5px #fff1cf59;
-  color: #fff1cf;
+  --rim: #aebcff;
+  background:
+    radial-gradient(circle at 50% 35%, #1b2450b8, #090d20c7 75%) center/100%,
+    none;
+  box-shadow:
+    inset 0 0 0 1.5px var(--rim),
+    inset 0 0 0 4px #090d2099,
+    0 0 10px #5f78ff4d;
+  color: #fff;
 }
 #touch b[hidden] {
   display: none;
@@ -65,39 +71,110 @@
   width: 50%;
   fill: none;
   stroke: currentColor;
-  stroke-width: 2;
+  stroke-width: 1.7;
   stroke-linecap: round;
   stroke-linejoin: round;
   filter: drop-shadow(0 1px 2px #0d1325);
 }
+#touch b svg .full {
+  fill: #ffffff1f;
+}
+#touch b svg .cut {
+  stroke: #5a0a38;
+  stroke-width: 1.3;
+}
+#touch b svg .burst {
+  fill: none;
+  stroke: #ff7cbc;
+  stroke-width: 1.3;
+}
 #touch b[data-b="attack"] {
-  background-color: #ff5630d9;
-  box-shadow: inset 0 0 0 2px #fff1cfb3;
+  background: radial-gradient(circle at 50% 45%, #7a1256cc, #260a33d9 72%);
+  box-shadow:
+    inset 0 0 0 2.5px #ffc2e0,
+    inset 0 0 0 4px #ff2f8f,
+    inset 0 0 20px #ff2f8f99,
+    0 0 16px #ff2f8f8c;
+  color: #ff9ccc;
+}
+#touch b[data-b="attack"] svg g .full {
+  fill: #ff8fc6;
+  stroke: none;
+}
+#touch b[data-b="attack"] svg {
+  width: 60%;
 }
 #touch b[data-b="attack"].door {
-  background-color: #ffc029;
-  color: #101726;
+  --rim: #fff0b8;
+  background: radial-gradient(circle at 50% 35%, #ffe27a, #ff9d14 75%);
+  box-shadow:
+    0 0 0 3px var(--rim),
+    0 0 0 6px #4a2c06cc,
+    0 0 24px #ffb31cb3;
+  color: #1a1330;
 }
 #touch b[data-b="attack"].door svg {
+  width: 50%;
   filter: none;
 }
+/* Rings that run down: the rocket round Dash, power round Special. */
+#touch b:is([data-b="dash"], [data-b="special"]):before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 180deg,
+    var(--gas, #19e3f2) calc(var(--fuel, 1) * 360deg),
+    #0d1325d9 0
+  );
+  -webkit-mask: radial-gradient(closest-side, #0000 calc(100% - 3.5px), #000 0);
+  mask: radial-gradient(closest-side, #0000 calc(100% - 3.5px), #000 0);
+}
+#touch b[data-b="dash"] {
+  --rim: #0b1028;
+  color: #e6fdff;
+}
+#touch b[data-b="special"] {
+  --rim: #0b1028;
+  --gas: #ffd23a;
+  --fuel: var(--mp, 1);
+}
+#touch b[data-b="dash"] svg {
+  width: 56%;
+}
+#touch b[data-fuel="low"] {
+  --gas: #ffc029;
+}
+#touch b[data-fuel="dry"] {
+  --gas: #ff3b28;
+}
+#touch b[data-b="trick"] {
+  --rim: #b48cff;
+  color: #e6d8ff;
+}
+#touch b[data-b="gear"] {
+  --rim: #ffc43a;
+  background-position: center;
+  background-size: 74%;
+  background-repeat: no-repeat;
+  background-color: #0c1228d9;
+}
 #touch b[data-b="pause"] {
-  background: none;
-  box-shadow: none;
+  border-radius: 7px;
+  transform: translate(-50%, -50%) scale(0.84);
+  --rim: #9fb4ff;
 }
 #touch b.dim {
   opacity: 0.4;
 }
 #touch b.on {
   transform: translate(-50%, -50%) scale(0.9);
-  background-color: #fff1cf;
-  color: #101726;
-}
-#touch b.on svg {
-  filter: none;
+  filter: brightness(1.7);
 }
 /* Their names are there while the moves are learnt. */
-.touch #hud:has(#coach:not([hidden])) #touch b[data-n]:after {
+.touch #hud:has(#coach:not([hidden])) #touch b[data-n]:after,
+.touch.names #touch b[data-n]:after {
   content: attr(data-n);
   position: absolute;
   top: calc(100% - 9px);
@@ -114,71 +191,107 @@
   top: 0;
   width: 0;
   height: 0;
-  opacity: 0.45;
+  opacity: 0.75;
   pointer-events: none;
 }
 #touch .ring.on {
-  opacity: 0.9;
+  opacity: 1;
 }
 #touch .ring:before {
   content: "";
   position: absolute;
-  width: calc(100px * var(--k));
-  height: calc(100px * var(--k));
-  margin: calc(-50px * var(--k));
-  border: 2px solid #fff1cf;
+  width: calc(124px * var(--k));
+  height: calc(124px * var(--k));
+  margin: calc(-62px * var(--k));
+  border: 2px solid #d9d2ffb3;
   border-radius: 50%;
-  background: #10172640;
+  background: radial-gradient(#0a0d2400 30%, #0a0d2466 70%);
+}
+#touch .ring u {
+  position: absolute;
+  width: 0;
+  height: 0;
+  margin: -4px -6px;
+  border: 6px solid #0000;
+  border-top-width: 0;
+  border-bottom: 8px solid #e9e4ffb3;
+}
+#touch .ring .up {
+  transform: translateY(calc(-50px * var(--k)));
+}
+#touch .ring .down {
+  transform: translateY(calc(50px * var(--k))) rotate(180deg);
+}
+#touch .ring .left {
+  transform: translateX(calc(-50px * var(--k))) rotate(-90deg);
+}
+#touch .ring .right {
+  transform: translateX(calc(50px * var(--k))) rotate(90deg);
 }
 #touch .ring i {
   position: absolute;
-  width: calc(44px * var(--k));
-  height: calc(44px * var(--k));
-  margin: calc(-22px * var(--k));
-  border: 0;
+  width: calc(50px * var(--k));
+  height: calc(50px * var(--k));
+  margin: calc(-25px * var(--k));
+  border: 2px solid #fffc;
   border-radius: 50%;
-  background: #fff1cf;
+  background: radial-gradient(circle at 50% 35%, #f4f0ffd9, #b4a8e0b3);
   transform: none;
 }
 
 /* ---- the display makes room for the thumbs ---- */
-.touch #hud header {
-  left: calc(var(--l) + 10px);
-  right: calc(var(--r) + 60px);
-  top: calc(var(--t) + 6px);
+.touch #hud {
+  --u: 10px;
 }
-.touch #hud header aside {
-  padding: 5px 12px;
-}
-.touch #hud footer {
-  left: calc(var(--l) + 10px);
-  right: auto;
-  top: calc(var(--t) + 62px);
-  bottom: auto;
-  flex-direction: column;
-  align-items: start;
-  gap: 3px;
-}
-.touch #hud footer aside {
-  padding: 2px 10px;
-  font-size: 13px;
-}
-.touch #pause {
+.touch #hud #bagbar b[hidden] {
   display: none;
 }
-.touch #weapon {
+.touch #hud #life {
+  left: calc(var(--l) + 6px);
+  top: calc(var(--t) + 7px);
+  width: 22.5em;
+}
+.touch #hud #clock {
+  top: calc(var(--t) + 6px);
+}
+.touch #hud #score {
+  right: calc(var(--r) + 54px);
+  top: calc(var(--t) + 11px);
+  font-size: 15px;
+}
+.touch #hud footer {
+  left: calc(var(--l) + 124px);
+  right: auto;
+  top: calc(var(--t) + 80px);
+  bottom: auto;
+}
+.touch #hud footer aside {
+  padding: 0 8px;
+  font-size: 12px;
+}
+.touch #hud :is(#pause, #skills, #speed, .power) {
+  display: none; /* rings round the buttons say it */
+}
+.touch #hud #weapon {
   visibility: hidden; /* the bag and its button say it */
 }
-.touch #bagbar {
-  right: calc(var(--r) + 60px);
-  top: calc(var(--t) + 54px);
+.touch #hud #bagbar {
+  right: calc(var(--r) + 8px);
+  top: calc(var(--t) + 51px);
   gap: 5px;
 }
-.touch #bagbar b {
-  width: 44px;
-  height: 44px;
+.touch #hud #bagbar b {
+  width: 42px;
+  height: 42px;
   pointer-events: auto;
   touch-action: none;
+}
+.touch #bagbar u {
+  display: none; /* numbers are for keys */
+}
+.touch #chain {
+  left: 43%;
+  bottom: calc(var(--b) + 7px);
 }
 .touch #coach {
   left: calc(var(--l) + 10px);
@@ -225,19 +338,8 @@
 
 /* ---- more room for the thumbs ---- */
 .touch #hud #scorebox {
-  left: 42%;
-  top: calc(var(--t) + 40px);
-  font-size: 24px;
-}
-.touch :is(#rush, #hype) {
-  font-size: 15px;
-}
-.touch #line {
-  font-size: 15px;
-}
-.touch #hud footer {
-  flex-direction: row;
-  top: calc(var(--t) + 58px);
+  top: calc(var(--t) + 35px);
+  font-size: 13px;
 }
 .touch #coach {
   top: calc(var(--t) + 90px);
@@ -258,8 +360,9 @@
   margin-top: 6px;
 }
 .touch #hint {
-  left: 38%;
-  max-width: 32vw;
+  left: 43%;
+  max-width: 39vw;
+  font-size: 12px;
 }
 
 /* ---- menus: clear of the notch, and big enough to hit ---- */
@@ -268,7 +371,7 @@
   padding-right: max(4vw, calc(var(--r) + 10px));
   padding-bottom: calc(var(--b) + 10px);
 }
-.fit :is(#hub, #war, #lobby, #chapters) {
+.fit :is(#hub, #war, #cups, #lobby, #chapters) {
   padding: 10px calc(var(--r) + 14px) calc(var(--b) + 6px) calc(var(--l) + 14px);
 }
 .fit #talk {
@@ -279,7 +382,7 @@
 .fit #talk .skip {
   right: calc(var(--r) + 14px);
 }
-.fit :is(#menu, #hub, #war, #lobby, #chapters, #talk) button {
+.fit :is(#menu, #hub, #war, #cups, #lobby, #chapters, #talk) button {
   min-height: 40px;
 }
 .fit #menu summary {
@@ -379,7 +482,7 @@
     margin: 4px 4px 0 0;
   }
   /* Pages with a list in the middle leave it more of the height. */
-  .fit :is(#hub, #war, #lobby, #chapters) {
+  .fit :is(#hub, #war, #cups, #lobby, #chapters) {
     gap: 7px;
   }
   .fit :is(#hub, #war, #chapters) .face,
@@ -393,6 +496,52 @@
   .fit #hub .level b,
   .fit #hub .volts {
     font-size: 20px;
+  }
+  /* Where looks are tried on, the skater stands free on the right. */
+  .fit #hub:is([data-tab="loadout"], [data-tab="shop"]) {
+    background: linear-gradient(90deg, #0b1120f5 0 63%, #0b112000 72%);
+  }
+  .fit #hub:is([data-tab="loadout"], [data-tab="shop"]) > * {
+    width: 60vw;
+  }
+  .fit #hub header {
+    flex-wrap: nowrap;
+    gap: 12px;
+  }
+  .fit #hub .cards {
+    grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+  .fit #hub .card .pic {
+    height: 54px;
+    margin-bottom: 3px;
+  }
+  .fit #hub .card {
+    padding-bottom: 3px;
+  }
+  .fit #hub .card :is(b, span) {
+    padding: 0 7px;
+  }
+  .fit #hub .card b {
+    font-size: 15px;
+  }
+  .fit #hub .jump {
+    gap: 5px;
+    padding-bottom: 5px;
+    margin-bottom: 0;
+  }
+  .fit #hub .jump button {
+    min-height: 36px;
+    padding: 2px 10px;
+    font-size: 15px;
+  }
+  .fit #hub footer {
+    gap: 8px;
+  }
+  .fit #hub footer .go {
+    padding: 6px 10px;
+    font-size: 16px;
   }
   .fit :is(#war, #hub, #chapters) footer {
     min-height: 0;
@@ -454,14 +603,16 @@
 }
 
 /* What is called out stays small enough to leave the buttons in view. */
-.touch #msg:not(.call) {
+.touch #hud #msg:not(.call) {
+  top: calc(var(--t) + 98px) !important; /* under the bag, over the buttons */
   font-size: max(20px, 2.8vw);
+  line-height: 1.1;
 }
 
 /* ---- town: the radar is above the left thumb, and is tapped for the map ---- */
 .touch canvas#radar:not(.wide) {
   left: calc(var(--l) + 10px);
-  top: calc(var(--t) + 92px);
+  top: calc(var(--t) + 100px);
   bottom: auto;
   width: 104px;
   height: 104px;
@@ -469,4 +620,181 @@
 .touch canvas#radar {
   pointer-events: auto;
   touch-action: none;
+}
+
+/* The training card stands where the speed is. */
+.touch #hud:has(#coach:not([hidden])) footer {
+  visibility: hidden;
+}
+
+/* With no line for the power, health and rocket have the whole plate. */
+.touch #life .info > div {
+  line-height: 1.28;
+}
+.touch #life .bar {
+  height: 1.15em;
+}
+.touch #life .bar.gas {
+  height: 0.95em;
+  margin-top: 0.35em;
+}
+/* A short phone: smaller plates, and the clock clear of the first one. */
+@media (max-width: 760px) {
+  .touch #hud {
+    --u: 8.6px;
+  }
+  .touch #hud #clock {
+    left: 54%;
+  }
+}
+
+/* ---- a thumb that slides from button to button ---- */
+#touch svg:has(> .trail) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+#touch .trail {
+  stroke: #fff;
+  stroke-width: 7;
+  opacity: 0.55;
+  filter: drop-shadow(0 0 7px #ff4fa3);
+}
+#touch .route {
+  stroke: #ffe27a;
+  stroke-width: 4;
+  stroke-dasharray: 2 10;
+}
+#touch .lead {
+  display: none;
+  fill: #ffe27a;
+  filter: drop-shadow(0 0 6px #ffb31c);
+  animation: lead 2s ease-in-out infinite;
+}
+#touch .teach .lead {
+  display: block;
+}
+@keyframes lead {
+  0% {
+    offset-distance: 0%;
+    opacity: 1;
+  }
+  80%,
+  90% {
+    offset-distance: 100%;
+    opacity: 1;
+  }
+  100% {
+    offset-distance: 100%;
+    opacity: 0;
+  }
+}
+#touch b.show {
+  filter: brightness(1.8);
+  transform: translate(-50%, -50%) scale(0.9);
+}
+/* Where it comes in the slide, in front of the name. */
+.touch #hud:has(#coach:not([hidden])) #touch b[data-at]:after {
+  content: attr(data-at) "  " attr(data-n);
+  white-space: pre;
+  background: #ffe27a;
+  color: #101726;
+}
+#touch em {
+  position: absolute;
+  opacity: 0;
+  transform: translate(-50%, -50%);
+  padding: 2px 10px;
+  background: #101726e6;
+  color: #ffe27a;
+  font-style: inherit;
+  font-size: 15px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+#touch em.a {
+  animation: worda 0.8s;
+}
+#touch em.b {
+  animation: wordb 0.8s;
+}
+@keyframes worda {
+  0%,
+  70% {
+    opacity: 1;
+  }
+}
+@keyframes wordb {
+  0%,
+  70% {
+    opacity: 1;
+  }
+}
+
+/* The card ends above the left thumb: the keys it would show are lit on the
+   glass itself. */
+.touch #coach {
+  top: calc(var(--t) + 84px);
+  width: 264px;
+  padding: 6px 12px 8px;
+}
+.touch #coach #keys {
+  display: none;
+}
+.touch #coach b {
+  font-size: 19px;
+}
+.touch #coach p {
+  font-size: 13px;
+  line-height: 1.22;
+  margin: 1px 0 5px;
+}
+.touch #coach .bar {
+  height: 5px;
+}
+.touch #coach button {
+  min-height: 30px;
+  margin-top: 5px;
+  padding: 3px 14px;
+  font-size: 13px;
+}
+
+/* Settings that are only for fingers, and the map over the other thumb. */
+html:not(.fit) #feel .glass {
+  display: none;
+}
+.touch.left canvas#radar:not(.wide) {
+  left: auto;
+  right: calc(var(--r) + 10px);
+}
+.touch.left #hint {
+  left: 60%;
+}
+.touch.left #chain {
+  left: 57%;
+}
+
+/* A mate who can be called, on the button that calls them when held. */
+#touch b[data-b="gear"][data-call]:before {
+  content: attr(data-call);
+  position: absolute;
+  left: 50%;
+  top: -13px;
+  transform: translateX(-50%);
+  padding: 0 6px;
+  font-size: 11px;
+  line-height: 15px;
+  white-space: nowrap;
+  background: #0b1120d0;
+  color: #9fb0cc;
+}
+#touch b[data-b="gear"].ready:before {
+  background: #7be82c;
+  color: #0b1120;
 }

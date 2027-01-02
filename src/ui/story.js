@@ -1,15 +1,14 @@
-// The story map: four crews, three chapters each.
-import { CHAPTERS, CREWS, starText } from "../story/chapters.js";
+// The story map: the crews, their chapters and the move each is master of.
+import { CHAPTERS, starText, isBoss } from "../story/chapters.js";
+import { CREW_LIST } from "../story/crews.js";
+import { emblem } from "./emblem.js";
 import { MAPS } from "../maps/index.js";
 import * as Save from "../progress/save.js";
 import { COSMETICS } from "../progress/catalog.js";
 import { nameOf } from "../items/bag.js";
-const COLOR = {
-  district: "#ff5ad0",
-  drain: "#ffb35c",
-  shrine: "#ff9fc0",
-  harbor: "#19e3f2",
-};
+import { movesOf, prizeOf } from "../progress/moves.js";
+import { GANGS } from "../core/config.js";
+import { HIDEOUTS } from "../maps/town.js";
 const el = (tag, cls = "", text = "") => {
   const e = document.createElement(tag);
   if (cls) e.className = cls;
@@ -35,6 +34,32 @@ export const giftText = (g) =>
   ]
     .filter(Boolean)
     .join(" + ");
+// What opens a chapter that is locked.
+function howTo(s, i) {
+  const k = CREW_LIST.find((c) => c.id === CHAPTERS[i].arena);
+  if (!Save.isOpenCrew(s, k.id))
+    return (
+      "Beat every boss of tier " +
+      (k.tier - 1) +
+      ", or win " +
+      GANGS.invite[k.tier - 1] +
+      " matches (" +
+      s.wins +
+      " so far)" +
+      (HIDEOUTS[k.id] ? ", or find their hideout up on the roofs" : "")
+    );
+  if (!isBoss(CHAPTERS[i])) return "Finish the chapter before this one";
+  const { street, wins } = Save.callFor(s, k.id);
+  return (
+    "Finish their chapters, or beat all three in the street (" +
+    street.join(" of ") +
+    "), or win " +
+    wins[1] +
+    " matches (" +
+    wins[0] +
+    " so far)"
+  );
+}
 export class StoryPage {
   constructor(root, o) {
     this.root = root;
@@ -43,7 +68,9 @@ export class StoryPage {
   open(at = Save.nextChapter(this.o.save)) {
     this.at = at;
     this.draw();
-    this.root.querySelector(".sel").focus({ preventScroll: true });
+    const sel = this.root.querySelector(".sel");
+    sel.focus({ preventScroll: true });
+    sel.scrollIntoView({ block: "center" });
   }
   draw() {
     const { save, faces, names, colors } = this.o,
@@ -54,7 +81,11 @@ export class StoryPage {
       foot = el("footer");
     head.append(
       el("b", "title", "Story"),
-      el("span", "sum", Save.allStars(save) + " of 36 stars"),
+      el(
+        "span",
+        "sum",
+        Save.allStars(save) + " of " + CHAPTERS.length * 3 + " stars",
+      ),
     );
     faces.forEach((src, i) => {
       const b = el("button", "face" + (i === this.o.who() ? " on" : ""));
@@ -73,18 +104,42 @@ export class StoryPage {
       who.append(b);
     });
     back.onclick = () => this.o.close();
-    head.append(who, back);
-    for (const id in CREWS) {
+    const how = el("button", "how", "Intro");
+    how.onclick = () => this.o.intro();
+    head.append(how, who, back);
+    for (const crew of CREW_LIST) {
+      const { id } = crew;
       const col = el("section");
-      col.style.setProperty("--c", COLOR[id]);
+      col.style.setProperty("--c", crew.color);
       col.append(
-        el("h3", "", CREWS[id]),
-        el("small", "", MAPS.find((m) => m.id === id).name),
+        emblem(crew),
+        el("h3", "", crew.name),
+        el(
+          "small",
+          "",
+          "Tier " + crew.tier + " · " + MAPS.find((m) => m.id === id).name,
+        ),
       );
+      const move = CHAPTERS.filter((c) => c.arena === id)
+        .map(prizeOf)
+        .find(Boolean);
+      if (move) {
+        const won = movesOf(save)[move.id];
+        col.append(
+          el(
+            "span",
+            "move" + (won ? " on" : ""),
+            (won ? "Won: " : "To win: ") +
+              COSMETICS.mod[move.mod].name +
+              ", " +
+              move.name,
+          ),
+        );
+      }
       CHAPTERS.forEach((c, i) => {
         if (c.arena !== id) return;
         const open = Save.isOpenChapter(save, i),
-          boss = i % 3 === 2,
+          boss = isBoss(c),
           b = el(
             "button",
             "chapter" +
@@ -120,7 +175,7 @@ export class StoryPage {
       list.append(li);
     });
     info.append(
-      el("b", "", open ? c.name : "Finish the chapter before this one"),
+      el("b", "", open ? c.name : howTo(save, this.at)),
       el("span", "", open ? c.task : ""),
       el(
         "em",

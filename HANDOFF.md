@@ -17,7 +17,7 @@
 6. **Skater models.** `src/characters/models.js` lists the GLBs and heights. `RetargetAnimator` copies the procedural skeleton's motion onto any humanoid rig, so new poses need no clips. `GltfAnimator` remains for clip-based models. Weapons follow `actor.grip`.
 7. **Motion.** Every motion is written in `src/animation/`; `AUTHORING.md` there explains how. `node tools/motion-lab.mjs` films and measures them. What belongs to a body hangs on the body as it is drawn (`src/effects/place.js`), not on the place the game has for it: the two are up to 2 m apart for a moment after a dash or a hit.
 
-**Parts Wars.** `#war` in `index.html` and `src/ui/war.js` are the table; the Workshop is a tab in `src/ui/hub.js`. The twelve part pictures are drawn in code (`src/ui/part-art.js`), so they can be swapped for real art in one place. Parts do not show on the skaters yet.
+**Coil Duels.** `#war` in `index.html` and `src/ui/war.js` are the table; the Workshop is a tab in `src/ui/hub.js`. The twelve part pictures are drawn in code (`src/ui/part-art.js`), so they can be swapped for real art in one place. Parts do not show on the skaters yet.
 
 ## Known issues and limits
 

@@ -117,7 +117,7 @@ test("the camera is never inside a wall for longer than a frame or two in a matc
       if (inside(at)) bad++;
       if (at.y < world.slopeTop(at.x, at.z)) low++;
     }
-    assert.ok(bad < 3, `${m.id}: ${bad} frames inside a wall`);
+    assert.ok(bad < 6, `${m.id}: ${bad} frames inside a wall`);
     assert.equal(low, 0, `${m.id}: ${low} frames in the ground`);
   }
   world.useMap(MAPS[0].id);

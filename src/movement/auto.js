@@ -90,7 +90,7 @@ function begin(a, sim) {
   a.autoWall = false;
   sim.emit("auto", a, a.lock, "on", 1);
 }
-// `why`: off, lost, hit, hands, there, stuck or power.
+// `why`: off, lost, hit, hands, there or stuck.
 function end(a, sim, why) {
   a.auto = a.autoWall = false;
   a.autoT = a.autoUp = a.autoLag = a.autoLeft = 0;
@@ -166,13 +166,12 @@ export function autoSkate(a, I, sim, dt) {
     a.autoWall = boost && wy > a.y + 1;
     // The way goes up the face of a building: a boosted jump at its foot.
     if (boost && wy > a.y + 1) {
-      if (a.power <= AUTO.power && !(a.turboT > 0))
-        return (end(a, sim, "power"), I);
-      if (a.boostCool > 0) {
-        // Not again so soon: roll out and wait for it.
+      if (a.boostCool > 0 || (a.fuel <= AUTO.fuel && !(a.turboT > 0))) {
+        // Not again so soon, or not on so little: roll out and wait for it.
+        // (For fuel only as long as its patience lasts.)
         drive.push = false;
         drive.rest = true;
-        a.autoLag = 0;
+        if (a.boostCool > 0) a.autoLag = 0;
       } else if (a.speed > 4 && off < AUTO.face) {
         // Head-on: the burst of the boost goes where it points, and a wall
         // met askew is ridden along and throws it off sideways at the top.

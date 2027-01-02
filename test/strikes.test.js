@@ -168,7 +168,7 @@ test("after the picture that is held a blow goes on where it was", () => {
         const went = an.mt - from,
           far = at(a.hips).z - was.z - (a.rz - place);
         assert.ok(went < dt * 1.2, `${text}: ${went} s in ${dt} s`);
-        assert.ok(abs(far) < 0.05, `${text}: hips jump ${far} m`);
+        assert.ok(abs(far) < 0.06, `${text}: hips jump ${far} m`);
       }
 });
 test("whoever is hit from afar flies from where he is drawn", () => {

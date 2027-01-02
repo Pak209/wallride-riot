@@ -14,6 +14,7 @@ import {
   groundAt,
   BANK,
   LIMIT,
+  near as nearTo,
   PERIMETER_TOP,
   wedgeTop,
 } from "../core/world.js";
@@ -30,7 +31,6 @@ import {
   reseed,
   Quads,
   Cubes,
-  CELL,
   glow,
 } from "./paint.js";
 const { sin, cos, abs, max, min, PI, round, hypot, atan2 } = Math;
@@ -120,7 +120,8 @@ const slim = (b) =>
 function prop(x, y, z) {
   const g = VEIL.near;
   if (max(abs(x), abs(z)) > LIMIT) return false;
-  return ![...boxes, ...wedges].some(
+  const by = nearTo(x, z, g);
+  return ![...by.boxes, ...by.wedges].some(
     (b) =>
       abs(x - b.x) < b.hx + g &&
       abs(z - b.z) < b.hz + g &&
@@ -155,6 +156,74 @@ const recesses = (list) =>
     ];
   });
 
+// Blocks that are lit and blocks that shine, in one material: one that shines has
+// SHINES added to its red. Fog does not dim those.
+const SHINES = 8;
+function blocks(material) {
+  const before = material.onBeforeCompile;
+  material.onBeforeCompile = (s) => {
+    before(s);
+    s.vertexShader = s.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying float vShines;")
+      .replace(
+        "#include <color_vertex>",
+        `#include <color_vertex>
+        vShines = step(${(SHINES / 2).toFixed(1)}, vColor.r);
+        vColor.r -= ${SHINES.toFixed(1)} * vShines;`,
+      );
+    s.fragmentShader = s.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying float vShines;")
+      .replace(
+        "#include <opaque_fragment>",
+        `outgoingLight = mix(outgoingLight, diffuseColor.rgb, vShines);
+        #include <opaque_fragment>`,
+      )
+      .replace(
+        "#include <fog_fragment>",
+        `#ifdef USE_FOG
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor,
+            smoothstep(fogNear, fogFar, vFogDepth) * (1.0 - vShines));
+        #endif`,
+      );
+  };
+  material.customProgramCacheKey = () =>
+    "blocks" + (material.alphaToCoverage ? " thin" : "");
+  return material;
+}
+// Loose things that are too small to be made out from far off. Asked for a few at
+// a time; what hides them leaves `visible` to whoever made them.
+const DOTS = { times: 60, least: 50, large: 20 };
+function dots(scene, but) {
+  const all = [],
+    ball = new T.Sphere();
+  scene.updateMatrixWorld(true);
+  const look = (o) => {
+    if (o === but) return;
+    if (o.isMesh && o.frustumCulled && !o.isInstancedMesh && !o.isBatchedMesh) {
+      if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+      ball.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld);
+      if (ball.radius < DOTS.large)
+        all.push({
+          o,
+          mask: o.layers.mask,
+          reach: max(DOTS.least, ball.radius * DOTS.times),
+        });
+    }
+    o.children.forEach(look);
+  };
+  look(scene);
+  let turn = 0;
+  return (eye) => {
+    turn = (turn + 1) % 6;
+    for (let i = turn; i < all.length; i += 6) {
+      const { o, mask, reach } = all[i],
+        e = o.matrixWorld.elements;
+      o.layers.mask =
+        hypot(e[12] - eye.x, e[13] - eye.y, e[14] - eye.z) < reach ? mask : 0;
+    }
+  };
+}
+
 // Draws one arena in the chosen theme. Returns `update`, called every drawn
 // frame with the live match, `leave`, which takes it out of the
 // picture, and `dispose`, which frees it once the next arena stands.
@@ -169,9 +238,11 @@ export function buildCity(root, map) {
   root.fog = new T.Fog(...theme.sky.fog);
   // Larger than the map by far, also when that is large itself.
   const heaven = new T.Group();
-  heaven.scale.setScalar(max(1, LIMIT / 68));
+  heaven.scale.setScalar(min(2.4, max(1, LIMIT / 68)));
   scene.add(heaven);
   sky(heaven, theme.sky);
+  // First of all, for it is nearer than the far end of a large map.
+  for (const o of heaven.children) o.renderOrder = -4;
   const [skyC, groundC, amount, sunC, sun] = theme.light,
     key = new T.DirectionalLight(sunC, sun);
   key.position.set(8, 12, -6);
@@ -188,7 +259,9 @@ export function buildCity(root, map) {
     walls = [0, 1, 2, 3].map(() => new Quads()),
     solid = new Cubes(),
     neon = new Cubes(),
-    pools = new Cubes();
+    pools = new Cubes(),
+    large = LIMIT > 200, // drawn by parts, as paint.js says
+    sights = []; // whatever has to know where the lens is
   const sign = (i, a, b, y0, y1) => {
     const u = (i % 4) / 4,
       v = i < 4 ? 0.5 : 0;
@@ -590,6 +663,7 @@ export function buildCity(root, map) {
     solid,
     neon,
     pools,
+    sights,
     far: FAR,
     at: (s, u, d) =>
       [
@@ -630,10 +704,14 @@ export function buildCity(root, map) {
   // ------------------------------------------------------------- meshes
   const flat = (texture) =>
       new T.MeshBasicMaterial({ map: texture, side: two }),
-    draw = (quads, material) => quads.p.length && quads.mesh(scene, material());
+    draw = (quads, material, reach) =>
+      quads.p.length &&
+      (large
+        ? sights.push(quads.squares(scene, material(), reach))
+        : quads.mesh(scene, material()));
   const maps = theme.facades();
   walls.forEach((w, i) => draw(w, () => flat(maps[i])));
-  FAR.forEach((w, i) => draw(w, () => flat(maps[i])));
+  FAR.forEach((w, i) => draw(w, () => flat(maps[i]), 680));
   draw(ride, () => flat(theme.ride()));
   draw(ramps, () => flat(theme.ramp()));
   draw(tiled, () => flat(theme.tiles()));
@@ -645,39 +723,46 @@ export function buildCity(root, map) {
   draw(ads, () => flat(theme.signs()));
   const lit = () => new T.MeshStandardMaterial(),
     plain = () => new T.MeshBasicMaterial({ fog: false });
-  const cell = LIMIT > 100 && CELL;
-  for (const [cubes, material] of [
-    [solid, lit],
-    [neon, plain],
-  ]) {
-    const loose = cubes.split(prop);
-    const near = material(),
-      sheerer = sheer(material());
-    for (const c of cubes.cells(cell)) c.mesh(scene, near);
-    for (const c of loose.cells(cell)) c.mesh(scene, sheerer);
-  }
-  const disc = new T.CircleGeometry(1, 28).rotateX(-PI / 2);
-  if (pools.m.length)
-    pools.mesh(
-      scene,
-      glow({
-        opacity: 0.5,
-        map: paint(
-          128,
-          128,
-          (g) => {
-            const k = g.createRadialGradient(64, 64, 4, 64, 64, 64);
-            k.addColorStop(0, "#ffffff");
-            k.addColorStop(1, "#000000");
-            g.fillStyle = k;
-            g.fillRect(0, 0, 128, 128);
-          },
-          false,
-        ),
-      }),
-      disc,
+  if (large) {
+    for (const c of neon.c) c.r += SHINES;
+    for (const k of ["m", "c"])
+      for (const q of neon[k].splice(0)) solid[k].push(q);
+    const loose = solid.split(prop);
+    sights.push(
+      solid.squares(scene, blocks(lit())),
+      loose.squares(scene, blocks(sheer(lit()))),
     );
-  const plan = theme.floor();
+  } else
+    for (const [cubes, material] of [
+      [solid, lit],
+      [neon, plain],
+    ]) {
+      const loose = cubes.split(prop);
+      if (cubes.m.length) cubes.mesh(scene, material());
+      if (loose.m.length) loose.mesh(scene, sheer(material()));
+    }
+  const disc = new T.CircleGeometry(1, 28).rotateX(-PI / 2);
+  if (pools.m.length) {
+    const light = glow({
+      opacity: 0.5,
+      map: paint(
+        128,
+        128,
+        (g) => {
+          const k = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+          k.addColorStop(0, "#ffffff");
+          k.addColorStop(1, "#000000");
+          g.fillStyle = k;
+          g.fillRect(0, 0, 128, 128);
+        },
+        false,
+      ),
+    });
+    if (large) sights.push(pools.around(scene, light, 130, disc));
+    else pools.mesh(scene, light, disc);
+  }
+  const plan = theme.floor(),
+    half = map.plan || LIMIT;
   plan.flipY = false;
   const floor = new T.Mesh(ground(map), new T.MeshBasicMaterial({ map: plan }));
   // Match the canvas: +z runs down the picture.
@@ -688,7 +773,7 @@ export function buildCity(root, map) {
   for (let i = 0; i < uv.count; i++) {
     const x = pos.getX(i),
       z = pos.getZ(i);
-    uv.setXY(i, x / (LIMIT * 2) + 0.5, z / (LIMIT * 2) + 0.5);
+    uv.setXY(i, x / (half * 2) + 0.5, z / (half * 2) + 0.5);
     if (map.terrain) {
       const fall =
         (baseAt(x + 0.4, z) - baseAt(x - 0.4, z)) * 0.28 +
@@ -702,12 +787,16 @@ export function buildCity(root, map) {
   }
   floor.geometry.setAttribute("color", new T.BufferAttribute(shade, 3));
   floor.material.vertexColors = true;
+  // Before whatever a theme paints over it.
+  if (large) floor.renderOrder = -2;
   scene.add(floor);
-  const beyond = new T.Mesh(
-    new T.PlaneGeometry(LIMIT * 2 + 324, LIMIT * 2 + 324).rotateX(-PI / 2),
-    new T.MeshBasicMaterial({ color: theme.ground }),
-  );
+  const wide = LIMIT * 2 + (theme.horizon ? 0 : 324),
+    beyond = new T.Mesh(
+      new T.PlaneGeometry(wide, wide).rotateX(-PI / 2),
+      new T.MeshBasicMaterial({ color: theme.ground }),
+    );
   beyond.position.y = -0.15;
+  if (large) beyond.renderOrder = -3;
   scene.add(beyond);
 
   // ------------------------------------------------------------- live parts
@@ -801,9 +890,12 @@ export function buildCity(root, map) {
   gate.add(hoop, post);
   scene.add(gate);
 
+  if (large) sights.push(dots(scene, heaven));
   // `practice`: show the next gate of the run. `turf`: show the tags.
   function update(sim, clock, practice, eye, turf = !practice) {
+    if (LIMIT > 200 && eye) heaven.position.set(eye.x, 0, eye.z);
     if (animate) animate(clock, sim, eye);
+    if (eye) for (const look of sights) look(eye);
     padGlow.opacity = 0.16 + 0.08 * sin(clock * 6);
     for (const v of tagViews) {
       const live = sim.goals && turf;
@@ -844,7 +936,8 @@ function ground(map) {
   if (map.hole) {
     // A frame: the theme draws the ground in the middle itself.
     const p = [],
-      e = [-LIMIT, -map.hole, map.hole, LIMIT];
+      far = map.plan || LIMIT,
+      e = [-far, -map.hole, map.hole, far];
     for (let j = 0; j < 3; j++)
       for (let i = 0; i < 3; i++) {
         if (i === 1 && j === 1) continue;

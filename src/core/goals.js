@@ -1,9 +1,10 @@
 // Things to do besides fighting: turf tags in a match, a timed gate run in
 // practice. Pure simulation, no DOM or Three.js.
-import { TURF, RACE, POWER } from "./config.js";
+import { TURF, RACE, POWER, FUEL } from "./config.js";
 import { hypot, min, max } from "./math.js";
 import { tags, gates } from "./world.js";
 import { addFlow } from "../movement/skate.js";
+import { refuel } from "../movement/fuel.js";
 
 export const newGoals = () => ({
   tags: tags.map((t) => ({ ...t, owner: null })),
@@ -52,6 +53,7 @@ export function turfTick(sim, dt) {
       const lost = t.owner;
       t.owner = a;
       a.power = min(POWER.max, a.power + TURF.power);
+      refuel(a, FUEL.pad);
       a.hp = min(a.maxHp, a.hp + TURF.heal);
       addFlow(a, sim, "Tag");
       sim.emit("tag", a, lost, t, held(g, a));
@@ -90,6 +92,7 @@ export function raceTick(sim, dt) {
   const last = g.gate === gates.length - 1;
   g.gate = (g.gate + 1) % gates.length;
   a.power = min(POWER.max, a.power + RACE.power);
+  refuel(a, FUEL.pad);
   const record = last && (!g.best || g.lap < g.best);
   sim.emit(last ? "lap" : "gate", a, null, record, g.lap);
   if (last) {

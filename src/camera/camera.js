@@ -23,10 +23,10 @@ import {
 } from "../core/math.js";
 import {
   baseAt,
-  boxes,
+  within,
+  near,
   clearance,
   slopeTop,
-  wedges,
   wedgeTop,
 } from "../core/world.js";
 import { middle } from "../effects/place.js";
@@ -257,10 +257,13 @@ export class ChaseCamera {
     // Fights are framed from the side so strikes are not hidden by backs.
     if (p.engaged && foe) want += this.side * 0.75;
     this.hands = view.used ? C.free : max(0, this.hands - dt);
-    if (own && p.lock && p.lock.hp) want = angle(p, p.lock);
+    // While a thumb slides from blow to blow it cannot steer the view: that
+    // stays on whoever the blows are for.
+    const held = p.lock?.hp ? p.lock : this.hold && p.tgt?.hp ? p.tgt : null;
+    if (own && held) want = angle(p, held);
     const off = wrap(want - this.yaw);
     const rate = own
-      ? p.lock && p.lock.hp
+      ? held
         ? C.lockOn
         : this.hands > 0 || abs(off) > C.behind || p.speed < 3
           ? 0
@@ -480,8 +483,8 @@ export class ChaseCamera {
   // inside of one.
   reach(ax, ay, az, bx, by, bz, dt) {
     const { thin, skin } = CAMERA,
-      t = free(ax, ay, az, bx, by, bz, thin, boxes, boxes.length),
-      q = free(ax, ay, az, bx, by, bz, 0, boxes, boxes.length);
+      t = free(ax, ay, az, bx, by, bz, thin),
+      q = free(ax, ay, az, bx, by, bz, 0);
     this.postT = q < t - 1e-3 ? min(1, this.postT + dt) : 0;
     ONE[0] = inPost(lerp(ax, bx, t), lerp(ay, by, t), lerp(az, bz, t));
     // In front of that one, whatever other post is nearer.
@@ -838,7 +841,8 @@ export class ChaseCamera {
 const thrown = (p) => !(p.hp > 0) && p.kvx != null;
 // Seconds to go up or to look down, less the more there is need, 0 to 1.
 const hurry = (k) => lerp(CAMERA.liftIn, CAMERA.liftNow, smooth(k));
-// How much of the way from a to b the camera may go, just off the walls.
+// How much of the way from a to b the camera may go, just off the walls. `list`
+// has the first `n` solids to look at, if they are known.
 const free = (ax, ay, az, bx, by, bz, thin, list, n) =>
   min(
     clearance(ax, ay, az, bx, by, bz, CAMERA.skin, thin, list, n, 0),
@@ -848,15 +852,17 @@ const free = (ax, ay, az, bx, by, bz, thin, list, n) =>
 // held by the narrow one.
 const room = (ax, ay, az, bx, by, bz, thin) =>
   min(
-    clearance(ax, ay, az, bx, by, bz, undefined, thin, boxes, boxes.length, 0),
-    free(ax, ay, az, bx, by, bz, thin, boxes, boxes.length),
+    clearance(ax, ay, az, bx, by, bz, undefined, thin, undefined, undefined, 0),
+    free(ax, ay, az, bx, by, bz, thin),
   );
 // The same, but only past what gather() has found, for many ways at once.
-const NEAR = [];
+const NEAR = [],
+  AROUND = [],
+  RAMPS = [];
 let nears = 0;
 const gather = (x, z, r) => {
   nears = 0;
-  for (const b of boxes)
+  for (const b of within(x - r, x + r, z - r, z + r, AROUND))
     if (abs(x - b.x) < b.hx + r && abs(z - b.z) < b.hz + r) NEAR[nears++] = b;
 };
 const rough = (ax, ay, az, bx, by, bz, thin) =>
@@ -894,7 +900,15 @@ const slopes = (ax, ay, az, bx, by, bz) => {
     dy = by - ay,
     dz = bz - az;
   let t = 1;
-  for (const w of wedges) {
+  within(
+    min(ax, bx) - skin,
+    max(ax, bx) + skin,
+    min(az, bz) - skin,
+    max(az, bz) + skin,
+    RAMPS,
+    "wedges",
+  );
+  for (const w of RAMPS) {
     if (!crosses(w, ax, az, dx, dz, skin)) continue;
     // Whoever stands right at its side is held by the side itself.
     if (!enters && !crosses(w, ax, az, dx, dz, 0)) continue;
@@ -919,7 +933,7 @@ const slopes = (ax, ay, az, bx, by, bz) => {
 // gets to from above. One whose side is in the way is a wall, see above.
 const above = (ax, ay, az, bx, by, bz) => {
   let h = max(by, baseAt(bx, bz) + 0.7);
-  for (const w of wedges) {
+  for (const w of near(bx, bz).wedges) {
     const deep = min(w.hx - abs(bx - w.x), w.hz - abs(bz - w.z));
     if (deep <= 0 || !crosses(w, ax, az, bx - ax, bz - az, 0)) continue;
     const at = wedgeTop(w, ax + (bx - ax) * enters, az + (bz - az) * enters);
@@ -932,7 +946,7 @@ const above = (ax, ay, az, bx, by, bz) => {
 const ONE = [null];
 const inPost = (x, y, z) => {
   const { thin, skin } = CAMERA;
-  for (const b of boxes)
+  for (const b of near(x, z, skin).boxes)
     if (
       b.hx < thin &&
       b.hz < thin &&

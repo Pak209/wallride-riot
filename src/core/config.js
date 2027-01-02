@@ -3,12 +3,12 @@ export const MOVE = {
   coast: 12, // no input: always rolling
   push: 15.5, // W
   boost: 23, // Shift
-  accel: 42, // below target speed
-  accelLow: 1.5, // extra push below `lowSpeed`
+  accel: 32, // below target speed: a body that has to be set going
+  accelLow: 1.8, // extra push below `lowSpeed`
   lowSpeed: 10,
   glide: 1.5, // no direction held: rate of rolling out to a stop
   glideStop: 3, // slower than this, stop at once
-  igniteKick: 6, // instant speed when boost starts
+  igniteKick: 4.5, // instant speed when boost starts
   overspeedDrag: 0.5, // per second, only on speed above target: tricks stay fast
   maxSpeed: 36,
   brake: 7, // exponential rate, stops in about half a second
@@ -19,13 +19,16 @@ export const MOVE = {
   aimGrip: 24,
   aimSlide: 7,
   cut: 2.1, // a stick pulled further back than this plants and turns at once
-  cutKeep: 0.86,
+  cutKeep: 0.86, // of the speed below `carveSlow`, and at full speed
+  cutFast: 0.66,
   cutRest: 0.22,
   turnSlow: 4.4,
   turnFast: 2.7,
   steerResponse: 24,
   grip: 12, // how fast momentum follows the skates
-  carveKeep: 0.94, // share of speed kept when momentum is redirected
+  carveKeep: 0.94, // share of speed kept when momentum is redirected, up to
+  carveSlow: 11, // this speed; a body at full speed has more to turn, and keeps
+  carveFast: 0.86,
   slideGrip: 2.1,
   slideTurn: 4.5,
   slideDrag: 0.22,
@@ -35,12 +38,29 @@ export const MOVE = {
   slideBurst: 3.5,
   slideBurstMax: 8,
   reverseTap: 0.28, // double-tap window
-  reverseKeep: 0.92,
+  reverseKeep: 0.72,
   pinned: 1.5, // slower than this against a wall for `pinTime` turns you round
   pinTime: 0.3,
   pinPush: 7,
-  slopePull: 13, // downhill gain, uphill cost
+  slopePull: 16, // downhill gain, uphill cost
   stunFriction: 2.4,
+};
+// What a skater does who has not won the move yet: see progress/moves.js.
+export const START = {
+  tank: 42, // rocket fuel
+  push: 13,
+  boost: 17,
+  igniteKick: 3,
+  maxSpeed: 22,
+  wall: 1, // seconds on a wall, and
+  wallPull: 10, // how hard it is pulled down there,
+  climb: 6, // the fastest it goes up, and
+  again: 0.55, // so much of that from each further wall without a landing, and
+  steer: 0.4, // how well it steers: some 3 m up and no more
+  kick: 5, // off a wall: a plain hop
+  kickUp: 4.5,
+  rail: 13,
+  railBoost: 17,
 };
 export const AIR = {
   jump: 8.9,
@@ -49,17 +69,26 @@ export const AIR = {
   cut: 0.48, // vertical speed kept when jump is released early
   coyote: 0.13,
   buffer: 0.16,
-  steer: 3.6,
-  grip: 4.2,
-  aim: 8, // turn rate toward the stick
-  aimGrip: 6.5,
+  // In the air one goes where one jumped: a little can be bent, no more.
+  steer: 3,
+  grip: 2.8,
+  aim: 7, // turn rate toward the stick
+  aimGrip: 3.4,
   dash: 9, // added to current speed
   dashMin: 20,
   dashLift: 2.4,
   dashTime: 0.17,
-  terminal: 34,
+  terminal: 42,
   glide: 0.42, // share of gravity while gliding with the Glide skill
   softFall: 13, // landing speed that counts as a height
+  // A fall is felt in the knees: from `hard` on a landing takes speed, at `crash`
+  // `jolt` of it and the skater's footing as well. Tricks that are landed clean
+  // roll it off, down a slope most of it is kept.
+  hard: 16,
+  crash: 38, // 23 m: no roof of an arena, but any spire
+  jolt: 0.5,
+  rolled: 0.35, // share of that which is left after a clean trick
+  sloped: 0.5, // share of the landing speed that counts on a slope down
   // A ramp throws at slope x speed x this: rampPop up to push speed, easing to
   // rampPopFast at boost speed. Speed x pop must keep rising, so that a faster
   // skater is never thrown lower.
@@ -74,7 +103,6 @@ export const LEAP = {
   window: 0.3,
   speed: 18.5,
   cooldown: 2.5,
-  cost: 12,
 };
 export const WALL = {
   min: 7,
@@ -111,6 +139,15 @@ export const RAIL = {
   side: 7.5,
   link: 3.4,
 };
+// What a lamp post or a bench does to a skater who runs into it.
+export const BRUSH = {
+  keep: 0.85, // of the speed lost to the turn, how much is given back
+  turn: 0.3, // how far the body turns along with it, per tick
+  push: 4, // at most this much faster out of it than the speed going in
+  far: 1, // whoever has not come this far
+  patience: 0.4, // in this time
+  free: 0.5, // is let through for so long
+};
 export const DODGE = {
   cost: 15,
   cooldown: 1.05,
@@ -125,8 +162,79 @@ export const POWER = {
   wall: 11,
   grind: 9,
   slide: 7,
-  boost: 12,
   comeback: 1.5,
+};
+// Rocket fuel: what boost and the boosted jump burn, apart from power. A small
+// tank that refills by itself once the rocket is off. Burnt dry it stays off
+// until some is back. Skills and motors make the tank bigger.
+export const FUEL = {
+  tank: 60,
+  burn: 20, // a second of boost
+  refill: 11, // a second, and
+  rest: 0.7, // seconds after the last flame before that begins
+  dry: 15, // an empty tank must be this full again before it lights
+  leap: 15, // for a boosted jump
+  climb: 3.4, // for each metre up a wall on a long ride: about 11 m from a full tank
+  wall: 6, // a second along walls, on rails and in a slide, even while it burns
+  grind: 6,
+  slide: 8,
+  pad: 15,
+  low: 0.25, // share of the tank from which the meter warns
+};
+// Tricks in the air (movement/stunts.js): the stick picks one, in quarters and
+// the corners between them. `flip`, `turn` and `roll` are how often the body
+// goes round, forward, to its left and over its left side.
+export const STUNTS = [
+  null,
+  { name: "Skate grab", time: 0.42, points: 50 },
+  { name: "Front flip", time: 0.56, flip: 1, points: 90 },
+  { name: "Backflip", time: 0.56, flip: -1, points: 90 },
+  { name: "360 spin", time: 0.48, turn: 1, points: 80 },
+  { name: "360 spin", time: 0.48, turn: -1, points: 80 },
+  { name: "Corkscrew", time: 0.74, flip: 1, turn: 1, points: 150 },
+  { name: "Corkscrew", time: 0.74, flip: 1, turn: -1, points: 150 },
+  { name: "Side flip", time: 0.64, roll: 1, points: 110 },
+  { name: "Side flip", time: 0.64, roll: -1, points: 110 },
+  // Doubles, in the order of the seven above that go round once: see DOUBLE in
+  // movement/stunts.js. They come with the tiers of a style, like what follows.
+  { name: "Double front flip", time: 0.92, flip: 2, points: 240 },
+  { name: "Double backflip", time: 0.92, flip: -2, points: 240 },
+  { name: "720 spin", time: 0.8, turn: 2, points: 210 },
+  { name: "720 spin", time: 0.8, turn: -2, points: 210 },
+  { name: "Double corkscrew", time: 1.16, flip: 2, turn: 2, points: 380 },
+  { name: "Double corkscrew", time: 1.16, flip: 2, turn: -2, points: 380 },
+  { name: "Double side flip", time: 1.04, roll: 2, points: 290 },
+  { name: "Double side flip", time: 1.04, roll: -2, points: 290 },
+  // One of each skater's own, by number, and then the same off a wall.
+  { name: "Live wire", time: 0.86, flip: -1, turn: 2, points: 340 },
+  { name: "Cannonball", time: 0.9, flip: 2, tight: true, points: 340 },
+  { name: "Moonwheel", time: 0.94, roll: 1, turn: 1, points: 340 },
+  { name: "Encore", time: 0.9, flip: -1, roll: 1, points: 340 },
+  { name: "Wall live wire", time: 0.86, flip: -1, turn: 2, points: 520 },
+  { name: "Wall cannonball", time: 0.9, flip: 2, tight: true, points: 520 },
+  { name: "Wall moonwheel", time: 0.94, roll: 1, turn: 1, points: 520 },
+  { name: "Wall encore", time: 0.9, flip: -1, roll: 1, points: 520 },
+];
+export const STUNT = {
+  buffer: 0.22, // seconds a press waits for the one before it to end
+  again: 0.5, // share of a trick in which a second press makes more of it
+  plain: 9, // the first so many of STUNTS are everybody's
+  hop: 8.9, // pressed on the ground it jumps by itself, this fast
+  slack: 0.14, // seconds from its end at which a landing is still clean
+  fall: 0.75, // seconds on the ground after a landing in the middle of one
+  keep: 0.45, // share of the speed kept then
+  align: 9, // how quickly the skater turns to where they fly
+  // A clean landing pays for every trick of the jump, more the longer the chain
+  // of different ones is. The chain lasts while flow does.
+  chain: 6,
+  fuel: 9, // for each trick
+  fuelChain: 3, // and for each link of the chain before it
+  heal: 0.4, // health for each trick and link: none for the first
+  hurt: 5, // seconds after a hit before tricks heal again
+  // So many different ones in a row are worth Lift: the next wall ride goes all
+  // the way up and costs no fuel, whoever rides it. It waits for so many seconds.
+  lift: 3,
+  liftTime: 9,
 };
 export const FLOW = { max: 5, time: 3.2, speed: 0.035, power: 0.15 };
 // The ring that warns of a heavy blow. Metres; its timing is COMBAT.perfect and
@@ -219,7 +327,7 @@ export const AUTO = {
   miss: 1, // metres past the far side that are too far: it slows down first
   berth: 0.6, // metres it keeps from a launch pad that is not on its way
   step: 1.6, // metres of climb from which it squares up to the wall first
-  power: 18, // power it wants before a boosted jump
+  fuel: 12, // rocket fuel it wants before a boosted jump
   hop: 0.5, // seconds it keeps the jump down, for the whole height
   rise: 0.2, // seconds it keeps the boost down for a boosted jump
   patience: 6, // seconds without getting nearer before it gives up
@@ -259,6 +367,25 @@ export const COMBAT = {
   spinCost: 35,
   signatureCost: 40,
   lock: 25,
+  // Foes read a player who only jabs (FOE.wise). Light blows from the front then
+  // meet their guard for `wary` seconds, or until something else gets through.
+  wary: 3.2,
+  bounce: 0.42, // seconds a blow they have read leaves one open
+  shrug: 0.12, // the stun that is left when they have read it
+};
+// The style moves: progress/styles.js says whose they are, moves.js how they hit.
+export const STYLE = {
+  from: 0.03, // seconds after the contact of a blow at which one may follow
+  orbit: 1.5, // metres from the rival on the way round them
+  haste: 30, // m/s at most on that way
+  veil: 1.4, // seconds in which the next blow misses
+  feather: 0.9, // seconds of hanging in the air
+  float: 2.2, // m/s at which one sinks then
+  wall: 11, // metres within which a wall is looked for
+  pull: 9, // m/s towards the middle
+  side: 2.2, // metres to the side
+  open: 0.95, // stun of a guard that is opened
+  bot: 0.45, // how often a bot with a style uses it after a blow
 };
 export const MATCH = {
   time: 240,
@@ -273,6 +400,8 @@ export const MATCH = {
 // Story crews. Wits and health grow from the first chapter (0) to the last (1).
 export const FOE = {
   react: [0.42, 0.17],
+  wise: [4, 4], // light blows in a row before they guard against them
+
   parry: [0.02, 0.2],
   aggression: [0.4, 0.9],
   damage: [0.45, 0.66],
@@ -290,9 +419,11 @@ export const STORY = {
   waveGap: 2.6, // seconds before the next wave rolls in
   heal: 50, // health back between waves
   koHeal: 18, // and for every knockout
-  ease: 3, // tries after which a crew stops getting softer
-  easeDamage: 0.1, // less damage from them for every failed try
-  easeHp: 0.06,
+  // Failed tries make the player tougher. Never the foes weaker: what happens with
+  // one opponent does not change another (docs/CROSSOVER-LEGAL.md).
+  ease: 3, // tries after which that stops
+  easeHp: 0.13, // more health for every failed try
+  easeDamage: 0.07, // and harder blows
   rejoin: 7, // seconds until a beaten hunter is replaced
   rings: [18, 23, 28, 14, 10], // metres from the player at which they appear
   near: 15, // and with none of those free, the arena's open places from here
@@ -307,12 +438,25 @@ export const STORY = {
   step: 2.2, // metres up or down that still count as their level
   perch: 9, // metres the player has to move for the count to start again
   beside: 8, // how far from them it appears, if the roof is that long
-  gateStart: 22, // race chapters: seconds on the clock at first
+  // Race chapters: seconds on the clock at first. A chapter's goal may have a
+  // `start` and `bonus` of its own.
+  gateStart: 22,
   gateBonus: 7, // and for every gate
   gateCap: 26,
   starHealth: 0.5, // share of health left for the third star
 };
-// Parts Wars: one against one for a skate part. See src/progress/wars.js.
+// Coil Duels: one against one for a skate part. See src/progress/wars.js.
+// The stat sheet (src/progress/stats.js). `gives`: what one point adds.
+export const STATS = {
+  max: 10, // points in one stat at most
+  points: 20, // and in all, one a level: half of the sheet
+  gives: {
+    health: { hp: 2 },
+    speed: { top: 0.008, accel: 0.02 },
+    attack: { force: 0.025 },
+    defense: { armor: -0.018, weight: 0.02 },
+  },
+};
 export const WAR = {
   need: 2, // rounds to win
   time: 90, // seconds a round may take; then the healthier one has it
@@ -329,10 +473,106 @@ export const WAR = {
   // How good they are, on the story's scale of 0 to 1.
   rank: 0.35,
   perLevel: 0.012,
-  perWin: 0.02,
   rankMax: 0.75,
   steps: [-0.25, 0.1, 0.4], // the three dares
   names: ["Easy", "Even", "Hard"],
+};
+// Team matches: two or three a side (src/story/team.js).
+export const TEAM = {
+  need: 1, // rounds to win, unless the match asks for more
+  time: 150, // seconds a round may take; then the healthier side has it
+  rest: 2.8,
+  ringStart: 64,
+  ringEnd: 30,
+  ringWait: 55,
+  ringTime: 80,
+  apart: 2.4, // metres between mates at the start
+  // Whoever is knocked out lies there this long, and a mate close by gets them up.
+  bleed: 20,
+  reach: 2.4,
+  high: 2.5,
+  slow: 3, // metres a second at which a bot comes up to them
+  turn: 9, // this near it stops to turn rather than going round them
+  help: 1.8, // seconds of it
+  forget: 0.5, // how fast that is lost again when the mate has to let go
+  back: [0.4, 0.3], // share of health on getting up; after these one is out for good
+  safe: 1.5, // seconds nothing can touch somebody who just got up
+  wait: 0.9, // seconds before a bot sees that a mate is down
+  danger: 3.5, // a rival this near is dealt with first
+  late: 13, // unless there are fewer seconds left than this
+  leash: 16, // a mate does not go further off than this on their own
+  ally: 0.7, // damage of a mate, next to a rival of the same rank
+  // And less for those who would win it alone; their call is worth having anyway.
+  tame: { brute: 0.6, ace: 0.6 },
+  hp: 1.3, // health of everybody but the player, next to a story foe
+  damage: 1.7,
+  crowd: [0.55, 2], // from this rank on, so many rivals press the player at once
+  gift: 13, // seconds between two cans the Hustler throws
+  giftPower: 14,
+  giftFuel: 0.35,
+  giftReach: 16,
+  slide: 11, // how hard the ground brakes a body, metres a second squared
+};
+// Calling a mate.
+export const ASSIST = {
+  cost: 40, // power of whoever calls
+  rest: 12, // seconds until the next
+  reach: 22, // how far off the one called on may be from their target
+  speed: 32, // metres a second on the way there
+  most: 1.6, // seconds the way may take, with a wait for somebody getting up
+  stop: 1.9, // metres short of the target
+  follow: 28, // metres a second they keep up with it while they swing
+  taunt: 4, // seconds the rivals turn on a mate who asked for it
+  power: 1.6, // of the blow that is called for, next to the mate's other ones
+};
+// Crossover: skaters of the eight crews who come over to yours
+// (src/progress/crossover.js).
+export const CROSS = {
+  call: 3, // after so many crew cup matches an old crew wants somebody back
+  rank: 0.12, // how much better a recruit is than they were in the street
+  parries: 5, // in one match, for a blocker's favour
+};
+// Cups (src/progress/cups.js). Volts come from playing only: they are never sold for
+// money, so neither is a way into a cup.
+export const CUP = {
+  entrants: 8,
+  need: [1, 1, 2], // rounds to win in the quarter, the semi and the final
+  steps: 2, // lost finals that are worth a badge
+  xp: [120, 260], // for a lost final and for a cup
+};
+// The Bell parry, White Bell's move.
+export const TOLL = {
+  reach: 4.5, // metres round whoever parried
+  push: 9, // metres a second at which the others fly off
+  up: 3.5,
+  stun: 0.35,
+  fuel: 1, // share of the tank it fills
+};
+// How one gets at the crews, by their tier (src/story/crews.js). The first tier can
+// be fought from the start. The others let in whoever has beaten every boss of the
+// tier before, has found their hideout up on the roofs, or has won enough matches.
+export const GANGS = {
+  invite: [0, 10, 24], // matches won that bring an invitation
+  fame: [5, 14, 30], // and those after which the boss fights you without more ado
+  street: 1.25, // health of a member one meets in the street, in shares of the usual
+  purse: 60, // volts for one of them, times the tier
+};
+// The intro, in which one gets the skates. See src/story/prologue.js.
+export const PROLOGUE = {
+  from: [0, 52], // where the courier starts, north of the scramble
+  sight: [34, 6], // metres skated, or seconds, until they see who goes up the tower
+  skip: 0.7, // seconds of that which cannot be skipped
+  ambush: 62, // metres from the garage at which the crew turns up
+  walk: 30, // or so many seconds after that
+  gap: 7, // how far off they stand
+  rank: 0.3,
+  damage: 0.3, // share of their usual blows
+  door: 9, // metres from the garage that count as there
+  hurt: 0.6, // health at which it ends too, and the seconds it takes at most
+  chase: 16,
+  fuel: 30, // the tank does not run dry while one tries the rocket
+  burn: 1.1, // seconds of it that will do
+  coils: 14,
 };
 export const LESSON = {
   rest: 1.1, // seconds between two drills
@@ -394,6 +634,7 @@ export const COURSE = {
   retry: 0.25, // between two looks for room for the enemy
   loose: 0.8, // without room for this long, a worse place will do
   fetch: 1.2, // out of reach for this long, the enemy is fetched
+  tall: 4.4, // metres up a wall that only the long ride reaches
   level: 2.3, // metres up or down that are out of reach
   health: 0.35, // the player's never drops below this share
   hurt: 0.4, // and is set to this for the power-up
@@ -740,15 +981,30 @@ export const WATCH = {
   sign: 3.3, // and above a mark the distance to it: clear of the guide there
 };
 export const DIFFICULTY = {
-  easy: { react: 0.36, parry: 0.1, aggression: 0.5, attackers: 1, damage: 0.7 },
+  easy: {
+    id: "easy",
+    react: 0.36,
+    parry: 0.1,
+    aggression: 0.5,
+    attackers: 1,
+    damage: 0.7,
+  },
   normal: {
+    id: "normal",
     react: 0.22,
     parry: 0.22,
     aggression: 0.75,
     attackers: 1,
     damage: 0.85,
   },
-  hard: { react: 0.13, parry: 0.42, aggression: 1, attackers: 2, damage: 1 },
+  hard: {
+    id: "hard",
+    react: 0.13,
+    parry: 0.42,
+    aggression: 1,
+    attackers: 2,
+    damage: 1,
+  },
 };
 
 // ---------------------------------------------------------------- items
@@ -782,6 +1038,16 @@ export const ITEM = {
   shield: 30,
   rageTime: 6,
   rage: 1.3,
+};
+// Trick Jam: see src/story/jam.js.
+export const JAM = {
+  time: 90, // seconds
+  last: 4, // and for those in the air so many more to come down
+  // What a rival's tricks are worth there, next to the player's, and what the
+  // score pays afterwards, next to a match's.
+  rivals: { easy: 0.5, normal: 0.75, hard: 1 },
+  pay: 0.4,
+  hop: [0.1, 0.35], // how often rivals hop into a trick: always, and by nerve
 };
 export const SCORE = {
   hit: 10, // per point of damage
@@ -821,6 +1087,7 @@ export const TRICKS = {
   "Boosted jump": 70,
   "Sky jump": 120,
   Tag: 0,
+  ...Object.fromEntries(STUNTS.filter(Boolean).map((q) => [q.name, q.points])),
 };
 // Online play. Times in seconds unless noted.
 export const NET = {
@@ -831,6 +1098,16 @@ export const NET = {
   timeout: 8, // silence before a player counts as gone
   snap: 4, // metres: bigger corrections are shown at once
   settle: 9, // how fast smaller ones are smoothed away
+  away: 90, // seconds a seat in a quick match is kept for whoever dropped out
+};
+// Quick matches, which the server in server/ runs.
+export const QUICK = {
+  blip: 2, // seconds somebody is gone before the others are told
+  two: 10, // seconds until the match once there are two
+  four: 3, // and once the room is full
+  late: 5, // at least so many after somebody has come in
+  report: 20, // after a match, for those who are still reading the report
+  address: "", // of the server, for pages that do not come from it
 };
 // The training course's holograms: how they look and how long they take to
 // come and go. `cells` is one period of the pattern each kind is cut into, in
@@ -1488,7 +1765,8 @@ export const SWAY = {
 
 // Kagari Ward, the town between the matches.
 export const RADAR = {
-  reach: 42, // metres from the middle of the radar to its rim
+  reach: 60, // metres from the middle of the radar to its rim
+  match: 34, // the same in an arena
   call: 110, // arenas nearer than this show at the rim
 };
 // Signs over what there is to do in town.
@@ -1501,20 +1779,46 @@ export const SIGNS = {
   near: 5, // from here on they fade: the line below says what it is
 };
 export const TOWN = {
+  sight: 110, // metres from the lens beyond which no other skater is drawn
   reach: 3.2, // metres from a door, a machine or a friend at which it answers
   chapter: [7, 4.5], // the next chapter: metres before its gate, and beside it
+  tell: 20, // seconds before it is said again that a move is not won yet
   high: 2.5, // and so far above or below it at most
   grab: 1.7, // metres from the middle of a capsule at which it opens
-  power: 14, // power a second: nobody runs out of it on the way up a wall
+  power: 14, // power a second: nobody runs out of it
+  fuel: 2, // rocket fuel a second on top of the usual
   arrive: 0.7, // seconds in another part of town before its name comes up
   friend: 9, // metres at which a friend turns to look at the player
-  volts: [40, 80, 160], // in a capsule, by grade
+  volts: [40, 80, 160, 750], // in a capsule, by grade
+  // On top of the spires, one after the other as in maps/spires.js: a look that
+  // no shop has, or one of the best parts.
+  rare: [
+    "aura:skyline",
+    "part:cloudstep",
+    "trail:aurora",
+    "part:storm",
+    "part:tramline",
+  ],
   parts: { 6: "coolers", 15: "climbers", 20: "hammers" }, // capsules with a part too
   all: { volts: 1500, cosmetic: "trail:prism" }, // for every capsule there is
   drink: 10, // volts for a can: turbo wheels for a while
   turbo: 10, // seconds of it
   bowl: 25, // volts for noodles: a hint to a capsule that is still hidden
   safe: 1.2, // seconds on solid ground before a place counts as one to return to
+};
+// ---------------------------------------------------------- other people
+// How other people's skaters are drawn in town (src/effects/others.js). A level
+// holds for so many of the nearest within so many metres; the rest take the last.
+// `every`: pictures from one new pose to the next. `hair`: it swings.
+export const OTHERS = {
+  levels: [
+    { most: 2, within: 9, mesh: 0, every: 1, hair: true },
+    { most: 6, within: 24, mesh: 1, every: 2, hair: false },
+    { most: 99, within: 1e9, mesh: 2, every: 3, hair: false },
+  ],
+  stay: 1.15, // times as far before one goes over to a lighter level
+  gone: 130, // metres from which nobody is drawn
+  rate: 10, // pictures a second that each game sends of its skater
 };
 // ---------------------------------------------------------------- touch
 // The controls on the glass of a phone held sideways, see src/core/touch.js.
@@ -1536,13 +1840,24 @@ export const TOUCH = {
     lock: [38, 228, 44],
     auto: [38, 228, 44], // in lock's place, in town
     swap: [190, 162, 48], // only while there is something to swap
+    trick: [232, 32, 56], // in the air, and where nobody fights
     pause: [26, -26, 44],
   },
   hold: 0.17, // seconds until a held button is more than a tap: see GLASS
   grace: 1.15, // a touch this far out, in radii, still counts
-  // Hold one of these and slide on to another button: both are down. Dash and
-  // Jump is the boosted jump, Guard and Attack the launcher.
-  slides: ["dash", "guard"],
+  // A thumb may slide from any of these on to the others without lifting, and
+  // each does its move in turn: see `slide` in touch.js.
+  slides: ["attack", "jump", "dash", "guard", "special", "gear", "trick"],
+  enter: 0.85, // how far on to the next it must be, in radii
+  rush: 1500, // CSS pixels a second: a button crossed faster than this counts
+  dwell: 0.035, // only when the thumb is still on it so many seconds later
+  corner: 0.6, // or has turned there by so many radians
+  timed: 0.1, // a step asked for so shortly before it may come is "Perfect"
+  stray: 42, // this far from every button it turns the view instead
+  pace: 0.05, // seconds at least between two steps of a slide
+  sign: [10, 28], // room a name bar needs below its middle, and above it
+  names: 5, // matches for which the buttons bear their names
+  late: 0.7, // and at most, whatever the skater is doing
   stick: {
     zone: 0.42, // share of the width where the left thumb lands
     radius: 50, // it comes along if the thumb goes further

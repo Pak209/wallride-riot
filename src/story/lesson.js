@@ -32,9 +32,11 @@ import {
 } from "../core/world.js";
 import { touches } from "../core/goals.js";
 import { botIntent } from "../ai/ai.js";
+import { tankOf } from "../movement/fuel.js";
 import { newSlot, sync } from "../items/bag.js";
 import { foeBuild } from "./foes.js";
 import { DID, TAPES, strip } from "./tapes.js";
+import { ALL } from "../progress/moves.js";
 import { Guide, stand, swing, able } from "./guide.js";
 
 // What the holograms are called on screen. (The exam's: see `fight`.)
@@ -47,7 +49,9 @@ export const NAMES = { guide: "Dez", foe: "Hologram" };
 // and with first aid; `once`, that it is shown once though it needs no enemy;
 // `twice`, that the whole move is asked for twice; `fresh`, that speed brought
 // along from the drill before does not count; `fight`, the kind of foe that
-// fights back in the exam.
+// fights back in the exam; `move`, the won move it is about (moves.js): who has
+// not won that skips it; `slide`, the buttons of a phone that one thumb slides
+// over for it, and `thumb`, the text that says so.
 export const STAGES = [
   {
     name: "Rolling",
@@ -65,7 +69,8 @@ export const STAGES = [
       },
       {
         name: "Boost",
-        text: (k) => `Hold ${k("boost")} while you skate. It spends power (MP)`,
+        text: (k) =>
+          `Hold ${k("boost")} while you skate. It burns rocket fuel, which comes back by itself`,
         need: 1.6,
         did: "boost",
         show: "boost",
@@ -91,15 +96,20 @@ export const STAGES = [
         did: "dash",
         show: "dash",
         power: true,
+        move: "dash",
       },
       {
         name: "Boosted jump",
         text: (k) =>
           `Hold ${k("boost")} and ${k("jump")} together: a jump high enough for a roof`,
+        slide: ["dash", "jump"],
+        thumb: (k) =>
+          `Hold ${k("boost")}, then slide your thumb on to ${k("jump")}: a jump high enough for a roof`,
         need: 1,
         did: "leap",
         show: "leap",
         power: true,
+        move: "leap",
       },
     ],
   },
@@ -171,6 +181,9 @@ export const STAGES = [
         name: "Launcher",
         text: (k) =>
           `Hold ${k("guard")} and press ${k("heavy")} to launch. Jump after it and hit it`,
+        slide: ["guard", "attack", "jump", "attack"],
+        thumb: (k) =>
+          `One thumb, no lifting. Slide ${k("guard")} to ${k("heavy")}, on to ${k("jump")}, back to ${k("light")}`,
         need: 2,
         did: "launch",
         show: "launch",
@@ -180,6 +193,9 @@ export const STAGES = [
         name: "Dive kick",
         text: (k) =>
           `${k("jump")}, then hold ${k("heavy")} in the air: a dive kick on to the hologram`,
+        slide: ["jump", "attack"],
+        thumb: (k) =>
+          `Slide from ${k("jump")} on to ${k("heavy")}: a dive kick on to the hologram`,
         need: 1,
         did: "dive",
         show: "dive",
@@ -236,6 +252,9 @@ export const STAGES = [
       {
         name: "Dodge",
         text: (k) => `Tap ${k("dodge")} to slip a swing, then hit back`,
+        slide: ["dash", "attack"],
+        thumb: (k) =>
+          `As it swings, flick from ${k("dodge")} on to ${k("light")}: slip the blow, then hit back`,
         need: 2,
         did: "riposte",
         show: "dodge",
@@ -322,6 +341,71 @@ export const STEPS = STAGES.flatMap(({ drills }, stage) =>
     Object.assign(s, { stage, part, parts: drills.length }),
   ),
 );
+// One drill for a move that was just won, outside the course.
+export const PRIZES = {
+  boost: {
+    name: "Full boost",
+    text: (k) => `Hold ${k("boost")} while you skate. Feel the difference`,
+    need: 1.6,
+    did: "full",
+    show: "boost",
+    power: true,
+  },
+  leap: STEPS.find((s) => s.move === "leap"),
+  ride: {
+    name: "Long wall ride",
+    text: (k) =>
+      `Jump at the marked wall and keep ${k("jump")} held, all the way up to the roof`,
+    need: 1,
+    did: "high",
+    show: "cling",
+    spot: "wall",
+  },
+  rail: {
+    name: "Rail speed",
+    text: (k) =>
+      `Jump on to the marked rail and ride it. It pulls you along now, and ${k("jump")} hops to the next`,
+    need: 1,
+    did: "grind",
+    show: "grind",
+    spot: "rail",
+  },
+  toll: {
+    name: "Bell parry",
+    text: (k) =>
+      `Tap ${k("parry")} as the red ring closes. Your rocket is full`,
+    need: 1,
+    did: "toll",
+    show: "parry",
+    foe: true,
+    swings: true,
+  },
+  dash: STEPS.find((s) => s.move === "dash"),
+  top: {
+    name: "Highest speed",
+    text: (k) => `Hold ${k("boost")} and keep it up: the old limit is gone`,
+    need: 1.2,
+    did: "past",
+    show: "boost",
+    power: true,
+  },
+  second: {
+    name: "Second dash",
+    text: (k) => `${k("jump")}, and then twice more in the air`,
+    need: 1,
+    did: "twice",
+    show: "twice",
+  },
+};
+// The drills for a skater who can do `can`, each knowing its place among them.
+const drillsFor = (can) => {
+  if (STEPS.every((s) => !s.move || can[s.move])) return STEPS;
+  const left = STEPS.filter((s) => !s.move || can[s.move]);
+  return left.map((s) => {
+    const all = left.filter((q) => q.stage === s.stage);
+    return { ...s, part: all.indexOf(s), parts: all.length };
+  });
+};
 const EXAM = STAGES.length - 1,
   DUMMY = { kind: "rookie", name: NAMES.foe },
   NONE = Object.freeze([]);
@@ -330,15 +414,20 @@ const tapeOf = (s, l) =>
   TAPES[typeof s.show === "function" ? s.show(l) : s.show] || null;
 
 export class Lesson {
-  // `from`: the stage to start at.
-  constructor({ modern = true, from = 0 } = {}) {
+  // `from`: the stage to start at. `can`: the moves the player has won.
+  // `prize`: only the drill of this move.
+  constructor({ modern = true, from = 0, can = ALL, prize = "" } = {}) {
+    this.prize = prize;
+    this.steps = prize
+      ? [{ ...PRIZES[prize], stage: 0, part: 0, parts: 1 }]
+      : drillsFor(can);
     // The screen keeps these two up to date: a skater rolls to a stop by
     // itself; and classic steering on a keyboard is in hand.
     this.modern = modern;
     this.tank = false;
     this.at = max(
       0,
-      STEPS.findIndex((s) => s.stage === from),
+      this.steps.findIndex((s) => s.stage === from),
     );
     this.live = false; // true while an exam round is fought
     this.done = false;
@@ -348,7 +437,7 @@ export class Lesson {
     this.eye = { x: 0, y: 0, z: 0 }; // the mark on the exam's enemy
   }
   get step() {
-    return STEPS[this.at];
+    return this.steps[this.at];
   }
   get stage() {
     return this.step.stage;
@@ -433,7 +522,7 @@ export class Lesson {
     if (this.spot && this.spot.stand) this.stand(sim, this.spot.stand);
     // A lock kept after its drill would hide the enemy, and its red ring,
     // behind the player.
-    if (s.did === "lock" || (this.at && STEPS[this.at - 1].did === "lock"))
+    if (s.did === "lock" || (this.at && this.steps[this.at - 1].did === "lock"))
       p.lock = null;
     if (s.arm) this.arm(p, true);
     if (s.hurt) {
@@ -443,6 +532,7 @@ export class Lesson {
     if (s.stage === EXAM && !s.part) {
       p.hp = p.maxHp;
       p.power = POWER.max;
+      p.fuel = tankOf(p);
     }
     if (!s.pair) leave(sim, e);
     if (s.foe) ((d.hp = 0), this.bring(sim, true));
@@ -463,6 +553,7 @@ export class Lesson {
     p.intent = intent;
     sync(p);
     p.power = POWER.max;
+    p.fuel = tankOf(p);
     p.speed = 0;
     sim.emit("warp", p);
   }
@@ -715,13 +806,17 @@ export class Lesson {
       each = DID[s.did].each;
     // Nobody fails the course.
     p.hp = max(p.hp, p.maxHp * COURSE.health);
-    if (s.power) p.power = max(p.power, POWER.max * COURSE.power);
+    if (s.power) {
+      p.power = max(p.power, POWER.max * COURSE.power);
+      p.fuel = max(p.fuel, tankOf(p) * COURSE.power);
+      p.dry = false;
+    }
     if (s.stage === EXAM) this.exam.time += dt;
     if (this.done) {
       if ((this.rest -= dt) > 0) return;
       // A stage is over once the player is down again; and nobody is taken to
       // the next place out of the air.
-      const to = STEPS[this.at + 1];
+      const to = this.steps[this.at + 1];
       if (
         (s.part === s.parts - 1 || (to && to.spot)) &&
         airborne(p) &&
@@ -891,7 +986,7 @@ export class Lesson {
   }
   next(sim) {
     const s = this.step;
-    if (this.at === STEPS.length - 1) {
+    if (this.at === this.steps.length - 1) {
       leave(sim, sim.team[1]);
       return sim.finish(sim.player);
     }

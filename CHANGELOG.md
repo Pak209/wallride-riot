@@ -1,5 +1,185 @@
 # Changelog
 
+## The stat sheet
+
+- Health, Speed, Attack and Defense for each skater, in a new Stats page of the locker and at the Pagoda of forms. Each level from 2 on gives a point, 20 at most, ten at most in one stat. Moving points is free.
+- Saves from before get the points for the levels they have.
+- Online everybody has the full 20 points, laid out as each likes.
+- Rivals in open matches and Coil Duels get as many points as your level does. Story crews do not, so the story is a little easier than before for those who level up.
+- Damage from the sheet keeps fractions for the next blow, so a single point counts on light blows too.
+- Timing: no blow, guard or parry changed. Speed points raise top speed and push. Online `PROTOCOL` is 17.
+
+## Everybody stands for themselves
+
+- Losing a story fight makes you tougher for the next try, up to three times: 13% more health and 7% harder blows each. Before, the crew got weaker.
+- A foe learns to guard against jabs only when it was jabbed itself. Before, the next one knew it too.
+- The duels for parts are called Coil Duels now, and the title Storm rider is Tailwind. Saves keep everything.
+- Timing: no blow, guard, parry or speed changed. Online `PROTOCOL` is 16: everybody needs this version.
+
+## New art: signs, bosses and every item picture
+
+- The eight bosses have portraits of their own, when they speak and on the card of their crew. Before, they borrowed a tinted face of one of the four skaters.
+- The eight crews have new signs, on their banners in town, on the map, on cards and in the Cup hall.
+- New pictures for all 16 skate parts, 9 mods, 15 worn things and 10 fight items, on a lighter ground, so that dark wheels can be seen.
+- `node tools/import-art.cjs FOLDER` brings in drawn pictures. The pictures are drawn now and no longer taken from the 3D models, so some differ from what one wears: the knuckles are a gauntlet in the hand.
+- Gameplay and timing: nothing changed.
+
+## Crossover: a crew of your own, cups, two and three a side
+
+- The Cup hall stands in the city centre. Four solo cups and four crew cups, eight entrants and three rounds each, the final a best of three. Your best cup is your rank: Courier, Local, Known, Feared, Legend; and for the crew Duo, Crew, Outfit, Top crew.
+- The Corner Cup and the Tag Cup are free and forgive one lost match. The others cost volts and end with a loss. Lose the final and the fee comes back; two lost finals earn the badge. Leaving a match counts as losing it.
+- Skaters of the eight crews come over to you: beat them in the street, do them one favour, and they skate for you. One from each crew. Crew members stay on their corners after the boss is beaten.
+- After every third crew cup an old crew wants somebody back. Beat the recruit in a duel and they stay. Lose, and you win them again in the street. Until it is settled they sit out cups.
+- Two against two and three against three. Six kinds of mate, each with a habit and a call: Hustler, Diver, Wall, Spotter, Breaker, Mirror. Hold Weapon (H, or Select) to call, for 40 power; it rests 12 seconds. A call that cannot be reached gives its power back.
+- Knocked out, you lie there for 20 seconds and a mate can get you up. Stand by a mate to do the same. The third fall is the last of the round.
+- Sparring is always open, with Stone and Wren on loan until you have a crew.
+- Coil Duels: rivals no longer get stronger with every war you win.
+- Timing: no blow, guard, parry or speed changed. The call is a new button, so online `PROTOCOL` is 15: everybody needs this version.
+
+## Eight gangs, eight mods
+
+- The intro has something to aim for. On the way with the last parcel you see somebody skate up a skyscraper: Magnus of Iron Crown, with every mod there is on their Kick Coils. A tap skips it. Dez tells later who that was, and what a mod is.
+- Each boss wears a signature mod that one can see on the skates, and drops it when beaten: Redline pipes, Piston heels, Tide grips, Third rail shoes, Silent bells, Skip vents, Encore turbines, Crown jets. The move of the crew comes with it and is yours for good, whether you wear the mod or not. All eight make the full set. They are not for sale.
+- White Bell has a move now, the Bell parry: a parry fills your rocket and throws back whoever else is near.
+- The crews stand in three tiers. Three can be fought from the start. The next tier opens when all bosses of the one before are beaten, with 10 or 24 match wins, or when you find their hideout.
+- Hideouts of the upper tiers are up on roofs, and those of the third on skyscrapers, 30 and 52 m high. A beginner gets there only with Lift. Auto-skate leads to the foot of it.
+- A boss fights whoever has won their chapters, beaten all three of the crew in the street, or won enough matches anywhere (5, 14 or 30).
+- Members of each crew stand on their corners in town, one at a time and somebody else after every match. Each pays volts once. The story alone still leads through everything.
+- Timing: no blow, guard, parry or speed changed. The Bell parry is new, so online `PROTOCOL` is 14: everybody needs this version.
+
+## KC-01 and real songs
+
+- All four skaters wear the same Kick Coils now, the KC-01, each in their own colours: two fat wheels with light rings, a steel bridge, a strap with a buckle and a heel brace with two chevrons. They are as long as the old boots, with a sock and a slim ankle. Colours from the shop paint the brace. Before the intro hands them over, the skates are plain and dark.
+- The pictures of the skate parts and the card in the story show the new skate.
+- Eight songs: two each for menus, city and fights, one for races, one for events. They take turns and blend into each other. A place never plays the same one twice in a row. A page that is hidden is silent. Where a browser cannot read the songs, the old music made in code plays.
+- The game file grew by about 7 MB, to 20.6 MB.
+- Timing, reach and movement: nothing changed.
+
+## One Kick Coils look
+
+- Every weapon and power-up carries the same mark: glowing blue coils between dark collars. They light up more in a blow.
+- Shock knuckles are a gauntlet now, with a glowing cuff round the wrist, and a little bigger.
+- The slingshot is purple instead of plain wood.
+- Reach, damage and timing: nothing changed.
+
+## Clean paint
+
+- The ten weapons and power-ups have flat, clean colours like the streets, and a dark outline. Their paint came in hundreds of crumbs that ran into each other, with a ragged white rim on top.
+- The outline shows the grade: dark for common, then green, blue, purple and gold.
+- The menu pictures are drawn from the models themselves, so what the bag shows is what the skater holds.
+- Timing: nothing changed.
+
+## Weapons are held
+
+- Handles were as thick as a wrist, so no hand could close on them. Bat, stick and slingshot have handles that fit, and the fingers of each skater close as far as their own hand allows.
+- The left hand closes on the handle too when a weapon is held in both.
+- The boomerang is held by the end of a wing. It went through the palm before. Knuckles are sized to the fist that wears them.
+- Timing: nothing changed. Reach, blows and both boomerang passes are as they were.
+
+## A solid city
+
+- What stands in the streets of Kagari is solid now: guard rails, bicycles, scooters, scaffolds, benches, machines, bins, lamps, parasols, cars. Nobody is stopped by a small thing: a skater slides by and keeps most of their speed. Guard rails and empty bike racks can be ground on, scaffolds have a deck to stand on, and people on foot walk round things.
+- Beyond the last street the city goes on: towers in several rings, an elevated road, a port, a bay and mountains.
+- Timing: only in town, by skating into things. Arenas have none of them. No blow, guard, parry or speed changed.
+
+## The intro and eight crews
+
+- A new game begins with the last parcel of the night: an ambush, a chase to the garage, and your first Kick Coils. The pause screen can skip it, and the Story page plays it again.
+- Three more crews, with two chapters each: Last Train in the Underground, Recess in the Playhouse, Floodlight in the Dome. The story has 20 chapters.
+- Rail speed, the air dash, the highest speed and the second dash are won from crews, no longer by level. Saves from before keep what they had. Each has a drill after the win.
+- The second dash gives every skater two dashes. Before, it did nothing for Kiri, Bo and Vale without a part or skill.
+- Each crew has a sign, a card at its first chapter, banners in its wards, and its ground on the map.
+- Fixed: a skater could be drawn back to front if the model finished loading while they were turned on the title screen. Bo was hit in testing.
+- Timing: no blow, guard, parry or speed changed. `PROTOCOL` is 13: both sides of an online match need this version.
+
+## Looks
+
+- Hair, top, trousers and Kick Coils can each have their own colour: eight for each, for every skater. Skin, stripes and straps stay as they are. A finish covers the colours; putting on a colour takes the finish off.
+- Things to wear: five for the head, five for the face, five for the back. They fit each skater, follow the body, and a hologram goes without them. None of it changes how a skater plays.
+- The Boutique in town now sells every look. The locker turns the skater or comes closer for what is tried on, and on a phone the skater stands beside the cards instead of behind them.
+- Friends see each other's looks. Friends need the same version (protocol 13).
+- Every finish leaves the face readable on all four skaters. On darker skin some did not; Shadow and Chrome hid it on everybody.
+- Each crew wears its own colours. What a foe wears tells the kind: blockers a helmet, slingers goggles, flyers fins, brutes a mask and aces a visor. Before, the paint of the whole body did, and crews looked alike.
+- Timing: nothing changed.
+
+## Kick Coils
+
+- The skates have a name: Kick Coils. Dez, the crews, the shop, the workshop and Coil Duels use it. Coil boots are now Spring boots, so the two are not mixed up. Saves and parts are unchanged.
+
+## Quick match
+
+- With the game server behind the page (`npm run phone`), Play with friends becomes Play online: Find a match brings together whoever is looking. The match starts 10 s after the second player, bots fill the rest, and whoever is alone may play bots at once.
+- The server runs the match, not a player, so it goes on whoever leaves. Players do not connect to each other and see no addresses.
+- Whoever drops out gets back in by itself, or through Rejoin after the page or the app was closed. Until then a bot plays for them; the seat is kept for 90 seconds.
+- Only on the home network so far. The iPhone app has no server address yet and shows no quick match.
+- Timing: no blow, guard, parry or speed changed. A match no longer ends while the last player still in it has only lost the connection.
+
+## Styles, music and a first fight
+
+- Every skater has a fighting style of their own: a move, a choice of two forms of it, and a finisher, each opened by a level and won by a challenge (GAMEPLAY.md, Fighting styles). Double tricks, own tricks and wall tricks come with the tiers.
+- From the second chapter on, foes read a player who only jabs and guard. Chapter 8 is harder for it: an average bot wins 71% of tries, before 88%.
+- A new game begins with a short fight with prompts in place of a question about the course. Levels come more slowly: level 5 after about 6 matches, before after 3.
+- Music, made in code: calm in town, a beat in fights that grows with the action, an ending for a win and for a loss. Winning has slow motion, rings and sparks. Music can be quiet or off.
+- Touch: a button that is only shot across no longer counts in a slide; the camera stays on the target during a slide; "Perfect" for a step on the beat, as praise only. New settings: buttons under the left thumb, slides easy, strict or off.
+- On a phone the distance sign no longer lies over a button.
+- Timing: new moves in `src/combat/moves.js` and `STYLE`; foes guard for 3.2 s after 4 jabs (`wary`, `FOE.wise`); a slide at more than 1500 px/s takes a button only after 0.035 s on it or at a turn (`rush`, `dwell`, `corner` in `TOUCH`). Guard, parry, dodge, speed and the old blows are unchanged. `PROTOCOL` is 12: both sides of an online match need this version.
+
+## First impressions
+
+- The names and health of foes, and what is called out, no longer lie over the buttons, the stick or the round map on a phone.
+- Guard and Dash end a slide that is still going. The jump after a launcher comes only if it hit somebody. Before, a slide ran to its end whatever happened.
+- What comes next is there to be seen: the next move or skill point with a bar under the portrait in town, and with the XP to go in the report. In town the hint line says when a skill point waits and how far it is to the Pagoda of forms.
+- On a phone the buttons bear their names for the first five matches.
+- Timing, by touch only: the jump of a launcher slide now waits for the blow to land (`chase` in `src/core/touch.js`). Single buttons, keys, controllers and the rules are unchanged.
+- STYLES.md: the plan for a fighting style of each skater's own.
+
+## Slides
+
+- On a phone one thumb chains moves by sliding from button to button without lifting: Guard, Attack, Jump, Attack launches somebody, goes after them and hits them in the air. All slides are in GAMEPLAY.md. Before, only Dash and Guard could be slid from, and only to one more button.
+- The training course teaches Launcher, Dive kick, Dodge and Boosted jump as slides on a phone, with the way drawn over the buttons. The guide's presses light the buttons themselves, and the card no longer lies over the stick.
+- The guide's name no longer lies over that of the hologram.
+- A drag that starts on Attack or Jump turns the view only once it is well away from every button.
+- Timing, by touch only: a step of a slide waits for the one before, 0.05 s at least and 0.7 s at most (`TOUCH.pace`, `TOUCH.late`). Single buttons, keys, controllers and the rules are unchanged.
+
+## The big city
+
+- Kagari is 720 m across (before 272 m). Around the old wards lie eight new districts: the Glass Mile, Lantern Row, Cedar Heights, Arcadia, the Campus, Harborside, the Foundry and Undercity. From the middle to a far corner takes about half a minute on auto-skate.
+- The Skyloop, an expressway on stilts, runs all the way round between old and new, with ramps up to it.
+- 135 capsules (before 60). Found ones stay found.
+- Buildings have real depth: windows set into the walls, balconies, ledges, pipes, shop fronts with goods behind the glass. The Dome, the Playhouse, the Underground and the car park are modelled; cars are cars, not pictures.
+- Billboards on scaffolds, stacks of signs, railings, road signs, parked cars to hop onto, road lettering, a dusk sky.
+- The open map names the districts.
+- Speed: solids and the route map are looked up by squares of the floor, and the town is drawn in squares. The route map of the larger city takes less memory than that of the old one.
+- Auto-skate no longer steers round the launch pad it is heading for on an arena that was loaded before.
+- Timing: no blow, guard, parry, dodge or speed changed.
+
+## A new display
+
+- New look for everything on the screen in play: a plate with your portrait, level, health and rocket in segments, a clock plate with tags and rivals beside it, points as a pill, item slots, framed health bars over rivals and a ring round the one you are locked on to.
+- Hits, tricks and lines in a row show as one plate at the bottom with the points they will bring.
+- On the phone: round lit buttons, a large pink attack button, the rocket as a ring round Dash, power as a ring round Special, arrows on the stick.
+- The round map shows in matches too: rivals red, your crew green, tags as diamonds.
+- Timing: nothing changed in play.
+
+## Rocket fuel, tricks and the Trick Jam
+
+- Boost has a tank of its own, shown under your health and round the Dash button. Small at first (2.1 s of boost), 3 s with the full boost won from Night Shift, more with skills and motors. Before, boost ran on power for about 8 s. Wall rides, grinds, slides, pads and tricks fill it; run dry, the rocket rests until a quarter is back.
+- Nine tricks in the air: press B, LT or the Trick button and point the stick. Landing different ones in a row pays fuel, and from three on health. Landing in the middle of one is a fall. Rivals do them too.
+- A new mode, the Trick Jam, at the skate garden in Hanami Park: four skaters, 90 seconds, nobody can be hurt, most points win. Any of the eight arenas; your best score in each is kept. Offline only for now.
+- B on the keyboard no longer pauses; Escape does.
+- Story: crews do tricks but get no health from them, and five chapters give 15 to 20 s more for the speed star, as chases take longer on a small tank.
+- Online: hosts and guests need the same version (protocol 10).
+- Timing: no blow, guard, parry or dodge changed. A trick takes 0.42 to 0.74 s and can be broken off by an attack or a dash at any time.
+
+## Moves are won from rival crews
+
+- A new skater pushes at 13 m/s and boosts at 17 (before 15.5 and 23), has no boosted jump, and gets about 3 m up a wall. Beating Rook wins the full boost, Attic the boosted jump, Old Sump the long wall ride. Each win is followed by a short drill of the move. The numbers after winning are the old ones.
+- A new crew, Level Zero, in the car park: a race up three floors and its boss, Attic. The story has 14 chapters now. Saves keep their place and have the moves of what they won.
+- Skills and parts for a move wait until it is won. Crews only use the moves they would have.
+- Online: everybody brings their own moves, and the lobby counts them. Hosts and guests need the same version (protocol 9).
+- On a phone the hint line says that a tap on the round map shows the whole ward.
+- Timing: no blow, guard, parry or dodge changed.
+
 ## Fewer buttons on the phone
 
 - Five main buttons with symbols in place of up to thirteen with words. Attack: tap for light, hold for heavy. Dash: tap to dodge, hold to boost. Special: tap for the signature, hold for the shockwave. Jump and Guard as before. No move is gone.
@@ -24,7 +204,7 @@
 ## A bigger ward, and fights indoors
 
 - Kagari Ward is four times as large. Round the old town lie eight wards, each built in its own style: Silk Lanes (old wooden houses in a maze of alleys), Hanami Park (a pond with a bridge, a hill with an old cherry tree, a skate garden, a playground), Candy Hill, the Stadium Quarter, Neon Core (towers, bridges of light, a hologram over the plaza), the Concrete Yards, Rust Docks (containers under a crane) and the Canal Market.
-- Four new arenas, each inside a building that stands in the ward: Kagari Dome (a packed stadium), Kagari Parking (three floors of a car park), Kagari Playhouse (slides, trampolines, rainbow bridges) and Kagari Underground (a station with trains to skate over). Skate to the door and the match starts. Practice, rooms with friends and Parts Wars have them too: the four rivals of the second round fight there.
+- Four new arenas, each inside a building that stands in the ward: Kagari Dome (a packed stadium), Kagari Parking (three floors of a car park), Kagari Playhouse (slides, trampolines, rainbow bridges) and Kagari Underground (a station with trains to skate over). Skate to the door and the match starts. Practice, rooms with friends and Coil Duels have them too: the four rivals of the second round fight there.
 - The gates of the four open arenas are now at the far ends of the avenues. Arches with names stand where the avenues leave the old town.
 - 30 more capsules, 60 in all. Those already found stay found; the prize for all of them now asks for all 60.
 - 13 new kinds of shop, more people, and a door keeper at each hall. The name of a ward comes up when you enter it. The map shows the wards in their colours; the radar shows only arenas nearer than 110 m at its rim.
@@ -36,7 +216,7 @@
 
 - There is no title menu any more. The game opens on the town, live behind its name; any key, click or button starts it, and every activity is a place to skate to.
 - The town: two avenues, lantern alleys, a shrine on a hill, a pagoda, a bathhouse, an electric quarter and an old railway, at night. Nobody can be hurt there. Skating, wall rides, kicks, rails and air dashes are the same as in a match, and power comes back faster.
-- Each of the four gates starts an open match in its arena, and the next chapter waits beside its own gate; both start at once, without a question. There is a practice yard by the training hall. Doors lead to the story map, Parts Wars, the training course, rooms with friends, and the shop, workshop, looks and skills. One comes back out of the same door, also after a match. The marker shows the gate at which the story goes on.
+- Each of the four gates starts an open match in its arena, and the next chapter waits beside its own gate; both start at once, without a question. There is a practice yard by the training hall. Doors lead to the story map, Coil Duels, the training course, rooms with friends, and the shop, workshop, looks and skills. One comes back out of the same door, also after a match. The marker shows the gate at which the story goes on.
 - 30 capsules are hidden, nearly all on roofs. Each pays once: 40, 80 or 160 volts, and three hold a skate part as well. All of them together pay 1500 volts and the Prism trail.
 - A sign floats over everything there is to do, a radar in the corner shows what is near, and M (Select on a controller) opens a map with names.
 - The three skaters you are not are about and talk, and changing places with one is how to change skater. The game remembers who you are. People walk the pavements and step aside, shopkeepers stand at their doors, machines sell a can that gives turbo wheels, and the noodle shop sells a hint to a capsule.
@@ -72,10 +252,10 @@
 - `npm run test:browser` also plays the built demo by touch alone, at the size of a phone (`test/touch.cjs`).
 - Timing: nothing changed. A held Guard on the glass parries at once and guards after 0.14 s, or at once while steering; a blow slid to from Guard comes 0.24 s after Guard went down, so that the parry does not swallow it (`TOUCH`).
 
-## Parts Wars, first version
+## Coil Duels, first version
 
 - Skates have four slots and there are twelve parts for them, each with a strength and a weakness. Four are rare and can only be won. The locker has a Workshop, and the shop sells the other eight.
-- Parts Wars, at the den in town: three rivals dare you, each bets a part off its own skates, you put up spare ones, and the winner of a best-of-three duel takes them all. Giving up or closing the game loses the bet. Street parts cannot be lost.
+- Coil Duels, at the den in town: three rivals dare you, each bets a part off its own skates, you put up spare ones, and the winner of a best-of-three duel takes them all. Giving up or closing the game loses the bet. Street parts cannot be lost.
 - The five skate frames of the shop have become parts. Saves are carried over: what you bought is a part, with a copy for each skater who wore it. These parts now have a weakness as well, which the frames did not.
 - New numbers a part can change: top speed, grip and footing (how hard somebody is to knock away).
 - Timing: nothing changed for skaters on street parts. Online, this version does not play with older ones (`PROTOCOL` 5), because saves are read differently.

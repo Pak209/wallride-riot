@@ -300,15 +300,18 @@ function flies(tape, at, a, dt, foe = null, other = null) {
   for (const q of lab.pellets) q.live = false; // nothing left from last time
   if (foe) {
     stooge.id = foe.id;
+    stooge.body = foe.body;
     stooge.build = foe.build;
     lab.place(stooge, pose, pose.yaw, true, true);
   }
   if (two) {
     second.id = other.id;
+    second.body = other.body;
     second.build = other.build;
     lab.place(second, two, two.yaw, true, true);
   }
   ghost.id = a.id;
+  ghost.body = a.body;
   ghost.build = a.build;
   lab.place(ghost, at, at.yaw, true, true);
   hand(ghost, tape);
@@ -837,7 +840,7 @@ export function stand(I, guard) {
   I.idle = true;
   I.brake = guard;
   I.aim = null;
-  I.steer = I.look = I.slot = 0;
+  I.steer = I.look = I.slot = I.trick = 0;
   I.push = I.rest = I.boost = I.jump = I.jumpHeld = false;
   I.light = I.heavy = I.heavyHeld = I.dodge = I.parry = I.spin = false;
   I.signature = I.gear = I.reverse = I.lock = false;

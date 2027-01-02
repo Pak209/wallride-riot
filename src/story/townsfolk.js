@@ -35,5 +35,5 @@ export const NOODLES = {
 };
 export const WELCOME = [
   "This is Kagari Ward. Everything starts from these streets: skate to it. Four gates lead to the open arenas, four big halls hold a fight inside, and the star shows where the story goes on.",
-  "Shops open with one button. But look up! Sixty capsules are hidden, most of them on roofs, in the old town and in the eight wards round it. Skate at a wall, hold jump and ride it to the top.",
+  "Shops open with one button. But look up! A hundred and forty capsules are hidden, most of them on roofs, in the old town and in the eight wards round it. Skate at a wall, hold jump and ride it to the top.",
 ];

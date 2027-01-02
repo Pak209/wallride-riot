@@ -9,6 +9,7 @@ export const KEYS = {
   lock: ["Tab", "Click R stick"],
   auto: ["T", "Hold R stick"],
   swap: ["V", "D-pad down"],
+  trick: ["B", "LT in the air"],
   gear: ["E", "RB"],
   dodge: ["C", "B"],
   parry: ["F", "LB"],
@@ -20,6 +21,7 @@ export const KEYS = {
   weapon: ["2", "D-pad left"],
   again: ["H", "Select"],
   map: ["M", "Select"],
+  call: ["H", "Select"],
 };
 // What a control does, under its key on the course's card.
 export const ACTS = {
@@ -38,6 +40,7 @@ export const ACTS = {
   lock: "Lock on",
   auto: "Auto-skate",
   swap: "Swap",
+  trick: "Trick",
   weapon: "Take",
 };
 // Sticks that are pressed down, by the letter on them.
@@ -52,6 +55,7 @@ export const FINGERS = {
   light: "Attack",
   lock: "Lock",
   swap: "Swap",
+  trick: "Trick",
   gear: "Weapon",
   dodge: "Dash",
   parry: "Guard",
@@ -65,6 +69,7 @@ export const FINGERS = {
   pause: "Pause",
   auto: "Hold Lock",
   map: "Tap the radar",
+  call: "Hold Weapon",
 };
 // The name of a control on a controller (`pad`), on a phone (`pad` is "touch"),
 // or with classic steering

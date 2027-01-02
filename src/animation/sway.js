@@ -145,8 +145,11 @@ export class Strands {
   }
   // Called when the body stands where it is drawn, with its feet `at` that place.
   // `snap`: it was put there.
+  // `still`: nothing swings, for a skater who is far away.
   update(dt, at, snap = dt >= 0.5) {
     const { from, to } = this;
+    if (this.still) return void (this.woke = true);
+    if (this.woke) ((snap = true), (this.woke = false));
     from.set(to);
     to[0] = at.x;
     to[1] = at.y;

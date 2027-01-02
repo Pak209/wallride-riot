@@ -1,4 +1,4 @@
-// Parts Wars: parts, bets and the duel, headless.
+// Coil Duels: parts, bets and the duel, headless.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import * as S from "../src/progress/save.js";

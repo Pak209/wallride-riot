@@ -1,18 +1,45 @@
-// The story: twelve chapters, three in each arena, the third a boss.
+// The story: a few chapters for each crew on its own ground, the last a boss.
+// Beating that boss wins the move the crew is master of: see progress/moves.js.
 // `say` lines are [speaker, text]. Speakers: "dez" (on the radio), "you", or
 // a foe of the chapter by name.
+import { CREW_LIST } from "./crews.js";
+import { GANGS } from "../core/config.js";
+import { WINNABLE } from "../progress/moves.js";
 const f = (kind, name, o = {}) => ({ kind, name, ...o });
-export const CREWS = {
-  district: "Night Shift",
-  drain: "Low Tide",
-  shrine: "White Bell",
-  harbor: "Iron Crown",
+export const CREWS = Object.fromEntries(CREW_LIST.map((c) => [c.id, c.name]));
+// What the boss of each crew has on their skates. Magnus took one of every kind.
+const MOD = {
+  ...Object.fromEntries(
+    WINNABLE.map((m) => [CREW_LIST.find((c) => c.name === m.crew).id, m.mod]),
+  ),
+  harbor: "full",
 };
-export const CHAPTERS = [
+// What the kinds of foe wear: it tells them apart, and the colours the crews.
+const WORN = {
+  rookie: {},
+  blocker: { head: "lid" },
+  slinger: { face: "goggles", back: "tube" },
+  flyer: { head: "ears", back: "wings" },
+  brute: { face: "mask" },
+  ace: { face: "visor", back: "ribbons" },
+};
+// A foe in the clothes of crew `id`. A boss has paint of its own.
+export const dressed = (foe, id) =>
+  foe.boss
+    ? { ...foe, look: { ...foe.look, mod: MOD[id] } }
+    : {
+        ...foe,
+        look: {
+          ...CREW_LIST.find((c) => c.id === id).wear,
+          ...WORN[foe.kind],
+          ...foe.look,
+        },
+      };
+const LIST = [
   {
     id: "wheels",
     arena: "district",
-    name: "New wheels",
+    name: "New Coils",
     goal: { kind: "waves" },
     task: "Beat the Night Shift rookies",
     par: 75,
@@ -24,13 +51,13 @@ export const CHAPTERS = [
     before: [
       [
         "dez",
-        "You hear me? Good. Dez here. I fix wheels, and tonight I fix your name.",
+        "You hear me? Good. Dez here. I fix Kick Coils, and tonight I fix your name.",
       ],
       [
         "dez",
-        "Four crews hold this city. Beat all four and nobody tells us where to skate again.",
+        "Eight crews hold this city. Beat all eight and nobody tells us where to skate again.",
       ],
-      ["Pim", "This is Night Shift ground. Turn around, new wheels."],
+      ["Pim", "This is Night Shift ground. Turn around, new Coils."],
       ["you", "I just got here."],
     ],
     after: [["dez", "They ran. They will tell the others. That is the idea."]],
@@ -70,7 +97,7 @@ export const CHAPTERS = [
     name: "Neon Rook",
     goal: { kind: "waves" },
     task: "Beat Neon Rook",
-    par: 110,
+    par: 130,
     waves: [
       [
         f("ace", "Neon Rook", {
@@ -97,18 +124,92 @@ export const CHAPTERS = [
       ["dez", "Rook never stops moving. Parry, and make them stop."],
     ],
     after: [
-      ["Neon Rook", "Fine. The roofs are yours. But the water is not."],
-      ["dez", "One down. Next stop is under the street."],
+      ["Neon Rook", "Fine. You are fast now. But fast is not high."],
+      [
+        "dez",
+        "One boss down. Level Zero is next door, in a car park. Do not laugh.",
+      ],
     ],
     gift: { volts: 400, cosmetic: "aura:static" },
+  },
+  {
+    id: "floors",
+    arena: "parking",
+    rank: 0.21,
+    name: "Three floors up",
+    // Up the ramps, across the bridge and round the top deck.
+    goal: { kind: "race", gates: 12, start: 14, bonus: 4 },
+    task: "Race through 12 gates to the top deck",
+    par: 28,
+    waves: [[f("flyer", "Spare")], [f("rookie", "Ticket")]],
+    before: [
+      [
+        "dez",
+        "Level Zero. They live in the car park, and they never take the ramp.",
+      ],
+      ["Spare", "Kick Coils, and you take the ramp? Up here we jump."],
+      ["dez", "Then take the ramps, and take them fast. The clock is theirs."],
+    ],
+    after: [
+      ["dez", "Top deck! Now they know your name up there."],
+      ["dez", "Their leader never comes down. So you go up again."],
+    ],
+    gift: { volts: 200 },
+  },
+  {
+    id: "attic",
+    arena: "parking",
+    rank: 0.24,
+    name: "Attic",
+    goal: { kind: "waves" },
+    task: "Beat Attic",
+    par: 130,
+    waves: [
+      [
+        f("flyer", "Attic", {
+          boss: true,
+          hp: 2.6,
+          gear: ["STICK"],
+          bodies: [3, 2, 0, 1],
+          traits: { route: 0.6, hop: 0.6, guard: 0.25 },
+          mods: { airDamage: 0.9 },
+          look: { finish: "frost", trail: "gilt", aura: "static" },
+          phases: [
+            {
+              say: "You are still on the ground?",
+              turbo: 8,
+              call: [f("rookie", "Ticket")],
+            },
+            {
+              say: "Everybody down here! Now!",
+              shell: 30,
+              call: [f("flyer", "Spare"), f("rookie", "Ticket")],
+            },
+          ],
+        }),
+      ],
+    ],
+    before: [
+      ["Attic", "Three floors, and you rolled up every one. How sweet."],
+      ["you", "I like the view on the way."],
+      ["dez", "Attic drops on you from above. Dodge the dive, then hit back."],
+    ],
+    after: [
+      ["Attic", "Hold your boost. Now jump, and do not let go. See? Higher."],
+      [
+        "dez",
+        "Higher than that it does not go. So now we look under the street.",
+      ],
+    ],
+    gift: { volts: 400 },
   },
   {
     id: "couriers",
     arena: "drain",
     name: "Courier down",
-    goal: { kind: "drones", need: 5, time: 150 },
+    goal: { kind: "drones", need: 5, time: 185 },
     task: "Smash 5 courier drones",
-    par: 85,
+    par: 110,
     waves: [[f("slinger", "Newt"), f("rookie", "Silt")]],
     before: [
       [
@@ -127,7 +228,7 @@ export const CHAPTERS = [
     name: "Wet concrete",
     goal: { kind: "waves" },
     task: "Break the Low Tide line",
-    par: 130,
+    par: 150,
     waves: [
       [f("blocker", "Moss"), f("rookie", "Silt")],
       [f("blocker", "Moss"), f("slinger", "Newt")],
@@ -175,10 +276,80 @@ export const CHAPTERS = [
       ["Old Sump", "Heh. Forty years, and nobody rode it like that."],
       [
         "Old Sump",
-        "You want the Iron Crown? Ask the mountain first. They will not say yes.",
+        "You want the Iron Crown? You are on the wrong line. Ask the Last Train.",
       ],
     ],
     gift: { volts: 500, weapon: "KNUCKLES" },
+  },
+  {
+    id: "platform",
+    arena: "metro",
+    rank: 0.485,
+    name: "Mind the gap",
+    goal: { kind: "race", gates: 12, start: 24, bonus: 5 },
+    task: "Race through 12 gates before the line wakes up",
+    par: 50,
+    waves: [[f("flyer", "Token")], [f("rookie", "Transfer")]],
+    before: [
+      ["Token", "Last service left at one. You are on foot."],
+      ["you", "I have wheels."],
+      [
+        "dez",
+        "They ride the rails faster than any train did. Stay on the lights and do not stop to fight.",
+      ],
+    ],
+    after: [
+      ["dez", "You beat the timetable. Now the one who wrote it wants a word."],
+    ],
+    gift: { volts: 220, cosmetic: "trail:ember" },
+  },
+  {
+    id: "vane",
+    arena: "metro",
+    rank: 0.515,
+    name: "Conductor Vane",
+    goal: { kind: "waves" },
+    task: "Beat Conductor Vane",
+    par: 150,
+    waves: [
+      [
+        f("ace", "Conductor Vane", {
+          boss: true,
+          hp: 1.9,
+          gear: ["STICK"],
+          bodies: [3, 1, 0, 2],
+          traits: { route: 0.5, flank: 0.6, guard: 0.35 },
+          look: { finish: "lava", trail: "ember", aura: "embers" },
+          phases: [
+            { say: "Doors closing.", turbo: 10 },
+            {
+              say: "All change!",
+              shell: 35,
+              call: [f("flyer", "Token"), f("rookie", "Transfer")],
+            },
+          ],
+        }),
+      ],
+    ],
+    before: [
+      ["Conductor Vane", "No ticket. No coat. No manners."],
+      ["you", "No brakes either."],
+      [
+        "dez",
+        "Vane comes at you like a train: straight, and on time. Step aside, then hit.",
+      ],
+    ],
+    after: [
+      [
+        "Conductor Vane",
+        "Lean in on a rail. Do not balance, push. Yes. Now you are on my line.",
+      ],
+      [
+        "dez",
+        "The line is ours. There is a crew up on the mountain, too. Bring a coat.",
+      ],
+    ],
+    gift: { volts: 550, cosmetic: "aura:embers" },
   },
   {
     id: "paint",
@@ -207,7 +378,7 @@ export const CHAPTERS = [
     name: "Hold the bell",
     goal: { kind: "crown", hold: 32, time: 170 },
     task: "Keep the crown for 32 seconds in all",
-    par: 95,
+    par: 115,
     waves: [[f("flyer", "Wren"), f("blocker", "Stone"), f("ace", "Lark")]],
     before: [
       ["Lark", "The crown stays on the mountain. Those are the rules."],
@@ -257,9 +428,150 @@ export const CHAPTERS = [
     ],
     after: [
       ["Sister Kaze", "You listened, at the end. Go. The gate is open."],
-      ["dez", "Three. Three! I am ordering a cake."],
+      ["dez", "You beat Kaze. Kaze! I am ordering a cake."],
     ],
     gift: { volts: 650, cosmetic: "aura:petals" },
+  },
+  {
+    id: "recess",
+    arena: "playhouse",
+    rank: 0.745,
+    name: "You are it",
+    goal: { kind: "turf", time: 250 },
+    task: "Hold five tags for 12 seconds",
+    par: 130,
+    waves: [[f("flyer", "Pogo"), f("slinger", "Marbles")]],
+    before: [
+      ["Pogo", "New kid! New kid! You are it!"],
+      ["you", "What are the rules?"],
+      ["Marbles", "There is only one. We win."],
+      ["dez", "It is a tag game. So tag. Five spots, and hold them."],
+    ],
+    after: [
+      ["dez", "They are sulking on top of the slide. That is a good sign."],
+    ],
+    gift: { volts: 280, cosmetic: "trail:dusk" },
+  },
+  {
+    id: "hopscotch",
+    arena: "playhouse",
+    rank: 0.77,
+    name: "Hopscotch",
+    goal: { kind: "waves" },
+    task: "Beat Hopscotch",
+    par: 150,
+    waves: [
+      [
+        f("flyer", "Hopscotch", {
+          boss: true,
+          hp: 2.5,
+          gear: ["KNUCKLES"],
+          bodies: [2, 0, 3, 1],
+          traits: { route: 0.7, hop: 0.9, dodge: 0.55 },
+          mods: { dashes: 1 },
+          look: { finish: "holo", trail: "prism", aura: "stardust" },
+          phases: [
+            { say: "The floor is lava!", turbo: 12 },
+            {
+              say: "Everybody on the new kid!",
+              heal: 0.1,
+              call: [f("flyer", "Pogo"), f("slinger", "Marbles")],
+            },
+          ],
+        }),
+      ],
+    ],
+    before: [
+      ["Hopscotch", "You touched the floor. Everybody saw it."],
+      ["you", "I live on the floor."],
+      ["dez", "That one jumps twice where others jump once. Hit as they land."],
+    ],
+    after: [
+      [
+        "Hopscotch",
+        "Fine, you can play. Jump. Now jump on nothing. See? Easy.",
+      ],
+      [
+        "dez",
+        "Another one! Put on something nice. The Dome is watching you now.",
+      ],
+    ],
+    gift: { volts: 600, cosmetic: "aura:stardust" },
+  },
+  {
+    id: "opening",
+    arena: "dome",
+    rank: 0.785,
+    name: "Opening act",
+    goal: { kind: "waves" },
+    task: "Win three rounds under the lamps",
+    par: 190,
+    waves: [
+      [f("blocker", "Usher"), f("slinger", "Flash")],
+      [f("brute", "Headline"), f("slinger", "Flash")],
+      [f("ace", "Understudy"), f("blocker", "Usher")],
+    ],
+    before: [
+      [
+        "Flash",
+        "Look this way! Chin up! This is going to hurt in every paper.",
+      ],
+      ["dez", "Three rounds, and the whole Dome is watching."],
+      ["you", "Then they should get their money back from somebody."],
+    ],
+    after: [
+      [
+        "dez",
+        "They are on their feet! Half of them for you. Now the star comes out.",
+      ],
+    ],
+    gift: { volts: 300, cosmetic: "trail:prism" },
+  },
+  {
+    id: "encore",
+    arena: "dome",
+    rank: 0.803,
+    name: "Encore",
+    goal: { kind: "waves" },
+    task: "Beat Encore",
+    par: 170,
+    waves: [
+      [
+        f("ace", "Encore", {
+          boss: true,
+          hp: 1.75,
+          gear: ["BOOMERANG"],
+          bodies: [0, 2, 3, 1],
+          traits: { route: 0.5, flank: 0.7, dodge: 0.55, parry: 0.1 },
+          mods: { accel: 1.1 },
+          look: { finish: "chrome", trail: "prism", aura: "static" },
+          phases: [
+            { say: "Louder! I cannot hear you!", turbo: 10, gear: "STICK" },
+            {
+              say: "Once more, from the top!",
+              heal: 0.18,
+              call: [f("slinger", "Flash")],
+            },
+          ],
+        }),
+      ],
+    ],
+    before: [
+      ["Encore", "You are in my light."],
+      ["you", "It looks better on me."],
+      ["dez", "When you think it is over, it is not. The name says it."],
+    ],
+    after: [
+      [
+        "Encore",
+        "They are shouting your name. Mine is shorter. Go on, run. Nothing holds you back now.",
+      ],
+      [
+        "dez",
+        "That was the star of the Dome. And who does the star pay? The Crown.",
+      ],
+    ],
+    gift: { volts: 650, cosmetic: "finish:chrome" },
   },
   {
     id: "cargo",
@@ -267,10 +579,10 @@ export const CHAPTERS = [
     name: "Night cargo",
     goal: { kind: "waves" },
     task: "Clear the Iron Crown docks",
-    par: 170,
+    par: 190,
     waves: [
-      [f("brute", "Anvil"), f("slinger", "Rivet")],
-      [f("blocker", "Hatch"), f("flyer", "Gull"), f("slinger", "Rivet")],
+      [f("brute", "Anvil"), f("slinger", "Clamp")],
+      [f("blocker", "Hatch"), f("flyer", "Gull"), f("slinger", "Clamp")],
       [f("ace", "Vesper"), f("brute", "Anvil"), f("blocker", "Hatch")],
     ],
     before: [
@@ -292,7 +604,7 @@ export const CHAPTERS = [
     task: "Hold out for 90 seconds while Dez chains the boat",
     kos: 4,
     waves: [
-      [f("ace", "Vesper"), f("flyer", "Gull"), f("slinger", "Rivet")],
+      [f("ace", "Vesper"), f("flyer", "Gull"), f("slinger", "Clamp")],
       [f("brute", "Anvil"), f("blocker", "Hatch")],
     ],
     before: [
@@ -334,7 +646,7 @@ export const CHAPTERS = [
             {
               say: "You think this is a game?",
               gear: "KNUCKLES",
-              call: [f("slinger", "Rivet")],
+              call: [f("slinger", "Clamp")],
             },
             {
               say: "Iron Crown, end this!",
@@ -353,12 +665,12 @@ export const CHAPTERS = [
       ],
     ],
     before: [
-      ["Magnus", "Rook. Sump. Kaze. You did my work for me."],
+      ["Magnus", "Rook. Attic. Sump. Kaze. You did my work for me."],
       [
         "Magnus",
-        "Three crews without a leader. I should pay you. Kneel, and I will.",
+        "All those crews without a leader. I should pay you. Kneel, and I will.",
       ],
-      ["you", "I do not kneel. It is bad for the wheels."],
+      ["you", "I do not kneel. It is bad for the Coils."],
       ["dez", "Everything you have learned. All of it. Go!"],
     ],
     after: [
@@ -366,17 +678,71 @@ export const CHAPTERS = [
       ["you", "Skate."],
       [
         "dez",
-        "You hear that? No sirens. No crews. Just wheels. Come home, there is cake.",
+        "You hear that? No sirens. No crews. Just Coils. Come home, there is cake.",
       ],
     ],
     gift: { volts: 1500, cosmetic: "finish:gold" },
   },
 ];
-export const rankOf = (i) => i / (CHAPTERS.length - 1);
+export const CHAPTERS = LIST.map((c) => ({
+  ...c,
+  waves: c.waves.map((w) =>
+    w.map((foe) => ({
+      ...dressed(foe, c.arena),
+      ...(foe.phases && {
+        phases: foe.phases.map((q) =>
+          q.call ? { ...q, call: q.call.map((a) => dressed(a, c.arena)) } : q,
+        ),
+      }),
+    })),
+  ),
+}));
+// How hard it is, from 0 to 1. Chapters that were put in later say so themselves,
+// so that the others stay as hard as they were.
+const first = CHAPTERS.filter((c) => c.rank == null);
+export const rankOf = (i) =>
+  CHAPTERS[i].rank ?? first.indexOf(CHAPTERS[i]) / (first.length - 1);
+// The crews whose boss this save has beaten.
+export const beatenBy = (save) =>
+  CREW_LIST.filter((k) => {
+    const c = CHAPTERS.findLast((q) => q.arena === k.id);
+    return (save.story[c.id] || 0) & 1;
+  }).map((k) => k.id);
+export const isBoss = (c) => c.waves.flat().some((f) => f.boss);
 export const starText = (c) => [
   "Finish the chapter",
   c.par
     ? "In " + Math.floor(c.par / 60) + ":" + String(c.par % 60).padStart(2, "0")
     : c.kos + " knockouts",
   "Keep half your health",
+];
+
+// The chapters of a crew, by their number, and its boss among them.
+export const chaptersOf = (id) =>
+  CHAPTERS.flatMap((c, i) => (c.arena === id ? [i] : []));
+export const bossOf = (id) => chaptersOf(id).at(-1);
+// A member of crew `k` who is met in the street, as a chapter of its own. It has no
+// number and no gift: the boss hears of it (`street` in a save).
+export function streetFight(k, n) {
+  const [kind, name] = k.gang[n],
+    i = chaptersOf(k.id)[0];
+  return {
+    id: "street",
+    street: { crew: k.id, n },
+    arena: k.id,
+    name,
+    goal: { kind: "waves" },
+    task: "Beat " + name + " of " + k.name,
+    par: 40,
+    rank: rankOf(i),
+    waves: [[dressed(f(kind, name, { hp: GANGS.street }), k.id)]],
+    before: [[name, STREET[(n + CREW_LIST.indexOf(k)) % STREET.length]]],
+    after: [["dez", "Good. " + k.boss + " will hear about that."]],
+  };
+}
+const STREET = [
+  "You want the boss? You get me first.",
+  "New Coils on our corner. That costs.",
+  "I do not even need the others for this.",
+  "Go on then. Show me one thing I have not seen.",
 ];

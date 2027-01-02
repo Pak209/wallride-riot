@@ -1,10 +1,12 @@
 // Draws the pictures of the skate parts from the models in parts-art.js.
-//   node tools/parts-art.cjs [outputDir]
+//   node tools/parts-art.cjs OUTPUT_DIR
 const { chromium } = require("playwright"),
   fs = require("fs"),
   path = require("path"),
   launch = require("../test/browser.cjs");
-const out = process.argv[2] || path.join(__dirname, "../items/parts");
+const out = process.argv[2];
+// items/ holds drawn pictures now, see tools/import-art.cjs.
+if (!out) throw Error("Which folder should the pictures go to?");
 (async () => {
   const code = require("esbuild").buildSync({
       entryPoints: [path.join(__dirname, "parts-art.js")],

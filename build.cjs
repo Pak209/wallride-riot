@@ -12,6 +12,7 @@ const code = require("esbuild").buildSync({
     ".png": "dataurl",
     ".webp": "dataurl",
     ".glb": "binary",
+    ".m4a": "binary",
     ".css": "text",
   },
 }).outputFiles[0].text;
@@ -29,6 +30,13 @@ fs.writeFileSync(
       "FONT",
       data(
         "node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-800-italic.woff2",
+        "font/woff2",
+      ),
+    )
+    .replace(
+      "PLATEFACE",
+      data(
+        "node_modules/@fontsource/barlow-condensed/files/barlow-condensed-latin-600-italic.woff2",
         "font/woff2",
       ),
     )

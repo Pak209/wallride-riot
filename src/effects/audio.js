@@ -1,4 +1,4 @@
-// Synthesised sound: no audio files, so the build stays self-contained.
+// Synthesised sound: every blow and wheel is made here. Only the songs are files.
 import { clamp, min } from "../core/math.js";
 export class Sound {
   start() {
@@ -16,6 +16,10 @@ export class Sound {
     this.scrape = this.loop("highpass", 2600, 1);
     this.wind = this.loop("lowpass", 700, 0.4);
     return c.resume();
+  }
+  // While the page is hidden nothing is heard.
+  hush(on) {
+    if (this.ctx) on ? this.ctx.suspend() : this.ctx.resume();
   }
   loop(type, f, q) {
     const c = this.ctx,

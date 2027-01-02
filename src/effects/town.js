@@ -2,8 +2,16 @@
 // the shrine, the railway, people on the pavements and the hidden capsules.
 // Nothing here affects play; the layout is in src/maps/town.js.
 import * as T from "three";
-import { boxes, wedges, map, LIMIT, collide, groundAt } from "../core/world.js";
-import { BUILDINGS, PLACES, MACHINES, CAPSULES, WALKS } from "../maps/town.js";
+import { boxes, wedges, rails, map, LIMIT, aside } from "../core/world.js";
+import {
+  BUILDINGS,
+  TOWERS,
+  DISTRICTS,
+  PLACES,
+  MACHINES,
+  CAPSULES,
+  WALKS,
+} from "../maps/town.js";
 import {
   INK,
   CREAM,
@@ -20,7 +28,6 @@ import {
   floorPlan,
   Quads,
   Cubes,
-  CELL,
   glow,
 } from "./paint.js";
 import {
@@ -49,9 +56,20 @@ import {
   roofOf,
   outskirts,
   wards,
+  streetside,
 } from "./wards.js";
-import { skyline, ribs } from "./themes.js";
+import { ribs } from "./themes.js";
+import { horizon } from "./horizon.js";
+import { drawThings, SOLID_THINGS } from "./things.js";
 import { Street } from "./street.js";
+import { Fittings, chance } from "./fittings.js";
+import { Ground } from "./ground.js";
+import { ROAD, streets as roads, skyloop } from "./skyloop.js";
+import { spires } from "./spires.js";
+import { LOOKS as LOOKS_OF } from "./districts/index.js";
+import { Facades, afar } from "./facade.js";
+import { Turf } from "./turf.js";
+import { house } from "./houses.js";
 import { sheer } from "./veil.js";
 import { steps } from "../characters/steps.js";
 import { loadTownsfolk } from "./townsfolk.js";
@@ -110,7 +128,8 @@ const SHOPS = {
     "#dba54a",
     "cups",
   ],
-  wars: ["部品横丁", "Parts Wars", "#241c22", "#ff7a4a", "#ff5630", "wheels"],
+  cups: ["杯の館", "Cup hall", "#1f2c40", "#ffc62b", "#19a7c9", "hall"],
+  wars: ["部品横丁", "Coil Duels", "#241c22", "#ff7a4a", "#ff5630", "wheels"],
   flower: [
     "花 ことり",
     "Little Bird flowers",
@@ -163,7 +182,7 @@ const SHOPS = {
   ],
   wheels: [
     "車輪工房",
-    "Wheel workshop",
+    "Coil workshop",
     "#34404e",
     "#ffe0a8",
     "#19e3f2",
@@ -418,6 +437,22 @@ const fronts = () =>
         else backDoor(g, i - KEYS.length - 2);
         g.restore();
       }
+    },
+    false,
+  );
+// What one sees at the back of each shop: its goods, twice along the wall.
+const goods = () =>
+  paint(
+    1536,
+    768,
+    (g) => {
+      KEYS.forEach((key, i) => {
+        const [, , , light, , what] = SHOPS[key];
+        g.save();
+        g.translate((i % 8) * 192, floor(i / 8) * 128);
+        pane(g, 0, 0, 192, 128, light, what);
+        g.restore();
+      });
     },
     false,
   );
@@ -748,6 +783,7 @@ const SIGN = {
   sake: 0,
   cafe: 3,
   wars: 11,
+  cups: 10,
   flower: 12,
   tea: 13,
   dojo: 10,
@@ -1055,6 +1091,7 @@ const KEEPERS = {
   wheels: ["mechanic", 1],
   arcade: ["clerk", 1],
   wars: ["city", 1],
+  cups: ["teacher", 0],
   garage: ["mechanic", 0],
   dojo: ["teacher", 0],
   dome: ["city", 0],
@@ -1065,7 +1102,7 @@ const KEEPERS = {
 const OUT = { n: [0, 1], s: [0, -1], w: [1, 0], e: [-1, 0] };
 const STROLL = 0.44, // how far a leg swings, in radians
   PACES = 4.3, // radians of a stride to the metre, so that no shoe slides
-  FAR = 85; // metres from the lens beyond which nobody is drawn
+  FAR = 64; // metres from the lens beyond which nobody is drawn
 class People {
   constructor(scene) {
     this.list = [];
@@ -1168,7 +1205,8 @@ class People {
       (e) => console.warn("No townspeople:", e),
     );
   }
-  update(clock, me, eye) {
+  // `scene`: somebody talks in a close-up; nobody walks through that.
+  update(clock, me, eye, scene) {
     const dt = min(0.05, max(0, clock - this.last));
     this.last = clock;
     if (!this.crowds) return;
@@ -1195,6 +1233,11 @@ class People {
         p.yaw += atan2(sin(yaw - p.yaw), cos(yaw - p.yaw)) * min(1, dt * 7);
         yaw = p.yaw;
       }
+      // Further off than anybody is drawn, they only walk on.
+      if (eye && hypot(x - eye.x, z - eye.z) > FAR + 2) {
+        p.fear = p.off = 0;
+        return;
+      }
       // Out of the way, square to where they are going.
       const sx = cos(yaw),
         sz = -sin(yaw),
@@ -1207,13 +1250,15 @@ class People {
           p.pace &&
           this.still.find((o) => abs(o.x - x) < 1.5 && abs(o.z - z) < 1.5),
         right = (qx, qz) => (qx * sx + qz * sz > 0 ? -1 : 1),
+        // And round what stands in the way.
+        lane = p.pace ? aside(x, z, sx, sz) : 0,
         want = !p.pace
           ? 0
           : close
             ? right(px, pz) * 0.95
             : met
               ? right(-met.out[0], -met.out[1]) * 0.75
-              : 0;
+              : lane;
       p.off += (want - p.off) * min(1, dt * 8);
       p.fear +=
         (close * min(1, (me?.speed || 0) / 9) - p.fear) * min(1, dt * 6);
@@ -1229,6 +1274,7 @@ class People {
         const ex = x - eye.x,
           ez = z - eye.z;
         if (hypot(ex, ez) > FAR) return;
+        if (scene && p.pace && hypot(ex, ez) < 4.5) return;
         if (me && ex * (me.x - eye.x) + ez * (me.z - eye.z) < -3 * ahead)
           return;
       }
@@ -1268,7 +1314,8 @@ class People {
 }
 
 // ----------------------------------------------------------------- capsules
-const SHELL = [0xf4f0ff, 0x19e3f2, 0xffbb19];
+const SHELL = [0xf4f0ff, 0x19e3f2, 0xffbb19, 0xff3d9a],
+  GLINT = 150; // metres from the lens beyond which none is drawn
 class Capsules {
   constructor(scene) {
     const half = (top) =>
@@ -1299,10 +1346,9 @@ class Capsules {
       CAPSULES.length,
     );
     this.all = [this.low, this.high, this.core, this.ring];
-    CAPSULES.forEach(([, , grade], i) => {
-      const c = new T.Color(SHELL[grade]);
-      for (const m of [this.low, this.core, this.ring]) m.setColorAt(i, c);
-    });
+    this.hues = SHELL.map((c) => new T.Color(c));
+    for (const m of [this.low, this.core, this.ring])
+      m.setColorAt(0, this.hues[0]);
     for (const m of this.all) {
       m.frustumCulled = false;
       scene.add(m);
@@ -1311,25 +1357,70 @@ class Capsules {
     this.q = new T.Quaternion();
     this.up = new T.Vector3(0.2, 1, 0).normalize();
     this.v = new T.Vector3();
-    this.s = new T.Vector3();
+    this.s = new T.Vector3(1, 1, 1);
   }
-  update(clock, script) {
+  update(clock, script, eye) {
     const list = script?.capsules;
-    for (const m of this.all) m.visible = !!list;
-    if (!list) return;
-    list.forEach((c, i) => {
-      const k = script.found.has(c.i) ? 0 : 1,
-        y = c.y + 0.75 + sin(clock * 2 + i) * 0.09;
-      this.q.setFromAxisAngle(this.up, clock * 1.3 + i);
-      this.m.compose(this.v.set(c.x, y, c.z), this.q, this.s.setScalar(k));
+    for (const m of this.all) m.visible = !!list && !!eye;
+    if (!list || !eye) return;
+    let n = 0;
+    for (const c of list) {
+      // Only those that are still there, near enough to be made out.
+      if (script.found.has(c.i) || hypot(c.x - eye.x, c.z - eye.z) > GLINT)
+        continue;
+      const i = n++,
+        y = c.y + 0.75 + sin(clock * 2 + c.i) * 0.09;
+      this.q.setFromAxisAngle(this.up, clock * 1.3 + c.i);
+      this.m.compose(this.v.set(c.x, y, c.z), this.q, this.s);
       this.low.setMatrixAt(i, this.m);
       this.high.setMatrixAt(i, this.m);
       this.core.setMatrixAt(i, this.m);
-      this.m.makeScale(k, k, k).setPosition(c.x, c.y + 0.06, c.z);
+      this.m.makeTranslation(c.x, c.y + 0.06, c.z);
       this.ring.setMatrixAt(i, this.m);
-    });
-    for (const m of this.all) m.instanceMatrix.needsUpdate = true;
+      for (const m of [this.low, this.core, this.ring])
+        m.setColorAt(i, this.hues[c.grade]);
+    }
+    for (const m of this.all) {
+      m.count = n;
+      m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    }
   }
+}
+
+// ------------------------------------------------------------------ the ground
+// The shapes of a Ground in one flat mesh, one painted over the other in the order
+// they were laid. Each lies a hair above those before it, which shows the order,
+// but thousands of hairs are a step, and far off too thin for the chip to tell.
+function paved(pen, scene) {
+  const all = [];
+  for (const { p, c } of pen.cells.values())
+    for (let i = 0; i < p.length; i += 9)
+      all.push({ y: p[i + 1], i, p, c, n: all.length });
+  all.sort((a, b) => a.y - b.y || a.n - b.n);
+  const place = new Float32Array(all.length * 9),
+    color = new Float32Array(all.length * 9);
+  all.forEach(({ i, p, c }, k) => {
+    for (let q = 0; q < 9; q++) {
+      place[k * 9 + q] = q % 3 === 1 ? 0.004 : p[i + q];
+      color[k * 9 + q] = c[i + q];
+    }
+  });
+  const g = new T.BufferGeometry();
+  g.setAttribute("position", new T.BufferAttribute(place, 3));
+  g.setAttribute("color", new T.BufferAttribute(color, 3));
+  const m = new T.Mesh(
+    g,
+    new T.MeshBasicMaterial({
+      vertexColors: true,
+      side: T.DoubleSide,
+      depthFunc: T.AlwaysDepth,
+    }),
+  );
+  m.renderOrder = -1;
+  scene.add(m);
+  pen.cells.clear();
+  pen.n = 0;
 }
 
 // ------------------------------------------------------------------ scenery
@@ -1351,19 +1442,19 @@ const HERE = new Set([
   "shelter",
   "stairs",
   "van",
+  "car",
   "vend",
+  "storey",
   ...KINDS,
+  ...ROAD,
+  ...DISTRICTS.flatMap(({ id }) => LOOKS_OF[id].kinds),
+  ...SOLID_THINGS,
 ]);
 // The street level of a house. Its doors have to let a skater of 2.25 m in.
 const GROUND = 4.3;
 function scenery(kit) {
-  const { scene, solid, neon, pools } = kit;
-  skyline(kit, {
-    near: 0x9aa6d8,
-    far: 0x5a68a8,
-    dark: 0x151a34,
-    neon: [HOT, CYAN, 0xff5a3c, VIOLET],
-  });
+  const { scene, solid, neon, pools, sights } = kit;
+  const yonder = horizon(scene);
   const flat = (map, o = {}) =>
       new T.MeshBasicMaterial({ map, side: T.DoubleSide, ...o }),
     shop = new Quads(),
@@ -1378,7 +1469,12 @@ function scenery(kit) {
     halos = new Cubes(),
     leaves = new Cubes(),
     street = new Street(),
+    fit = new Fittings(street),
+    parts = new Facades(),
+    nameplates = new Quads(), // the boards over the shops
     wires = [];
+  // First of all, so that whatever is strewn about later keeps clear of them.
+  drawThings(street, { solid, pools, halos });
   for (const k of [...Object.keys(STYLES), ...MORE_STYLES])
     over[k] = new Quads();
   const lantern = (x, y, z, color = 0xff4a2c, r = 0.24) => {
@@ -1453,62 +1549,177 @@ function scenery(kit) {
   };
 
   // ------------------------------------------------------------- buildings
-  BUILDINGS.forEach(([x0, x1, z0, z1, top, style, open, key], i) => {
-    const b = {
-        x: (x0 + x1) / 2,
-        z: (z0 + z1) / 2,
-        hx: (x1 - x0) / 2,
-        hz: (z1 - z0) / 2,
-        top,
-      },
-      H = min(GROUND, top - 0.5),
-      K = H / 3.6,
-      floors = top - H < 2.4 ? (top - H) / 3.2 : max(1, round((top - H) / 3.1)),
-      [, , , light, sign] = SHOPS[key],
-      index = KEYS.indexOf(key),
-      // Houses of the outer wards are built the same down to the street.
-      outer = !(style in STYLES),
-      hue = tintOf(style, i),
-      plain = (w, h) => [0, 0, max(1, round(w)) / 8, h / 6.4];
-    solid.add(
-      0x1a1726,
-      b.x,
-      top / 2,
-      b.z,
-      b.hx * 2 - 0.06,
-      top - 0.04,
-      b.hz * 2 - 0.06,
-    );
-    for (const side of "nswe") {
-      const f = FACE[side](b),
-        len = f[6],
-        isOpen = open.includes(side),
-        k = outer ? shade(hue, SHADE[side]) : grey(SHADE[side]);
-      // The street level.
-      if (isOpen) {
-        const w = min(len, 8),
-          mid = min(len - w / 2, max(w / 2, doorAt(b, side) ?? len / 2)),
-          c = cell(index),
-          [px, py, pw, ph] = cell(KEYS.length),
-          [sx, sy, sw, sh] = cell(KEYS.length + 1);
-        sheet(
-          shop,
-          f,
-          mid - w / 2,
-          mid + w / 2,
-          0,
-          H,
-          0.02,
-          c,
-          grey(SHADE[side]),
-        );
-        for (const [a, e] of [
-          [0, mid - w / 2],
-          [mid + w / 2, len],
-        ])
-          if (e - a > 0.05 && outer)
-            sheet(over[style], f, a, e, 0, H, 0.02, plain(e - a, H), k);
-          else if (e - a > 0.05)
+  [...BUILDINGS, ...TOWERS].forEach(
+    ([x0, x1, z0, z1, top, style, open, key], i) => {
+      const b = {
+          x: (x0 + x1) / 2,
+          z: (z0 + z1) / 2,
+          hx: (x1 - x0) / 2,
+          hz: (z1 - z0) / 2,
+          top,
+        },
+        H = min(GROUND, top - 0.5),
+        K1 = H / GROUND,
+        floors =
+          top - H < 2.4 ? (top - H) / 3.2 : max(1, round((top - H) / 3.1)),
+        [, , , light, sign] = SHOPS[key],
+        index = KEYS.indexOf(key),
+        // Houses of the outer wards are built the same down to the street.
+        outer = !(style in STYLES),
+        hue = tintOf(style, i),
+        plain = (w, h) => [0, 0, max(1, round(w)) / 8, h / 6.4];
+      // What is behind the windows: nothing comes out further than this.
+      solid.add(
+        0x1a1726,
+        b.x,
+        top / 2,
+        b.z,
+        b.hx * 2 - 2,
+        top - 0.04,
+        b.hz * 2 - 2,
+      );
+      const middle = (side) => {
+        const len = FACE[side](b)[6],
+          w = min(len, 8);
+        return min(len - w / 2, max(w / 2, doorAt(b, side) ?? len / 2));
+      };
+      house(parts, b, { style, i, open, hue, shop: index, mid: middle });
+      shop.home = over[style].home = [b.x, b.z];
+      for (const side of "nswe") {
+        const f = FACE[side](b),
+          len = f[6],
+          isOpen = open.includes(side),
+          k = outer ? shade(hue, SHADE[side]) : grey(SHADE[side]);
+        // The street level.
+        if (isOpen) {
+          const w = min(len, 8),
+            mid = middle(side),
+            c = cell(index),
+            [px, py, pw, ph] = cell(KEYS.length),
+            [sx, sy, sw, sh] = cell(KEYS.length + 1);
+          sheet(
+            shop,
+            f,
+            mid - w / 2,
+            mid + w / 2,
+            0,
+            H,
+            0.02,
+            c,
+            grey(SHADE[side]),
+          );
+          for (const [a, e] of [
+            [0, mid - w / 2],
+            [mid + w / 2, len],
+          ])
+            if (e - a > 0.05 && outer)
+              sheet(over[style], f, a, e, 0, H, 0.02, plain(e - a, H), k);
+            else if (e - a > 0.05)
+              sheet(
+                shop,
+                f,
+                a,
+                e,
+                0,
+                H,
+                0.02,
+                e - a > 2.5
+                  ? [sx, sy, sw, sh]
+                  : [px, py, (pw * (e - a)) / 8, ph],
+                k,
+              );
+          // Its board stands out of the wall, near and far.
+          const by = (H * 3.24) / GROUND,
+            [nx, ny, nw, nh] = c;
+          nameplates.add(
+            at3(f, mid - w / 2 + 0.1, 0.25, by),
+            at3(f, mid + w / 2 - 0.1, 0.25, by),
+            at3(f, mid + w / 2 - 0.1, 0.25, H - 0.06),
+            at3(f, mid - w / 2 + 0.1, 0.25, H - 0.06),
+            nx + nw * 0.982,
+            ny + nh * 0.978,
+            0xffffff,
+            1,
+            nx + nw * 0.018,
+            ny + nh * 0.752,
+          );
+          // Light falls out of the windows onto the wet street.
+          sheet(spill, f, mid - w / 2, mid + w / 2, 0, 0, 0, undefined, light);
+          const n = spill.p.length;
+          const far = [
+              spot(f, mid + w / 2 + 1, 5.4),
+              spot(f, mid - w / 2 - 1, 5.4),
+            ],
+            put = (at, [x, z], y = 0.045) => {
+              spill.p[at] = x;
+              spill.p[at + 1] = y;
+              spill.p[at + 2] = z;
+            };
+          // Corners a, b, c, a, c, d: the last two lie out in the street.
+          for (const [v, p] of [
+            [0, spot(f, mid - w / 2, 0.05)],
+            [1, spot(f, mid + w / 2, 0.05)],
+            [2, far[0]],
+            [3, spot(f, mid - w / 2, 0.05)],
+            [4, far[0]],
+            [5, far[1]],
+          ])
+            put(n - 18 + v * 3, p);
+          // Cloth or steel over the windows; wooden houses have a curtain in
+          // the door and a lantern on each pier instead.
+          const tone = new T.Color(sign).getHex(),
+            yaw = atan2(f[4], f[5]),
+            form = [0, 2, 1, 0][i % 4];
+          if (style === "wood" || style === "edo") {
+            street.put("noren", ...at3(f, mid, 0.02, 2.86 * K1), yaw, 1, tone);
+            for (const s of [-1, 1]) {
+              const [x, z] = spot(f, mid + s * (w / 2 - 0.16), 0.52);
+              lantern(x, 2.66 * K1, z, i % 3 ? 0xff4a2c : 0xffb84a, 0.34);
+            }
+          } else {
+            fit.awning(
+              form,
+              f,
+              mid,
+              3.24 * K1,
+              round((w - 0.5) * 2) / 2,
+              tone,
+              form === 1
+                ? new T.Color(light).getHex()
+                : i % 2
+                  ? shade(tone, 0.72)
+                  : CREAM,
+            );
+            if (form !== 1)
+              stick(
+                neon,
+                f,
+                new T.Color(light).getHex(),
+                mid,
+                3.08 * K1,
+                0.12,
+                w - 1,
+                0.06,
+                0.08,
+              );
+          }
+          // Lamps on bent arms over its board.
+          if (i % 3 !== 1 && top > 5)
+            for (const o of [-0.34, 0, 0.34])
+              street.put(
+                "gooseneck",
+                ...at3(f, mid + o * w, 0.12, H + 0.1),
+                yaw,
+              );
+        } else if (outer)
+          sheet(over[style], f, 0, len, 0, H, 0.02, plain(len, H), k, 0.75);
+        else {
+          for (let a = 0; a < len; a += 8) {
+            const e = min(len, a + 8),
+              pick = (i * 3 + "nswe".indexOf(side) + a / 8) % 5,
+              [px, py, pw, ph] = cell(
+                KEYS.length + (pick === 4 ? 0 : 2 + pick),
+              );
             sheet(
               shop,
               f,
@@ -1517,254 +1728,133 @@ function scenery(kit) {
               0,
               H,
               0.02,
-              e - a > 2.5 ? [sx, sy, sw, sh] : [px, py, (pw * (e - a)) / 8, ph],
-              k,
+              [px, py, (pw * (e - a)) / 8, ph],
+              grey(SHADE[side] * 0.9),
             );
-        // Light falls out of the windows onto the wet street.
-        sheet(spill, f, mid - w / 2, mid + w / 2, 0, 0, 0, undefined, light);
-        const n = spill.p.length;
-        const far = [
-            spot(f, mid + w / 2 + 1, 5.4),
-            spot(f, mid - w / 2 - 1, 5.4),
-          ],
-          put = (at, [x, z], y = 0.045) => {
-            spill.p[at] = x;
-            spill.p[at + 1] = y;
-            spill.p[at + 2] = z;
-          };
-        // Corners a, b, c, a, c, d: the last two lie out in the street.
-        for (const [v, p] of [
-          [0, spot(f, mid - w / 2, 0.05)],
-          [1, spot(f, mid + w / 2, 0.05)],
-          [2, far[0]],
-          [3, spot(f, mid - w / 2, 0.05)],
-          [4, far[0]],
-          [5, far[1]],
-        ])
-          put(n - 18 + v * 3, p);
-        // An awning, striped or plain, and lanterns or a lit edge under it.
-        const stripes = i % 2 === 0,
-          parts = 8;
-        for (let a = 0; a < parts; a++)
-          stick(
-            solid,
-            f,
-            stripes && a % 2 ? CREAM : new T.Color(sign).getHex(),
-            mid - w / 2 + 0.3 + ((a + 0.5) * (w - 0.6)) / parts,
-            2.5 * K,
-            0.42,
-            (w - 0.6) / parts,
-            0.09,
-            0.86,
-          );
-        stick(
-          solid,
+          }
+        }
+        // The floors above.
+        sheet(
+          over[style],
           f,
-          new T.Color(sign).getHex(),
-          mid,
-          2.4 * K,
-          0.84,
-          w - 0.6,
-          0.2,
-          0.05,
+          0,
+          len,
+          H,
+          top,
+          0.02,
+          [0, 0, max(1, round(len / 8)), floors / 2],
+          k,
+          0.86,
         );
-        if (style === "wood" || style === "edo")
-          for (let u = mid - w / 2 + 0.8; u < mid + w / 2 - 0.4; u += 1.5) {
-            const [x, z] = spot(f, u, 0.74);
-            lantern(x, 2.02 * K, z, i % 3 ? 0xff4a2c : 0xffb84a, 0.3);
+        stick(solid, f, 0x1a1726, len / 2, H, 0.05, len, 0.16, 0.1);
+        // Sides without a shop: units with a fan, pipes, meters.
+        if (!isOpen) {
+          for (let u = 1.8; u < len - 1.6; u += 3.6) {
+            if (rnd() < 0.3) continue;
+            const y = H + 0.9 + (rnd() < 0.5 && top > 8 ? 3.1 : 0);
+            if (y > top - 0.8) continue;
+            street.put("cooler", ...at3(f, u, 0.02, y), atan2(f[4], f[5]));
           }
-        else
-          stick(
-            neon,
-            f,
-            new T.Color(light).getHex(),
-            mid,
-            2.36 * K,
-            0.74,
-            w - 0.8,
-            0.06,
-            0.1,
-          );
-        // What stands in front, right against the wall.
-        for (const [u, what] of [
-          [mid - 3.35, i % 5],
-          [mid + 3.3, (i + 2) % 5],
-        ]) {
-          if (u < 0.7 || u > len - 0.7) continue;
-          const [x, z] = spot(f, u, what === 1 ? 0.5 : 0.72),
-            yaw = atan2(f[4], f[5]);
-          if (what === 0)
+          stick(solid, f, 0x6d7488, 0.5, top / 2, 0.09, 0.13, top - 0.2, 0.13);
+          if (!outer || style === "rust" || style === "brutal")
             street.put(
-              "pot",
-              x,
-              0,
-              z,
-              u,
-              1,
-              [0xb8603a, 0x3a5a78, 0x8a92a0][i % 3],
-              [0x3f8a4c, 0x5fae62, 0x7ac070],
+              "meters",
+              ...at3(f, len - 1, 0.02, 1.9),
+              atan2(f[4], f[5]),
             );
-          else if (what === 1)
-            street.put("crates", x, 0, z, yaw, 1, 0xd8a03a, 0x3a7ac8, 0xc8483a);
-          else if (what === 2) street.put("menu", x, 0, z, yaw + 0.25);
-          else if (what === 3)
-            street.put(
-              "standing",
-              x,
-              0,
-              z,
-              yaw + 0.5,
-              1,
-              new T.Color(sign).getHex(),
-            );
-          else
-            street.put("capsules", ...at3(f, u, 0.36), yaw, 0.92, HUES[i % 8]);
         }
-      } else if (outer)
-        sheet(over[style], f, 0, len, 0, H, 0.02, plain(len, H), k, 0.75);
-      else {
-        for (let a = 0; a < len; a += 8) {
-          const e = min(len, a + 8),
-            pick = (i * 3 + "nswe".indexOf(side) + a / 8) % 5,
-            [px, py, pw, ph] = cell(KEYS.length + (pick === 4 ? 0 : 2 + pick));
-          sheet(
-            shop,
-            f,
-            a,
-            e,
-            0,
-            H,
-            0.02,
-            [px, py, (pw * (e - a)) / 8, ph],
-            grey(SHADE[side] * 0.9),
-          );
-        }
-      }
-      // The floors above.
-      sheet(
-        over[style],
-        f,
-        0,
-        len,
-        H,
-        top,
-        0.02,
-        [0, 0, max(1, round(len / 8)), floors / 2],
-        k,
-        0.86,
-      );
-      stick(solid, f, 0x1a1726, len / 2, H, 0.05, len, 0.16, 0.1);
-      // Sides without a shop: units with a fan, pipes, meters.
-      if (!isOpen) {
-        for (let u = 1.8; u < len - 1.6; u += 3.6) {
-          if (rnd() < 0.3) continue;
-          const y = H + 0.9 + (rnd() < 0.5 && top > 8 ? 3.1 : 0);
-          if (y > top - 0.8) continue;
-          street.put("cooler", ...at3(f, u, 0.02, y), atan2(f[4], f[5]));
-        }
-        stick(solid, f, 0x6d7488, 0.5, top / 2, 0.09, 0.13, top - 0.2, 0.13);
-        if (!outer || style === "rust" || style === "brutal")
-          street.put(
-            "meters",
-            ...at3(f, len - 1, 0.02, 1.9),
-            atan2(f[4], f[5]),
-          );
-      }
-      // Signs stand out from the wall above head height.
-      if (isOpen && top > 5.8) {
-        const w = 0.92,
-          h = min(3.7, top - 4.1),
-          tall = top > 7 ? 2 : 1;
-        for (let q = 0; q < tall; q++) {
-          const u = q ? len - 0.55 : 0.55,
-            word = q ? UPSTAIRS[(i + "nswe".indexOf(side)) % 6] : SIGN[key],
-            a = spot(f, u, 0.12),
-            c = spot(f, u, 0.12 + w),
-            y0 = 3.9,
-            to = (i + q) % 7 === 3 ? flicker : signs;
-          for (const e of [-1, 1]) {
-            // Which end is on the left for whoever looks at this side.
-            const nx = f[2] * e,
-              nz = f[3] * e,
-              [l, m] = (f[4] * nz - f[5] * nx > 0 ? [a, c] : [c, a]).map(
-                ([x, z]) => [x + nx * 0.075, z + nz * 0.075],
+        // Signs stand out from the wall above head height.
+        if (isOpen && top > 5.8) {
+          const w = 0.92,
+            h = min(3.7, top - 4.1),
+            tall = top > 7 ? 2 : 1;
+          // Everybody who rents a room upstairs, on one rack.
+          const rack = tall > 1 && chance(i, side.charCodeAt(0)) < 0.5;
+          if (rack)
+            fit.stack(f, len - 0.5, 3.9, min(7, floor((top - 4.2) / 0.62)), i);
+          for (let q = 0; q < (rack ? 1 : tall); q++) {
+            const u = q ? len - 0.55 : 0.55,
+              word = q ? UPSTAIRS[(i + "nswe".indexOf(side)) % 6] : SIGN[key],
+              a = spot(f, u, 0.12),
+              c = spot(f, u, 0.12 + w),
+              y0 = 3.9,
+              to = (i + q) % 7 === 3 ? flicker : signs;
+            for (const e of [-1, 1]) {
+              // Which end is on the left for whoever looks at this side.
+              const nx = f[2] * e,
+                nz = f[3] * e,
+                [l, m] = (f[4] * nz - f[5] * nx > 0 ? [a, c] : [c, a]).map(
+                  ([x, z]) => [x + nx * 0.075, z + nz * 0.075],
+                );
+              to.add(
+                [l[0], y0, l[1]],
+                [m[0], y0, m[1]],
+                [m[0], y0 + h, m[1]],
+                [l[0], y0 + h, l[1]],
+                (word + 1) / 32,
+                1,
+                0xffffff,
+                1,
+                word / 32,
+                0,
               );
-            to.add(
-              [l[0], y0, l[1]],
-              [m[0], y0, m[1]],
-              [m[0], y0 + h, m[1]],
-              [l[0], y0 + h, l[1]],
-              (word + 1) / 32,
-              1,
-              0xffffff,
-              1,
-              word / 32,
-              0,
+            }
+            stick(
+              solid,
+              f,
+              INK,
+              u,
+              y0 + h / 2,
+              0.12 + w / 2,
+              0.13,
+              h + 0.1,
+              w + 0.06,
             );
+            const [hx, hz] = spot(f, u, 0.7);
+            halos.add(HUES[word % 8], hx, y0 + h / 2, hz, 3.4, h + 3, 1);
           }
-          stick(
-            solid,
-            f,
-            INK,
-            u,
-            y0 + h / 2,
-            0.12 + w / 2,
-            0.13,
-            h + 0.1,
-            w + 0.06,
-          );
-          const [hx, hz] = spot(f, u, 0.7);
-          halos.add(HUES[word % 8], hx, y0 + h / 2, hz, 3.4, h + 3, 1);
         }
       }
-    }
-    // Roofs: a parapet that is only a line, so that nobody trips, and clutter
-    // against the edges.
-    lid(
-      b,
-      roofOf(style, i) ?? [0x5d6480, 0x6a5a68, 0x56707a, 0x6b6478][i % 4],
-      outer,
-    );
-    if (style === "wood" || style === "edo") eaves(b, 0x2f3a4c, 0x46566e, 0.42);
-    else if (style === "canal") eaves(b, 0x2f6a72, 0x5a9aa0, 0.36);
-    else if (style === "brutal" || style === "rust")
-      eaves(
+      // Roofs: a parapet that is only a line, so that nobody trips, and clutter
+      // against the edges.
+      lid(
         b,
-        style === "rust" ? 0x5a3a2c : 0x8a8880,
-        style === "rust" ? 0x7a4a34 : 0xb4b2a8,
-        0.16,
+        roofOf(style, i) ?? [0x5d6480, 0x6a5a68, 0x56707a, 0x6b6478][i % 4],
+        outer,
       );
-    else {
-      const c =
-        style === "white"
-          ? 0x6ac0ff
-          : style === "candy"
-            ? 0xffffff
-            : HUES[(i * 3) % 8];
-      for (const s of [-1, 1]) {
-        neon.add(c, b.x + s * b.hx, top - 0.05, b.z, 0.1, 0.1, b.hz * 2);
-        neon.add(c, b.x, top - 0.05, b.z + s * b.hz, b.hx * 2, 0.1, 0.1);
+      if (style === "wood" || style === "edo")
+        eaves(b, 0x2f3a4c, 0x46566e, 0.42);
+      else if (style === "canal") eaves(b, 0x2f6a72, 0x5a9aa0, 0.36);
+      else if (style === "brutal" || style === "rust")
+        eaves(
+          b,
+          style === "rust" ? 0x5a3a2c : 0x8a8880,
+          style === "rust" ? 0x7a4a34 : 0xb4b2a8,
+          0.16,
+        );
+      else {
+        const c =
+          style === "white"
+            ? 0x6ac0ff
+            : style === "candy"
+              ? 0xffffff
+              : HUES[(i * 3) % 8];
+        for (const s of [-1, 1]) {
+          neon.add(c, b.x + s * b.hx, top - 0.05, b.z, 0.1, 0.1, b.hz * 2);
+          neon.add(c, b.x, top - 0.05, b.z + s * b.hz, b.hx * 2, 0.1, 0.1);
+        }
       }
-    }
-    const cx = b.x + (i % 2 ? 1 : -1) * (b.hx - 1.1),
-      cz = b.z + (i % 3 ? 1 : -1) * (b.hz - 1.1),
-      free = (x, z) =>
-        !boxes.some(
-          (o) =>
-            o.top > top + 0.1 &&
-            abs(x - o.x) < o.hx + 0.9 &&
-            abs(z - o.z) < o.hz + 0.9,
-        ) && !CAPSULES.some((c) => hypot(c[0] - x, c[1] - z) < 2);
-    if (free(cx, cz))
-      street.put(i % 3 ? "chiller" : "tank", cx, top, cz, (i % 4) * (PI / 2));
-    const ax = b.x - (i % 2 ? 1 : -1) * (b.hx - 0.6);
-    if (free(ax, cz)) street.put("aerial", ax, top, cz, i);
-  });
+      // The new districts may ask for the same with `fit.adorn`.
+      if (max(abs(b.x), abs(b.z)) < 124) fit.adorn(b, i, style, open, H);
+      else fit.roof(b, i, style);
+    },
+  );
 
   // ------------------------------------------------- shrine, pagoda, railway
   const TILE = 0x2f4a52,
     RED = 0xc8382c,
     STONE = 0x7d8292;
+  let vans = 0;
   for (const b of boxes) {
     const mid = (b.top + b.base) / 2,
       tall = b.top - b.base,
@@ -1994,10 +2084,16 @@ function scenery(kit) {
       street.put("shelter", b.x, 0, b.z);
       pools.add(0x9fc8ff, b.x, 0.05, b.z, 4, 1, 2.4);
     } else if (b.kind === "van") {
-      const c = [0xe8ecf2, 0x3f8f8a, 0xe0b040, 0xc8543c][
-        (abs(round(b.x)) + abs(round(b.z))) % 4
-      ];
-      street.put("van", b.x, 0, b.z, b.hz > b.hx ? PI / 2 : 0, 1, c);
+      // Each in the box of a van: no two the same.
+      const [what, ...how] = [
+        ["truck", 0x2f6fb8, 0xe8ecf2],
+        ["snackvan", 0x3f8f8a, 0xffc23a],
+        ["minibus", 0xf0ece0, 0x2f8f5a],
+        ["van", 0xe0b040],
+        ["truck", 0xd8483a, 0xf0e4c8],
+        ["snackvan", 0xe8a0b4, 0xd8302c],
+      ][vans++ % 6];
+      street.put(what, b.x, 0, b.z, b.hz > b.hx ? PI / 2 : 0, 1, ...how);
     } else if (b.kind === "screen") {
       block(INK);
       const n = ["39", "-23", "-48"].indexOf(String(round(b.x - b.hx))),
@@ -2097,43 +2193,7 @@ function scenery(kit) {
     solid.add(RED, x, 2.1, 19.5, 0.12, 0.12, 9.4, tilt);
   }
 
-  // ------------------------------------------------------- things in the street
-  // Stone lanterns up the way to the shrine.
-  for (const [x, z, y] of [
-    [-38.6, 14.6, 0],
-    [-27.4, 14.6, 0],
-    [-36.4, 26, 2.4],
-    [-29.6, 26, 2.4],
-    [-36.4, 31, 2.4],
-    [-29.6, 31, 2.4],
-  ]) {
-    street.put("stone", x, y, z);
-    pools.add(0xffa050, x, y + 0.05, z, 2.6, 1, 2.6);
-  }
-  // Cherry trees.
-  const petal = [0xffb7d2, 0xffa0c4, 0xffd0e2];
-  for (const [x, z, y] of [
-    [-45, 27, 2.4],
-    [-45, 34, 2.4],
-    [-24.6, 29, 2.4],
-    [-24.6, 46, 2.4],
-    [-52, 24, 0],
-    [-52, 33, 0],
-    [-52, 42, 0],
-    [-43.2, 40.5, 2.4],
-  ]) {
-    street.put(
-      "tree",
-      x,
-      y,
-      z,
-      x * 3 + z,
-      0.95 + rnd() * 0.2,
-      (x + z) & 1,
-      ...petal,
-    );
-  }
-  // Poles with a transformer, and slack wires from one to the next.
+  // Slack wires from pole to pole.
   const poles = [
     [10.4, 24],
     [10.4, 38],
@@ -2147,26 +2207,6 @@ function scenery(kit) {
     [38.6, 10.4],
     [20.4, 10.4],
   ];
-  const pole = (x, z) => {
-    // Its lamp hangs over the street.
-    const far =
-        abs(x) > 60 || abs(z) > 60
-          ? 60.7
-          : abs(x) > 48 || abs(z) > 48
-            ? 50.4
-            : 10.4,
-      in_ = far === 10.4,
-      yaw =
-        abs(abs(x) - far) < 0.1
-          ? x > 0 === in_
-            ? -PI / 2
-            : PI / 2
-          : z > 0 === in_
-            ? PI
-            : 0;
-    street.put("pole", x, 0, z, yaw);
-    pools.add(0xffc27a, x, 0.05, z, 3.6, 1, 3.6);
-  };
   const wire = (a, b) => {
     for (const o of [-0.7, 0, 0.7])
       for (let k = 0; k < 10; k++)
@@ -2182,7 +2222,7 @@ function scenery(kit) {
     [-1, 1, 6],
   ]) {
     const line = poles.slice(0, last).map(([x, z]) => [x * sx, z * sz]);
-    line.forEach((q, i) => (pole(...q), i && wire(line[i - 1], q)));
+    line.forEach((q, i) => i && wire(line[i - 1], q));
   }
   for (const s of [-1, 1]) {
     const line = [
@@ -2192,7 +2232,7 @@ function scenery(kit) {
       [s * 42.6, -10.4],
       [s * 50.4, -10.4],
     ];
-    line.forEach((q, i) => (pole(...q), i && wire(line[i - 1], q)));
+    line.forEach((q, i) => i && wire(line[i - 1], q));
     const low = [
       [s * 10.4, -34],
       [s * 10.4, -50.4],
@@ -2200,32 +2240,10 @@ function scenery(kit) {
       [s * 50.4, -50.4],
       [s * 50.4, -34],
     ];
-    low.forEach((q, i) => (pole(...q), i && wire(low[i - 1], q)));
+    low.forEach((q, i) => i && wire(low[i - 1], q));
     wire(line[0], low[0]);
   }
-  // Traffic lights on the four corners of the scramble.
-  for (const a of [-1, 1])
-    for (const b of [-1, 1]) {
-      const x = a * 9.6,
-        z = b * 9.6;
-      // Two arms, one for each way.
-      street.put(
-        "traffic",
-        x,
-        0,
-        z,
-        b > 0 ? (a > 0 ? PI : -PI / 2) : a > 0 ? PI / 2 : 0,
-      );
-    }
   // Machines that sell cans all night, their backs against the wall.
-  const BACKS = [
-    ...poles.flatMap(([x, z]) => [
-      [x, z],
-      [-x, z],
-      [x, -z],
-      [-x, -z],
-    ]),
-  ];
   for (const { x, z, ox, oz } of MACHINES) {
     [-0.79, 0.79].forEach((o, k) =>
       street.put(
@@ -2240,30 +2258,6 @@ function scenery(kit) {
     );
     pools.add(0xbfe6ff, x + ox, 0.055, z + oz, 4.4, 1, 4.4);
     halos.add(0x9fd8ff, x + ox * 0.7, 1.6, z + oz * 0.7, 4.4, 3.2, 1);
-  }
-  // Bicycles and scooters against walls.
-  for (const [i, [x, z, along]] of [
-    [10.5, 43, 0],
-    [10.5, 45.4, 0],
-    [28.5, 10.5, 1],
-    [44, 10.5, 1],
-    [-10.5, 13, 0],
-    [-10.5, 28.6, 0],
-    [-46.5, -10.5, 1],
-    [-10.5, -37, 0],
-    [42, -10.5, 1],
-    [10.5, -45.6, 0],
-    [10.5, -48, 0],
-  ].entries()) {
-    street.put(
-      i % 3 === 1 ? "scooter" : "bike",
-      x,
-      0,
-      z,
-      (along ? 0 : PI / 2) + 0.06,
-      1,
-      HUES[(rnd() * 8) | 0],
-    );
   }
   // Strings of lanterns across Lantern Alley, over everybody's head.
   for (const [x0, z0, x1, z1] of [
@@ -2292,52 +2286,7 @@ function scenery(kit) {
     for (const z of [16, 28, 42])
       pools.add(0xff6a3a, 23 + k * 13, 0.05, z, 4, 1, 5);
 
-  // Along the kerbs of the two avenues, where nothing else is.
-  const KERB = [
-      "bins",
-      "trough",
-      "post",
-      "bollard",
-      "hydrant",
-      "cabinet",
-      "tree",
-      "standing",
-      "trough",
-      "bollard",
-      "cone",
-    ],
-    open = (x, z, r) =>
-      !collide({ x, y: 0, z }, r).touch &&
-      groundAt(x, z, 0.4) < 0.1 &&
-      !PLACES.some((q) => hypot(q.at[0] - x, q.at[1] - z) < 5) &&
-      !BACKS.some(([a, b]) => hypot(a - x, b - z) < 2.2);
-  let turnOf = 0;
-  for (const alongX of [0, 1])
-    for (const s of [-1, 1])
-      for (let u = -108; u <= 108; u += 5.4) {
-        // Beyond the arches the avenues are the wards' own.
-        if (abs(u) < 13 || abs(abs(u) - 57) < 5) continue;
-        const [x, z] = alongX ? [u, s * 9.35] : [s * 9.35, u],
-          what = KERB[turnOf++ % KERB.length];
-        if (!open(x, z, 0.8)) continue;
-        const yaw = alongX ? (s > 0 ? PI : 0) : s > 0 ? -PI / 2 : PI / 2,
-          how =
-            what === "trough"
-              ? [0x8a92a0, [HOT, 0xffc23a, 0xffffff]]
-              : what === "standing"
-                ? [HUES[turnOf % 8]]
-                : what === "tree"
-                  ? [
-                      turnOf & 1,
-                      ...(u > 0 === !alongX
-                        ? petal
-                        : [0x4f9a58, 0x5fae62, 0x3f8450]),
-                    ]
-                  : [];
-        street.put(what, x, 0, z, yaw, what === "tree" ? 0.82 : 1, ...how);
-      }
-
-  const outer = wards(kit, {
+  const tools = {
     street,
     over,
     lid: (b, tint) => lid(b, tint, true),
@@ -2345,9 +2294,37 @@ function scenery(kit) {
     leaves,
     halos,
     lantern,
-    pole,
     wire,
-  });
+    signs,
+    shop,
+    roofs,
+    spill,
+    facades: parts,
+    fit,
+    goodsOf: (key) => KEYS.indexOf(key),
+  };
+  const outer = wards(kit, tools);
+  skyloop(kit, tools);
+  spires(kit, tools);
+  const pen = new Ground();
+  roads(pen);
+  streetside(tools, pen);
+  const moving = DISTRICTS.map((layout) => {
+    const look = LOOKS_OF[layout.id],
+      [x0, x1, z0, z1] = layout.at,
+      mine = (b) => b.x > x0 && b.x < x1 && b.z > z0 && b.z < z1;
+    look.ground(pen);
+    return look.dress(kit, tools, {
+      layout,
+      boxes: boxes.filter(mine),
+      wedges: wedges.filter(mine),
+      rails: rails.filter((r) =>
+        mine({ x: (r.ax + r.bx) / 2, z: (r.az + r.bz) / 2 }),
+      ),
+    });
+  }).filter(Boolean);
+  paved(pen, scene);
+  pen.mesh(scene); // its words
 
   // ------------------------------------------------------------------ meshes
   const ground = new T.Mesh(
@@ -2359,17 +2336,23 @@ function scenery(kit) {
   ground.material.map.flipY = false;
   scene.add(ground);
   const store = flat(fronts());
-  shop.mesh(scene, store);
+  // Fog hides all there is on a wall from 330 metres on.
+  const draw = (quads, material, reach = 340) =>
+    sights.push(quads.squares(scene, material, reach));
+  draw(nameplates, store, 240);
+  draw(shop, afar(store.clone()));
+  const walls = parts.mesh(scene, goods(), 0x2a3a78, 0xff9a6a);
   for (const k in over)
-    over[k].mesh(scene, flat((k in STYLES ? upper : moreUpper)(k)));
+    if (over[k].p.length)
+      draw(over[k], afar(flat((k in STYLES ? upper : moreUpper)(k))));
   const plan = roofPlan("#8a8a98");
-  roofs.mesh(scene, flat(plan));
-  pale.mesh(scene, flat(roofPlan("#dcdce4")));
+  draw(roofs, flat(plan));
+  draw(pale, flat(roofPlan("#dcdce4")));
   const words = hanging();
-  signs.mesh(scene, flat(words, { fog: false }));
+  draw(signs, flat(words, { fog: false }));
   const blink = flat(words, { fog: false });
-  if (flicker.p.length) flicker.mesh(scene, blink);
-  big.mesh(scene, flat(boards(), { fog: false }));
+  draw(flicker, blink);
+  draw(big, flat(boards(), { fog: false }), 680);
   const fall = paint(
     8,
     64,
@@ -2383,26 +2366,28 @@ function scenery(kit) {
     },
     false,
   );
-  spill.mesh(
-    scene,
+  draw(
+    spill,
     glow({
       map: fall,
       opacity: 0.34,
       polygonOffset: true,
       polygonOffsetFactor: -2,
     }),
+    160,
   );
   const paper = sheer(new T.MeshBasicMaterial({ fog: false })),
-    // Paper over hoops: a barrel with ribs.
-    globe = new T.LatheGeometry(
-      [...Array(15)].map((_, k) => {
-        const t = k / 14,
-          r = 0.5 * Math.pow(sin(PI * (0.1 + t * 0.8)), 0.6);
-        return new T.Vector2(r * (k % 2 ? 1 : 0.93), t - 0.5);
-      }),
-      12,
-    );
-  for (const c of lamps.cells(CELL)) c.mesh(scene, paper, globe);
+    // Paper over hoops: a barrel with ribs, and one without for far off.
+    globe = (n, sides) =>
+      new T.LatheGeometry(
+        [...Array(n + 1)].map((_, k) => {
+          const t = k / n,
+            r = 0.5 * Math.pow(sin(PI * (0.1 + t * 0.8)), 0.6);
+          return new T.Vector2(r * (k % 2 || n < 9 ? 1 : 0.93), t - 0.5);
+        }),
+        sides,
+      );
+  sights.push(lamps.around(scene, paper, 150, globe(14, 12), globe(4, 6), 26));
   const leaf = sheer(
       new T.MeshStandardMaterial({
         flatShading: true,
@@ -2411,8 +2396,12 @@ function scenery(kit) {
       }),
     ),
     tuft = new T.IcosahedronGeometry(0.5, 1);
-  for (const c of leaves.cells(CELL)) c.mesh(scene, leaf, tuft);
-  const near = street.mesh(scene);
+  sights.push(
+    leaves.around(scene, leaf, 190, tuft, new T.IcosahedronGeometry(0.5), 30),
+    street.mesh(scene),
+    walls,
+  );
+  sights.push(fit.mesh(scene));
   // Halos turn to the lens by themselves: points, one size for each.
   const at = [],
     tint = [],
@@ -2493,21 +2482,24 @@ function scenery(kit) {
   glass.mesh(train, new T.MeshBasicMaterial());
   scene.add(train);
   for (const s of [-1, 1]) {
-    solid.add(0x222a44, 0, 11.4, s * (LIMIT + 6), LIMIT * 2 + 94, 0.8, 3.6);
-    for (let x = -LIMIT - 36; x <= LIMIT + 36; x += 16)
+    solid.add(0x222a44, 0, 11.4, s * (LIMIT + 6), LIMIT * 2 + 280, 0.8, 3.6);
+    for (let x = -LIMIT - 136; x <= LIMIT + 136; x += 16)
       solid.add(0x222a44, x, 5.6, s * (LIMIT + 6), 0.9, 11.2, 0.9);
   }
   const marks = new Signs(scene),
+    turf = new Turf(scene, solid),
     people = new People(scene),
     capsules = new Capsules(scene),
     m = new T.Matrix4();
   return (clock, sim, eye) => {
     const p = sim?.player;
-    people.update(clock, p, eye);
+    people.update(clock, p, eye, sim?.script?.scene);
+    if (sim?.script?.beaten) turf.show(sim.script.beaten);
     marks.update(clock, sim?.script?.town ? sim.script : null, eye);
-    capsules.update(clock, sim?.script?.town ? sim.script : null);
+    capsules.update(clock, sim?.script?.town ? sim.script : null, eye);
     outer(clock);
-    if (eye) near(eye);
+    yonder(clock);
+    for (const f of moving) f(clock, eye);
     for (const [i, [x, y, z, a]] of seeds.entries())
       where.setXYZ(
         i,
@@ -2535,7 +2527,7 @@ function scenery(kit) {
     // A tube that is about to go.
     const f = sin(clock * 23) + sin(clock * 7.3);
     blink.color.setScalar(f > 1.35 ? 0.3 : 1);
-    const way = LIMIT * 2 + 124,
+    const way = LIMIT * 2 + 224,
       lap = (clock * 24) % (way * 2);
     train.position.set(
       lap < way ? lap - way / 2 : way * 1.5 - lap,
@@ -2607,17 +2599,19 @@ const curtain = () =>
 
 export const town = {
   here: HERE,
+  horizon: true, // it brings the land beyond the wall itself
   neon: [GOLD, CYAN, HOT, VIOLET],
   sky: {
-    background: 0x0d1230,
-    fog: [0x1c2450, 60, 235],
+    background: 0x3a2f6a,
+    fog: [0x5a4488, 70, 330],
     stops: [
-      [-1, 0x141a3c],
-      [0, 0x6a3f7e],
-      [0.07, 0x46356f],
-      [0.2, 0x232a5e],
-      [0.5, 0x111740],
-      [1, 0x070a20],
+      [-1, 0x2a2450],
+      [0, 0xffa26e],
+      [0.07, 0xf0709a],
+      [0.18, 0x9a5cc0],
+      [0.38, 0x4a4cb0],
+      [0.7, 0x2a3488],
+      [1, 0x1a2264],
     ],
     stars: 520,
     disc: {
@@ -2628,7 +2622,7 @@ export const town = {
       halo: 0xaab8ff,
     },
   },
-  light: [0xbcc8ff, 0xff9ab0, 2.1, 0xcfd8ff, 1.5],
+  light: [0xd8dcff, 0xffb48a, 2.5, 0xffe2c4, 2.1],
   ground: 0x151a30,
   bulb: 0xffe2a0,
   pool: 0xff9a4a,

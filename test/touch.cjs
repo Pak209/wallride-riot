@@ -60,7 +60,8 @@ async function phone(browser, errors) {
     hand,
     reach: (f, why, arg = null) =>
       page
-        .waitForFunction(f, arg, { timeout: 6000, polling: 16 })
+        // At every picture, so that the next finger comes in time.
+        .waitForFunction(f, arg, { timeout: 6000, polling: "raf" })
         .catch(() => assert.fail(why)),
     shot: (n) =>
       process.env.SHOTS &&
@@ -115,7 +116,7 @@ async function town(browser, errors) {
   await shot("town");
   // Nothing on the glass lies over anything else that is tapped.
   const spots = await page.$$eval(
-    "#touch b:not([hidden]), #radar, #bagbar b",
+    "#touch b:not([hidden]), #radar, #bagbar b:not([hidden])",
     (l) =>
       l.map((e) => {
         const r = e.getBoundingClientRect();
@@ -131,7 +132,7 @@ async function town(browser, errors) {
     }
   }
   const wide = () => document.querySelector("#radar").matches(".wide");
-  assert.match(await page.textContent("#hint"), /^Hold Jump at a wall/);
+  assert.match(await page.textContent("#hint"), /^Tap the round map/);
   await hand.tap(await middle("#radar"));
   await reach(wide, "the radar opens the map");
   await shot("map");
@@ -146,7 +147,7 @@ async function town(browser, errors) {
     await page.$$eval("#touch b:not([hidden])", (l) =>
       l.map((e) => e.dataset.b).sort(),
     ),
-    ["attack", "auto", "dash", "guard", "jump", "pause"],
+    ["attack", "auto", "dash", "guard", "jump", "pause", "trick"],
   );
   // Auto takes the skater to the next chapter; the big button starts it.
   await read(() => {
@@ -189,6 +190,19 @@ async function moves(browser, errors) {
   await read(() => riot.modelsReady.then(() => 0));
   await intoTown(page, hand);
   // Every button of the pause screen is there without scrolling.
+  // With every move won.
+  await read(() => {
+    riot.save.avatars[0].level = 8;
+    Object.assign(riot.save.story, {
+      rook: 1,
+      attic: 1,
+      sump: 1,
+      vane: 1,
+      hopscotch: 1,
+      encore: 1,
+      crown: 1,
+    });
+  });
   await read(() => riot.start(false));
   await hand.tap("pause");
   for (const q of "play home".split(" ")) {
@@ -223,6 +237,9 @@ async function moves(browser, errors) {
       if (rival.hp < rival.maxHp) seen.add("hurt");
       return read.apply(this, all);
     };
+    // Weapons stay on the ground: with one in the hands, a held Attack is that.
+    for (const d of riot.sim.drops) if (d.spot.kind !== "item") d.ready = 1e9;
+    Object.assign(riot.player, { gear: "", hand: -1 });
     for (const a of riot.sim.team.slice(1)) {
       a.bot = false;
       // Whatever it had in mind last, it would go on doing.
@@ -259,6 +276,7 @@ async function moves(browser, errors) {
             fade: 0,
             hitT: 0,
             step: 0,
+            jabs: 0,
             buf: "",
           },
           o,
@@ -267,17 +285,16 @@ async function moves(browser, errors) {
         riot.chase.yaw = p.yaw;
         p.vx = Math.sin(p.yaw) * p.speed;
         p.vz = Math.cos(p.yaw) * p.speed;
-        riot.sim.team
-          .slice(1)
-          .forEach((a, i) =>
-            Object.assign(
-              a,
-              { hp: a.maxHp, stun: 0, down: 0, vx: 0, vz: 0, vy: 0, y: 0 },
-              { speed: 0, mode: "ground", move: null, inv: 0, hitT: 0 },
-              { kvx: 0, kvy: 0, kvz: 0 },
-              near && !i ? { x: p.x, z: p.z + near } : { x: 30 + 4 * i, z: 30 },
-            ),
-          );
+        riot.sim.team.slice(1).forEach((a, i) =>
+          Object.assign(
+            a,
+            { hp: a.maxHp, stun: 0, down: 0, vx: 0, vz: 0, vy: 0, y: 0 },
+            { speed: 0, mode: "ground", move: null, inv: 0, hitT: 0 },
+            { waryT: 0 }, // nobody remembers the blows of the round before
+            { kvx: 0, kvy: 0, kvz: 0 },
+            near && !i ? { x: p.x, z: p.z + near } : { x: 30 + 4 * i, z: 30 },
+          ),
+        );
       },
       [o, near],
     );
@@ -322,7 +339,29 @@ async function moves(browser, errors) {
   await hand.to(2, "attack");
   await reach(() => seen.has("upper"), "launcher");
   await hand.off(2);
-  await put({});
+  // A style move, and its finisher: on from Attack to Guard, and back.
+  for (const style of [0, 1, 3]) {
+    await put({ style }, 1.6);
+    await hand.on(2, "attack");
+    await hand.to(2, "guard");
+    const id = style > 1 ? "slipFast" : "slip";
+    if (style)
+      await reach((id) => seen.has(id), "slide into the style move", id);
+    await hand.to(2, "attack");
+    if (style > 2) {
+      await reach(() => seen.has("circuit"), "and into its finisher");
+      await shot("style");
+    }
+    await page.waitForTimeout(300);
+    await hand.off(2);
+    await reach(() => !riot.player.move, "and it is over");
+    assert.equal(
+      await read(() => seen.has("slip") || seen.has("slipFast")),
+      style > 0,
+    );
+    assert.equal(await read(() => seen.has("circuit")), style > 2);
+  }
+  await put({ style: 0 });
   await hand.tap("guard");
   await reach(() => seen.has("parry"), "parry");
   await put({});
@@ -381,6 +420,7 @@ async function moves(browser, errors) {
     p.gear = "BOOMERANG";
     p.uses = 8;
   });
+  await page.waitForSelector("#touch [data-b=gear]:visible");
   await hand.tap("gear");
   await reach(() => riot.player.shot.live, "the boomerang flies");
   await page.waitForTimeout(120);
@@ -479,17 +519,205 @@ async function course(browser, errors) {
   await press("#coach .again");
   await page.waitForTimeout(300);
   assert.equal(await page.evaluate(() => riot.script.at), 1);
+  // The card leaves the left thumb its stick, and every drill that wants more
+  // than one button is done by one sliding thumb.
+  const fits = async (what) => {
+    const card = await page.locator("#coach").boundingBox(),
+      stick = await page.evaluate(
+        () => riot.input.touch.rest.y - 62 * riot.input.touch.k,
+      );
+    assert.ok(
+      card.y + card.height <= stick + 4,
+      `${what}: the card ends at ${card.y + card.height}, the stick begins at ${stick}`,
+    );
+  };
+  await page.evaluate(() => {
+    riot.save.avatars[0].level = 8;
+    Object.assign(riot.save.story, {
+      rook: 1,
+      attic: 1,
+      sump: 1,
+      vane: 1,
+      hopscotch: 1,
+      encore: 1,
+      crown: 1,
+    });
+  });
+  for (const [stage, name, path] of [
+    [2, "Launcher", ["guard", "attack", "jump", "attack"]],
+    [2, "Dive kick", ["jump", "attack"]],
+    [3, "Dodge", ["dash", "attack"]],
+  ]) {
+    await page.evaluate((stage) => riot.startLesson(stage), stage);
+    await reach(() => riot.state === "play" && riot.script, name);
+    await page.waitForTimeout(200);
+    for (let i = 0; i < 6; i++) {
+      if ((await page.textContent("#coach b")) === name) break;
+      const at = await page.evaluate(() => riot.script.at);
+      await press("#coach .skip");
+      await reach((at) => riot.script.at !== at, "skip", at);
+      await page.waitForTimeout(80);
+    }
+    await reach(
+      (name) => document.querySelector("#coach b").textContent === name,
+      name,
+      name,
+    );
+    await page.waitForTimeout(700);
+    await fits(name);
+    assert.ok(await page.isVisible("#touch .lead"), "the way is drawn");
+    await shot("lesson-" + name.replace(" ", "-"));
+    const at = await page.evaluate(() => riot.script.at);
+    let done = false;
+    for (let go = 0; go < 14 && !done; go++) {
+      // Near the hologram, looking at it; for the dodge, as it swings.
+      await page.evaluate(() => {
+        const [p, d] = riot.sim.team,
+          yaw = Math.atan2(d.x - p.x, d.z - p.z);
+        Object.assign(p, { x: d.x - Math.sin(yaw) * 1.7, yaw, power: 100 });
+        Object.assign(p, {
+          z: d.z - Math.cos(yaw) * 1.7,
+          y: d.y,
+          vx: 0,
+          vz: 0,
+        });
+        riot.chase.reset(yaw);
+      });
+      if (name === "Dodge")
+        await page
+          .waitForFunction(
+            () => {
+              const d = riot.sim.team[1];
+              return d.move && d.mt < d.move.w && d.mt > d.move.w * 0.35;
+            },
+            null,
+            { timeout: 5000, polling: 16 },
+          )
+          .catch(() => 0);
+      await hand.on(5, path[0]);
+      for (const b of path.slice(1)) await hand.to(5, b);
+      if (!go) await shot("slide-" + name.replace(" ", "-"));
+      await hand.off(5);
+      done = await page
+        .waitForFunction((at) => riot.script.at !== at, at, { timeout: 2200 })
+        .then(
+          () => true,
+          () => false,
+        );
+    }
+    assert.ok(done, name + " is done by one thumb");
+  }
+}
+// A newcomer's first fight: the buttons say what they are, nothing lies over
+// them, and what comes next is there to be seen.
+async function newcomer(browser, errors) {
+  const { page, hand, reach, shot } = await phone(browser, errors),
+    read = (f, x) => page.evaluate(f, x),
+    label = (b) =>
+      read(
+        (b) =>
+          getComputedStyle(
+            document.querySelector(`#touch [data-b=${b}]`),
+            ":after",
+          ).content,
+        b,
+      );
+  await page.goto(file("Wallride-Riot-Debug.html"));
+  await read(() => riot.modelsReady.then(() => 0));
+  await intoTown(page, hand);
+  assert.match(await label("attack"), /Attack/, "named from the start");
+  assert.match(await label("auto"), /Auto-skate/);
+  assert.match(await page.textContent("#life .next"), /Next: Wall launch.*2/);
+  await shot("new-town");
+  await read(() => riot.startChapter(0));
+  // It begins with the intro, which the pause screen can leave out.
+  await reach(() => riot.state === "play" && riot.script?.intro, "the intro");
+  await shot("new-intro");
+  await hand.tap("pause");
+  await reach(() => riot.state === "pause", "the intro pauses");
+  assert.equal(await page.textContent("#skip"), "Skip the intro");
+  await page.tap("#skip");
+  await reach(() => riot.script?.chapter, "chapter 1 after the intro");
+  for (let i = 0; i < 9 && (await page.isVisible("#talk")); i++) {
+    await page.tap("#talk .skip").catch(() => 0);
+    await page.waitForTimeout(150);
+  }
+  await reach(() => riot.state === "play" && riot.script?.chapter, "chapter 1");
+  await read(() => {
+    window.over = [];
+    window.looked = { bars: 0, off: 0, words: 0 };
+    const box = (e) => e.getBoundingClientRect(),
+      look = () => {
+        if (riot.state === "play") {
+          const keys = [...document.querySelectorAll("#touch b")].filter(
+              (b) => !b.hidden,
+            ),
+            signs = [...document.querySelectorAll("#bars i")].filter(
+              (b) => !b.hidden,
+            ),
+            msg = document.querySelector("#msg");
+          looked.bars += signs.length;
+          looked.off += signs.filter((b) => b.matches(".off")).length;
+          if (msg.textContent) (signs.push(msg), looked.words++);
+          for (const s of signs)
+            for (const k of keys) {
+              const a = box(s),
+                b = box(k),
+                w = Math.min(a.right, b.right) - Math.max(a.left, b.left),
+                h = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+              // A bar on its way to the side may still touch an edge.
+              if (w > 12 && h > 5)
+                over.push((s.dataset.who || s.textContent) + " " + k.dataset.b);
+            }
+        }
+        requestAnimationFrame(look);
+      };
+    look();
+    // Nobody is beaten before all of them have been round the player.
+    riot.player.maxHp = riot.player.hp = 9999;
+  });
+  await shot("new-fight");
+  for (let i = 0; i < 24; i++) {
+    await hand.tap("attack");
+    await page.waitForTimeout(260);
+    // Look the other way now and then, so that they are out of view.
+    if (i % 6 === 3) await read(() => (riot.chase.yaw += 2.2));
+    if (i === 16) await shot("new-wave");
+  }
+  const { over, looked } = await read(() => ({ over, looked }));
+  assert.ok(looked.bars > 100 && looked.off > 20 && looked.words, looked);
+  assert.ok(
+    over.length <= looked.bars * 0.02,
+    `${over.length} of ${looked.bars}: ${[...new Set(over)].join(", ")}`,
+  );
+  console.log("names over buttons:", over.length, "of", JSON.stringify(looked));
+  await read(() => (riot.player.maxHp = riot.player.hp = 1));
+  await page.waitForSelector("#report .ahead", { timeout: 40000 });
+  assert.match(await page.textContent("#report .ahead"), /Next: .*XP to go/);
+  await page.waitForTimeout(500);
+  await shot("new-report");
+  await page.tap("#home");
+  await reach(() => riot.script?.town && riot.state === "play", "town");
+  await reach(
+    () =>
+      /skill point.*Pagoda/.test(document.querySelector("#hint").textContent),
+    "the point that waits is spoken of",
+  );
+  await shot("new-back");
+  // And the names go once one has played a little.
+  await read(() => (riot.save.matches = 5));
+  await reach(() => !document.documentElement.matches(".names"), "names go");
 }
 (async () => {
   const browser = await launch(chromium),
     errors = [];
   try {
     await shipped(browser, errors);
-    await Promise.all([
-      moves(browser, errors),
-      course(browser, errors),
-      town(browser, errors),
-    ]);
+    // By itself: to a page beside others the browser brings fingers a second
+    // late, and a combo is over by then.
+    await moves(browser, errors);
+    await Promise.all([course(browser, errors), town(browser, errors)]);
+    await newcomer(browser, errors);
     assert.deepEqual(errors, []);
     console.log(
       "Touch: town, map, auto-skate, menus, skating, camera, blows, charge, guard, parry, launcher, dodge, powers, lock, jump, boosted jump, wallride, launch, grind, slide, boomerang, bag, pause, course and handing over passed",

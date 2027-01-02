@@ -2,6 +2,7 @@
 // on; the rules are in src/net/room.js.
 import { MAPS } from "../core/world.js";
 import { COSMETICS } from "../progress/catalog.js";
+import { WINNABLE } from "../progress/moves.js";
 import { dropdown, openDropdown } from "./dropdown.js";
 import { hex } from "../effects/loot.js";
 const el = (tag, cls = "", text = "") => {
@@ -17,7 +18,8 @@ export class Lobby {
   constructor(root, host) {
     this.root = root;
     this.host = host;
-    this.view = "door"; // door, join or room
+    this.view = "door"; // door, join, room, search or offer
+    this.server = null; // what the game server says, if there is one
     this.note = "";
     this.invites = new Map(); // seat: { code, accept, cancel }
   }
@@ -25,6 +27,43 @@ export class Lobby {
     this.view = this.host.room() ? "room" : "door";
     this.note = "";
     this.draw();
+    if (this.view === "door")
+      this.host.ask().then((o) => {
+        if (!o === !this.server) return;
+        this.server = o;
+        if (this.view === "door" && !this.root.hidden) this.draw();
+      });
+  }
+  // On the way to a quick match.
+  search(what) {
+    this.view = "search";
+    this.what = what;
+    this.say("");
+  }
+  stuck(why) {
+    this.view = "door";
+    this.say(why);
+  }
+  offer(run) {
+    this.view = "offer";
+    this.run = run;
+    this.say("");
+  }
+  // Seconds until the quick match. Only the words change: a drawn page would
+  // take the button from under a finger.
+  count(left) {
+    this.left = left;
+    const at = this.root.querySelector(".count");
+    if (at) at.textContent = this.waiting();
+  }
+  waiting() {
+    const room = this.host.room(),
+      n = room?.lobby?.seats.filter(Boolean).length || 0;
+    return this.left != null
+      ? "The match starts in " + this.left
+      : n > 1
+        ? "Waiting for the others to come back"
+        : "Looking for players. Nobody else is here yet";
   }
   button(label, run, cls = "", off = false) {
     const b = el("button", cls, label);
@@ -51,16 +90,31 @@ export class Lobby {
       el(
         "b",
         "title",
-        this.view === "room" ? "Your room" : "Play with friends",
+        this.view === "room"
+          ? this.host.room()?.lobby?.quick
+            ? "Quick match"
+            : "Your room"
+          : this.view === "offer"
+            ? "Your match is still on"
+            : this.view === "search"
+              ? "Quick match"
+              : this.server
+                ? "Play online"
+                : "Play with friends",
       ),
       this.button(this.view === "room" ? "Leave room" : "Back", () => {
+        // A search is given up; the door is still there.
+        if (this.view === "search") {
+          this.host.stop();
+          return this.stuck("");
+        }
         this.forget();
         this.host.leave();
       }),
     );
     const body = el("div", "body");
     this.drops = {};
-    this[this.view](body);
+    (this[this.view + "_"] || this[this.view]).call(this, body);
     const foot = el("footer");
     foot.setAttribute("role", "status");
     foot.append(el("span", "", this.note));
@@ -93,7 +147,30 @@ export class Lobby {
     box.append(el("span", "", "Your name"), i);
     return box;
   }
+  search_(body) {
+    body.append(el("p", "count", this.what));
+  }
+  offer_(body) {
+    body.append(
+      el("p", "", "You dropped out. A bot plays for you until you are back."),
+      this.button("Rejoin the match", this.run, "go"),
+      this.button("Give it up", () => this.host.leave()),
+    );
+  }
   door(body) {
+    if (this.server) {
+      const q = el("section", "quick");
+      q.append(
+        el("h3", "", "Quick match"),
+        el(
+          "p",
+          "",
+          "Against whoever is looking now; bots fill open places. Everybody has the same strength and brings the moves they have won.",
+        ),
+        this.button("Find a match", () => this.host.quick(), "go"),
+      );
+      body.append(q);
+    }
     if (!this.host.supported) {
       body.append(el("p", "", "This browser cannot connect to other players."));
       return;
@@ -209,10 +286,11 @@ export class Lobby {
       this.warning(),
     );
   }
-  entered() {
+  entered(server = false) {
     this.reply = null;
+    this.left = null;
     this.view = "room";
-    this.say("You are in. The host starts the match");
+    this.say(server ? "" : "You are in. The host starts the match");
   }
   // A seat's friend arrived, so its invite is used up.
   arrived(key, name) {
@@ -222,7 +300,7 @@ export class Lobby {
   room(body) {
     const room = this.host.room();
     if (!room || !room.lobby) return;
-    const { seats, map, level, even, bots, playing } = room.lobby,
+    const { seats, map, level, even, bots, playing, quick } = room.lobby,
       mine = room.seat,
       list = el("div", "seats");
     seats.forEach((s, id) => {
@@ -237,14 +315,23 @@ export class Lobby {
       const title = s && COSMETICS.title[s.title];
       c.append(
         pic,
-        el("b", "", s ? s.name : bots ? "Bot" : "Empty"),
+        el("b", "", s ? s.name : quick ? "Open" : bots ? "Bot" : "Empty"),
         el("span", "", this.host.names[id]),
         el(
           "span",
           "small",
           s
-            ? "Level " + s.level + (title ? " · " + title.name : "")
-            : "Open place",
+            ? "Level " +
+                s.level +
+                " · " +
+                (s.moves | 0) +
+                " of " +
+                WINNABLE.length +
+                " moves" +
+                (title ? " · " + title.name : "")
+            : quick
+              ? "A bot if nobody comes"
+              : "Open place",
         ),
       );
       if (!s && !playing) {
@@ -302,6 +389,7 @@ export class Lobby {
         );
     } else {
       const m = MAPS.find((q) => q.id === map);
+      if (quick) body.append(el("p", "count", playing ? "" : this.waiting()));
       body.append(
         el(
           "p",
@@ -372,6 +460,12 @@ export class Lobby {
   actions(foot) {
     const room = this.host.room();
     if (!room) return;
+    const lobby = room.lobby;
+    if (lobby?.quick && !lobby.playing)
+      if (lobby.seats.filter(Boolean).length < 2)
+        foot.append(
+          this.button("Play bots now", () => room.ask("bots"), "go start"),
+        );
     if (room.hosting)
       foot.append(
         this.button(

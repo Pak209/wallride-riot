@@ -87,11 +87,13 @@ export class CourseCard {
     const { pad, modern } = this,
       s = script.step,
       kbd = (k) => "<kbd>" + keyName(k, pad, !modern) + "</kbd>";
-    this.head.textContent =
-      "Stage " + (script.stage + 1) + "　/　" + STAGES[script.stage].name;
+    this.head.textContent = script.prize
+      ? "Your new move"
+      : "Stage " + (script.stage + 1) + "　/　" + STAGES[script.stage].name;
     this.name.textContent = s.name;
-    this.text.innerHTML = s.text(kbd, modern || pad, !modern);
-    const touch = pad === "touch"; // there the buttons themselves are tapped
+    const touch = pad === "touch", // there the buttons themselves are tapped
+      say = (touch && s.thumb) || s.text;
+    this.text.innerHTML = say(kbd, modern || pad, !modern);
     this.again.innerHTML = touch
       ? keyName("again", pad)
       : kbd("again") + "Show again";
@@ -104,8 +106,9 @@ export class CourseCard {
     // Nothing to show again where nothing is shown: the exam.
     this.again.hidden = !!s.fight;
     this.name.dataset.again = keyName("again", pad) + " shows it again";
-    this.clock =
-      "Training　 /　 Stage " + (script.stage + 1) + " of " + STAGES.length;
+    this.clock = script.prize
+      ? "Training　 /　 " + s.name
+      : "Training　 /　 Stage " + (script.stage + 1) + " of " + STAGES.length;
     this.root.style.setProperty("--n", script.parts);
     this.state = this.share = -1;
     this.count = null;

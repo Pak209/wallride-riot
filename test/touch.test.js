@@ -31,6 +31,13 @@ function hands() {
     },
   };
 }
+// Until the steps of a slide have been seen one after the other.
+async function settled(step) {
+  for (let i = 0; i < 5; i++) {
+    step();
+    await new Promise((r) => setTimeout(r, TOUCH.pace * 500));
+  }
+}
 const nav = globalThis.navigator;
 test.before(() =>
   Object.defineProperty(globalThis, "navigator", {
@@ -49,9 +56,10 @@ test("every button has a place and a name, and none lies on another", () => {
     Object.keys(TOUCH.buttons).sort(),
     Object.keys(GLASS).sort(),
   );
-  // Every move of a controller is on one of them.
+  // Every move of a controller is on one of them. A mate is called with the
+  // weapon's button, held, and only where there is one.
   assert.deepEqual(
-    Object.values(GLASS).flat().sort(),
+    [...Object.values(GLASS).flat(), "call"].sort(),
     Object.keys(BUTTONS).sort(),
   );
   for (const id in BUTTONS) assert.equal(keyName(id, "touch"), FINGERS[id]);
@@ -99,7 +107,7 @@ test("a tap shorter than a picture is not lost, nor one of two", () => {
   const hits = [step().light, step().light, step().light, step().light];
   assert.deepEqual(hits, [true, false, true, false]);
 });
-test("a thumb slides from Dash on to Jump and holds both", () => {
+test("a thumb slides from Dash on to Jump and holds both", async () => {
   const { t, on, to, step } = hands();
   on("dash");
   assert.ok(!step().boost);
@@ -107,8 +115,10 @@ test("a thumb slides from Dash on to Jump and holds both", () => {
   const I = step();
   assert.ok(I.boost && I.jump && I.jumpHeld);
   to("dash");
+  await settled(step);
   assert.ok(step().boost && !step().jumpHeld);
   t.up(1);
+  await settled(step);
   assert.ok(!step().boost);
 });
 test("Guard parries at once and guards when it is held", async () => {
@@ -126,6 +136,8 @@ test("Guard parries at once and guards when it is held", async () => {
   I = step();
   assert.ok(I.brake && I.heavy, "launcher");
   t.up(1);
+  // Guard stays until the blow has surely begun: it makes it the launcher.
+  await settled(step);
   assert.ok(!step().brake);
   // With the other thumb steering it is a slide, at once.
   t.down(2, 100, 200);
@@ -141,10 +153,11 @@ test("the right thumb turns the view, also from a button once it is meant", () =
   assert.ok(input.touch.lookX > 80);
   t.reset();
   on("attack", 2);
+  // Not on the way to another button, only out where there is none.
   const { x, y } = t.spots.attack;
-  t.move(2, x + 5, y);
-  assert.equal(t.lookX, 0);
   t.move(2, x - 30, y);
+  assert.equal(t.lookX, 0);
+  t.move(2, 480, 100);
   assert.ok(t.lookX < 0);
 });
 test("one button does two things: tapped, or held", async () => {
@@ -181,4 +194,34 @@ test("clearing the input lets go of everything", async () => {
   input.clear();
   const I = step();
   assert.ok(!I.heavyHeld && !I.heavy && I.aim === null);
+});
+test("the name over a foe is never on a button, the stick or the map", () => {
+  for (const [w, h, safe] of PHONES) {
+    const t = new TouchPad(),
+      half = 50,
+      dial = [{ x: (safe.left || 0) + 62, y: 152, r: 52 }];
+    t.lay(w, h, safe);
+    for (const off of [[], ["gear", "swap", "trick", "auto"]]) {
+      t.off = new Set(off);
+      const round = [
+        ...Object.keys(t.spots)
+          .filter((id) => !t.off.has(id))
+          .map((id) => t.spots[id]),
+        { ...t.rest, r: 62 * t.k },
+        ...dial,
+      ];
+      for (let x = half; x <= w - half; x += 7)
+        for (let y = 90; y < h * 0.8; y += 9) {
+          const at = t.clear(x, y, half, dial);
+          assert.ok(at >= half && at <= w - half, `${x}, ${y} goes to ${at}`);
+          for (const s of round)
+            assert.ok(
+              Math.abs(at - s.x) >= s.r + half - 0.1 ||
+                y <= s.y - s.r - TOUCH.sign[0] ||
+                y >= s.y + s.r + TOUCH.sign[1],
+              `${x}, ${y} at ${w} x ${h}`,
+            );
+        }
+    }
+  }
 });

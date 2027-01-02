@@ -1,8 +1,9 @@
 // Everything a skater carries: slot 0 is their own weapon, which recharges;
 // slots 1 and 2 hold found weapons; slots 3 and 4 hold power-ups.
 // `gear`, `uses` and `tier` on the actor mirror the weapon in hand.
-import { BAG, ITEM, TIERS, LOOT, POWER } from "../core/config.js";
+import { BAG, ITEM, TIERS, LOOT, POWER, FUEL } from "../core/config.js";
 import { min, max } from "../core/math.js";
+import { refuel } from "../movement/fuel.js";
 
 export const WEAPON = {
   KNUCKLES: {
@@ -131,6 +132,7 @@ export function useItem(a, i, sim) {
     a.hp = min(a.maxHp, a.hp + ITEM.heal * p);
   } else if (s.kind === "ENERGY") {
     a.power = min(POWER.max, a.power + ITEM.energy * p);
+    refuel(a, FUEL.tank * 9);
     a.energyT = ITEM.energyTime * t;
     a.boostCool = 0;
   } else if (s.kind === "TURBO") {

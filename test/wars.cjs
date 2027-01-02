@@ -1,4 +1,4 @@
-// Parts Wars in a real browser: the workshop, a bet, a war won, one lost, one
+// Coil Duels in a real browser: the workshop, a bet, a war won, one lost, one
 // walked out of and one the page was closed on. SHOTS=folder keeps pictures.
 const { chromium } = require("playwright"),
   path = require("path"),
@@ -154,7 +154,7 @@ const { chromium } = require("playwright"),
     await reach(() => riot.state === "play", "a match");
     assert.equal(await read(() => riot.sim.team.length), 4);
     assert.deepEqual(errors, []);
-    console.log("Browser: Parts Wars passed");
+    console.log("Browser: Coil Duels passed");
   } finally {
     await browser.close();
   }

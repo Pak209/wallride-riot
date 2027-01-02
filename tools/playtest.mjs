@@ -3,9 +3,18 @@
 // and rewards add up. Needs no browser.
 //   npm run playtest                      40 matches per style
 //   npm run playtest -- --matches 10 --style masher --seed 5 --map drain
+//   npm run playtest -- --team            only matches of two and three a side
 // Without --map, matches take turns on every arena.
 import { Sim, newIntent } from "../src/core/sim.js";
-import { DIFFICULTY, MATCH, COMBAT, POWER, RUSH } from "../src/core/config.js";
+import {
+  DIFFICULTY,
+  MATCH,
+  COMBAT,
+  POWER,
+  FUEL,
+  RUSH,
+  STATS,
+} from "../src/core/config.js";
 import {
   boxes,
   wedges,
@@ -21,10 +30,15 @@ import {
 import { rushGoal, ringCount, KINDS } from "../src/core/rush.js";
 import { route, way } from "../src/core/nav.js";
 import { botIntent } from "../src/ai/ai.js";
+import { tankOf } from "../src/movement/fuel.js";
+import { dealt, statMods } from "../src/progress/stats.js";
 import { treeOf, pathsOf } from "../src/progress/skills.js";
 import { combine } from "../src/progress/mods.js";
+import { NONE } from "../src/progress/moves.js";
 import * as Save from "../src/progress/save.js";
 import { WEAPON } from "../src/items/bag.js";
+import { TeamMatch, teamBuild, OURS } from "../src/story/team.js";
+import { KINDS as FOES } from "../src/story/foes.js";
 import { pathToFileURL } from "node:url";
 
 const DT = 1 / 60,
@@ -56,6 +70,7 @@ export const STYLES = {
           I[k] = --hold[k] > 0;
         } else I[k] = r() < 0.03;
       });
+      if (r() < 0.03) I.trick = 1 + ((r() * 9) | 0);
       if (r() < 0.01) I.slot = 1 + ((r() * 5) | 0);
     };
   },
@@ -158,7 +173,14 @@ export class Referee {
   watch(team) {
     this.team = team;
     for (const a of team) {
-      const w = (a.watch = { hp: 0, power: 0, shield: 0, lost: 0, points: 0 });
+      const w = (a.watch = {
+        hp: 0,
+        power: 0,
+        fuel: 0,
+        shield: 0,
+        lost: 0,
+        points: 0,
+      });
       w.deaths = w.outs = w.kos = w.odd = w.under = w.still = 0;
       const name = () => (a.prof ? a.prof.name : a.id);
       const track = (key, top) =>
@@ -172,10 +194,10 @@ export class Referee {
             if (!this.live) return;
             if (!Number.isFinite(v) || v < 0 || v > top(a) + 1e-9)
               this.flag(key + " out of range", `${name()} ${was} -> ${v}`);
-            if (key === "hp" && !was && v > 0)
+            if (key === "hp" && !was && v > 0 && !this.sim.script?.team)
               this.flag("knocked-out skater revived", `${name()} to ${v}`);
             if (key === "hp" && was > 0 && v === 0) w.deaths++;
-            if (key === "power" || v >= was) return;
+            if (key === "power" || key === "fuel" || v >= was) return;
             const zone =
               key === "hp" &&
               hypot(a.x, a.z) > this.sim.zone &&
@@ -187,6 +209,8 @@ export class Referee {
         });
       track("hp", (a) => a.maxHp);
       track("power", () => POWER.max);
+      // Fitted or not, no tank holds twice the full one and a bit.
+      track("fuel", (a) => (a.prof ? tankOf(a) : 2 * FUEL.tank));
       track("shield", () => 1e3);
     }
     const emit = this.sim.emit.bind(this.sim);
@@ -198,6 +222,7 @@ export class Referee {
   event(type, a, b, data, n) {
     if (!this.live) return;
     this.report.saw(type);
+    if (type === "round") this.fresh = true; // all are back at the start
     if (type === "points") a.watch.points += n;
     else if (type === "zoneOut") a.watch.outs++;
     else if (["hit", "ko", "block", "splat"].includes(type)) {
@@ -226,6 +251,7 @@ export class Referee {
       const d = hypot(a.x - b.x, a.z - b.z);
       if (
         b !== a &&
+        !(a.side && a.side === b.side) &&
         b.hp &&
         !b.inv &&
         !b.down &&
@@ -291,6 +317,7 @@ export class Referee {
           `${this.due[i + 1].id} at ${this.due[i + 2].toFixed(1)} m`,
         );
     }
+    if (this.fresh) return void (this.fresh = false);
     team.forEach((a, i) => {
       if (!a.hp) return;
       const [x, y, z, mode, rail] = was[i],
@@ -455,12 +482,13 @@ export function newReport() {
   };
 }
 // Everything learnt, with one of the two paths in each branch.
-const everySkill = (id, side) =>
-  combine(
-    treeOf(id)
+const everySkill = (id, side, stats) =>
+  combine([
+    ...statMods(stats),
+    ...treeOf(id)
       .flatMap((b) => [b, pathsOf(id, b)[side]])
       .flatMap((b) => b.skills.filter((q) => q.mod).map((q) => q.mod)),
-  );
+  ]);
 export function playMatch(style, seed, report, save, arena) {
   arena ||= MAPS[(seed >> 1) % MAPS.length].id;
   useMap(arena);
@@ -475,6 +503,8 @@ export function playMatch(style, seed, report, save, arena) {
       id: k,
       build: {
         mods: combine([]),
+        // In one match of four nobody has won a move yet.
+        moves: seed % 4 === 2 ? NONE : undefined,
         loadout: {
           kind: kinds[(seed + i) % kinds.length],
           tier: full ? 4 : seed % 3,
@@ -482,7 +512,8 @@ export function playMatch(style, seed, report, save, arena) {
       },
     }));
   if (full)
-    for (const a of team) a.build.mods = everySkill(a.id, (seed >> 3) & 1);
+    for (const a of team)
+      a.build.mods = everySkill(a.id, (seed >> 3) & 1, dealt(STATS.points, r));
   const ref = new Referee(sim, `${style} #${seed} ${arena}`, report);
   ref.watch(team);
   sim.start(team, false);
@@ -506,6 +537,68 @@ export function playMatch(style, seed, report, save, arena) {
     low,
     ...paid,
   };
+}
+// Two or three a side. Nothing is paid here: cups are test/cups.test.js's.
+export function playTeam(style, seed, report, arena) {
+  arena ||= MAPS[(seed >> 1) % MAPS.length].id;
+  useMap(arena);
+  const r = rng(seed * 97 + 11),
+    size = 2 + (seed % 2),
+    rank = 0.2 + 0.2 * (seed % 4),
+    sim = new Sim(rng(seed * 31 + 5)),
+    kinds = Object.keys(FOES),
+    actors = Array.from({ length: size * 2 }, (_, id) => ({
+      id,
+      build: id
+        ? teamBuild(
+            {
+              kind: kinds[(seed * 5 + id * 7) % 6],
+              name: "N" + id,
+              body: id % 4,
+            },
+            rank,
+            r,
+            { ours: id < size },
+          )
+        : { side: OURS, body: 0, loadout: { kind: "BAT", tier: 1 } },
+    })),
+    ref = new Referee(sim, `team ${style} #${seed} ${arena}`, report);
+  ref.watch(actors);
+  const script = new TeamMatch({ size, rank, need: seed % 5 ? 1 : 2 });
+  sim.start(actors, false, false, script);
+  ref.live = true;
+  const control = STYLES[style](r);
+  while (!sim.over && sim.time < 500) {
+    const p = sim.player;
+    if (p.hp) {
+      control(p, p.intent, sim);
+      p.intent.call = r() < 0.01;
+    }
+    ref.before();
+    sim.tick(DT);
+    sim.drain(() => {});
+    ref.after();
+  }
+  if (!sim.over)
+    report.found.set("a team match never ends", { n: 1, text: [arena] });
+  return { time: sim.time, won: sim.won, revives: script.revives };
+}
+export function runTeams({ styles = FULL, matches = 20, seed = 1, map }) {
+  const report = newReport(),
+    rows = styles.map((style) => {
+      const all = Array.from({ length: matches }, (_, k) =>
+          playTeam(style, seed + k, report, map),
+        ),
+        mean = (k) => all.reduce((n, m) => n + +m[k], 0) / all.length;
+      return {
+        style: "team " + style,
+        matches,
+        wins: all.filter((m) => m.won).length,
+        seconds: Math.round(mean("time")),
+        "helped up": +mean("revives").toFixed(1),
+      };
+    });
+  return { report, rows };
 }
 export function run({ styles = FULL, matches = 40, seed = 1, map }) {
   const report = newReport(),
@@ -534,12 +627,13 @@ if (import.meta.url === pathToFileURL(process.argv[1] || "").href) {
     const i = process.argv.indexOf("--" + k);
     return i < 0 ? undefined : process.argv[i + 1];
   };
-  const { report, rows } = run({
-    styles: arg("style")?.split(","),
-    matches: +(arg("matches") ?? 40),
-    seed: +(arg("seed") ?? 1),
-    map: arg("map"),
-  });
+  const team = process.argv.includes("--team"),
+    { report, rows } = (team ? runTeams : run)({
+      styles: arg("style")?.split(","),
+      matches: +(arg("matches") ?? (team ? 20 : 40)),
+      seed: +(arg("seed") ?? 1),
+      map: arg("map"),
+    });
   console.table(rows);
   console.log("Seen:", JSON.stringify(report.seen));
   for (const [rule, f] of [...report.found].sort((a, b) => b[1].n - a[1].n))

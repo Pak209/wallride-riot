@@ -3,7 +3,8 @@ import { MATCH, DIFFICULTY, COMBAT, POWER, FOE, AUTO } from "./config.js";
 import { max, hypot, PI, dist, against, ghosts } from "./math.js";
 import { collide, slopeAt, spawns, map, LIMIT } from "./world.js";
 import { PROFILES } from "../characters/profiles.js";
-import { moveActor } from "../movement/skate.js";
+import { moveActor, dashesOf } from "../movement/skate.js";
+import { tankOf } from "../movement/fuel.js";
 import { autoSkate } from "../movement/auto.js";
 import {
   combatTick,
@@ -21,6 +22,7 @@ import {
 } from "../weapons/weapons.js";
 import { bagTick, fillBag } from "../items/bag.js";
 import { BASE, applyMods } from "../progress/mods.js";
+import { ALL } from "../progress/moves.js";
 import { newTally, scoreEvent, scoreTick, settle, payWin } from "./score.js";
 import { botIntent, newBrain } from "../ai/ai.js";
 import { newRush, rushTick, rushEvent } from "./rush.js";
@@ -46,6 +48,7 @@ export const newIntent = () => ({
   reverse: false,
   lock: false,
   auto: false, // switches auto-skate on or off
+  trick: 0, // which one, by its place in STUNTS
   idle: false,
   rest: false, // no direction held: roll out to a stop
   slot: 0, // 1 to 5: pick a weapon or use an item
@@ -53,6 +56,7 @@ export const newIntent = () => ({
   quick: false,
   drop: false,
   swap: false,
+  call: false, // a mate's own move, in a team match
 });
 // After a push: out of walls and on top of banks.
 const settleBody = (a) => {
@@ -95,6 +99,13 @@ const TIMERS = [
   "plateT",
   "autoT", // auto-skate holds the jump down
   "autoUp", // and the boost
+  "burntT", // the rocket was on
+  "stuntBuf",
+  "waryT", // it guards against them
+  "veil", // the next blow misses
+  "featherT", // sinks slowly
+  "styleT", // the style move was asked for
+  "sore", // hit a moment ago: tricks do not heal
 ];
 export class Sim {
   constructor(random = Math.random) {
@@ -161,7 +172,7 @@ export class Sim {
     for (const d of this.drops) ((d.ready = 0), (d.fresh = true));
     for (const q of this.pellets) q.live = false;
     actors.forEach((a, i) => {
-      const home = spawns[training ? 0 : i];
+      const home = spawns[training ? 0 : i % spawns.length];
       this.place(
         a,
         training && i ? { x: home.x, y: home.y, z: home.z + 8 } : home,
@@ -177,10 +188,15 @@ export class Sim {
   place(a, at, yaw, bot, still = false) {
     const build = a.build || {};
     const mods = build.mods || BASE,
-      prof = applyMods(PROFILES[a.id], mods);
+      // Who they are, apart from their place in the match (`id`): with six of them
+      // two bodies come twice.
+      body = build.body ?? a.body ?? a.id,
+      prof = applyMods(PROFILES[body], mods);
     Object.assign(a, {
+      body,
       prof,
       mods,
+      can: build.moves || ALL, // the big moves it has won
       bot,
       x: at.x,
       z: at.z,
@@ -194,6 +210,7 @@ export class Sim {
       hp: prof.hp,
       maxHp: prof.hp,
       power: POWER.start,
+      dry: false, // the tank ran empty and has to fill up a little
       comeback: 1,
       speed: 9,
       phase: a.id,
@@ -273,6 +290,20 @@ export class Sim {
       near: null,
       shield: 0,
       leapHeld: 0,
+      // The trick that is on, how long it still takes, how many there were, the
+      // one that waits, the last two, how many different ones in a row, and how
+      // many of them have not been paid for yet.
+      stunt: 0,
+      stuntT: 0,
+      stuntN: 0,
+      stuntNext: 0,
+      offWall: false, // this trick began as they came off a wall
+      did1: 0,
+      did2: 0,
+      chain: 0,
+      lift: 0, // seconds the Lift of a trick combo still waits
+      lifted: 0, // on a wall ride that uses it
+      owed: 0,
       skyUsed: false,
       score: 0,
       tally: newTally(),
@@ -288,6 +319,23 @@ export class Sim {
       windup: build.windup || 1,
       soft: build.soft ?? 1, // share of a light hit its plating feels
       cover: !!build.cover, // light hits from the front meet its guard even as it swings
+      wise: build.wise ?? 0, // light blows in a row before it guards, 0: never
+      carry: 0, // fraction of a point of damage that waits for the next blow
+      jabs: 0, // light blows in a row at one of them, with nothing else between
+      jabbed: -1, // and at whom
+      // Only team matches use these: seconds until one who is down is out for good
+      // (0: not down), how far a mate has come with helping them up, how often they
+      // fell, out for good, and seconds until a mate can be called again.
+      fallen: 0,
+      help: 0,
+      falls: 0,
+      gone: false,
+      callT: 0,
+      // The fighting style: tier 0 to 3, path 0 or 1, and the way round a rival.
+      style: build.style || 0,
+      way: build.way || 0,
+      orbit0: 0,
+      orbitBy: 0,
       // Only the training course uses these: 1 a hologram enemy, 2 the guide;
       // and a hologram enemy the guide is showing a move on.
       holo: build.holo || 0,
@@ -296,6 +344,8 @@ export class Sim {
       brain: newBrain(),
       intent: newIntent(),
     });
+    a.dashes = dashesOf(a);
+    a.fuel = tankOf(a);
     for (const t of TIMERS) a[t] = 0;
     fillBag(a, build.loadout);
     a.vx = Math.sin(a.yaw) * a.speed * (still ? 0 : 1);
@@ -346,7 +396,8 @@ export class Sim {
       a.px = a.x;
       a.py = a.y;
       a.pz = a.z;
-      if (!a.hp) continue;
+      // One whom the script leads goes where it says, and nowhere else.
+      if (!a.hp || this.script?.leads?.(a)) continue;
       a.comeback =
         a.hp === low && !this.practice && !a.side ? POWER.comeback : 1;
       a.near = null;
@@ -375,10 +426,12 @@ export class Sim {
       played = 0,
       best = null;
     for (const a of this.team) {
-      if (!a.bot) played++;
+      // Someone who dropped out of a quick match may yet come back to it.
+      const person = !a.bot || a.away;
+      if (person) played++;
       if (!a.hp) continue;
       left++;
-      if (!a.bot) people++;
+      if (person) people++;
       if (!best || a.score > best.score) best = a;
     }
     if (turf) {

@@ -1,6 +1,7 @@
 // The crews of the story. A foe is one of the four skater bodies with its own
 // habits, gear and colours. `rank` runs from 0 (first chapter) to 1 (last).
-import { FOE, STORY } from "../core/config.js";
+import { DYES, FREE } from "../progress/catalog.js";
+import { FOE } from "../core/config.js";
 import { PROFILES } from "../characters/profiles.js";
 import { combine } from "../progress/mods.js";
 import { max } from "../core/math.js";
@@ -105,6 +106,17 @@ export const KINDS = {
     },
   ),
 };
+// What a foe wears: the look of its kind, and over it its own `look` from
+// chapters.js. That takes every kind of thing in the shop (COSMETICS in
+// progress/catalog.js). As for a player, a colour for one part takes the paint of
+// the kind off, unless the foe has a `finish` of its own.
+export function foeLook(foe) {
+  const own = foe.look || {},
+    look = { ...KINDS[foe.kind].look, ...own };
+  if (!own.finish && DYES.some((k) => own[k] && own[k] !== FREE[k]))
+    look.finish = FREE.finish;
+  return look;
+}
 export const mix = ([a, b], t) => a + (b - a) * t;
 export function witsFor(rank) {
   return {
@@ -116,17 +128,12 @@ export function witsFor(rank) {
   };
 }
 // What `sim.place` needs to know about a foe that uses body `id`.
-export function foeBuild(foe, id, rank, random, ease = 0) {
+// `moves`: what its crew can do, if not everything.
+export function foeBuild(foe, id, rank, random, moves = undefined) {
   const k = KINDS[foe.kind],
-    hp =
-      PROFILES[id].hp *
-      k.hp *
-      (foe.hp || 1) *
-      mix(FOE.hp, rank) *
-      (1 - STORY.easeHp * ease),
+    hp = PROFILES[id].hp * k.hp * (foe.hp || 1) * mix(FOE.hp, rank),
     wits = witsFor(Math.min(1, rank + (foe.boss ? 0.12 : 0))),
     gear = foe.gear || k.gear;
-  wits.damage *= 1 - STORY.easeDamage * ease;
   return {
     mods: combine([
       k.mods,
@@ -138,9 +145,15 @@ export function foeBuild(foe, id, rank, random, ease = 0) {
       tier: Math.round(rank * 1.5),
     },
     side: 1,
+    moves,
     wits,
     traits: { ...k.traits, ...foe.traits },
     windup: mix(FOE.windup, rank) * (k.windup || 1),
+    // The very first crew still falls for it.
+    wise: rank > 0 ? Math.round(mix(FOE.wise, rank)) : 0,
+    // Bosses know their body's style, more of it the later they come.
+    style: foe.boss ? Math.min(3, Math.floor(rank * 3)) : 0,
+    way: random() < 0.5 ? 0 : 1,
     plate: Math.round(foe.plate ?? k.plate * mix([0.8, 1.2], rank)),
     foe,
   };

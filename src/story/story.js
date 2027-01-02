@@ -25,6 +25,8 @@ import { sync, newSlot } from "../items/bag.js";
 import { startMove } from "../combat/combat.js";
 import { nodes, nodeAt, fieldTo, rollsTo } from "../core/nav.js";
 import { KINDS, foeBuild } from "./foes.js";
+import { CHAPTERS, bossOf } from "./chapters.js";
+import { crewMoves } from "../progress/moves.js";
 
 // Who turns up in which skater's body when the chapter opens, for a player
 // on body `me`: { name: id }. The same choice `Story.body` makes.
@@ -49,6 +51,13 @@ export class Story {
     this.rank = rank;
     this.ease = min(STORY.ease, ease);
     this.goal = chapter.goal;
+    this.moves = crewMoves(
+      CHAPTERS,
+      // Who is met in the street knows what their crew knows.
+      chapter.street
+        ? bossOf(chapter.arena)
+        : CHAPTERS.findIndex((c) => c.id === chapter.id),
+    );
     this.live = true;
     this.turf = this.goal.kind === "turf"; // tags count in this chapter only
     // Which rush keeps coming back, if the chapter is about one.
@@ -68,8 +77,18 @@ export class Story {
     this.next = 0;
     this.stars = 0;
     this.clock =
-      this.goal.kind === "race" ? STORY.gateStart : this.goal.time || 0;
+      this.goal.kind === "race"
+        ? (this.goal.start ?? STORY.gateStart)
+        : this.goal.time || 0;
     for (const a of sim.team) if (a !== sim.player) a.hp = 0;
+    if (this.ease) {
+      const p = sim.player;
+      p.hp = p.maxHp = Math.round(p.maxHp * (1 + STORY.easeHp * this.ease));
+      p.mods = {
+        ...p.mods,
+        damage: p.mods.damage * (1 + STORY.easeDamage * this.ease),
+      };
+    }
     // Hunters come back for as long as the job takes; waves do not.
     this.endless = this.goal.kind !== "waves";
     this.pool = this.endless ? this.chapter.waves.flat() : null;
@@ -253,7 +272,7 @@ export class Story {
       at = up || this.entry(sim),
       p = sim.player;
     if (up) this.apart = 0;
-    a.build = foeBuild(foe, a.id, this.rank, sim.random, this.ease);
+    a.build = foeBuild(foe, a.id, this.rank, sim.random, this.moves);
     sim.place(a, at, Math.atan2(p.x - at.x, p.z - at.z) || PI, true);
     a.inv = 0.8;
     sim.emit("arrive", a, null, foe);
@@ -286,7 +305,10 @@ export class Story {
     }
     if ((type === "gate" || type === "lap") && this.goal.kind === "race") {
       this.count++;
-      this.clock = min(STORY.gateCap, this.clock + STORY.gateBonus);
+      this.clock = min(
+        STORY.gateCap,
+        this.clock + (this.goal.bonus ?? STORY.gateBonus),
+      );
     }
     if (type === "scrap" && a === p) this.count++;
   }

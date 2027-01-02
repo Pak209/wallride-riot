@@ -16,7 +16,7 @@ import {
   against,
 } from "../core/math.js";
 import {
-  boxes,
+  near,
   rails,
   wedges,
   groundAt,
@@ -26,8 +26,19 @@ import {
 } from "../core/world.js";
 import { route, way } from "../core/nav.js";
 import { rushGoal } from "../core/rush.js";
-import { COMBAT, BAG, TIERS } from "../core/config.js";
+import {
+  COMBAT,
+  MOVE,
+  BAG,
+  TIERS,
+  STUNTS,
+  STUNT,
+  JAM,
+  STYLE,
+} from "../core/config.js";
 import { WEAPON, isWeapon } from "../items/bag.js";
+import { tankOf } from "../movement/fuel.js";
+import { airLeft, moreOf } from "../movement/stunts.js";
 import { clearance } from "../core/world.js";
 export const PERSONALITY = {
   rusher: {
@@ -121,8 +132,9 @@ function clear(I) {
     I.quick =
     I.drop =
     I.swap =
+    I.call =
       false;
-  I.slot = 0;
+  I.slot = I.trick = 0;
 }
 function pickTarget(a, sim) {
   let best = null,
@@ -183,20 +195,50 @@ const wants = (a, g) => {
   if (!a.bag[1] || !a.bag[2]) return true;
   return a.bag[1].tier < g.tier && a.bag[1].kind === g.type;
 };
+// A trick, if there is time for it before the ground and nobody close to punish
+// it. Now and then one of them misjudges that.
+export function showOff(a, I, sim, d, keen) {
+  showMore(a, I);
+  if (a.mode !== "air" || a.stunt || a.stuntBuf > 0 || a.move || a.stun) return;
+  if (a.airT < 0.05 || d < 9 || sim.random() > 0.004 + keen * 0.03) return;
+  const id = 1 + ((sim.random() * STUNT.plain) | 0);
+  if (airLeft(a) > STUNTS[id].time - 0.06 + sim.random() * 0.3) I.trick = id;
+}
+// More of a trick that has begun, if the flight is long enough for it.
+function showMore(a, I) {
+  if (!a.style || !a.stunt || I.trick) return;
+  const q = STUNTS[a.stunt],
+    gone = q.time - a.stuntT,
+    more = moreOf(a, a.stunt, a.stunt);
+  if (
+    more &&
+    gone > 0.06 &&
+    gone < 0.1 &&
+    airLeft(a) > STUNTS[more].time - gone + 0.1
+  )
+    I.trick = a.stunt;
+}
 export function botIntent(a, I, sim, dt) {
   clear(I);
   const n = a.brain,
     p = a.traits || PERSONALITY[a.prof.ai],
     lv = a.wits || sim.level,
     R = sim.random;
+  // How full the tank is. A burn is finished once begun, not stuttered.
+  const gas =
+    a.turboT > 0 ? 1 : a.dry ? 0 : a.fuel / tankOf(a) + (a.boosting ? 0.2 : 0);
   n.t -= dt;
   n.modeT -= dt;
   if (I.jumpHeld && (n.holdT -= dt) <= 0) I.jumpHeld = false;
   if (I.heavyHeld && (n.chargeT -= dt) <= 0) I.heavyHeld = false;
-  const think = n.t <= 0;
+  const think = n.t <= 0,
+    jam = sim.script?.jam;
   if (think) {
     n.t = lv.react * (0.8 + R() * 0.4);
-    n.target = pickTarget(a, sim);
+    // In a jam there is nobody to fight, only somebody to outdo.
+    n.target = jam
+      ? sim.team.find((o) => o !== a)
+      : sim.script?.target?.(sim, a) || pickTarget(a, sim);
   }
   const b = n.target;
   if (!b || !b.hp) return;
@@ -216,19 +258,29 @@ export function botIntent(a, I, sim, dt) {
     )
       pressing++;
   const allowed =
-    p.kite || (b.bot && b !== sim.player) || pressing < lv.attackers;
+    !jam &&
+    (p.kite ||
+      (sim.script?.press
+        ? pressing < sim.script.press(sim, b)
+        : (b.bot && b !== sim.player) || pressing < lv.attackers));
+  // In a team match: somebody to help up, or to stay with.
+  const errand = sim.script?.errand?.(sim, a) || null;
   // Tags only matter where the rules of the match count them.
   const turf = !sim.script || sim.script.turf;
   if (think && n.modeT <= 0) {
     n.run = null;
     const x = R();
     n.side = R() < 0.5 ? -1 : 1;
-    if (a.hp < p.retreat && x < 0.55 && d < 9)
+    if (jam) ((n.mode = "route"), (n.modeT = 6));
+    else if (a.hp < p.retreat && x < 0.55 && d < 9)
       ((n.mode = "route"), (n.modeT = 1.8));
     else if (!allowed) ((n.mode = "circle"), (n.modeT = 0.9));
     else if (!a.side && x < (a.gear ? 0.2 : 0.4) && d > 5)
       ((n.mode = "gear"), (n.modeT = 6), (n.drop = null));
-    else if (d > 7 && x < p.route * 0.4 + (a.power < 40 ? 0.35 : 0))
+    else if (
+      d > 7 &&
+      x < p.route * 0.4 + (a.power < 40 || gas < 0.3 ? 0.35 : 0)
+    )
       ((n.mode = "route"), (n.modeT = 4));
     else if (turf && d > 7 && x < p.route * 0.4 + 0.2)
       ((n.mode = "tag"), (n.modeT = 6));
@@ -257,7 +309,12 @@ export function botIntent(a, I, sim, dt) {
   goal.z = b.z;
   if (r > zone) {
     goal.x = goal.y = goal.z = 0;
-    I.boost = r > zone + 2 && a.power > 10;
+    I.boost = r > zone + 2 && gas > 0.1;
+  } else if (errand) {
+    goal.x = errand.x;
+    goal.y = errand.y;
+    goal.z = errand.z;
+    I.boost = gas > 0.15 && hypot(errand.x - a.x, errand.z - a.z) > 14;
   } else if (n.mode === "rush" && rush) {
     goal.x = rush.x;
     goal.y =
@@ -265,7 +322,7 @@ export function botIntent(a, I, sim, dt) {
         ? sim.rush.holder.y
         : groundAt(rush.x, rush.z, rush.y + 0.5);
     goal.z = rush.z;
-    I.boost = rush.d > 6 && a.power > 25;
+    I.boost = rush.d > 6 && gas > 0.2;
     const kind = sim.rush.kind;
     if (kind === 1 && rush.d < 5 && think && !sim.rush.wait) I.light = true;
     // Rings hang at head height or higher.
@@ -278,7 +335,7 @@ export function botIntent(a, I, sim, dt) {
       goal.x = b.x + sin(t) * p.kite * 1.4;
       goal.z = b.z + cos(t) * p.kite * 1.4;
     }
-    I.boost = d < p.kite * 0.6 && a.power > 30;
+    I.boost = d < p.kite * 0.6 && gas > 0.25;
   } else if (n.mode === "circle") {
     const t = angle(b, a) + n.side * 0.8;
     goal.x = b.x + sin(t) * 8.5;
@@ -300,7 +357,7 @@ export function botIntent(a, I, sim, dt) {
     const g = n.drop;
     if (g) ((goal.x = g.x), (goal.y = g.y), (goal.z = g.z));
     else n.modeT = 0;
-    I.boost = a.power > 40 && d > 5;
+    I.boost = gas > 0.4 && d > 5;
   } else if (n.mode === "route") {
     // Commit to one line: reach its start, then follow it to the end.
     if (!n.run) {
@@ -322,7 +379,7 @@ export function botIntent(a, I, sim, dt) {
       goal.z = n.onRun ? q.ez : q.z;
       if (n.onRun && hypot(q.ex - a.x, q.ez - a.z) < 3) n.modeT = 0;
     }
-    I.boost = a.power > 30;
+    I.boost = gas > 0.3;
   } else if (n.mode === "tag") {
     const ours = (t) => t.owner && !against(a, t.owner);
     if (!n.tag || ours(n.tag)) {
@@ -351,7 +408,7 @@ export function botIntent(a, I, sim, dt) {
           ((I.jump = I.jumpHeld = true), (n.holdT = 0.6));
       }
     }
-    I.boost = a.power > 40;
+    I.boost = gas > 0.4;
   } else {
     // Lead a moving target instead of chasing where it was.
     const lead = clamp(d / max(8, a.speed + 6), 0, 0.7);
@@ -362,7 +419,7 @@ export function botIntent(a, I, sim, dt) {
       goal.x += sin(t) * p.flank * 4;
       goal.z += cos(t) * p.flank * 4;
     }
-    I.boost = d > 6 && a.power > 25 && lv.aggression > 0.4;
+    I.boost = d > 6 && gas > 0.25 && lv.aggression > 0.4;
   }
   // Close and level: go straight. Otherwise follow the route map.
   const riding = n.mode === "route" && n.onRun;
@@ -390,7 +447,7 @@ export function botIntent(a, I, sim, dt) {
     if (
       n.boost &&
       a.boostCool <= 0 &&
-      a.power > 18 &&
+      gas * tankOf(a) > 12 &&
       a.speed > 4 &&
       abs(wrap(want - a.yaw)) < 0.6
     ) {
@@ -404,11 +461,11 @@ export function botIntent(a, I, sim, dt) {
       if (edge < a.y - 1) ((I.jump = I.jumpHeld = true), (n.holdT = 0.5));
     }
     // Walls on the way are for riding, more so for the showy skaters.
-    if (think && a.speed > 11 && R() < p.route) {
+    if (think && !errand && a.speed > 11 && R() < p.route) {
       const px = a.x + s * 5,
         pz = a.z + c * 5;
       let wall = max(abs(px), abs(pz)) > LIMIT;
-      for (const q of boxes)
+      for (const q of near(px, pz, 1.2).boxes)
         if (
           abs(px - q.x) < q.hx + 1.2 &&
           abs(pz - q.z) < q.hz + 1.2 &&
@@ -429,7 +486,15 @@ export function botIntent(a, I, sim, dt) {
     if (!I.slot) consume(a, n, d, I);
   }
   // Wedged in a corner: back out towards the open floor for a moment.
-  const pinned = a.mode === "ground" && a.speed < 1.5 && !a.stun && !a.down;
+  // Close enough to whoever lies there to take care, with nothing in between.
+  const close =
+    errand &&
+    a.mode === "ground" &&
+    abs(errand.y - a.y) < errand.high &&
+    hypot(errand.x - a.x, errand.z - a.z) < errand.turn &&
+    clearance(a.x, a.y + 0.6, a.z, errand.x, errand.y + 0.6, errand.z, 0) >= 1;
+  const pinned =
+    !close && a.mode === "ground" && a.speed < 1.5 && !a.stun && !a.down;
   n.pinT = pinned && !a.move ? n.pinT + dt : 0;
   if (n.pinT > 0.2 && !(n.awayT > 0)) {
     n.awayT = 0.5;
@@ -459,6 +524,17 @@ export function botIntent(a, I, sim, dt) {
     I.jump = true;
   if (a.mode === "grind" && d < 6 && think && R() < 0.5)
     I.jump = I.jumpHeld = true;
+
+  showOff(a, I, sim, jam ? 99 : d, jam ? 1 : p.route);
+  if (
+    jam &&
+    think &&
+    a.mode === "ground" &&
+    a.speed > 8 &&
+    !I.jumpHeld &&
+    R() < JAM.hop[0] + JAM.hop[1] * lv.aggression
+  )
+    I.trick = 1 + ((R() * 5) | 0); // one that a plain jump has time for
 
   // Defence reacts to the attacker's windup, at human-like delay.
   // It may come from anybody, not only from the rival being chased.
@@ -497,12 +573,33 @@ export function botIntent(a, I, sim, dt) {
   }
   if (a.stun > 0.25 && think && a.power > 40 && a.string >= 3 && R() < lv.parry)
     I.dodge = true;
+  if (errand) {
+    // Helping takes both hands, and whoever comes too fast only skates past.
+    I.trick = 0;
+    if (a.mode === "grind") I.jump = I.jumpHeld = true;
+    else if (close) {
+      const far = hypot(errand.x - a.x, errand.z - a.z) - errand.stay,
+        // Not facing them: stop and turn, or it becomes a circle round them.
+        wide = abs(off) > 0.5;
+      if (far < 0 || wide || far < (a.speed - errand.slow) / MOVE.brake) {
+        I.push = I.boost = I.jump = false;
+        // Braking in a curve is a slide, and a slide keeps its speed.
+        if (far < 0 || a.speed > errand.slow) ((I.brake = true), (I.steer = 0));
+        else if (wide) I.idle = true;
+        else I.push = true;
+      }
+    }
+    return;
+  }
   if (!allowed || a.stun || a.down || r > zone + 1) return;
   const facing = abs(wrap(angle(a, b) - a.yaw));
   const level = abs(a.y - b.y) < 2;
   if (a.landed && a.move && a.hitT > 0) {
     // Finish strings: attack again, launch, or take the reward and leave.
-    if (think)
+    if (think && a.style && a.move.style === "on") I.light = R() < 0.8;
+    else if (think && a.style && !a.move.style && R() < STYLE.bot)
+      I.parry = true;
+    else if (think)
       R() < 0.2 + p.heavy * 0.6
         ? (I.heavy = true)
         : R() < 0.65 * lv.aggression + 0.2
@@ -518,11 +615,11 @@ export function botIntent(a, I, sim, dt) {
     b.inv <= 0
   ) {
     n.wait = sim.time + (1.1 - lv.aggression * 0.6) * (0.7 + R() * 0.8);
-    const near = countNear(a, sim, 5);
-    if (near > 1 && a.power >= COMBAT.spinCost + 20 && R() < 0.5) I.spin = true;
+    const many = countNear(a, sim, 5);
+    if (many > 1 && a.power >= COMBAT.spinCost + 20 && R() < 0.5) I.spin = true;
     else if (a.power > 75 && R() < 0.35) I.signature = true;
     else if (a.gear && WEAPON[a.gear].heavy && R() < 0.55) I.gear = true;
-    else if (R() < p.heavy)
+    else if (R() < (b.waryT > 0 ? 0.75 : p.heavy))
       ((I.heavy = I.heavyHeld = true), (n.chargeT = R() * 0.45));
     else I.light = true;
   } else if (

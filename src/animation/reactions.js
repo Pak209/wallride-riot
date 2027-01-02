@@ -1365,7 +1365,7 @@ export function tumble(m, dt, struck) {
       spins = b.air === WHIPPED ? floor(time * 2.7 + 0.2) : 0,
       pace =
         (spins ? 2 : sent || b.air === WHIPPED ? 5.2 : out ? 5 : 3.9) *
-        TURNS_OVER[a.id < 4 ? a.id : 3];
+        TURNS_OVER[a.body < 4 ? a.body : 3];
     f.on = true;
     f.to = 0;
     if (b.air === SPIKED && f.p) {
@@ -1409,7 +1409,7 @@ const CHEEK = [0.2, 0.1, 0.2, 0.1];
 export function defend(o, m) {
   const a = m.a,
     b = m.blow,
-    id = a.id < 4 ? a.id : 3;
+    id = a.body < 4 ? a.body : 3;
   if (a.move || a.stun > 0 || a.down > 0 || !a.hp) return;
   if (a.guard) guard(o, m, id);
   const t = b ? b.beat - m.back : 9;
@@ -1782,7 +1782,7 @@ function smiles(o, m, w) {
   AIM.copy(LENS).sub(m.at).applyQuaternion(INV.copy(m.root).conjugate());
   const far = hypot(AIM.x, AIM.z),
     to = wrap(atan2(AIM.x, AIM.z) - o[C.turn] - o[C.cy]),
-    up = atan2(AIM.y - 1.55 * (SIZES[m.a.id] || 1), max(1, far));
+    up = atan2(AIM.y - 1.55 * (SIZES[m.a.body] || 1), max(1, far));
   if (abs(to) > 1.9) return;
   o[C.ny] += (clamp(to, -1.05, 1.05) - o[C.ny]) * w;
   o[C.nx] += (-0.8 * up - 0.7 * o[C.cx] - o[C.nx]) * w * 0.7;
@@ -1836,9 +1836,9 @@ export function suffer(o, m) {
     case "win": {
       const k = 0.3 + 0.7 * smooth(t / 0.14),
         turn = o[C.turn];
-      const [at, stay] = STAYS[a.id] || STAYS[0],
-        gone = t * (PACE[a.id] || 1);
-      play(WIN[a.id] || WIN[0], min(gone, max(at, gone - stay)), o, k);
+      const [at, stay] = STAYS[a.body] || STAYS[0],
+        gone = t * (PACE[a.body] || 1);
+      play(WIN[a.body] || WIN[0], min(gone, max(at, gone - stay)), o, k);
       // Which way round it is may not be a mixture: the blow may have gone all
       // the way round.
       o[C.turn] = turn + (o[C.turn] - turn) / k;
@@ -1857,7 +1857,7 @@ export function suffer(o, m) {
       return;
     }
     case "lost": {
-      const id = a.id < 4 ? a.id : 3,
+      const id = a.body < 4 ? a.body : 3,
         w = smooth(t / 0.8),
         // In quickly, out slowly.
         heaves = sin(now * PANTS[id] - 0.35 * sin(now * PANTS[id])) * w;
@@ -1896,7 +1896,7 @@ const floorTime = (a, m) => max(0, a.downMax - a.down + m.ahead - m.back);
 function reel(o, m, t) {
   const a = m.a,
     b = m.blow,
-    id = a.id < 4 ? a.id : 3,
+    id = a.body < 4 ? a.body : 3,
     // From a tap (0) to a blow that sends him off (1).
     hard = smooth((a.stunMax - 0.2) / 0.32),
     ahead = cos(a.hurtSide),
@@ -2006,7 +2006,7 @@ function wall(o, m, b) {
   o[C.high] = up;
   // The speed it comes with takes it a little too far at first.
   if (!front)
-    o[C.fwd] += BROAD[a.id < 4 ? a.id : 3] + 0.07 * (1 - smooth(t / 0.1));
+    o[C.fwd] += BROAD[a.body < 4 ? a.body : 3] + 0.07 * (1 - smooth(t / 0.1));
   // From high up it does not get to the floor like this.
   if (peel > 0) lay(o, PEELS, peel);
   if (rises > 0) play((front ? TURNS : SLUMP)[side], down, o, rises);
@@ -2049,7 +2049,7 @@ function fly(o, m, t) {
     f = m.fall,
     b = m.blow,
     now = m.time - m.back,
-    id = a.id < 4 ? a.id : 3,
+    id = a.body < 4 ? a.body : 3,
     loose = smooth((t - 0.1) / 0.3),
     flaps = FLAPS[id] * loose,
     // Struck in the back it is bent first, and goes over after that.
@@ -2103,7 +2103,7 @@ function clear(o, m) {
   const high = m.high + m.off.y;
   if (high > 1.6) return;
   where(o);
-  const k = SIZES[m.a.id] || m.middle * 0.91,
+  const k = SIZES[m.a.body] || m.middle * 0.91,
     p = o[C.flip],
     q = o[C.cart],
     r = o[C.turn],
@@ -2223,7 +2223,7 @@ export function landed(m) {
   const y = m.face + b.turn,
     on = m.v.x * sin(y) + m.v.z * cos(y),
     // Bo is not somebody who rolls.
-    rolls = abs(on) > 3.4 && a.id !== 1;
+    rolls = abs(on) > 3.4 && a.body !== 1;
   b.floor = !a.hp
     ? f.side > 0
       ? OUT_FRONT

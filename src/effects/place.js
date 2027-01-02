@@ -1,6 +1,6 @@
 // Where a skater touches the ground, and where his middle is.
 import * as T from "three";
-import { baseAt, boxes, groundAt, wedges } from "../core/world.js";
+import { baseAt, groundAt, near } from "../core/world.js";
 import { CONTACT } from "../core/config.js";
 import {
   sin,
@@ -199,8 +199,9 @@ export class Contact {
     mid.y = h + CONTACT.above;
     a.pad.scale.setScalar(1);
     plain = true;
-    for (let i = boxes.length + wedges.length; plain && i--;) {
-      const b = boxes[i] || wedges[i - boxes.length];
+    const by = near(x, z, wide + 0.7);
+    for (let i = by.boxes.length + by.wedges.length; plain && i--;) {
+      const b = by.boxes[i] || by.wedges[i - by.boxes.length];
       plain = max(abs(x - b.x) - b.hx, abs(z - b.z) - b.hz) > wide + 0.7;
     }
     this.lay(x, h, z, wide, CONTACT.round * this.there);

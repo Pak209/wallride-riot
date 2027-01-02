@@ -29,8 +29,8 @@ class Safe {
   }
 }
 const WHITE = new T.Color(0xffffff);
-// One for each skater; his body and his weapon share it.
-export const lights = [0, 1, 2, 3].map(() => new Safe());
+// One for each place in a match; his body and his weapon share it.
+export const lights = [0, 1, 2, 3, 4, 5].map(() => new Safe());
 // Puts it into the shader of a toon material.
 export function guarded(s, light) {
   s.uniforms.safe = light;

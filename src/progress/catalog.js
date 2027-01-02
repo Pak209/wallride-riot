@@ -16,7 +16,21 @@ const aura = (name, price, colors, rise, spread) => ({
   rise,
   spread,
 });
-// `skill` marks things only a skill can unlock.
+// Colours for one part of a skater. They go into what the picture of it shows, so
+// folds and stitches stay; see src/characters/models.js.
+const dye = (own, list) => ({
+  own: { name: own, price: 0, color: null },
+  ...Object.fromEntries(
+    list.map(([id, name, price, color]) => [id, { name, price, color }]),
+  ),
+});
+// Something worn, built in src/characters/gear.js.
+const gear = (list) => ({
+  none: { name: "None", price: 0 },
+  ...Object.fromEntries(list.map(([id, name, price]) => [id, { name, price }])),
+});
+// `skill` marks things only a skill can unlock, `found` those that lie on a spire,
+// `won` those that somebody drops.
 export const COSMETICS = {
   finish: {
     none: { name: "Original", price: 0 },
@@ -31,6 +45,80 @@ export const COSMETICS = {
     holo: { name: "Hologram", price: 3500 },
     ink: { name: "Ink", skill: true },
   },
+  hair: dye("Natural", [
+    ["raven", "Raven", 150, 0x23212b],
+    ["silver", "Silver", 250, 0xcdd3de],
+    ["honey", "Honey", 150, 0xd9a441],
+    ["copper", "Copper", 150, 0xb8501f],
+    ["cherry", "Cherry", 200, 0xb51234],
+    ["rose", "Rose", 250, 0xf07fb0],
+    ["lagoon", "Lagoon", 250, 0x17a7a0],
+    ["iris", "Iris", 250, 0x6c46d6],
+  ]),
+  top: dye("Original", [
+    ["coal", "Coal", 150, 0x2b2d38],
+    ["bone", "Bone", 200, 0xe9e1d0],
+    ["brick", "Brick", 150, 0xc23b2a],
+    ["tangerine", "Tangerine", 200, 0xf47a1f],
+    ["moss", "Moss", 150, 0x5f7a3a],
+    ["jade", "Jade", 200, 0x12a37c],
+    ["cobalt", "Cobalt", 200, 0x2458d6],
+    ["grape", "Grape", 200, 0x7a35b8],
+  ]),
+  legs: dye("Original", [
+    ["coal", "Coal", 150, 0x2b2d38],
+    ["ash", "Ash", 150, 0x8b91a0],
+    ["sand", "Sand", 150, 0xc2a273],
+    ["bone", "Bone", 200, 0xe3dccd],
+    ["rust", "Rust", 150, 0xa5482a],
+    ["olive", "Olive", 150, 0x66703a],
+    ["denim", "Denim", 200, 0x3a5f96],
+    ["plum", "Plum", 200, 0x6d2f5e],
+  ]),
+  coils: dye("Original", [
+    ["coal", "Coal", 150, 0x34363f],
+    ["snow", "Snow", 200, 0xf0f3f7],
+    ["signal", "Signal red", 200, 0xe02433],
+    ["volt", "Volt", 250, 0xc8ee1e],
+    ["mint", "Mint", 200, 0x3fe0a5],
+    ["sky", "Sky", 200, 0x37aef2],
+    ["bubble", "Bubblegum", 250, 0xff6fb5],
+    ["amber", "Amber", 200, 0xffa51f],
+  ]),
+  head: gear([
+    ["cap", "Courier cap", 400],
+    ["beanie", "Bobble beanie", 400],
+    ["phones", "Headphones", 600],
+    ["ears", "Cat ears", 700],
+    ["lid", "Skate lid", 600],
+  ]),
+  face: gear([
+    ["shades", "Shades", 300],
+    ["goggles", "Goggles", 500],
+    ["visor", "Light visor", 700],
+    ["mask", "Filter mask", 500],
+    ["stripe", "War stripe", 200],
+  ]),
+  back: gear([
+    ["pack", "Backpack", 500],
+    ["tube", "Courier tube", 500],
+    ["ribbons", "Ribbons", 600],
+    ["coils", "Spark coils", 900],
+    ["wings", "Glide fins", 1200],
+  ]),
+  // The signature mods of the crews: only their bosses have them (moves.js).
+  mod: {
+    none: { name: "None", price: 0 },
+    redline: { name: "Redline pipes", won: "Neon Rook" },
+    piston: { name: "Piston heels", won: "Attic" },
+    grips: { name: "Tide grips", won: "Old Sump" },
+    third: { name: "Third rail shoes", won: "Conductor Vane" },
+    bells: { name: "Silent bells", won: "Sister Kaze" },
+    vents: { name: "Skip vents", won: "Hopscotch" },
+    turbine: { name: "Encore turbines", won: "Encore" },
+    crown: { name: "Crown jets", won: "Magnus" },
+    full: { name: "The full set", won: "all eight bosses" },
+  },
   trail: {
     own: { name: "Skater colour", price: 0, colors: null },
     ember: { name: "Ember", price: 200, colors: [0xff5a1f, 0xffd23a] },
@@ -42,6 +130,7 @@ export const COSMETICS = {
     void: { name: "Void", price: 500, colors: [0x2a0f4a, 0xb04aff] },
     prism: { name: "Prism", price: 800, colors: "prism" },
     comet: { name: "Comet", skill: true, colors: [0xffffff, 0x7a5cff] },
+    aurora: { name: "Aurora", found: true, colors: [0x3dffc0, 0xff5ad0] },
   },
   ko: {
     pop: { name: "Pop", price: 0 },
@@ -62,6 +151,10 @@ export const COSMETICS = {
     stardust: aura("Stardust", 800, [0xfff3b0, 0xc9a6ff], 0.5, 0.5),
     shadow: aura("Shadow smoke", 800, [0x1a1030, 0x3d2466], 1.1, 0.5),
     royal: aura("Royal", 2000, [0xffc62b, 0xfff0b0], 1.2, 0.3),
+    skyline: {
+      ...aura("Skyline", 0, [0x19e3f2, 0xff3d9a], 1.5, 0.6),
+      found: true,
+    },
   },
   // Colours of the burst where your hits land.
   spark: {
@@ -79,11 +172,17 @@ export const COSMETICS = {
     railer: { name: "Rail royalty", price: 150 },
     tagger: { name: "Tag hunter", price: 150 },
     pilot: { name: "Sky pilot", price: 300 },
-    storm: { name: "Storm rider", price: 600 },
+    storm: { name: "Tailwind", price: 600 },
     starter: { name: "Riot starter", price: 1200 },
     legend: { name: "Night legend", price: 5000 },
   },
 };
+// The kinds that colour a part of the skater, as far as no finish covers it.
+export const DYES = ["hair", "top", "legs", "coils"];
+// What everybody has from the start, and wears: the first of each kind.
+export const FREE = Object.fromEntries(
+  Object.entries(COSMETICS).map(([kind, all]) => [kind, Object.keys(all)[0]]),
+);
 // Any look below can be made louder twice, up to its ultra version.
 export const LOUD = {
   kinds: ["finish", "trail", "ko", "aura"],
@@ -92,6 +191,14 @@ export const LOUD = {
 };
 export const KINDS = {
   finish: "Finishes",
+  hair: "Hair",
+  top: "Tops",
+  legs: "Trousers",
+  coils: "Kick Coils",
+  head: "Head",
+  face: "Face",
+  back: "Back",
+  mod: "Signature mods",
   trail: "Trails",
   ko: "Knockout bursts",
   aura: "Auras",

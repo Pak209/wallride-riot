@@ -14,9 +14,11 @@ import {
   ANIM,
   DIFFICULTY,
   MATCH,
+  NET,
   COMBAT,
   CALL,
   TURF,
+  TOUCH,
   TIERS,
   RUSH,
   STORY,
@@ -27,13 +29,21 @@ import {
   FINALE,
   WAR,
   TOWN,
+  TOLL,
+  GANGS,
   SIGNS,
+  FUEL,
+  JAM,
+  POWER,
+  SCORE,
+  ASSIST,
 } from "./src/core/config.js";
+import { tankOf } from "./src/movement/fuel.js";
 import { Input } from "./src/core/input.js";
 import { ChaseCamera } from "./src/camera/camera.js";
 import { Animator } from "./src/animation/animator.js";
 import { RetargetAnimator } from "./src/animation/retarget.js";
-import { loadModel, FINISHES, glint } from "./src/characters/models.js";
+import { loadModel, another, glint } from "./src/characters/models.js";
 import { Effects } from "./src/effects/fx.js";
 import { Sound } from "./src/effects/audio.js";
 import { mergeJoints } from "./src/animation/merge.js";
@@ -62,21 +72,62 @@ import { Lobby } from "./src/ui/lobby.js";
 import { TouchLayer } from "./src/ui/touch.js";
 import { Talk } from "./src/ui/talk.js";
 import { StoryPage, stars, giftText } from "./src/ui/story.js";
-import { CHAPTERS, rankOf } from "./src/story/chapters.js";
-import { KINDS } from "./src/story/foes.js";
+import {
+  CHAPTERS,
+  rankOf,
+  isBoss,
+  beatenBy,
+  chaptersOf,
+  bossOf,
+  streetFight,
+} from "./src/story/chapters.js";
+import { CREW_LIST, crewOf, holderOf } from "./src/story/crews.js";
+import { lens, CUES } from "./src/story/sighting.js";
+import { Prologue, SCENES, OPENING, FOES } from "./src/story/prologue.js";
+import { Shot } from "./src/camera/shots.js";
+import { crewCard, coilsCard } from "./src/ui/emblem.js";
+import { KINDS, foeLook } from "./src/story/foes.js";
 import { Story, casting } from "./src/story/story.js";
 import { War } from "./src/story/war.js";
+import { TeamMatch, teamBuild, OURS, ROLES } from "./src/story/team.js";
+import { bossFace } from "./src/ui/bosses.js";
+import { CupPage } from "./src/ui/cups.js";
+import * as Cups from "./src/progress/cups.js";
+import * as Cross from "./src/progress/crossover.js";
+import { Jam, CREW } from "./src/story/jam.js";
 import { Town, outside, SIDE } from "./src/story/town.js";
 import { COOK, FRIEND_LINES, NOODLES, WELCOME } from "./src/story/townsfolk.js";
 import { foeBuild } from "./src/story/foes.js";
 import { WarPage, partPic, listed } from "./src/ui/war.js";
+import { leftOf, pointsAt } from "./src/progress/stats.js";
 import { openWar, closeWar, foeOf } from "./src/progress/wars.js";
+import {
+  movesOf,
+  moveOf,
+  prizeOf,
+  byLevel,
+  WINNABLE,
+} from "./src/progress/moves.js";
 import { Lesson, STAGES, NAMES } from "./src/story/lesson.js";
 import { Radar } from "./src/ui/radar.js";
+import { Hud } from "./src/ui/hud.js";
 import { CourseCard } from "./src/ui/course.js";
 import { keyName } from "./src/ui/keys.js";
-import { clearEdges, edgeX, edgeY } from "./src/ui/edge.js";
+import { Bench } from "./src/ui/bench.js";
+import { Corners } from "./src/effects/corner.js";
+import { Music } from "./src/effects/music.js";
+import { TRACKS } from "./src/effects/tracks.js";
+import { Coach } from "./src/story/coach.js";
+import {
+  STYLES,
+  FEATS,
+  Feat,
+  openTier,
+  styleName,
+} from "./src/progress/styles.js";
+import { clearEdges, edgeX, edgeY, ROOM } from "./src/ui/edge.js";
 import { Host, Guest, cleanName } from "./src/net/room.js";
+import * as online from "./src/net/online.js";
 import * as rtc from "./src/net/rtc.js";
 import * as Save from "./src/progress/save.js";
 import { COSMETICS } from "./src/progress/catalog.js";
@@ -97,6 +148,13 @@ pack.data = townsfolk;
 const names = ["Kiri Vance", "Bo Mardell", "Juno Reyes", "Vale Sato"],
   colors = [gold, 0xff2470, 0x12cddf, 0x9751eb];
 const roster = colors.map((c, i) => skater(i, c));
+for (const a of roster) a.body = a.id;
+// Two more places, for three a side. Theirs is no body of their own: each match says
+// which of the four they use, see `sit`.
+const extras = [4, 5].map((id) =>
+    Object.assign(skater(id - 4, colors[id - 4]), { id, body: id - 4 }),
+  ),
+  everyone = [...roster, ...extras];
 const faces = [kiri, bo, juno, vale],
   styles = ["Quick weave", "Double shove", "Glide sweep", "Twist kick"];
 // Who the player skates as, and the arena of the last open match. The town has
@@ -117,20 +175,34 @@ try {
   if (MAPS.some((m) => m.id === last)) arena = last;
 } catch {}
 // Steering and camera speed, remembered on this computer.
-const [steering, camSpeed] = document.querySelectorAll("#feel select");
+const [steering, camSpeed, tunes, thumb, slides] =
+  document.querySelectorAll("#feel select");
 try {
+  tunes.value = localStorage.getItem("wallride-riot-music") || "1";
+  thumb.value = localStorage.getItem("wallride-riot-thumb") || "right";
+  slides.value = localStorage.getItem("wallride-riot-slides") || "1";
   steering.value = localStorage.getItem("wallride-riot-steering") || "modern";
   camSpeed.value = localStorage.getItem("wallride-riot-camera") || "1";
 } catch {}
 if (steering.selectedIndex < 0) steering.selectedIndex = 0;
 if (camSpeed.selectedIndex < 0) camSpeed.selectedIndex = 1;
+for (const q of [tunes, thumb, slides])
+  if (q.selectedIndex < 0) q.selectedIndex = 0;
 const setFeel = () => {
   input.modern = steering.value === "modern";
   input.speed = +camSpeed.value;
+  music.setLevel(+tunes.value);
+  touch.reach = +slides.value;
+  touch.setHand(thumb.value === "left");
 };
-steering.onchange = camSpeed.onchange = () => {
+for (const q of [steering, camSpeed, tunes, thumb, slides])
+  q.onchange = () => changed();
+const changed = () => {
   setFeel();
   try {
+    localStorage.setItem("wallride-riot-music", tunes.value);
+    localStorage.setItem("wallride-riot-thumb", thumb.value);
+    localStorage.setItem("wallride-riot-slides", slides.value);
     localStorage.setItem("wallride-riot-steering", steering.value);
     localStorage.setItem("wallride-riot-camera", camSpeed.value);
   } catch {}
@@ -138,6 +210,9 @@ steering.onchange = camSpeed.onchange = () => {
 const drops = [
   dropdown(steering, { about: (o) => ({ note: o.dataset.note }) }),
   dropdown(camSpeed),
+  dropdown(tunes),
+  dropdown(thumb),
+  dropdown(slides, { about: (o) => ({ note: o.dataset.note }) }),
 ];
 const { sin, cos, max, min, floor, ceil } = Math;
 const disk = () => localStorage,
@@ -146,25 +221,29 @@ let earned = null;
 const sim = new Sim(),
   input = new Input(),
   sound = new Sound(),
+  music = new Music(sound, TRACKS),
   touch = (input.touch = new TouchLayer($("#hud"), input, {
     wake: () => sound.start(),
     pause: () => state === "play" && overlay("pause"),
   })),
   chase = new ChaseCamera(camera),
-  fx = new Effects(scene, camera, colors),
-  anims = roster.map((a) => new Animator(a));
+  shot = new Shot(camera), // stands still while somebody talks
+  fx = new Effects(
+    scene,
+    camera,
+    everyone.map((a) => a.c),
+  ),
+  anims = everyone.map((a) => new Animator(a));
 // Puts a look on a skater. Rivals without one wear their own colours.
-const finishes = [],
+const bodies = [],
   looks = [];
 const PLAIN = Save.lookFor(Save.newSave(), 0);
 function dress(i, look = PLAIN) {
   looks[i] = look;
-  if (finishes[i]) {
-    finishes[i].finish.value = max(0, FINISHES.indexOf(look.finish));
-    finishes[i].loud.value = look.loud.finish || 0;
-  }
-  // A hologram leaves a trail of its own light and wears no aura.
+  // A hologram leaves a trail of its own light and wears no aura, nor what it has on.
   const lit = HOLO.kinds[holos[i].kind];
+  bodies[i]?.put(look);
+  bodies[i]?.gear.hide(!!lit);
   fx.trails[i].paint(
     lit ? [lit.glow, lit.edge] : COSMETICS.trail[look.trail].colors,
     lit ? 1 : look.loud.trail,
@@ -186,7 +265,7 @@ const modelsReady = Promise.all(
       if (m) {
         anims[i] = new RetargetAnimator(a, m.model, m.height);
         forward(a.root);
-        finishes[i] = m;
+        bodies[i] = m;
         dress(i, looks[i]);
         warm();
       }
@@ -195,6 +274,8 @@ const modelsReady = Promise.all(
     }
   }),
 );
+// The town is behind the title while the models are still on their way.
+modelsReady.then(() => script?.town && corners.warm(p.id));
 // Signs are painted with the game's font, so wait for it.
 let city = null,
   drawn = null,
@@ -247,6 +328,11 @@ let p,
   slowRate = 1,
   notice = 0,
   endT = 0, // seconds until the report, once a match is over
+  coach = null, // Dez in the very first fight
+  feat = null, // what this fight counts towards a style, see styles.js
+  warned = 0, // times told in this fight that jabs are read
+  mapSeen = false, // the whole map was opened, so its hint can go
+  shutTill = 0, // until then nobody is told again that a move is not won
   overAt = 0, // when that was, by `clock`
   hammered = 0, // when the mouse was last clicked at the end, in milliseconds
   deafTill = 0, // and until when that may count for nothing
@@ -268,17 +354,56 @@ const curtain = new T.Mesh(
   }),
 );
 scene.add(curtain);
-const loot = new Loot(scene, sim.drops, roster);
-const holos = roster.map((a) => new Hologram(a)),
-  contacts = (fx.contacts = roster.map((a) => new Contact(a)));
-const itemFx = new ItemFx(scene, fx, roster);
+const loot = new Loot(scene, sim.drops, everyone);
+const holos = everyone.map((a) => new Hologram(a)),
+  contacts = (fx.contacts = everyone.map((a) => new Contact(a)));
+const itemFx = new ItemFx(scene, fx, everyone);
 const itemsReady = loadItems()
   .then((m) => loot.adopt(m))
   .catch((e) => console.warn("Item models unavailable: " + e.message));
 const rushFx = new RushFx(scene);
 const lockRing = hoop(scene, 0xffffff, 1.05, 0.09);
 mergeJoints(scene); // fences, rooftops and weapons
-for (const a of roster) (forward(a.root), forward(loot.held[a.id]));
+for (const a of everyone) {
+  forward(a.root);
+  forward(loot.held[a.id]);
+  a.root.visible = a.pad.visible = a.id < 4;
+}
+// Gives one of the two extra places a body. Each is made once and kept.
+const suits = extras.map((a) => ({
+  [a.body]: { rig: rigOf(a), anim: null, look: null, contact: null },
+}));
+function rigOf({ root, hips, chest, head, limbs, pad, c }) {
+  return { root, hips, chest, head, limbs, pad, c };
+}
+function sit(a, body) {
+  const all = suits[a.id - 4];
+  a.root.visible = a.pad.visible = false;
+  let q = all[body];
+  if (!q) {
+    const rig = skater(body, colors[body]);
+    q = all[body] = { rig: rigOf(rig), anim: null, look: null, contact: null };
+  }
+  Object.assign(a, q.rig, { body });
+  q.contact ||= q.anim ? null : new Contact(a);
+  if (!q.look) {
+    const look = another(body, colors[body], lights[a.id].light);
+    if (look) {
+      // Lighter than the four: the two stand further off.
+      look.level(1);
+      q.look = look;
+      q.anim = new RetargetAnimator(a, look.model, look.height);
+      const old = [];
+      a.root.traverse((o) => o.isMesh && !o.isSkinnedMesh && old.push(o));
+      for (const o of old) o.removeFromParent();
+    } else q.anim = new Animator(a); // its model is not there yet
+    forward(a.root);
+  }
+  anims[a.id] = q.anim;
+  bodies[a.id] = q.look;
+  contacts[a.id] = q.contact;
+  return a;
+}
 const texts = new Map();
 // Touch the page only when a value really changes.
 function put(q, s) {
@@ -333,8 +458,11 @@ function drawCall(dt) {
   word.x = at;
   word.el.style.setProperty("--x", at.toFixed(1) + "px");
 }
-const radar = new Radar($("#radar"));
-const PAGES = ["play", "hub", "lobby", "story", "war", "talk"];
+const radar = new Radar($("#radar")),
+  hud = new Hud($("#hud"));
+const corners = new Corners(colors, PLAIN); // the crews in the streets of the town
+let cued = 0; // sounds of the intro's climb so far
+const PAGES = ["play", "hub", "lobby", "story", "war", "cups", "talk"];
 function overlay(m) {
   state = m;
   closeDropdown();
@@ -347,6 +475,7 @@ function overlay(m) {
   $("#hub").hidden = m !== "hub";
   $("#chapters").hidden = m !== "story";
   $("#war").hidden = m !== "war";
+  $("#cups").hidden = m !== "cups";
   $("#talk").hidden = m !== "talk";
   sound.ride(p || {}, false);
   if (m === "play") return;
@@ -359,12 +488,26 @@ function overlay(m) {
   $("#menu").classList.toggle("over", m === "result");
   const scripted = !!script,
     out = !!script?.town, // on the street: there is nothing to go back to
-    done = m === "result" && scripted && !script.war; // the big button leads home
+    intro = !!script?.intro,
+    done =
+      m === "result" && scripted && !script.war && !script.jam && !script.team; // the big button leads home
   $("#play").hidden = $("details").hidden = m === "title";
   $("#home").hidden =
-    out || (done && (practice || (sim.won && !CHAPTERS[script.index + 1])));
-  $("#map").hidden = !scripted || out || script.war || practice;
-  $("#skip").hidden = !(scripted && practice && m === "pause");
+    out ||
+    (done &&
+      (practice ||
+        (sim.won &&
+          (script.chapter.street || Save.after(save, script.index) < 0))));
+  $("#map").hidden =
+    !scripted ||
+    out ||
+    intro ||
+    script.war ||
+    script.jam ||
+    script.team ||
+    practice;
+  $("#skip").hidden = !(scripted && (practice || intro) && m === "pause");
+  $("#skip").textContent = intro ? "Skip the intro" : "Skip this drill";
   if (PAGES.includes(m)) return;
   $("#bag").hidden = m !== "pause";
   $("#report").hidden = m !== "result" || practice;
@@ -372,7 +515,9 @@ function overlay(m) {
     ? "Leave the room"
     : save.war
       ? "Give up and lose " + listed(save.war.mine)
-      : "Back to town";
+      : script?.cup && m === "pause"
+        ? "Give up this match"
+        : "Back to town";
   if (m === "pause") drawBag();
   if (m === "result" && !practice) drawReport();
   $("h1").innerHTML =
@@ -402,15 +547,23 @@ function overlay(m) {
           " hit combo / " +
           Math.floor(sim.time) +
           " sec"
-        : script?.war
-          ? "First to " + WAR.need + " rounds　 /　 " + script.progress()
-          : script?.town
-            ? "Kagari Ward　 /　 " + script.progress()
-            : script && practice
-              ? card.clock + "　 /　 " + script.step.name
-              : "Last skater standing　 /　 or hold five tags";
+        : script?.jam
+          ? "Trick Jam　 /　 " + script.progress(sim)
+          : script?.war
+            ? "First to " + WAR.need + " rounds　 /　 " + script.progress()
+            : script?.town
+              ? "Kagari Ward　 /　 " + script.progress()
+              : script && practice
+                ? card.clock + "　 /　 " + script.step.name
+                : "Last skater standing　 /　 or hold five tags";
   $("#play").textContent =
-    m === "pause" ? "Resume" : room ? "Back to the room" : "Rematch";
+    m === "pause"
+      ? "Resume"
+      : room?.lobby?.quick
+        ? "Next match"
+        : room
+          ? "Back to the room"
+          : "Rematch";
   if (scripted && m === "result") drawEnding();
 }
 function start(training, quiet = false) {
@@ -434,7 +587,7 @@ function begin(team, training, story = null) {
   practice = training;
   freeze = slow = endT = acc = 0;
   earned = null;
-  for (const a of roster) {
+  for (const a of everyone) {
     a.victory = false;
     a.ko = a.useT = a.shellHit = 0;
     // How the last match ended stays with nobody, nor does the light of one who
@@ -451,9 +604,14 @@ function begin(team, training, story = null) {
   feed.length = 0;
   drawFeed();
   sim.start(team, training, false, story);
+  const open = openTier(save.avatars[p.id]);
+  feat = training || story?.town || !open ? null : new Feat(open);
+  warned = 0;
+  coach = null;
   rivals = team.filter((a) => a !== p);
   $("#bars").innerHTML = "<i></i>".repeat(rivals.length);
-  tipT = 0;
+  tipT = feat ? 8 : 0;
+  if (feat) tip = "Challenge: " + FEATS[open.feat];
   bars = [...$("#bars").children].map((el, i) => {
     if (rivals[i].who) el.dataset.who = rivals[i].who;
     // The guide has a name over its head and no health to show.
@@ -506,6 +664,11 @@ onkeydown = (e) => {
     return;
   }
   if (state === "lobby") return; // typing a name or a code
+  // While something is shown, any key but Escape is in a hurry.
+  if (state === "play" && script?.star && e.code !== "Escape" && !e.metaKey) {
+    if (!e.repeat) script.seen();
+    return e.preventDefault();
+  }
   if (state === "talk") {
     // A held key must not answer a question that has only just appeared.
     if (e.repeat) return void e.preventDefault();
@@ -519,12 +682,11 @@ onkeydown = (e) => {
       talk.choices ? ((talk.live = false), back()) : talk.finish();
     return;
   }
-  if (e.code === "Escape" && (state === "story" || state === "war"))
+  if (e.code === "Escape" && ["story", "war", "cups"].includes(state))
     return home();
   if (e.repeat)
     return state === "play" && !e.metaKey ? e.preventDefault() : undefined;
-  if ((e.code === "Escape" || e.code === "KeyB") && state === "pause")
-    return overlay("play");
+  if (e.code === "Escape" && state === "pause") return overlay("play");
   if (state === "lobby") return;
   if (e.code === "Escape" && state === "hub") return closeHub();
   if (state !== "play" || e.metaKey) return;
@@ -535,14 +697,19 @@ onkeydown = (e) => {
     (e.code === "KeyM" || (radar.wide && e.code === "Escape"))
   )
     return void (radar.wide = !radar.wide);
-  if (e.code === "Escape" || e.code === "KeyB") return overlay("pause");
+  if (e.code === "Escape") return overlay("pause");
   if (e.code === "Enter" && script && practice) return void script.skip(sim);
   if (e.code === "KeyH" && script && practice) return showAgain();
   input.down(e.code);
 };
 onkeyup = (e) => input.up(e.code);
+$("#watch").onpointerdown = (e) => {
+  e.preventDefault();
+  script?.seen?.();
+};
 canvas.onmousedown = (e) => {
   if (state !== "play") return;
+  if (script?.star) return script.seen();
   if (endT > 0) return hasten(performance.now());
   input.down(e.button === 2 ? "KeyX" : "KeyZ");
   canvas.requestPointerLock?.()?.catch(() => {});
@@ -578,9 +745,17 @@ const hub = new Hub($("#hub"), {
     setSkater(i);
     stage();
   },
-  preview: (look) => dress(me, Save.lookFor(save, me, look)),
+  preview: (look) => {
+    dress(me, Save.lookFor(save, me, look));
+    shown = look;
+  },
   close: closeHub,
 });
+// What is being tried on in the locker, and how far the skater has turned and the
+// camera has come for it.
+let shown = {},
+  turned = 0,
+  close = 0;
 // Back to the screen from which the locker was opened.
 let hubFrom = null;
 function closeHub() {
@@ -591,6 +766,7 @@ function closeHub() {
 // Stands the chosen skater on a rooftop so the locker shows the real thing.
 function stage() {
   start(true, true);
+  shown = {};
   Object.assign(p, {
     x: map.stage[0],
     y: groundAt(map.stage[0], map.stage[1], 99),
@@ -616,6 +792,11 @@ function openHub(tab, only = false) {
 function renderHub(dt) {
   clock += dt;
   glint.value = clock;
+  const soon = 1 - Math.exp(-7 * dt),
+    to = shown.head || shown.face || shown.hair ? 1 : shown.coils ? -1 : 0;
+  turned += ((shown.back ? 2.3 : 0) - turned) * soon;
+  close += (to - close) * soon;
+  p.yaw = map.stage[2] + turned;
   p.root.visible = p.pad.visible = true;
   anims[p.id].update(dt, p.x, p.y, p.z, clock);
   contacts[p.id].update(anims[p.id], dt);
@@ -624,18 +805,32 @@ function renderHub(dt) {
   fx.shed(p.id, p.x, p.y, p.z, dt);
   fx.motes.update(dt, camera);
   loot.hold(p, true, clock, dt);
+  // Its weapon would be in front of what is tried on.
+  if (Object.keys(shown).some((k) => k !== "weapon"))
+    loot.held[p.id].visible = false;
   loot.held[p.id].rotation.set(0.2, 0.6, p.gear === "BOOMERANG" ? 0 : 0.35);
   loot.update(sim, clock, camera, false);
   if (city) city.update(sim, clock, true, camera.position);
   zone.visible = curtain.visible = lockRing.visible = false;
   // The panel covers the left, so the skater stands right of centre.
   const wide = camera.aspect > 1.3;
-  camera.position.set(p.x + 1.5, p.y + 1.45, p.z - 4.6);
+  const span = 1 - 0.5 * Math.abs(close),
+    high = 0.55 * close;
+  camera.position.set(
+    p.x + 1.5 * span,
+    p.y + 1.45 + high * 0.6,
+    p.z - 4.6 * span,
+  );
   camera.up.set(0, 1, 0);
-  camera.lookAt(p.x + (wide ? 1.75 : 0), p.y + 1.05, p.z);
+  camera.lookAt(p.x + (wide ? 1.75 * span : 0), p.y + 1.12 + high, p.z);
   camera.fov = 42;
+  // Nothing that stands between the two is drawn.
+  const { near } = camera;
+  camera.near = 4.84 * span - 1.45;
   camera.updateProjectionMatrix();
   renderer.render(scene, camera);
+  camera.near = near;
+  camera.updateProjectionMatrix();
 }
 let wheelAt = 0,
   bagText = "";
@@ -710,25 +905,83 @@ function drawBag() {
   );
 }
 function settleUp() {
+  if (practice && script?.prize) return;
   if (practice && script && !earned) {
     earned = { volts: Save.passLesson(save) };
     return void Save.store(disk, save);
   }
   if (practice || earned) return;
+  const best = () => max(...save.avatars.map((a) => a.level)),
+    was = best();
   // A lost chapter pays for what was done in it, not for turning up.
   earned = Save.reward(save, p.id, {
-    score: p.score,
+    score: p.score * (script?.jam ? JAM.pay : 1),
     kos: p.kos,
-    place: script ? 0 : placeOf(sim, p),
+    place: script?.jam ? script.place : script ? 0 : placeOf(sim, p),
     won: sim.won,
     purse: p.tally.purse,
     xp: p.tally.xp,
-    base: !script || sim.won,
+    base: !script || !!script.jam || sim.won,
   });
   if (script?.war) earned.war = closeWar(save, sim.won);
-  else if (script) {
+  else if (script?.jam) earned.jam = Save.noteJam(save, arena, p.score);
+  else if (script?.team) {
+    if (script.cup) {
+      earned.cup = Cups.endMatch(save, sim.won);
+      if (earned.cup?.xp) Save.gainXp(save, p.id, earned.cup.xp, earned);
+    }
+    if (script.callout) {
+      earned.settled = Cross.member(Cross.settleCall(save, sim.won));
+      script.callout = "";
+    }
+  } else if (script?.chapter.street) {
+    const { crew, n } = script.chapter.street,
+      key = Cross.keyOf(crew, n);
+    if (sim.won) {
+      earned.street = Save.beatStreet(save, crew, n);
+      if (Cross.winBack(save, key)) earned.back = Cross.member(key);
+    }
+  } else if (script) {
     earned.gift = Save.clearChapter(save, script.index, script.stars);
+    if (earned.gift) earned.move = prizeOf(script.chapter);
+    // What the boss had on goes straight on to the skates that beat them.
+    if (earned.move) {
+      const all = save.cosmetics.includes("mod:full");
+      Save.wear(save, p.id, "mod", all ? "full" : earned.move.mod);
+    }
     Save.noteTry(save, script.chapter, sim.won);
+  }
+  // Somebody may have been waiting for just this.
+  const { street } = script?.chapter || {},
+    over = Cross.favour(save, {
+      type: script?.war
+        ? "war"
+        : script?.jam
+          ? "jam"
+          : street
+            ? "street"
+            : "match",
+      won: sim.won,
+      place: script?.jam ? script.place : 0,
+      parries: p.tally.parries,
+      rushes: p.tally.rushes,
+      key: street && Cross.keyOf(street.crew, street.n),
+    });
+  if (over) earned.over = Cross.member(over);
+  earned.risen = byLevel(was, best());
+  if (feat?.over(sim.won) && Save.winStyle(save, p.id)) {
+    const a = save.avatars[p.id],
+      q = STYLES[p.id];
+    earned.style = {
+      name: styleName(p.id, a.style, a.way),
+      text:
+        a.style < 2
+          ? q.text
+          : a.style < 3
+            ? q.paths[a.way].text + ". Choose your path at the Pagoda of forms"
+            : q.end.text,
+      how: a.style < 3 ? 1 : 2,
+    };
   }
   earned.saved = Save.store(disk, save);
 }
@@ -750,7 +1003,7 @@ function drawReport() {
   row("Performance", t.bonus.toLocaleString("en-US"));
   row(
     "Total",
-    p.score.toLocaleString("en-US") + (r.record ? " / New best" : ""),
+    p.score.toLocaleString("en-US") + (r.record || r.jam ? " / New best" : ""),
   );
   row("Best line", t.bestLine.toLocaleString("en-US"));
   if (t.purse) row("Volts picked up", t.purse.toLocaleString("en-US"));
@@ -767,15 +1020,102 @@ function drawReport() {
       " / " +
         r.levels +
         (r.levels > 1 ? " skill points" : " skill point") +
-        " to spend",
+        (pointsAt(a.level) > pointsAt(a.level - r.levels)
+          ? ", and as many for your stats"
+          : " to spend"),
       "Level " + a.level,
     );
   if (r.gift) add(" gift", giftText(r.gift));
+  if (r.move) {
+    add(
+      " dropped by " + crewOf(script.chapter.arena).boss,
+      COSMETICS.mod[r.move.mod].name,
+    );
+    add(" is yours　 /　 " + r.move.text, r.move.name);
+  }
+  if (r.cup) {
+    const { cup: c, round, champion, second, again } = r.cup;
+    if (champion) add(" is yours", "The " + c.name);
+    else if (again) add(" / the same match once more", "One retry");
+    else if (second) add(" / your fee comes back", "Lost in the final");
+    else if (!r.cup.won)
+      add(" of the " + c.name, "Out in round " + (round + 1));
+    else add(" is next", Cups.ROUNDS[round + 1]);
+    if (r.cup.volts)
+      add(champion ? " volts prize" : " volts", "+" + r.cup.volts);
+    if (r.cup.xp) add(" XP for the cup", "+" + r.cup.xp);
+    if (r.cup.badge) add(" is your new rank", r.cup.badge);
+    if (r.cup.call) {
+      const m = Cross.member(r.cup.call);
+      add(
+        " wants " + m.name + " back　 /　 Settle it at the cup hall",
+        m.crew.name,
+      );
+    }
+  }
+  if (r.over)
+    add(
+      Cross.standing(save, r.over.key) === "mine"
+        ? " skates for you now"
+        : " comes whenever you ask",
+      r.over.name + " of " + r.over.crew.name,
+    );
+  if (r.back) add(" is back with you", r.back.name);
+  if (r.settled)
+    add(
+      sim.won ? " stays with you" : " goes back. Win them again in the street",
+      r.settled.name,
+    );
+  if (r.street) {
+    const k = crewOf(script.chapter.arena),
+      [n, of] = Save.callFor(save, k.id).street;
+    add(" volts from " + script.chapter.name, "+" + r.street);
+    add(
+      n < of
+        ? " of " + k.name + " beaten in the street"
+        : " has nobody left. " + k.boss + " will fight you now",
+      n < of ? n + " of " + of : k.name,
+    );
+  }
+  for (const m of r.risen || []) add(" is yours　 /　 " + m.text, m.name);
+  if (r.style) {
+    add(" is yours　 /　 " + r.style.text, r.style.name);
+    add(
+      touch.on
+        ? r.style.how > 1
+          ? "Slide Attack, Guard, Attack"
+          : "Slide from Attack to Guard when a hit lands"
+        : key("light") +
+            ", then " +
+            key("parry") +
+            " as it lands" +
+            (r.style.how > 1 ? ", then " + key("light") : ""),
+      "",
+    );
+  }
+  const next = Save.ahead(save, p.id);
+  if (next) {
+    const box = line("div", "", "ahead"),
+      bar = line("div", ""),
+      fill = line("u", "");
+    fill.style.width = 100 * next.share + "%";
+    bar.append(fill);
+    box.append(
+      next.feat
+        ? "Challenge: " + next.name
+        : "Next: " + next.name + ", level " + next.level,
+      bar,
+      next.feat
+        ? FEATS[next.feat]
+        : next.left.toLocaleString("en-US") + " XP to go",
+    );
+    pay.append(box);
+  }
   if (!r.saved) add("This browser is blocking saves", "");
   $("#report").replaceChildren(
     r.war
       ? prize(r.war)
-      : script
+      : script && !script.jam && !script.team && !script.chapter?.street
         ? stars(script.stars)
         : line("div", grade(p.score), "grade"),
     table,
@@ -783,7 +1123,7 @@ function drawReport() {
   );
 }
 
-// What changed hands in a Parts War.
+// What changed hands in a Coil Duel.
 function prize({ won, got, lost, volts }) {
   const box = line("div", "", won ? "prize" : "prize lost");
   for (const id of won ? got : lost) box.append(partPic(id));
@@ -801,7 +1141,7 @@ function prize({ won, got, lost, volts }) {
 }
 
 // ---------------------------------------------------------------- feedback
-const nameFor = (a) => a.who || names[a.id].split(" ")[0];
+const nameFor = (a) => a.who || names[a.body].split(" ")[0];
 const near = (a) => a === p || Math.hypot(a.x - p.x, a.z - p.z) < 14;
 function stop(t, rate = 0) {
   if (room) return; // everyone shares one clock
@@ -881,18 +1221,37 @@ function down(a, b) {
 const HANDLERS = {
   ward({ data }) {
     say(data.name.replace(/^the /, ""), 1.5);
+    const k = holderOf(data.id);
+    // Not in place of the first hint, nor of one that is just up.
+    if (!k || script.intro || tipT > 0 || (touch.on && !mapSeen)) return;
+    tip = script.beaten.includes(k.id)
+      ? "You beat " + k.name + " here"
+      : k.name + " ground　 /　 “" + k.creed + "”";
+    tipT = 5;
   },
   capsule({ data: c, n }) {
     const g = Save.openCapsule(save, c.i);
     if (!g) return;
     Save.store(disk, save);
-    say(g.part ? PARTS[g.part].name : "+" + g.volts + " volts", 1.8);
+    const [kind, look] = g.look.split(":"),
+      prize = look ? COSMETICS[kind][look].name + " " + kind : "";
+    say(
+      prize || (g.part ? PARTS[g.part].name : "+" + g.volts + " volts"),
+      c.grade > 2 ? 3 : 1.8,
+    );
     tip =
       "Capsule " +
       n +
       " of " +
       script.capsules.length +
-      (g.part ? "　 /　 a skate part and " + g.volts + " volts" : "") +
+      (c.grade > 2 ? "　 /　 rare loot from the top of a spire" : "") +
+      (g.part || prize
+        ? "　 /　 " +
+          (prize || "a Kick Coils part") +
+          " and " +
+          g.volts +
+          " volts"
+        : "") +
       (g.all
         ? "　 /　 all of them! +" + g.all.volts + " volts and a trail"
         : "");
@@ -974,11 +1333,27 @@ const HANDLERS = {
   },
   // The course set a hologram down: it builds up there, even where it stood.
   rez: ({ a }) => (holos[a.id].again = true),
+  // Who goes up the tower in the intro: no name, no fanfare.
+  star({ a, data: foe }) {
+    dress(a.id, { ...PLAIN, ...foeLook(foe), loud: { ...PLAIN.loud } });
+    a.who = "";
+    fx.trails[a.id].reset(a.x, a.y, a.z);
+  },
+  toll({ a }) {
+    fx.ring(a.x, a.y + 0.3, a.z, 0xffe2a0, TOLL.reach * 2, 0.5);
+    fx.ring(a.x, a.y + 1, a.z, 0xffffff, TOLL.reach, 0.35);
+    if (near(a))
+      for (const [f, v] of [
+        [660, 0.16],
+        [990, 0.09],
+      ])
+        sound.tone(f, f * 0.98, 0.9, v, "sine");
+  },
   arrive({ a, data: foe }) {
+    if (!foe) return; // a team dresses itself
     const look = {
       ...PLAIN,
-      ...KINDS[foe.kind].look,
-      ...foe.look,
+      ...foeLook(foe),
       loud: { ...PLAIN.loud, finish: foe.boss ? 2 : 1 },
     };
     dress(a.id, look);
@@ -1005,12 +1380,55 @@ const HANDLERS = {
       tipT = 7;
     }
   },
+  // Team matches.
+  fallen({ a }) {
+    if (a.side !== p.side) return;
+    say(a === p ? "Hold on" : nameFor(a) + " is down", 1.5);
+    sound.tone(330, 140, 0.4, 0.14, "triangle");
+  },
+  revived({ a }) {
+    a.ko = 0;
+    fx.ring(a.x, a.y + 0.2, a.z, 0x7be82c, 4, 0.5);
+    fx.burst(a.x, a.y + 1, a.z, 0x7be82c, 30, 8, 0, 6, 0);
+    sound.tone(392, 784, 0.25, 0.14, "square");
+    say(a === p ? "Back up!" : nameFor(a) + " is up again", 1.2);
+    if (a === p) chase.reset(p.yaw);
+  },
+  lost({ a }) {
+    if (a.side === p.side) say(nameFor(a) + " is out", 1.3);
+  },
+  gift({ a, b }) {
+    fx.ring(b.x, b.y + 1, b.z, 0xffc62b, 2.4, 0.35);
+    if (b !== p) return;
+    say(nameFor(a) + ": catch!", 0.9);
+    sound.tone(880, 1320, 0.16, 0.1, "square");
+  },
+  call({ a, b: m, data }) {
+    if (a !== p) return;
+    say(nameFor(m) + "!", 0.9);
+    tip = ROLES[data].name + "　 /　 " + ROLES[data].call;
+    tipT = 2.5;
+    fx.ring(m.x, m.y + 0.3, m.z, 0x7be82c, 5, 0.45);
+    sound.tone(520, 1040, 0.18, 0.14, "square");
+    input.rumble(0.3, 0.6, 120);
+  },
+  noCall({ a, b: m, data: why }) {
+    if (a !== p) return;
+    tip = {
+      down: "Nobody is up to help",
+      rest: m ? nameFor(m) + " needs a moment" : "",
+      power: "A call takes " + ASSIST.cost + " MP",
+      far: (m ? nameFor(m) : "Your mate") + " cannot get there from here",
+    }[why];
+    tipT = 2;
+    sound.tone(200, 150, 0.12, 0.08, "square");
+  },
   roundOver({ a, b }) {
-    const text = !b ? "Both down" : b === a ? "Round won" : "Round lost";
+    const text = !b ? "All down" : b === a ? "Round won" : "Round lost";
     say(text + "　" + script.rounds.join(" : "), 2);
     sound.tone(b === a ? 523 : 300, b === a ? 784 : 180, 0.3, 0.16, "square");
   },
-  // Both are back where they started, unhurt.
+  // All are back where they started, unhurt.
   round({ n }) {
     for (const a of sim.team) {
       a.victory = false;
@@ -1051,7 +1469,8 @@ const HANDLERS = {
     // Nothing is left standing over a showing: the name of a stage is gone
     // before the first one starts, also for whoever skips on.
     if (s.part) return void put("#msg", "");
-    say(STAGES[s.stage].name, COURSE.title);
+    say(script.prize ? s.name : STAGES[s.stage].name, COURSE.title);
+    if (script.prize) return void (tipT = 0);
     tip = s.stage
       ? STAGES[s.stage].say
       : NAMES.guide + " shows each move　 /　 The card lights the keys";
@@ -1078,10 +1497,10 @@ const HANDLERS = {
     fx.trails[p.id].reset(p.x, p.y, p.z);
     chase.reset(p.yaw);
   },
-  stage: ({ n }) => keepStage(n),
+  stage: ({ n }) => script.prize || keepStage(n),
   learned({ data: s }) {
     fx.ring(p.x, p.y + 1, p.z, 0x7dffb0, 5, 0.5);
-    if (s.part < s.parts - 1 || s.fight) say("Got it!", 0.9);
+    if (s.part < s.parts - 1 || s.fight || script.prize) say("Got it!", 0.9);
     else {
       say("Stage " + (s.stage + 1) + " clear", 1.1);
       keepStage(s.stage);
@@ -1089,7 +1508,30 @@ const HANDLERS = {
     sound.tone(659, 659, 0.1, 0.12, "square");
     sound.tone(988, 988, 0.22, 0.12, "square", 0.1);
   },
+  // One of them has read a player who only jabs.
+  wary({ a, b }) {
+    fx.ring(a.x, a.y + 1.2, a.z, 0xbfe8ff, 1.8, 0.35);
+    if (b !== p) return;
+    sound.tone(300, 420, 0.12, 0.12, "square");
+    if (warned > 2) return;
+    warned++;
+    say("They read your jabs", 1.3);
+    tip = touch.on
+      ? "Slide from Guard to Attack: a launcher breaks their guard"
+      : key("guard") +
+        " and " +
+        key("heavy") +
+        ": a launcher breaks their guard";
+    tipT = 6;
+  },
   swing({ a, data: mv }) {
+    if (a === p && mv.style && mv.id !== "circuitUp" && mv.id !== "fakeHit") {
+      say(
+        styleName(p.id, mv.style === "end" ? 3 : min(p.style, 2), p.way),
+        0.9,
+      );
+      fx.ring(a.x, a.y + 0.2, a.z, a.c, 3, 0.3);
+    }
     if (near(a) && mv.id !== "toss")
       sound.hiss(
         mv.heavy || mv.gear ? 700 : 1500,
@@ -1236,6 +1678,42 @@ const HANDLERS = {
       );
     if (notice <= 0.25 || !a.hitT) say(data, 0.55);
   },
+  stunt({ a }) {
+    if (near(a))
+      sound.hiss(1400, 0.22, a === p ? 0.14 : 0.06, "bandpass", 3600);
+  },
+  // Tricks landed: `data` is how long the chain is, `n` the health it gave.
+  nailed({ a, data, n }) {
+    fx.ring(
+      a.x,
+      a.y + 0.1,
+      a.z,
+      data > 2 ? 0xffc029 : 0x19e3f2,
+      1.6 + data * 0.4,
+      0.35,
+    );
+    if (data > 1)
+      fx.burst(a.x, a.y + 0.2, a.z, 0x7dffb0, 4 + data * 3, 5, 0, 3, 0);
+    if (a !== p) return;
+    sound.tone(420 + data * 90, 840 + data * 180, 0.14, 0.11, "triangle");
+    chase.hit(0.12);
+    say(
+      (data > 1 ? "Chain x" + data : "Landed") +
+        "　 +fuel" +
+        (n >= 1 ? "　 +" + Math.round(n) + " HP" : ""),
+      0.9,
+    );
+  },
+  wipeout({ a }) {
+    dust(a, 18);
+    if (a !== p) return;
+    say("Wipeout", 1);
+    sound.tone(200, 50, 0.3, 0.3, "triangle");
+    (chase.hit(0.6), input.rumble(0.8, 0.5, 220));
+  },
+  dry({ a }) {
+    if (a === p) sound.tone(260, 70, 0.28, 0.12, "sawtooth");
+  },
   pad({ a }) {
     fx.ring(a.x, a.y + 0.3, a.z, 0x19e3f2, 3, 0.4);
     fx.burst(a.x, a.y + 0.2, a.z, 0x9ff6ff, 16, 7, 0, 8, 0);
@@ -1380,10 +1858,33 @@ const HANDLERS = {
         ? "Auto-skate"
         : data === "stuck"
           ? "No way through"
-          : data === "power"
-            ? "No power for the climb"
+          : data === "there" && script?.foot
+            ? "Up there!"
             : "";
     if (text) say(text, 0.7);
+    if (text !== "Up there!") return;
+    tip = "Their hideout is on this roof. Ride a wall up to it";
+    tipT = 6;
+  },
+  // A move that is not won yet was tried. Told now and then, not each time.
+  shut({ a, data }) {
+    if (a !== p || clock < shutTill || practice) return;
+    shutTill = clock + TOWN.tell;
+    const m = moveOf(data);
+    say(m.name + (m.crew ? ": beat " + m.crew : ": level " + m.level), 1.6);
+    if (data !== "ride") return;
+    tip =
+      "Or land three different tricks in a row: that is Lift, a ride to the roof";
+    tipT = 7;
+  },
+  // Three different tricks landed: the next wall can be ridden to the top.
+  lift({ a }) {
+    fx.ring(a.x, a.y + 0.1, a.z, 0xffc029, 4, 0.5);
+    if (a !== p) return;
+    say("Lift! Ride a wall", 1.2);
+    sound.tone(392, 784, 0.16, 0.12, "triangle");
+    sound.tone(784, 1568, 0.22, 0.12, "triangle", 0.1);
+    input.rumble(0.3, 0.7, 120);
   },
   leap({ a }) {
     fx.ring(a.x, a.y + 0.2, a.z, a.c, 4.2, 0.45);
@@ -1436,10 +1937,14 @@ const HANDLERS = {
         a.vz += a.wnz * off;
       }
     settleUp();
-    if (sim.won)
-      (sound.tone(523, 523, 0.14, 0.14),
-        sound.tone(659, 659, 0.14, 0.14, "sine", 0.12),
-        sound.tone(784, 784, 0.35, 0.16, "sine", 0.24));
+    music.ending(sim.won);
+    if (!sim.won) return;
+    // The winner's moment: everything slow for a breath, and light in the air.
+    stop(0.1, 0.35);
+    say(script?.index != null ? "Chapter clear!" : "You win!", 1.8, true);
+    fx.ring(p.x, p.y + 0.15, p.z, p.c, 9, 0.9);
+    fx.ring(p.x, p.y + 1, p.z, 0xfff3c0, 5, 0.6);
+    input.rumble(0.6, 1, 420);
   },
 };
 const feed = [];
@@ -1527,7 +2032,25 @@ function dust(a, n) {
     a.vz * 0.15,
   );
 }
-const handle = (e) => HANDLERS[e.type] && HANDLERS[e.type](e);
+// A step of a slide that came right on the beat.
+touch.onBeat = () => {
+  say("Perfect", 0.5);
+  sound.tone(1320, 1760, 0.07, 0.1, "triangle");
+  input.rumble(0.1, 0.9, 30);
+};
+const handle = (e) => {
+  HANDLERS[e.type]?.(e);
+  coach?.event(e, p);
+  if (!feat?.event(e, p)) return;
+  const { need, feat: id } = feat.tier;
+  if (feat.n && (feat.n < need || id === "win")) {
+    tip = "Challenge: " + min(feat.n, need) + " of " + need;
+    tipT = 3;
+  } else if (feat.done) {
+    say("Challenge done!", 1.4);
+    sound.tone(659, 988, 0.3, 0.14, "square");
+  } else ((tip = "Challenge: you were hit, start again"), (tipT = 3));
+};
 
 const buttons = (I) => {
   input.read(I, p, chase.steer, sim.time);
@@ -1563,11 +2086,32 @@ function render(dt, alpha) {
   glint.value = clock;
   if ((notice -= dt) <= 0 && word.on) (put("#msg", ""), (word.on = false));
   tipT = max(0, tipT - dt);
+  if (script?.intro) ((tip = script.aim(touch.on, key)), (tipT = 0.3));
+  if (coach && state === "play") {
+    coach.tick(p, dt);
+    if (coach.new) {
+      coach.new = false;
+      if (coach.at) sound.tone(659, 988, 0.16, 0.12, "square");
+      if (coach.at) say("Good!", 0.8);
+    }
+    if (coach.step) ((tip = coach.line(touch.on, key)), (tipT = 0.3));
+    else coach = null;
+  }
   for (const a of sim.team) {
     const holo = holos[a.id];
     // A hologram that is knocked out or sent away breaks up where it stands.
     if (!a.hp && holo.live) a.ko = HOLO.out;
-    if (!a.hp && a.ko > 0) {
+    // In a team match a body lies where the rules have it, for a mate to reach.
+    if (script?.team && !a.hp && !sim.over) {
+      if (a.fallen > 0) a.ko = 1;
+      else if (a.ko > 0) a.ko -= dt;
+      a.kvx = a.vx;
+      a.kvy = a.vy;
+      a.kvz = a.vz;
+      a.rx = a.px + (a.x - a.px) * alpha;
+      a.ry = a.py + (a.y - a.py) * alpha;
+      a.rz = a.pz + (a.z - a.pz) * alpha;
+    } else if (!a.hp && a.ko > 0) {
       a.ko -= dt;
       // The player lies there beside the report for as long as that is up.
       if (sim.over && a === p) a.ko = max(a.ko, ANIM.fall.gone + 0.01);
@@ -1591,14 +2135,27 @@ function render(dt, alpha) {
       if (f) ((a.rx += f.x), (a.ry += f.y), (a.rz += f.z));
     }
   }
+  // In town the others skate streets away or behind the lens: there nobody
+  // draws them. Arenas are small, and their shadows must not go missing.
+  const ahead = Math.hypot(p.rx - camera.position.x, p.rz - camera.position.z),
+    outOfSight = (a) => {
+      if (!script?.town || a === p) return false;
+      const x = a.rx - camera.position.x,
+        z = a.rz - camera.position.z;
+      return (
+        Math.hypot(x, z) > TOWN.sight ||
+        x * (p.rx - camera.position.x) + z * (p.rz - camera.position.z) <
+          -4 * ahead
+      );
+    };
   for (const a of inTurn(sim.team)) {
     const holo = holos[a.id];
-    const seen = a.hp > 0 || a.ko > 0;
+    const seen = (a.hp > 0 || a.ko > 0) && !outOfSight(a);
     a.root.visible = a.pad.visible = seen;
     const safe = a.hp > 0 && a.inv > 0 && !a.dodgeT && !a.move && !sim.over;
     if (seen) {
       // Who is knocked out blinks before he vanishes; nobody else is ever hidden.
-      if (!a.hp && a.ko < ANIM.fall.gone && !a.holo)
+      if (!a.hp && a.ko < ANIM.fall.gone && !a.holo && !(a.fallen > 0))
         a.root.visible = floor(clock * 22) % 2 === 0;
       // One just set down takes its pose at once.
       const set = a.holo && holo.placed(dt);
@@ -1659,23 +2216,85 @@ function render(dt, alpha) {
         p;
   const view = input.look(dt);
   if (script && practice && !sim.over) watchGuide(view, dt);
+  chase.hold = touch.on && touch.chaining;
   chase.update(eye, eye.rx, eye.ry, eye.rz, dt, view, input.modern);
+  const star = script?.intro && script.star;
+  if (state === "talk") shot.frame(dt);
+  else if (star) shot.follow(lens(script.t + alpha * STEP));
+  $("#watch").hidden = !star || state !== "play";
+  if (star && state === "play") {
+    // What one hears of it: the rocket, and each time they leave a wall.
+    const t = script.t,
+      n = CUES.filter((c) => c <= t).length;
+    if (n > cued && t < CUES.at(-1) + 0.5)
+      (sound.tone(150, 900, 0.45, 0.13, "sawtooth"),
+        fx.ring(star.rx, star.ry + 0.6, star.rz, 0x19e3f2, 3, 0.4));
+    cued = n;
+  } else cued = 0;
+  $("#hud").classList.toggle("watch", !!star);
   // Nothing may stand between the lens and him.
   camera.updateMatrixWorld();
-  veil.lens.value = 1;
+  veil.lens.value = star ? 0 : 1;
   veil.him.value.setFromMatrixPosition(eye.hips.matrixWorld).y += VEIL.up;
   veil.him.value.applyMatrix4(camera.matrixWorldInverse);
   // After the camera has moved: pickups are culled against this frame's view.
   loot.update(sim, clock, camera);
   fx.update(freeze > 0 ? dt * 0.25 : dt, sim.team, p, camera, dt, anims);
   itemFx.update(freeze > 0 ? dt * 0.25 : dt, sim.team, loot.held, camera, dt);
+  cheer();
   drawMark();
   drawBars();
   drawEdge();
   drawCall(dt);
+  if (bench) bench.update(dt, clock, camera);
+  corners.update(dt, clock, camera, script?.town ? script.places : null, p.id);
   renderer.render(scene, camera);
   drawHud();
   sound.ride(p, p.hp > 0 && state === "play");
+  score(false);
+}
+// Sparks in every colour round whoever has won, for a moment.
+let cheers = 0;
+function cheer() {
+  const t = clock - overAt;
+  if (!sim.over || !sim.won || practice || t > 2) return void (cheers = 0);
+  while (cheers < t / 0.09) {
+    const a = cheers * 2.4,
+      r = 1.5 + (cheers % 3) * 0.5,
+      c = party[cheers % party.length],
+      y = p.ry + 1.6 + (cheers % 4) * 0.35;
+    fx.burst(p.rx + sin(a) * r, y, p.rz + cos(a) * r, c, 14, 6, 0, 4, 0);
+    cheers++;
+  }
+}
+// Where we are, for the music. On other pages it goes on as it was, and it ends
+// with the match, until the report is up.
+function venue() {
+  if (state === "title" || state === "result") return "menu";
+  if (!script && state !== "play" && state !== "pause")
+    return music.place || "menu";
+  if (sim.over) return "";
+  if (script?.jam) return "event";
+  if (script?.intro) return script.phase === "chase" ? "fight" : "town";
+  if (script?.town || script?.calm) return "town";
+  if (script ? script.goal?.kind === "race" : practice) return "race";
+  return "fight";
+}
+function score(still) {
+  const hot = still
+      ? 0
+      : max(
+          min(1, p.flow / 5),
+          min(1, (p.combo || 0) / 6),
+          p.hp < p.maxHp * 0.3 ? 0.8 : 0,
+          sim.team.some((a) => a.hp && a.side && a.build.foe?.boss)
+            ? 0.7
+            : 0.25,
+        ),
+    key = MAPS.findIndex((m) => m.id === map?.id);
+  // The courier of the intro has plain skates until they get their Kick Coils.
+  bodies[p.id]?.plain(!!script?.intro && script.phase !== "coils");
+  music.tick(venue(), hot, [0, 3, -2, 5, 2, -4][max(0, key) % 6]);
 }
 // While the guide shows a move, the camera turns until the player can see it.
 // It is theirs at the first touch. While they are to watch, it turns back when
@@ -1859,6 +2478,11 @@ function drawMark() {
     if (px < c.right + 70 && py > c.top - 22 && py < c.bottom + 22)
       x = ((c.right + 82) / innerWidth) * 2 - 1;
   }
+  // Nor on a button, on whichever side they are.
+  if (touch.on) {
+    const px = Math.max(66, min(innerWidth - 66, innerWidth * 0.5 * (1 + x)));
+    x = (touch.clear(px, innerHeight * 0.5 * (1 - y), 46) / innerWidth) * 2 - 1;
+  }
   // Whole on the screen, also at its edge.
   el.style.left = "clamp(66px," + 50 * (1 + x) + "%,100% - 66px)";
   el.style.top = 50 * (1 - y) + "%";
@@ -1904,7 +2528,7 @@ function rushText() {
 // The name of a control on whatever the player is holding.
 const key = (k) => keyName(k, input.held, !input.modern);
 function drawBagBar() {
-  let t = "" + p.hand;
+  let t = (touch.on ? "t" : "") + p.hand;
   for (const s of p.bag)
     t += s ? "|" + s.kind + s.tier + "," + s.uses + "," + ceil(s.cool) : "|";
   if (t === bagText) return;
@@ -1918,6 +2542,7 @@ function drawBagBar() {
   }
   p.bag.forEach((s, i) => {
     const b = bar.children[i];
+    b.hidden = touch.on && !s && p.bag.indexOf(null) !== i;
     b.className =
       (i > 2 ? "item " : "") +
       (p.hand === i ? "on " : "") +
@@ -1928,6 +2553,7 @@ function drawBagBar() {
       !s || i > 2 ? "" : s.cool > 0 ? ceil(s.cool) + "s" : s.uses;
   });
 }
+const tan = (fov) => Math.tan((fov * Math.PI) / 360);
 function drawBars() {
   for (let i = 0; i < bars.length; i++) {
     const a = rivals[i],
@@ -1936,13 +2562,23 @@ function drawBars() {
     const up = a.holo === 2 && a.mode === "wall" ? WATCH.name : 2.45;
     middle(a, v).y += up;
     v.applyMatrix4(camera.matrixWorldInverse);
-    const behind = v.z > 0;
+    const behind = v.z > 0,
+      // How large a circle round his body is on the screen.
+      size = Math.min(
+        190,
+        Math.max(
+          54,
+          (innerHeight * 1.25) / Math.max(1, -v.z) / tan(camera.fov),
+        ),
+      );
     v.applyMatrix4(camera.projectionMatrix);
     // A story foe out of view keeps its bar, at the edge it will come from.
     const out = behind || Math.abs(v.z) > 1,
       hunted = !!script && !practice && !script.town,
       off = hunted && (out || Math.abs(v.x) > 0.94 || Math.abs(v.y) > 0.94);
-    b.el.hidden = !a.hp || (out && !hunted) || (!!script?.town && !near(a));
+    const down = a.fallen > 0;
+    b.el.hidden =
+      (!a.hp && !down) || (out && !hunted) || (!!script?.town && !near(a));
     if (b.el.hidden) continue;
     let x = v.x,
       y = v.y;
@@ -1956,11 +2592,52 @@ function drawBars() {
       const px = innerWidth * 0.5 * (1 + x);
       y = 1 - edgeY(px, half * (1 - y), half * 1.6) / half;
     }
+    if (touch.on && a.holo !== 2 && !script?.town) {
+      // Not over a button: beside it.
+      const px = (innerWidth * (1 + x)) / 2,
+        to = touch.clear(
+          px,
+          (innerHeight * (1 - y)) / 2,
+          ROOM,
+          radar.el.hidden ? undefined : touch.dial,
+        ),
+        by = to - px;
+      // Out of the way at once, and back without a jump.
+      b.by =
+        b.by == null || by * b.by < 0 || Math.abs(by) > Math.abs(b.by)
+          ? by
+          : b.by + (by - b.by) * 0.3;
+      x += (2 * b.by) / innerWidth;
+    }
     if (b.off !== off) b.el.classList.toggle("off", (b.off = off));
+    // The guide's name goes over that of whoever stands where it would be.
+    if (a.holo === 2)
+      for (const o of bars)
+        if (
+          o !== b &&
+          !o.el.hidden &&
+          Math.abs(o.x - x) * innerWidth < 220 &&
+          Math.abs(o.y - y) * innerHeight < 60
+        )
+          y = o.y + 62 / innerHeight;
+    // With six of them names would lie on each other: the later one goes higher.
+    if (script?.team)
+      for (let k = 0; k < i; k++) {
+        const o = bars[k];
+        if (
+          !o.el.hidden &&
+          Math.abs(o.x - x) * innerWidth < 170 &&
+          Math.abs(o.y - y) * innerHeight < 50
+        )
+          y = o.y + 52 / innerHeight;
+      }
+    b.x = x;
+    b.y = y;
     b.el.style.left = 50 * (1 + x) + "%";
     b.el.style.top = 50 * (1 - y) + "%";
     if (a.holo === 2 || script?.town) continue;
-    const hp = (a.hp / a.maxHp) * 100;
+    // Whoever is down shows how long still, and how far somebody has come with them.
+    const hp = (down ? a.help : a.hp / a.maxHp) * 100;
     const plate = a.plateMax ? (a.plate / a.plateMax) * 100 : 0;
     if (b.hp !== hp || b.plate !== plate) {
       b.hp = hp;
@@ -1971,58 +2648,118 @@ function drawBars() {
             plate +
             "%,transparent 0) top/100% 50% no-repeat,"
           : "") +
-        "linear-gradient(90deg,#" +
-        a.c.toString(16).padStart(6, "0") +
-        " " +
+        "linear-gradient(90deg," +
+        (a.side && a.side === p.side ? "#7be82c " : "#ff2f5c ") +
         hp +
-        "%,#20172a 0)";
+        "%,#1a0f22e6 0)";
     }
-    b.el.style.outline = p.lock === a ? "2px solid white" : "none";
-    const tag = a.move && a.move.heavy && a.mt < a.move.w ? "Heavy!" : "";
+    const locked = p.lock === a;
+    if (b.lock !== locked) b.el.classList.toggle("lock", (b.lock = locked));
+    if (locked) b.el.style.setProperty("--s", size.toFixed(0) + "px");
+    const tag = down
+      ? (a.side === p.side ? "Help up " : "Down ") + ceil(a.fallen)
+      : a.move && a.move.heavy && a.mt < a.move.w
+        ? "Heavy!"
+        : "";
     if (tag !== b.tag) b.el.textContent = b.tag = tag;
   }
 }
+// The chain that is running: blows, tricks in the air, or a line of riding.
+function streak() {
+  const t = p.tally,
+    line = Math.round(t.line * t.mult);
+  if (p.combo > 1 && p.comboT > 0)
+    return {
+      word: "Hit",
+      n: p.combo,
+      points: line + (p.combo > 2 ? p.combo * SCORE.comboEnd : 0),
+    };
+  if (p.chain > 1)
+    return { word: "Trick", n: p.chain, points: line, tricks: 1 };
+  return line >= 40
+    ? { word: "Line", n: t.mult, points: line, tricks: 1 }
+    : null;
+}
 function drawHud() {
-  if (!$("#life meter")) {
-    $("#life").innerHTML =
-      "<span></span><meter></meter><div class=shell></div>";
-    texts.delete("#life span");
-  }
-  put("#life span", names[p.id] + "　" + ceil(p.hp) + " HP");
-  const m = $("#life meter");
-  if (m.max !== p.maxHp) m.max = p.maxHp;
-  if (m.value !== p.hp) m.value = p.hp;
-  const shell = $("#life .shell"),
-    sw =
-      p.shield > 0
-        ? "scaleX(" + min(1, p.shield / 60).toFixed(2) + ")"
-        : "scaleX(0)";
-  if (shell.style.transform !== sw) shell.style.transform = sw;
+  const tank = tankOf(p),
+    full = p.turboT > 0 ? 1 : p.fuel / tank,
+    state =
+      p.turboT > 0 ? "turbo" : p.dry ? "dry" : full < FUEL.low ? "low" : "";
+  hud.player({
+    name: p.who || names[p.id],
+    face: faces[p.id],
+    level: save.avatars[p.id].level,
+    hp: p.hp,
+    most: p.maxHp,
+    shield: p.shield / 60,
+    flow: p.flow,
+    gas: full,
+    state,
+    tank: tank / FUEL.tank,
+    mp: p.power / POWER.max,
+  });
+  const mates = script?.team
+    ? sim.team.filter((a) => a !== p && a.side === p.side)
+    : [];
+  hud.mates(
+    mates.map((a) => ({
+      name: nameFor(a),
+      face: faces[a.body],
+      role: ROLES[a.build.foe.kind].name,
+      hp: a.fallen > 0 ? a.help : a.hp / a.maxHp,
+      state: a.hp ? "" : a.gone ? "gone" : "down",
+      left: ceil(a.fallen),
+      call: 1 - a.callT / ASSIST.rest,
+    })),
+  );
+  // Nobody fights in town: there is room for what one skates for.
+  hud.next(script?.town ? Save.ahead(save, p.id) : null);
+  hud.streak(streak());
+  touch.fuel(full, state);
   drawBagBar();
   drawScript();
-  radar.draw(script?.town ? script : null, p, chase.yaw, sim.team);
+  radar.draw(script?.town ? script : null, p, chase.yaw, sim.team, !practice);
+  touch.map = !!script?.town;
   put(
     "#score",
-    script?.town || (practice && !p.score)
-      ? ""
-      : p.score.toLocaleString("en-US"),
+    script?.town
+      ? save.volts.toLocaleString("en-US")
+      : practice && !p.score
+        ? ""
+        : p.score.toLocaleString("en-US"),
+  );
+  $("#score").classList.toggle("volts", !!script?.town);
+  const turf = sim.goals.leader;
+  put(
+    "#rush",
+    turf
+      ? (turf === p ? "Hold your turf" : nameFor(turf) + " holds the turf") +
+          "　 " +
+          ceil(sim.goals.hold)
+      : rushText(),
+  );
+  hud.goal(
+    turf
+      ? 1 - sim.goals.hold / TURF.hold
+      : sim.rush?.kind && !(sim.rush.wait > 0)
+        ? sim.rush.left / RUSH.time[sim.rush.kind]
+        : 0,
   );
   put(
-    "#line",
-    p.tally.line * p.tally.mult >= 40
-      ? Math.round(p.tally.line) + " x" + p.tally.mult
-      : "",
+    "#hype",
+    p.hypeT > 0
+      ? "Points x2　 " + ceil(p.hypeT)
+      : p.lift > 0
+        ? "Lift: next wall　 " + ceil(p.lift)
+        : "",
   );
-  put("#rush", rushText());
-  put("#hype", p.hypeT > 0 ? "Points x2　 " + ceil(p.hypeT) : "");
   $("#hud").classList.toggle("hyped", p.hypeT > 0);
   while (feed.length && clock - feed[feed.length - 1].at > 2.6)
     (feed.pop(), drawFeed());
   const left = max(0, MATCH.time - floor(sim.time));
   let alive = 0;
   for (const a of sim.team) if (a.hp) alive++;
-  put(
-    "#clock",
+  hud.time(
     script
       ? scriptText()
       : practice
@@ -2030,12 +2767,13 @@ function drawHud() {
         : floor(left / 60) +
           ":" +
           String(left % 60).padStart(2, "0") +
-          "　 /　" +
-          alive +
-          " rolling　 /　Tags " +
+          "　 /　Tags " +
           held(sim.goals, p) +
           " of " +
-          TURF.need,
+          TURF.need +
+          "　 /　" +
+          alive +
+          " rolling",
   );
   put(
     "#weapon",
@@ -2059,6 +2797,7 @@ function drawHud() {
       (p.rageT > 0 ? "　Power tape " + ceil(p.rageT) : ""),
   );
   touch.offer("swap", !!p.near);
+  touch.offer("trick", !!p.hp && (p.mode !== "ground" || !!script?.calm));
   if (touch.on) {
     const town = !!script?.town,
       s = p.bag[p.hand],
@@ -2066,12 +2805,18 @@ function drawHud() {
     touch.door(door ? (door.friend ? "talk" : "enter") : "");
     touch.offer("auto", town && !!script.spot);
     // Nobody fights in town.
-    touch.offer("lock", !town);
-    touch.offer("special", !town);
-    touch.offer("gear", !town && (p.shot.live || !!(s && p.hand < 3)));
+    touch.offer("lock", !town && !script?.calm);
+    touch.offer("special", !script?.calm);
+    touch.offer("gear", !town && (p.shot.live || !!p.gear || !!mates.length));
+    const mate = mates.find((a) => a.hp && !a.callT) || mates.find((a) => a.hp);
+    touch.mate(
+      mate ? "Hold: " + nameFor(mate) : "",
+      mate && !mate.callT && p.power >= ASSIST.cost,
+    );
+    touch.named(save.matches < TOUCH.names);
     touch.weapon(s ? ICONS[s.kind] : "");
-    touch.dim("gear", !p.shot.live && !p.gear);
     touch.dim("special", p.power < COMBAT.spinCost);
+    touch.power(p.power / POWER.max);
   }
   put(
     "#skills",
@@ -2101,24 +2846,21 @@ function drawHud() {
             : doorText(script.near))
       : tipT > 0
         ? tip
-        : p.near && p.mode === "ground"
-          ? "Bag full　 /　 " +
-            key("swap") +
-            " to swap for " +
-            TIERS[p.near.tier].name +
-            " " +
-            nameOf(p.near.type)
-          : p.mode === "wall"
-            ? p.wallHold
-              ? "Release " + key("jump") + " to launch"
-              : key("jump") + " to kick off　 /　 Steer to climb"
-            : p.mode === "grind"
-              ? key("jump") + " to jump off, toward your direction"
-              : sim.goals.leader
-                ? (sim.goals.leader === p
-                    ? "Hold your turf "
-                    : nameFor(sim.goals.leader) + " wins in ") +
-                  ceil(sim.goals.hold)
+        : script?.team && !p.hp
+          ? downText()
+          : p.near && p.mode === "ground"
+            ? "Bag full　 /　 " +
+              key("swap") +
+              " to swap for " +
+              TIERS[p.near.tier].name +
+              " " +
+              nameOf(p.near.type)
+            : p.mode === "wall"
+              ? p.wallHold
+                ? "Release " + key("jump") + " to launch"
+                : key("jump") + " to kick off　 /　 Steer to climb"
+              : p.mode === "grind"
+                ? key("jump") + " to jump off, toward your direction"
                 : !practice &&
                     (!script || script.ring) &&
                     Math.hypot(p.x, p.z) > sim.zone
@@ -2132,11 +2874,14 @@ function drawHud() {
                         key("light") +
                         " for slide wave"
                       : p.mode === "air"
-                        ? key("jump") +
-                          " air dash　 /　 " +
-                          (touch.on ? "Hold " : "") +
-                          key("heavy") +
-                          " dive kick　 /　 Touch a wall to ride"
+                        ? touch.on // the buttons are there to be seen
+                          ? ""
+                          : key("jump") +
+                            " air dash　 /　 " +
+                            key("heavy") +
+                            " dive kick　 /　 " +
+                            key("trick") +
+                            " and a direction: trick"
                         : p.lock
                           ? lockHint()
                           : script && practice && !script.live
@@ -2144,32 +2889,70 @@ function drawHud() {
                             : script?.town
                               ? p.auto
                                 ? lockHint()
-                                : touch.on
-                                  ? "Hold Jump at a wall to ride up it"
-                                  : "Skate at a wall and hold " +
-                                    key("jump") +
-                                    " to ride up it　 /　 " +
-                                    key("boost") +
-                                    " for speed　 /　 " +
-                                    key("map") +
-                                    " for the map" +
-                                    (script.spot
-                                      ? "　 /　 " +
-                                        key("auto") +
-                                        " to the marker"
-                                      : "")
+                                : save.matches && pointsLeft(save.avatars[p.id])
+                                  ? pointsText(save.avatars[p.id])
+                                  : touch.on
+                                    ? mapSeen
+                                      ? ""
+                                      : "Tap the round map to see the whole city"
+                                    : "Skate at a wall and hold " +
+                                      key("jump") +
+                                      " to ride " +
+                                      (p.can.ride ? "up it" : "it") +
+                                      "　 /　 " +
+                                      key("boost") +
+                                      " for speed　 /　 " +
+                                      key("map") +
+                                      " for the map" +
+                                      (script.spot
+                                        ? "　 /　 " +
+                                          key("auto") +
+                                          " to the marker"
+                                        : "")
                               : touch.on
-                                ? "Hold Dash, then slide on to Jump for a boosted jump"
-                                : key("boost") +
-                                  " boost　 /　 " +
-                                  key("boost") +
-                                  " + " +
-                                  key("jump") +
-                                  " boosted jump　 /　 Hold " +
-                                  key("guard") +
-                                  " and turn to powerslide",
+                                ? ""
+                                : !p.can.leap
+                                  ? key("boost") +
+                                    " boost　 /　 Hold " +
+                                    key("guard") +
+                                    " and turn to powerslide"
+                                  : key("boost") +
+                                    " boost　 /　 " +
+                                    key("boost") +
+                                    " + " +
+                                    key("jump") +
+                                    " boosted jump　 /　 Hold " +
+                                    key("guard") +
+                                    " and turn to powerslide",
   );
 }
+// For a player who lies there: who is coming, or how long it still takes.
+function downText() {
+  if (p.gone || !(p.fallen > 0)) return "Out for this round";
+  if (p.help) return "Getting up";
+  return sim.team.some((a) => a !== p && a.side === p.side && a.hp)
+    ? "Your mate is on the way　 /　 " + ceil(p.fallen)
+    : "";
+}
+// A point that waits is worth more than any other hint in town.
+const pointsLeft = (a) => a.points + leftOf(a);
+const pointsText = (a) =>
+  [
+    [a.points, "skill"],
+    [leftOf(a), "stat"],
+  ]
+    .filter(([n]) => n)
+    .map(([n, of]) => n + " " + of + (n > 1 ? " points" : " point"))
+    .join(" and ") +
+  " to spend　 /　 Pagoda of forms, " +
+  Math.round(
+    Math.hypot(
+      ...["x", "z"].map(
+        (k) => script.places.find((q) => q.id === "pagoda")[k] - p[k],
+      ),
+    ),
+  ) +
+  " m";
 // What the hint line says of a lock, and of the ride to it.
 const lockHint = () =>
   p.auto
@@ -2205,8 +2988,11 @@ let last = 0,
   // little in slow motion. Bodies move by this clock.
   passed = 0;
 const STEP = 1 / 60;
+let bench = null; // test builds: other people in town, see src/ui/bench.js
 function loop(now) {
-  const dt = min((now - last) / 1000, 0.1);
+  const began = bench && performance.now(),
+    gap = now - last,
+    dt = min(gap / 1000, 0.1);
   last = now;
   passed = dt;
   input.poll();
@@ -2218,8 +3004,10 @@ function loop(now) {
   // Select shows the course's move again. Anywhere else it pauses, like Start.
   if (input.tap.has("pad:again")) {
     input.tap.delete("pad:again");
-    if (state === "play" && script?.town) radar.wide = !radar.wide;
+    if (state === "play" && script?.town)
+      ((radar.wide = !radar.wide), (mapSeen = true));
     else if (state === "play" && script && practice) showAgain();
+    else if (state === "play" && script?.team) input.tap.add("pad:call");
     else input.tap.add("pad:pause");
   }
   if (input.tap.has("pad:pause")) {
@@ -2237,6 +3025,7 @@ function loop(now) {
     // A door in town opens between two pictures, never in the middle of one.
     const door = script?.town && script.opened;
     if (door) ((script.opened = null), visit(door));
+    if (script?.intro && script.scene) playScene(script.scene);
     if (endT > 0 && (endT -= dt) <= 0) finished();
   } else if (state === "result") render(dt, 1);
   else if (state === "hub") renderHub(dt);
@@ -2250,6 +3039,7 @@ function loop(now) {
     talk.tick(dt);
     render(dt, 1);
   }
+  if (began) bench.count(gap, performance.now() - began);
   requestAnimationFrame(loop);
 }
 function pump(dt) {
@@ -2282,6 +3072,7 @@ function pump(dt) {
 const told = new Set(), // kinds of foe already explained
   talk = new Talk($("#talk"));
 function skipStep() {
+  if (script?.intro) return begun();
   if (!script || !practice) return;
   script.skip(sim);
   if (state === "pause") overlay("play");
@@ -2305,6 +3096,8 @@ const voices = (list, chapter) => {
     : [];
   const cast = chapter ? casting(chapter, me) : {};
   return list.map(([who, text]) => {
+    if (who === "tell")
+      return { name: map.name, text, image: "", color: "#ffc029" };
     if (who === "dez")
       return { name: "Dez", text, image: dez, color: "#19e3f2" };
     if (who === "you")
@@ -2314,12 +3107,12 @@ const voices = (list, chapter) => {
       body =
         cast[who] ??
         (foe.bodies || KINDS[foe.kind].bodies).find((i) => i !== me),
-      look = { ...KINDS[foe.kind].look, ...foe.look };
+      look = foeLook(foe);
     return {
       name: who,
       text,
-      image: faces[body],
-      tint: TINT[look.finish],
+      image: bossFace(who) || faces[body],
+      tint: bossFace(who) ? "" : TINT[look.finish],
       color: foe.boss ? "#ff5a6e" : "#ff9a5c",
     };
   });
@@ -2328,27 +3121,59 @@ function converse(lines, done, choices) {
   overlay("talk");
   talk.open(lines, done, choices);
 }
-// Asks a newcomer once whether they want the course first. Either answer
-// settles it; leaving with Escape does not.
+// A newcomer gets a parcel to deliver: the intro (src/story/prologue.js), which
+// ends in the first fight, with Dez on the radio (src/story/coach.js). Or they go
+// for a walk in town first. The walk settles it, and so does the end of the intro;
+// leaving with Escape does not. The course waits in its hall.
 function invite(then) {
   if (save.lesson || save.matches) return then();
-  const settle = (n, go) => () => {
-    if (n) ((save.lesson = n), Save.store(disk, save));
-    go();
-  };
+  converse(voices([OPENING]), null, [
+    ["Deliver it", startIntro],
+    ["Look around first", () => (settle(), then())],
+  ]);
+}
+// The question about the intro is answered for good.
+function settle() {
+  if (save.lesson) return;
+  save.lesson = 2;
+  Save.store(disk, save);
+}
+function startIntro() {
+  endScript();
+  crew(new Prologue(), false);
+  go("Last parcel of the night");
+}
+// Who is in the picture while the intro's people talk.
+const DEZ = { x: -10.1, y: 0.1, z: -40.1, yaw: Math.PI / 2 };
+function playScene(id) {
+  const cast = { you: p, foes: sim.team.slice(1), dez: DEZ },
+    coils = coilsCard(),
+    list = SCENES[id];
+  // They stand where the script has just put them.
+  for (const a of sim.team) fx.trails[a.id].reset(a.x, a.y, a.z);
   converse(
-    voices([
-      [
-        "dez",
-        "New wheels? I am Dez. Give me seven minutes and my holograms will show you every move.",
-      ],
-    ]),
-    null,
-    [
-      ["Show me", settle(2, () => ((ward.door = "dojo"), startLesson(0)))],
-      ["I know how to skate", settle(2, then)],
-    ],
+    voices(list, { waves: [FOES] }).map((line, i) => ({
+      ...line,
+      card: { coils, crew: list[i][3] === "crew" && cardOf(0) }[list[i][3]],
+      on: () => shot.cut(list[i][2], cast),
+    })),
+    () => {
+      shot.end();
+      chase.reset(p.yaw);
+      if (!script.resume(sim)) return begun();
+      chase.reset(p.yaw);
+      go(script.phase === "chase" ? "Run!" : "Kick Coils on");
+    },
   );
+}
+// The intro is over, or skipped: the first fight, unless that was long ago.
+function begun() {
+  const again = save.story[CHAPTERS[0].id] & 1;
+  save.intro = 1;
+  settle();
+  Save.store(disk, save);
+  if (again) return openStory();
+  startChapter(0, true);
 }
 const chapters = new StoryPage($("#chapters"), {
   save,
@@ -2360,6 +3185,7 @@ const chapters = new StoryPage($("#chapters"), {
     setSkater(i);
   },
   start: startChapter,
+  intro: startIntro,
   close: () => home(),
 });
 function openStory(at) {
@@ -2371,6 +3197,12 @@ function endScript() {
   // Whoever walks out of a war leaves the bet on the table.
   if (script?.war && save.war) {
     closeWar(save, false);
+    Save.store(disk, save);
+  }
+  // Nor does a cup wait for whoever leaves in the middle of a match.
+  if (script?.team && !earned) {
+    if (script.cup && save.cups.now?.live) Cups.endMatch(save, false);
+    if (script.callout) Cross.settleCall(save, false);
     Save.store(disk, save);
   }
   if (script?.town) ward.at = script.safe;
@@ -2389,12 +3221,18 @@ function home() {
 function setOff() {
   sound.start();
   overlay("play");
-  invite(() => {
-    if (save.town.seen) return go("Kagari Ward");
-    save.town.seen = 1;
-    Save.store(disk, save);
-    converse(voices(WELCOME.map((s) => ["dez", s])), () => go("Kagari Ward"));
-  });
+  invite(greet);
+  kept();
+}
+function greet() {
+  if (save.town.seen) return go("Kagari Ward");
+  save.town.seen = 1;
+  Save.store(disk, save);
+  converse(voices(WELCOME.map((s) => ["dez", s])), () => go("Kagari Ward"));
+}
+function welcome() {
+  openTown(null, true);
+  greet();
 }
 // Away from a question without an answer.
 function back() {
@@ -2416,15 +3254,21 @@ function openTown(door = null, quiet = false) {
   script = new Town({
     found: save.town.found,
     at: outside(door) || ward.at,
-    story:
-      next < CHAPTERS.length
-        ? {
-            gate: CHAPTERS[next].arena,
-            name: "Chapter " + (next + 1) + ", " + CHAPTERS[next].name,
-          }
-        : null,
+    beaten: beatenBy(save),
+    // The crews one may take on have somebody in the street.
+    out: Object.fromEntries(
+      CREW_LIST.map((k) => [k.id, Cross.waiting(save, k)]).filter(
+        ([, n]) => n >= 0,
+      ),
+    ),
+    story: {
+      gate: CHAPTERS[next].arena,
+      name: "Chapter " + (next + 1) + ", " + CHAPTERS[next].name,
+      boss: isBoss(CHAPTERS[next]),
+    },
   });
   begin([p, ...roster.filter((a) => a !== p)], false, script);
+  corners.warm(p.id);
   if (!quiet) go("Kagari Ward");
 }
 // Changes places with a friend: the player goes on as them, from where they
@@ -2450,8 +3294,10 @@ function swapWith(friend) {
 }
 const VERBS = {
   arena: "Open match: ",
+  jam: "Trick Jam: ",
   vend: "A can for " + TOWN.drink + " volts",
   noodle: "Eat at ",
+  gang: "Take on ",
 };
 const doorText = (q) =>
   q.act === "vend" ? VERBS.vend : (VERBS[q.act] || "") + q.name;
@@ -2459,13 +3305,19 @@ const said = {}; // how often each friend has been talked to
 const pages = {
   story: () => openStory(),
   wars: () => openWars(),
+  cups: () => openCups(),
+  jam: () => openJam(),
   course: () => openCourse(),
   friends: () => openLobby(),
   shop: () => openHub("shop", true),
   workshop: () => openHub("workshop", true),
   loadout: () => openHub("loadout", true),
   practice: () => start(true),
-  chapter: () => startChapter(Save.nextChapter(save)),
+  chapter: () => {
+    const i = Save.nextChapter(save);
+    if (Save.findDoor(save, CHAPTERS[i].arena)) Save.store(disk, save);
+    startChapter(i);
+  },
   skills: () => openHub("skills", true),
 };
 function visit(q) {
@@ -2531,12 +3383,88 @@ function visit(q) {
       stay,
     ]);
   }
+  if (q.act === "gang") return takeOn(q);
+  if (q.act === "hideout") return knock(q);
   ward.door = q.id;
   if (q.act !== "arena") return pages[q.act]();
   setArena(q.id);
   start(false);
 }
-// ------------------------------------------------------------- Parts Wars
+// ------------------------------------------------------------------ crews
+// The three ways to the boss of a crew, and how far along each of them one is.
+function callOf(k) {
+  const { chapters, street, wins } = Save.callFor(save, k.id),
+    row = ([n, of], text) => ({
+      text: text + ": " + n + " of " + of,
+      done: n >= of,
+    });
+  return [
+    row(chapters, "Win their chapters"),
+    row(street, "Or beat them in the street"),
+    row(wins, "Or win matches anywhere"),
+  ];
+}
+const cardFor = (k) =>
+  crewCard(
+    k,
+    prizeOf(CHAPTERS[bossOf(k.id)]),
+    Save.isBeaten(save, k.id) ? null : callOf(k),
+  );
+// Somebody of a crew on their corner.
+function takeOn(q) {
+  const k = crewOf(q.crew),
+    c = streetFight(k, q.n),
+    [line] = voices(c.before, c);
+  converse([{ ...line, card: cardFor(k) }], () => overlay("play"), [
+    ["Fight " + c.name, () => startStreet(k.id, q.n, true)],
+    ["Not now", () => overlay("play")],
+  ]);
+}
+// `again`: nothing is said any more.
+function startStreet(crewId, n, again = false) {
+  const c = streetFight(crewOf(crewId), n);
+  if (Save.isBeaten(save, crewId))
+    c.after = [["dez", "Good. Word gets round."]];
+  setMap(c.arena);
+  crew(new Story(c, c.rank), false);
+  script.index = -1;
+  if (again) return go(c.task);
+  converse(voices(c.before, c), () => go(c.task));
+}
+// The door of a hideout. Whoever gets up there has shown enough to be let in.
+function knock(q) {
+  const k = crewOf(q.crew),
+    fresh = Save.findDoor(save, k.id),
+    boss = bossOf(k.id),
+    stay = ["Leave", () => overlay("play")];
+  if (fresh) Save.store(disk, save);
+  const first = chaptersOf(k.id).find((i) => !(save.story[CHAPTERS[i].id] & 1)),
+    beaten = Save.isBeaten(save, k.id),
+    open = Save.isOpenChapter(save, boss),
+    text = beaten
+      ? k.boss + " again? For old times' sake."
+      : open
+        ? k.boss + " knows your name. The door is open."
+        : fresh
+          ? "You got up here on your own? Then you can come in. But " +
+            k.boss +
+            " fights nobody who is nobody."
+          : k.boss + " fights nobody who is nobody. Show me something.",
+    [line] = voices([["dez", text]]);
+  const ways = [];
+  if (open) ways.push(["Fight " + k.boss, () => startChapter(boss)]);
+  if (!beaten && first !== boss)
+    ways.push([
+      "Chapter " + (first + 1) + ", " + CHAPTERS[first].name,
+      () => startChapter(first),
+    ]);
+  converse(
+    [{ ...line, name: k.name, image: "", color: k.color, card: cardFor(k) }],
+    () => overlay("play"),
+    [...ways, stay],
+  );
+}
+// ------------------------------------------------------------- Coil Duels
 const warPage = new WarPage($("#war"), {
   save,
   names,
@@ -2569,7 +3497,13 @@ function startWar(offer, stake) {
   for (const a of roster) a.who = "";
   p.build = Save.buildFor(save, p.id);
   dress(p.id, Save.lookFor(save, p.id));
-  rival.build = foeBuild(foe, rival.id, offer.rank, Math.random);
+  rival.build = foeBuild(
+    foe,
+    rival.id,
+    offer.rank,
+    Math.random,
+    movesOf(save), // a duel between equals
+  );
   script = new War(offer);
   begin([p, rival], false, script);
   sim.drain(handle);
@@ -2586,6 +3520,260 @@ function startWar(offer, stake) {
     () => go("Round 1"),
   );
 }
+// ------------------------------------------------------------- team matches
+const cupPage = new CupPage($("#cups"), {
+  save,
+  faces,
+  who: () => me,
+  arenaName: (id) => MAPS.find((m) => m.id === id).name,
+  enter(id) {
+    Cups.enterCup(save, id);
+    Save.store(disk, save);
+  },
+  quit() {
+    Cups.quitCup(save);
+    Save.store(disk, save);
+  },
+  play: startCup,
+  spar(size, team) {
+    const random = Math.random,
+      // Two of one crew, whoever is not on your side.
+      all = CREW_LIST.map((k) =>
+        k.gang
+          .map((_, n) => Cross.keyOf(k.id, n))
+          .filter((key) => !team.includes(key)),
+      ).filter((g) => g.length >= size),
+      foes = all[floor(random() * all.length)].slice(0, size),
+      { crew } = Cross.member(foes[0]),
+      maps = ["parking", "playhouse", "dome", "district"];
+    startTeam({
+      arena: maps[floor(random() * maps.length)],
+      size,
+      rank: 0.35,
+      mates: team,
+      foes: foes.map(Cross.recruit),
+      name: crew.name,
+      color: crew.color,
+      say: crew.creed,
+    });
+  },
+  ask(key) {
+    if (!Cross.askOver(save, key)) return;
+    Save.store(disk, save);
+  },
+  join(key) {
+    Cross.join(save, key);
+    Save.store(disk, save);
+  },
+  bench(key) {
+    Cross.bench(save, key);
+    Save.store(disk, save);
+  },
+  settle: startCallout,
+  close: () => home(),
+});
+function openCups(tab) {
+  endScript();
+  overlay("cups");
+  cupPage.open(tab);
+}
+function startCup(team) {
+  const m = Cups.nextMatch(save);
+  if (!m || !Cups.beginMatch(save)) return;
+  Save.store(disk, save); // leaving now loses the match
+  startTeam({
+    arena: m.arena,
+    size: m.cup.size,
+    need: m.need,
+    rank: m.rank,
+    mates: team,
+    foes: m.foe.team,
+    name: m.foe.name,
+    color: m.foe.color || "#ff9a5c",
+    title: Cups.ROUNDS[m.round],
+    cup: m.cup,
+  });
+}
+// An old crew wants somebody back. It is put to you by the one it is about: what
+// comes of it changes nobody else.
+function startCallout() {
+  const key = save.cross.call,
+    m = key && Cross.member(key);
+  if (!m) return;
+  startTeam({
+    arena: m.crew.id,
+    size: 1,
+    rank: 0.3 + 0.12 * m.crew.tier,
+    mates: [],
+    foes: [{ ...Cross.recruit(key), hp: 1.15 }],
+    name: m.name,
+    color: m.crew.color,
+    title: m.crew.name + " calls",
+    say: "They want me back. I said whoever beats me tonight gets to say where I skate.",
+    callout: key,
+  });
+}
+// `mates` by their keys, `foes` as the simulation wants them.
+function startTeam(q) {
+  const { size, rank, need = 1 } = q,
+    moves = movesOf(save);
+  setMap(q.arena);
+  p = roster[me];
+  p.build = { ...Save.buildFor(save, p.id), side: OURS, body: p.id };
+  dress(p.id, Save.lookFor(save, p.id));
+  for (const a of everyone) a.who = "";
+  // Everybody gets the body that suits them, while there is one. With six of them
+  // two have to share.
+  const free = new Set(roster.filter((a) => a !== p).map((a) => a.id)),
+    spare = [...extras],
+    seat = (who) => {
+      const like = [who.body, ...KINDS[who.kind].bodies, 0, 1, 2, 3],
+        id = like.find((b) => free.has(b));
+      if (id == null) {
+        // Whichever of theirs is worn least so far, and not the player's.
+        const worn = (b) =>
+          extras.filter((a) => !spare.includes(a) && a.body === b).length +
+          (b === p.id ? 1 : 0);
+        return sit(
+          spare.shift(),
+          like.reduce((m, b) => (worn(b) < worn(m) ? b : m)),
+        );
+      }
+      free.delete(id);
+      return roster[id];
+    },
+    place = (who, ours) => {
+      const a = seat(who);
+      a.build = teamBuild(
+        { ...who, body: a.body },
+        ours ? Cups.mateRank(rank) : rank,
+        Math.random,
+        { ours, moves },
+      );
+      a.who = who.name;
+      dress(a.id, {
+        ...PLAIN,
+        ...foeLook(who),
+        loud: { ...PLAIN.loud, finish: 1 },
+      });
+      return a;
+    },
+    foes = q.foes.map((w) => place(w, false)),
+    mates = q.mates.map((k) => place(Cross.recruit(k), true));
+  script = Object.assign(new TeamMatch({ size, need, rank }), {
+    cup: q.cup || null,
+    callout: q.callout || "",
+    title: q.title || "Sparring",
+    foe: q.name,
+    again: q,
+  });
+  begin([p, ...mates, ...foes], false, script);
+  sim.drain(handle);
+  const [lead] = foes,
+    start = () => {
+      go(need > 1 ? "Round 1" : size > 1 ? size + " against " + size : "Go!");
+      if (mates.length) {
+        tip =
+          key("call") +
+          " calls " +
+          nameFor(mates[0]) +
+          "　 /　 " +
+          ROLES[mates[0].build.foe.kind].call;
+        tipT = 8;
+      }
+    };
+  converse(
+    [
+      {
+        name: q.name,
+        text:
+          q.say ||
+          CREW_LIST.find((k) => k.name === q.name)?.creed ||
+          "Only one of us goes on.",
+        image: bossFace(q.foes[0].name) || faces[lead.body],
+        tint: bossFace(q.foes[0].name) ? "" : TINT[foeLook(q.foes[0]).finish],
+        color: q.color,
+      },
+    ],
+    start,
+  );
+}
+// Right after a street fight: would they skate for you?
+function askOver(key, done) {
+  const m = Cross.member(key),
+    had = save.cross.ask && Cross.member(save.cross.ask);
+  converse(
+    [
+      {
+        name: m.name,
+        text: Cross.FAVOURS[m.kind].say,
+        image: faces[m.body],
+        color: m.crew.color,
+      },
+    ],
+    done,
+    [
+      [
+        "Deal: " + Cross.FAVOURS[m.kind].text.toLowerCase(),
+        () => {
+          Cross.askOver(save, key);
+          Save.store(disk, save);
+          done();
+        },
+      ],
+      [had ? "Stay with " + had.name + "'s favour" : "Not now", done],
+    ],
+  );
+}
+// ------------------------------------------------------------- Trick Jam
+// Hanami's skate garden: where to, then four skaters against the clock.
+function openJam(i = null) {
+  const all = MAPS.filter((m) => m.id !== TOWN_ID);
+  i ??= max(
+    0,
+    all.findIndex((m) => m.id === arena),
+  );
+  const m = all[i % all.length],
+    best = save.jam[m.id];
+  converse(
+    voices([
+      [
+        "dez",
+        "Trick Jam at the " +
+          m.name +
+          ". Most points in " +
+          JAM.time +
+          " seconds wins. " +
+          (best
+            ? "Your best there: " + best.toLocaleString("en-US") + "."
+            : "Chain different tricks and land them all."),
+      ],
+    ]),
+    () => home(),
+    [
+      ["Start the jam　 »", () => startJam(m.id)],
+      ["Another place", () => openJam(i + 1)],
+    ],
+  );
+}
+function startJam(id) {
+  setArena(id);
+  setMap(id);
+  p = roster[me];
+  for (const a of roster) {
+    a.who = "";
+    a.build = {
+      ...(a === p
+        ? Save.buildFor(save, a.id)
+        : Save.rivalBuild(save, p.id, Math.random)),
+      side: CREW,
+    };
+    dress(a.id, a === p ? Save.lookFor(save, a.id) : PLAIN);
+  }
+  script = new Jam();
+  begin([p, ...roster.filter((a) => a !== p)], false, script);
+  go("Trick Jam!");
+}
 function crew(story, training) {
   p = roster[me];
   for (const a of roster) {
@@ -2596,18 +3784,51 @@ function crew(story, training) {
   script = story;
   begin([p, ...roster.filter((a) => a !== p)], training, story);
 }
-function startChapter(i) {
+// `first`: the first fight there is, talked through and not introduced.
+// A crew one has not fought yet is shown first.
+function meet(i) {
+  const c = CHAPTERS[i],
+    k = crewOf(c.arena);
+  if (!k || save.story[c.id] & 1) return [];
+  if (CHAPTERS.findIndex((q) => q.arena === c.arena) !== i) return [];
+  const [line] = voices([["dez", k.meet]]);
+  return [{ ...line, card: cardOf(i) }];
+}
+function cardOf(i) {
+  const { arena } = CHAPTERS[i];
+  return crewCard(
+    crewOf(arena),
+    prizeOf(CHAPTERS.findLast((q) => q.arena === arena)),
+  );
+}
+function startChapter(i, first = false) {
   if (!Save.isOpenChapter(save, i)) return;
   const c = CHAPTERS[i];
+  // Whoever looked round the town first still hears how it began.
+  if (!i && !first && !save.intro && !(save.story[c.id] & 1))
+    return startIntro();
   setMap(c.arena);
   crew(new Story(c, rankOf(i), Save.triesOf(save, c)), false);
   script.index = i;
-  converse(voices(c.before, c), () => go(c.task));
+  coach = first ? new Coach(movesOf(save)) : null;
+  if (first) return go(c.task);
+  converse([...meet(i), ...voices(c.before, c)], () => go(c.task));
 }
 // The training course, from stage `from` through the exam.
 function startLesson(from = 0) {
   setMap("district");
-  const course = new Lesson({ modern: input.modern, from });
+  const course = new Lesson({ modern: input.modern, from, can: movesOf(save) });
+  steer(course);
+  eyes.at = -1;
+  crew(course, true);
+  go("");
+  sim.drain(handle);
+}
+// The drill of a move that was just won, and then on with `after`.
+function startPrize(id, after) {
+  setMap("district");
+  const course = new Lesson({ modern: input.modern, prize: id });
+  course.after = after;
   steer(course);
   eyes.at = -1;
   crew(course, true);
@@ -2703,7 +3924,15 @@ function pressed() {
 }
 // The match is over and the dust has settled.
 function finished() {
-  if (script && !practice && !script.war && sim.won && !script.closed) {
+  if (
+    script &&
+    !practice &&
+    !script.war &&
+    !script.jam &&
+    !script.team &&
+    sim.won &&
+    !script.closed
+  ) {
     script.closed = true;
     const c = script.chapter;
     return converse(voices(c.after, c), () => overlay("result"));
@@ -2712,14 +3941,64 @@ function finished() {
 }
 // What the big button does when a chapter or the lesson is over.
 function afterwards() {
-  if (practice) return openTown("dojo");
+  if (practice) return script.after ? script.after() : openTown("dojo");
   if (script.war) return openWars();
+  if (script.team) return openCups(earned?.cup?.call ? "crew" : "cups");
+  if (script.jam) return startJam(arena);
+  if (script.chapter.street) {
+    const { crew, n } = script.chapter.street;
+    if (!sim.won) return startStreet(crew, n, true);
+    const key = Cross.keyOf(crew, n);
+    return Cross.standing(save, key) === "ready" ? askOver(key, home) : home();
+  }
   if (!sim.won) return startChapter(script.index);
-  if (script.index + 1 < CHAPTERS.length) return startChapter(script.index + 1);
-  openTown();
+  if (unseen()) return welcome();
+  const next = Save.after(save, script.index),
+    on = () => (next < 0 ? openTown() : startChapter(next));
+  if (earned.move) return startPrize(earned.move.id, on);
+  on();
 }
+// Somebody who has fought but has not seen the town goes there next.
+const unseen = () => !save.town.seen && script?.index === 0;
 function drawEnding() {
   const won = sim.won;
+  if (script.jam) {
+    $("h1").innerHTML = won
+      ? "Jam<br><em>won</em>"
+      : ["", "", "Second", "Third", "Last"][script.place] +
+        "<br><em>place</em>";
+    $("#menu > p").textContent =
+      "Trick Jam　 /　 Longest chain x" +
+      script.best +
+      "　 /　 Best line " +
+      p.tally.bestLine.toLocaleString("en-US");
+    $("#play").textContent = "Once more　　 »";
+    return;
+  }
+  if (script.team) {
+    const c = earned?.cup;
+    $("h1").innerHTML = c?.champion
+      ? "Cup<br><em>won</em>"
+      : won
+        ? "Match<br><em>won</em>"
+        : "Match<br><em>lost</em>";
+    $("#menu > p").textContent =
+      script.title +
+      (script.callout ? "" : " against " + script.foe) +
+      "　 /　 " +
+      (script.need > 1 ? script.rounds.join(" : ") + "　 /　 " : "") +
+      script.kos +
+      " KOs" +
+      (script.size > 1
+        ? "　 /　 " +
+          script.sideKos +
+          " together　 /　 " +
+          script.revives +
+          " helped up"
+        : "");
+    $("#play").textContent = "Cup hall　　 »";
+    return;
+  }
   if (script.war) {
     $("h1").innerHTML = won ? "Part<br><em>won</em>" : "Part<br><em>lost</em>";
     $("#menu > p").textContent =
@@ -2730,22 +4009,33 @@ function drawEnding() {
       "　 /　 " +
       floor(sim.time) +
       " sec";
-    $("#play").textContent = "Next war　　 »";
+    $("#play").textContent = "Next duel　　 »";
     return;
   }
   $("h1").innerHTML = practice
-    ? "Ready to<br><em>roll</em>"
+    ? script.prize
+      ? "It is<br><em>yours</em>"
+      : "Ready to<br><em>roll</em>"
     : won
-      ? script.index + 1 === CHAPTERS.length
-        ? "The city<br><em>is yours</em>"
-        : "Chapter<br><em>clear</em>"
+      ? script.chapter.street
+        ? "Corner<br><em>won</em>"
+        : beatenBy(save).length === CREW_LIST.length
+          ? "The city<br><em>is yours</em>"
+          : "Chapter<br><em>clear</em>"
       : !p.hp
         ? "Knockout"
         : sim.byTurf
           ? "Turf lost"
           : "Too late";
   $("#menu > p").textContent = practice
-    ? courseLine()
+    ? script.prize
+      ? moveOf(script.prize).name +
+        "　 /　 " +
+        WINNABLE.filter((m) => movesOf(save)[m.id]).length +
+        " of " +
+        WINNABLE.length +
+        " moves won"
+      : courseLine()
     : script.chapter.name +
       "　 /　 " +
       floor(sim.time) +
@@ -2753,15 +4043,21 @@ function drawEnding() {
       script.kos +
       " KOs" +
       (!won && script.ease < STORY.ease
-        ? "　 /　 They will go easier on you next time"
+        ? "　 /　 You start tougher next time"
         : "");
   $("#play").textContent = practice
-    ? "Back to town"
+    ? script.prize
+      ? "Carry on　　 »"
+      : "Back to town"
     : !won
       ? "Try again"
-      : script.index + 1 < CHAPTERS.length
-        ? "Next chapter　　 »"
-        : "Back to town";
+      : earned.move
+        ? "Try your new move　　 »"
+        : unseen()
+          ? "Into the town　　 »"
+          : !script.chapter.street && Save.after(save, script.index) >= 0
+            ? "Next chapter　　 »"
+            : "Back to town";
 }
 const card = new CourseCard($("#coach"), {
   again: showAgain,
@@ -2770,20 +4066,14 @@ const card = new CourseCard($("#coach"), {
 addEventListener("resize", () => card.stale());
 function scriptText() {
   if (practice) return card.clock;
-  if (script.town)
-    return (
-      script.progress() +
-      "　 /　 " +
-      save.volts.toLocaleString("en-US") +
-      " volts"
-    );
-  const clocked = script.war || script.clock;
+  if (script.town || script.intro) return script.progress();
+  const clocked = script.war || script.jam || script.team || script.clock;
   const t = ceil(script.clock),
     left = floor(t / 60) + ":" + String(t % 60).padStart(2, "0"),
     text = script.progress(sim);
   if (script.goal?.kind === "race") return gateText(text) + "　 /　 " + left;
   return clocked
-    ? left + "　 /　 " + text
+    ? left + (text ? "　 /　 " + text : "")
     : (text || script.chapter.name) +
         "　 /　 " +
         floor(sim.time / 60) +
@@ -2797,9 +4087,13 @@ function drawScript() {
     big = $("#boss");
   if (box.hidden !== !lesson) box.hidden = !lesson;
   const boss =
-    script && !practice
+    script && !practice && !(script.team && script.size > 1)
       ? sim.team.find(
-          (a) => a.side && a.hp && (script.war || a.build.foe?.boss),
+          (a) =>
+            a !== p &&
+            a.side &&
+            a.hp &&
+            (script.war || script.team || a.build.foe?.boss),
         )
       : null;
   if (big.hidden !== !boss) big.hidden = !boss;
@@ -2813,6 +4107,12 @@ function drawScript() {
       ")";
   }
   if (lesson) card.draw(script, input.held, input.modern);
+  if (touch.on)
+    touch.teach(
+      (lesson && script.step.slide) || null,
+      lesson && script.held,
+      lesson && script.taps,
+    );
 }
 
 // ---------------------------------------------------------------- friends
@@ -2864,8 +4164,63 @@ const lobby = new Lobby($("#lobby"), {
   join: (code, fail) => rtc.join(code, enter, fail),
   start: () => room.start(),
   leave,
+  quick: () => quick(),
+  ask: () => online.ask(),
+  stop() {
+    tries++;
+    keepPass(null);
+  },
 });
-function enter(link) {
+// The seat in a quick match, kept on the device: after a closed app or a new
+// page one can still come back to it.
+let pass = null,
+  tries = 0; // a newer search ends the one before
+function keepPass(o) {
+  pass = o;
+  try {
+    if (o) localStorage.setItem("wallride-riot-seat", JSON.stringify(o));
+    else localStorage.removeItem("wallride-riot-seat");
+  } catch {}
+}
+// To the server and into a room. With `back` into the seat one had, again and
+// again while the server keeps it.
+async function quick(back = null) {
+  const mine = ++tries,
+    until = performance.now() + NET.away * 1000;
+  lobby.search(back ? "Getting you back into the match" : "Finding a match");
+  for (let wait = 500; ; wait = min(wait * 2, 4000)) {
+    try {
+      const link = await online.connect(back);
+      if (mine !== tries) return link.close();
+      return enter(link, back?.key || "", true);
+    } catch (e) {
+      if (mine !== tries) return;
+      if (e.final || !back || performance.now() > until) {
+        keepPass(null);
+        return lobby.stuck(e.message);
+      }
+    }
+    await new Promise((go) => setTimeout(go, wait));
+    if (mine !== tries) return;
+  }
+}
+// A match that one was thrown out of, by a new page or a closed app.
+async function kept() {
+  let old = null;
+  try {
+    old = JSON.parse(localStorage.getItem("wallride-riot-seat"));
+  } catch {}
+  if (!old?.key) return;
+  const o = await online.ask(old);
+  if (!o) return; // no word: it may still be there next time
+  if (!o.seat) return keepPass(null);
+  if (room || state === "lobby") return;
+  // Not in the middle of something else.
+  if (state !== "title" && !script?.town) return;
+  openLobby();
+  lobby.offer(() => quick(old));
+}
+function enter(link, key = "", server = false) {
   room = new Guest(
     sim,
     save,
@@ -2874,8 +4229,17 @@ function enter(link) {
       lobby: redraw,
       start: startOnline,
       event: handle,
-      closed(why) {
+      pass: (m) => keepPass({ room: m.room, key: m.key }),
+      count: (n) => lobby.count(n),
+      left: (who, back) =>
+        say(who + (back ? " is back" : " dropped out. A bot takes over"), 1.6),
+      closed(why, lost) {
         room = null;
+        if (lost && pass) {
+          overlay("lobby");
+          return quick(pass);
+        }
+        keepPass(null);
         if (script?.town || state === "hub") return;
         overlay("lobby");
         lobby.open();
@@ -2884,8 +4248,9 @@ function enter(link) {
     },
     link,
     me,
+    key,
   );
-  lobby.entered();
+  lobby.entered(server);
 }
 function redraw() {
   if (state === "lobby") lobby.draw();
@@ -2894,15 +4259,19 @@ function openLobby() {
   if (script) endScript(); // the match to come is not the town's
   overlay("lobby");
   lobby.open();
+  if (room?.lobby?.quick) room.ask("ready");
 }
 function leave() {
   if (room) room.close();
   room = null;
+  tries++;
+  keepPass(null);
   sim.remote = false;
   openTown("arcade");
 }
 // Both the host and the guests build the match from the host's plan.
-function startOnline(plan, you) {
+function startOnline(plan, you, live = false) {
+  lobby.left = null; // the count that led here is over
   setMap(plan.map);
   const team = plan.team.map((t) => {
     const a = roster[t.id];
@@ -2915,11 +4284,13 @@ function startOnline(plan, you) {
   begin(team, false);
   sim.player = p;
   team.forEach((a, i) => (a.bot = plan.team[i].bot));
-  go("Go!");
+  go(live ? "Back in!" : "Go!");
 }
 // Browsers stop drawing hidden tabs. A worker keeps an online match running,
 // so a host who looks away does not freeze everyone.
 document.addEventListener("visibilitychange", () => {
+  // No music from a page that nobody sees.
+  sound.hush(document.hidden);
   if (!ticker && document.hidden && room) {
     ticker = new Worker(
       URL.createObjectURL(
@@ -2952,8 +4323,18 @@ Promise.all([modelsReady, cityReady]).then(() =>
 renderer.compile(scene, camera); // avoids a hitch on the first hit
 requestAnimationFrame(loop);
 // Test builds (build.cjs --debug) expose the live match.
-if (typeof DEBUG !== "undefined" && DEBUG)
+if (typeof DEBUG !== "undefined" && DEBUG) {
+  const others = +new URLSearchParams(location.search).get("others");
+  if (others > 0)
+    Promise.all([modelsReady, cityReady, itemsReady]).then(() => {
+      overlay("play");
+      bench = new Bench(min(others, 60), colors, renderer);
+      renderer.compile(scene, camera);
+    });
   window.riot = {
+    get bench() {
+      return bench;
+    },
     modelsReady: Promise.all([modelsReady, cityReady, itemsReady]),
     anims,
     holos,
@@ -2961,6 +4342,7 @@ if (typeof DEBUG !== "undefined" && DEBUG)
     fx,
     itemFx,
     sim,
+    music,
     input,
     chase,
     roster,
@@ -2972,11 +4354,16 @@ if (typeof DEBUG !== "undefined" && DEBUG)
     overlay,
     save,
     openHub,
+    openStory,
     openLobby,
     limit: LIMIT,
-    openStory,
     openTown,
     openWars,
+    openCups,
+    cupPage,
+    startTeam,
+    startStreet,
+    everyone,
     startChapter,
     startLesson,
     openCourse,
@@ -3001,3 +4388,4 @@ if (typeof DEBUG !== "undefined" && DEBUG)
       return state;
     },
   };
+}

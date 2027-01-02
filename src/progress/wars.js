@@ -1,10 +1,11 @@
-// Parts Wars: who dares you, what is on the table, and who takes it home.
+// Coil Duels: who dares you, what is on the table, and who takes it home.
 // Pure functions over the save, like the rest of src/progress.
 import { WAR } from "../core/config.js";
 import { combine } from "./mods.js";
 import { MAPS } from "../maps/index.js";
 import { PARTS, STOCK, isPart, COPIES } from "./parts.js";
 import { spare, gainPart } from "./save.js";
+import { filled, noStats, pointsAt, statMods } from "./stats.js";
 
 // The regulars. `fit` is what they skate on; what they bet comes off it.
 export const RIVALS = [
@@ -16,7 +17,7 @@ export const RIVALS = [
     look: { finish: "neon", trail: "dusk" },
     bodies: [0, 2, 3, 1],
     fit: { wheels: "slicks", motor: "jets" },
-    say: "Nice skates. They will look better on me.",
+    say: "Nice Coils. They will look better on me.",
   },
   {
     name: "Mudlark",
@@ -102,13 +103,11 @@ const dice = (seed) => () => {
 const draw = (list, random) =>
   list.splice(Math.floor(random() * list.length), 1)[0];
 
-// How good the rivals are: they grow with the skater and with every war won.
+// How good the rivals are: they go by your skater's level alone. Beating one of them
+// does not make the others better (docs/CROSSOVER-LEGAL.md).
 export function rankFor(s, id) {
   const a = s.avatars[id];
-  return Math.min(
-    WAR.rankMax,
-    WAR.rank + (a.level - 1) * WAR.perLevel + s.wars.won * WAR.perWin,
-  );
+  return Math.min(WAR.rankMax, WAR.rank + (a.level - 1) * WAR.perLevel);
 }
 // Three dares: two for a common part, one for a rare one.
 export function offers(s, id) {
@@ -130,6 +129,8 @@ export function offers(s, id) {
         needs: PARTS[part].worth,
         rank: Math.min(1, Math.max(0, base + WAR.steps[i])),
         level: WAR.names[i],
+        // As many points as your skater has, one to each in turn.
+        stats: filled(noStats(), pointsAt(s.avatars[id].level)),
       };
     },
   );
@@ -168,13 +169,13 @@ export function closeWar(s, won) {
   return { won, got: kept ? [w.theirs] : [], lost: [], volts };
 }
 // The foe that the simulation is given for a dare.
-export const foeOf = ({ rival: r }) => ({
+export const foeOf = ({ rival: r, stats = noStats() }) => ({
   kind: r.kind,
   name: r.name,
   bodies: r.bodies,
   look: r.look,
   hp: WAR.hp,
-  mods: combine([...modsOf(r.fit), { damage: WAR.damage }]),
+  mods: combine([...modsOf(r.fit), ...statMods(stats), { damage: WAR.damage }]),
 });
 export const modsOf = (fit) => Object.values(fit).map((id) => PARTS[id].mod);
 export const arenaOf = (o) => MAPS.find((m) => m.id === o.rival.arena).name;

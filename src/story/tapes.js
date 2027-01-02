@@ -29,7 +29,9 @@
 // `time` seconds, or GUIDE.time. `kit` is what the guide is handed for it:
 // `item`, a power-up for its bag, `weapon`, a second weapon for it, and `hp`,
 // the share of its health it has.
-import { MOVE, GUIDE, COURSE } from "../core/config.js";
+import { MOVE, START, GUIDE, COURSE } from "../core/config.js";
+import { pushOf, dashesOf } from "../movement/skate.js";
+import { baseAt } from "../core/world.js";
 import { touches } from "../core/goals.js";
 
 // What counts as having done a move. `a` is whoever is being watched, `c` what
@@ -43,7 +45,22 @@ export const DID = {
       a.intent.push || a.intent.aim != null ? a.speed * dt : 0, // metres
   },
   boost: {
-    each: (c, sim, dt, a) => (a.boosting && a.speed > MOVE.push ? dt : 0),
+    each: (c, sim, dt, a) => (a.boosting && a.speed > pushOf(a) ? dt : 0),
+  },
+  // The same at a speed that only the full boost has.
+  full: {
+    each: (c, sim, dt, a) => (a.boosting && a.speed > MOVE.boost - 3 ? dt : 0),
+  },
+  // Faster than anybody is without the highest speed.
+  past: {
+    each: (c, sim, dt, a) => (a.speed > START.maxSpeed + 0.3 ? dt : 0),
+  },
+  // The second dash of one jump.
+  twice: { on: by("dash", (e) => e.a.dashes < dashesOf(e.a) - 1) },
+  // Higher up a wall than a beginner can ride.
+  high: {
+    each: (c, sim, dt, a) =>
+      a.mode === "wall" && a.y > baseAt(a.x, a.z) + COURSE.tall ? 1 : 0,
   },
   // Down from speed by letting go or braking, not by running into a wall. A
   // speed brought along from before does not count (`early`, see Lesson).
@@ -79,6 +96,7 @@ export const DID = {
     on: (c, sim, e, a) =>
       (e.type === "parry" || e.type === "perfect") && e.a === a ? 1 : 0,
   },
+  toll: { on: by("toll") },
   // A slip, then a hit back.
   riposte: {
     on: (c, sim, e, a) =>
@@ -250,6 +268,21 @@ export const TAPES = {
     did: "dash",
     need: 1,
   },
+  twice: {
+    from: "lane",
+    run: 30,
+    cross: [8, 9],
+    cues: [
+      { hold: ["move"] },
+      { wait: 0.4, tap: ["jump"] },
+      { when: "air", wait: 0.25, tap: ["jump"] },
+      { wait: 0.35, tap: ["jump"] },
+      { when: "ground", wait: 0.1, drop: ["move"] },
+      { wait: 0.3 },
+    ],
+    did: "twice",
+    need: 1,
+  },
   // Boost and jump held together. It fades as it starts to come down.
   leap: {
     from: "lane",
@@ -308,6 +341,18 @@ export const TAPES = {
     ],
     did: "ride",
     need: 2,
+  },
+  // And one that lasts, up to the roof.
+  cling: {
+    from: "wall",
+    cues: [
+      { hold: ["move"] },
+      { when: "mark", hold: ["jump"], within: 3 },
+      { when: "ground", wait: 0.2, within: 3, drop: ["jump"] },
+      { wait: 0.3 },
+    ],
+    did: "high",
+    need: 1,
   },
   // The same ride, through the tag on that wall.
   tag: {

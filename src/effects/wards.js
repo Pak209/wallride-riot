@@ -4,9 +4,10 @@
 import * as T from "three";
 import { boxes, wedges, groundAt, collide } from "../core/world.js";
 import { PLACES, VENUES } from "../maps/town.js";
+import { PARKED } from "../maps/wards.js";
+import { THINGS } from "../maps/things.js";
 import {
   INK,
-  CREAM,
   GOLD,
   HOT,
   CYAN,
@@ -31,8 +32,11 @@ import {
   kana,
   JA,
 } from "./town-parts.js";
+import { PAINTS } from "./street.js";
 import { sheer } from "./veil.js";
-const { sin, cos, max, min, PI, round, abs, hypot, atan2 } = Math;
+import { hall, shell } from "./halls.js";
+import { TALLS, chance } from "./fittings.js";
+const { sin, cos, max, min, PI, round, abs, hypot, atan2, floor } = Math;
 
 // ------------------------------------------------------------------ shops
 // As SHOPS in town.js: names, wall, light, sign, goods.
@@ -379,33 +383,39 @@ export const moreUpper = (style) =>
       }
       streaks(24, "#5a7090");
     } else if (style === "cyber") {
-      box("#0c1124", 0, 0, W, H);
-      for (let y = 6; y < H; y += 22)
-        for (let x = 6; x < W; x += 30) {
-          const r = rnd();
-          box(
-            r < 0.16
-              ? "#7ff4ff"
-              : r < 0.26
-                ? "#ff4fae"
-                : r < 0.34
-                  ? "#ffd98a"
-                  : r < 0.6
-                    ? "#1b2750"
-                    : "#131a36",
-            x,
-            y,
-            24,
-            15,
-          );
+      // Strips of glass in the light of one room each, closed panels between.
+      box("#121936", 0, 0, W, H);
+      const rooms = [
+        ["#7ff4ff", "#1f7ab0"],
+        ["#ff8ad0", "#8a2a8a"],
+        ["#b49aff", "#4a3ab8"],
+        ["#ffdca0", "#c8783a"],
+      ];
+      for (let f = 0; f < 2; f++)
+        for (let i = 0; i < 4; i++) {
+          const x = i * 192 + 16,
+            y = f * F + 40,
+            on = rnd() < 0.62,
+            [hi, lo] = rooms[(rnd() * 4) | 0],
+            k = g.createLinearGradient(0, y, 0, y + 190);
+          k.addColorStop(0, on ? hi : "#26325e");
+          k.addColorStop(1, on ? lo : "#0c1024");
+          g.fillStyle = k;
+          g.fillRect(x, y, 160, 190);
+          if (on) {
+            box("rgba(255,255,255,.6)", x + 8, y + 8, 144, 7);
+            box("rgba(10,10,30,.5)", x + 20 + rnd() * 60, y + 110, 50, 80);
+            box("rgba(10,10,30,.35)", x + 90 + rnd() * 30, y + 70, 24, 120);
+          }
+          for (let a = 1; a < 4; a++) box("#0c1124", x + a * 40 - 3, y, 6, 190);
+          box("#0c1124", x, y + 62, 160, 5);
+          for (let a = 0; a < 4; a++)
+            box("#1e2850", x + 6, y + 206 + a * 13, 148, 6);
+          box("#232e5c", x - 16, y - 40, 15, F);
         }
-      for (let i = 0; i < 4; i++) {
-        box("#0a0e1c", i * 192 - 12, 0, 24, H);
-        box(i % 2 ? "#ff2f9d" : "#19e3f2", i * 192 - 3, 0, 6, H);
-      }
       for (const y of [0, F]) {
-        box("#0a0e1c", 0, y, W, 22);
-        box("#5a3aff", 0, y + 8, W, 5);
+        box("#0a0e1c", 0, y, W, 26);
+        box("#5a3aff", 0, y + 10, W, 6);
       }
     } else if (style === "brutal") {
       // Raw concrete: the marks of the boards, deep windows, tie holes.
@@ -501,323 +511,327 @@ export const moreUpper = (style) =>
 // ------------------------------------------------------------------- ground
 const pick = (list) => list[(rnd() * list.length) | 0];
 export const outskirts = () =>
-  floorPlan((d) => {
-    const { g, k, X } = d,
-      tiles = (x0, x1, z0, z1, step, list, gap = 0.05, chance = 1) => {
-        for (let x = x0; x < x1; x += step)
-          for (let z = z0; z < z1; z += step)
-            if (rnd() < chance)
-              d.rect(
-                pick(list),
-                x + gap / 2,
-                min(x1, x + step - gap / 2),
-                z + gap / 2,
-                min(z1, z + step - gap / 2),
-              );
-      },
-      path = (color, width, ...points) => {
-        g.strokeStyle = color;
-        g.lineWidth = width * k;
-        g.lineCap = g.lineJoin = "round";
+  floorPlan(
+    (d) => {
+      const { g, k, X } = d,
+        tiles = (x0, x1, z0, z1, step, list, gap = 0.05, chance = 1) => {
+          for (let x = x0; x < x1; x += step)
+            for (let z = z0; z < z1; z += step)
+              if (rnd() < chance)
+                d.rect(
+                  pick(list),
+                  x + gap / 2,
+                  min(x1, x + step - gap / 2),
+                  z + gap / 2,
+                  min(z1, z + step - gap / 2),
+                );
+        },
+        path = (color, width, ...points) => {
+          g.strokeStyle = color;
+          g.lineWidth = width * k;
+          g.lineCap = g.lineJoin = "round";
+          g.beginPath();
+          points.forEach(([x, z], i) =>
+            i ? g.lineTo(X(x), X(z)) : g.moveTo(X(x), X(z)),
+          );
+          g.stroke();
+          g.lineCap = "butt";
+        },
+        oval = (color, x, z, a, b) => {
+          g.fillStyle = color;
+          g.beginPath();
+          g.ellipse(X(x), X(z), a * k, b * k, 0, 0, 7);
+          g.fill();
+        };
+      d.fill("#2b3048");
+      d.speckle(9000, "rgba(200,215,255,.05)", "rgba(0,0,10,.13)");
+      const white = "rgba(235,238,255,.82)",
+        yellow = "rgba(255,205,90,.85)";
+      // The ring street, the ring road and the avenues out to the gates.
+      for (const s of [-1, 1]) {
+        d.line(yellow, 0.18, -121, s * 56, 121, s * 56, 2);
+        d.line(yellow, 0.18, s * 56, -121, s * 56, 121, 2);
+        d.line(white, 0.2, -128, s * 125.5, 128, s * 125.5, 3);
+        d.line(white, 0.2, s * 125.5, -128, s * 125.5, 128, 3);
+        for (const o of [121.6, 129.6]) {
+          d.line(white, 0.16, -o, s * o, o, s * o);
+          d.line(white, 0.16, s * o, -o, s * o, o);
+        }
+        d.line(white, 0.18, 0, s * 62, 0, s * 116, 2);
+        d.line(white, 0.18, s * 62, 0, s * 116, 0, 2);
+        for (const o of [-8.2, 8.2]) {
+          d.line(white, 0.16, o, s * 62, o, s * 120);
+          d.line(white, 0.16, s * 62, o, s * 120, o);
+        }
+        for (let i = -6; i <= 6; i++) {
+          d.rect(
+            white,
+            i * 1.25 - 0.32,
+            i * 1.25 + 0.32,
+            s * 63.4 - 1.5,
+            s * 63.4 + 1.5,
+          );
+          d.rect(
+            white,
+            s * 63.4 - 1.5,
+            s * 63.4 + 1.5,
+            i * 1.25 - 0.32,
+            i * 1.25 + 0.32,
+          );
+        }
+      }
+      // Silk Lanes: old flags, darker in the lanes.
+      d.rect("#8f8a82", 60.8, 121.2, 60.8, 121.2);
+      tiles(
+        61,
+        121,
+        61,
+        121,
+        1,
+        ["#5c5654", "#6a625c", "#746a60", "#54504f", "#665c58"],
+        0.08,
+      );
+      // Hanami Park.
+      d.rect("#a8a08a", -51.2, 51.2, 60.8, 121.2);
+      for (const s of [-1, 1]) {
+        const [a, b] = s < 0 ? [-51, -9.4] : [9.4, 51];
+        d.rect("#3f7a48", a, b, 61, 121);
+        for (let i = 0; i < 2600; i++) {
+          const x = a + rnd() * (b - a - 0.9),
+            z = 61 + rnd() * 59;
+          d.rect(
+            pick(["#478550", "#3a7044", "#54935a", "#336740"]),
+            x,
+            x + 0.3 + rnd() * 0.6,
+            z,
+            z + 0.2 + rnd() * 0.5,
+          );
+        }
+      }
+      const sand = "#cbb78e",
+        edge = "#8f7f60";
+      for (const [c, w] of [
+        [edge, 3.4],
+        [sand, 2.9],
+      ]) {
+        path(
+          c,
+          w,
+          [-9, 75],
+          [-24, 75],
+          [-48, 74],
+          [-48.6, 104],
+          [-26, 103.4],
+          [-9, 103],
+        );
+        path(c, w, [-18, 75], [-17.4, 90], [-18, 103]);
+        path(
+          c,
+          w,
+          [9, 73],
+          [30, 73.6],
+          [49, 74],
+          [49, 106],
+          [30, 106.4],
+          [9, 105],
+        );
+        path(c, w, [9, 91], [17, 91]);
+        path(c, w, [45, 91], [49, 91]);
+        path(c, w, [42, 107], [42, 104]);
+        path(c, w, [17, 72], [17, 60]);
+      }
+      d.rect("#d8c48e", -45, -22, 61.6, 73); // the sand of the playground
+      d.rect("#9aa0a8", -47, -19, 103.6, 120.6);
+      // The pond, its bank of stones, deeper in the middle.
+      oval("#8a8c84", 31, 91, 15.4, 13.6);
+      oval("#2a6a80", 31, 91, 14.6, 12.8);
+      oval("#1f5570", 31, 91, 11, 9.2);
+      for (let i = 0; i < 70; i++) {
+        const a = (i / 70) * PI * 2;
+        d.disc(
+          pick(["#a4a69c", "#7c7e78", "#94968c"]),
+          31 + cos(a) * 15,
+          91 + sin(a) * 13.2,
+          0.3 + rnd() * 0.45,
+        );
+      }
+      for (let i = 0; i < 900; i++)
+        d.disc(
+          "rgba(255,190,214,.75)",
+          rnd() * 102 - 51,
+          61 + rnd() * 60,
+          0.09 + rnd() * 0.08,
+        );
+      // Candy Hill: checks of cream and pink, dots, a pinwheel.
+      d.rect("#ffffff", -121.2, -60.8, 60.8, 121.2);
+      for (let x = -121; x < -61; x += 2)
+        for (let z = 61; z < 121; z += 2)
+          d.rect(((x + z) / 2) % 2 ? "#ecc2d0" : "#f4e4cc", x, x + 2, z, z + 2);
+      for (let i = 0; i < 90; i++)
+        d.disc(
+          pick(["#f08ab0", "#8accdc", "#f0c860", "#a894e0", "#94d0a0"]),
+          -119 + rnd() * 56,
+          63 + rnd() * 56,
+          0.35 + rnd() * 0.5,
+        );
+      for (let i = 0; i < 16; i++) {
+        g.fillStyle = ["#ff7aa8", "#fff4e0", "#5ac4e0", "#ffd25a"][i % 4];
         g.beginPath();
-        points.forEach(([x, z], i) =>
-          i ? g.lineTo(X(x), X(z)) : g.moveTo(X(x), X(z)),
+        g.moveTo(X(-89), X(79));
+        g.arc(X(-89), X(79), 3.4 * k, (i * PI) / 8, ((i + 1) * PI) / 8);
+        g.fill();
+      }
+      // The Stadium Quarter: pale stone, a blue track, two courts.
+      d.rect("#f4f8fc", -121.2, -60.8, -51.2, 51.2);
+      d.rect("#aeb9c8", -121, -61, -51, 51);
+      tiles(-121, -61, -51, 51, 3, ["#b8c3d0", "#a6b2c2", "#b0bccb"], 0.1);
+      d.rect("#8e9bb0", -121, -61, -9, 9);
+      d.line(white, 0.18, -62, 0, -120, 0, 2);
+      const track = (c, o) => {
+        g.strokeStyle = c;
+        g.lineWidth = o[1] * k;
+        g.beginPath();
+        g.roundRect(
+          X(-93 - o[0]),
+          X(31 - o[0]),
+          2 * o[0] * k,
+          2 * o[0] * k,
+          7 * k,
         );
         g.stroke();
-        g.lineCap = "butt";
-      },
-      oval = (color, x, z, a, b) => {
-        g.fillStyle = color;
-        g.beginPath();
-        g.ellipse(X(x), X(z), a * k, b * k, 0, 0, 7);
-        g.fill();
       };
-    d.fill("#2b3048");
-    d.speckle(9000, "rgba(200,215,255,.05)", "rgba(0,0,10,.13)");
-    const white = "rgba(235,238,255,.82)",
-      yellow = "rgba(255,205,90,.85)";
-    // The ring street, the ring road and the avenues out to the gates.
-    for (const s of [-1, 1]) {
-      d.line(yellow, 0.18, -121, s * 56, 121, s * 56, 2);
-      d.line(yellow, 0.18, s * 56, -121, s * 56, 121, 2);
-      d.line(white, 0.2, -128, s * 125.5, 128, s * 125.5, 3);
-      d.line(white, 0.2, s * 125.5, -128, s * 125.5, 128, 3);
-      for (const o of [121.6, 129.6]) {
-        d.line(white, 0.16, -o, s * o, o, s * o);
-        d.line(white, 0.16, s * o, -o, s * o, o);
+      track("#1f62c0", [19.6, 4.2]);
+      for (const o of [18, 19, 20, 21])
+        track("rgba(255,255,255,.75)", [o + 0.1, 0.1]);
+      for (const [z, a, b] of [
+        [-39, "#d8642a", "#2f6fc8"],
+        [-22, "#2f8f6a", "#d8a02a"],
+      ]) {
+        d.rect(a, -98, -84, z - 7.4, z + 7.4);
+        d.rect(b, -96, -86, z - 5.6, z + 5.6);
+        for (const [x0, z0, x1, z1] of [
+          [-96, -5.6, -86, -5.6],
+          [-96, 5.6, -86, 5.6],
+          [-96, -5.6, -96, 5.6],
+          [-86, -5.6, -86, 5.6],
+          [-96, 0, -86, 0],
+        ])
+          d.line("#ffffff", 0.14, x0, z + z0, x1, z + z1);
       }
-      d.line(white, 0.18, 0, s * 62, 0, s * 116, 2);
-      d.line(white, 0.18, s * 62, 0, s * 116, 0, 2);
-      for (const o of [-8.2, 8.2]) {
-        d.line(white, 0.16, o, s * 62, o, s * 120);
-        d.line(white, 0.16, s * 62, o, s * 120, o);
-      }
-      for (let i = -6; i <= 6; i++) {
-        d.rect(
-          white,
-          i * 1.25 - 0.32,
-          i * 1.25 + 0.32,
-          s * 63.4 - 1.5,
-          s * 63.4 + 1.5,
-        );
-        d.rect(
-          white,
-          s * 63.4 - 1.5,
-          s * 63.4 + 1.5,
-          i * 1.25 - 0.32,
-          i * 1.25 + 0.32,
-        );
-      }
-    }
-    // Silk Lanes: old flags, darker in the lanes.
-    d.rect("#8f8a82", 60.8, 121.2, 60.8, 121.2);
-    tiles(
-      61,
-      121,
-      61,
-      121,
-      1,
-      ["#5c5654", "#6a625c", "#746a60", "#54504f", "#665c58"],
-      0.08,
-    );
-    // Hanami Park.
-    d.rect("#a8a08a", -51.2, 51.2, 60.8, 121.2);
-    for (const s of [-1, 1]) {
-      const [a, b] = s < 0 ? [-51, -9.4] : [9.4, 51];
-      d.rect("#3f7a48", a, b, 61, 121);
-      for (let i = 0; i < 2600; i++) {
-        const x = a + rnd() * (b - a - 0.9),
-          z = 61 + rnd() * 59;
-        d.rect(
-          pick(["#478550", "#3a7044", "#54935a", "#336740"]),
-          x,
-          x + 0.3 + rnd() * 0.6,
-          z,
-          z + 0.2 + rnd() * 0.5,
-        );
-      }
-    }
-    const sand = "#cbb78e",
-      edge = "#8f7f60";
-    for (const [c, w] of [
-      [edge, 3.4],
-      [sand, 2.9],
-    ]) {
-      path(
-        c,
-        w,
-        [-9, 75],
-        [-24, 75],
-        [-48, 74],
-        [-48.6, 104],
-        [-26, 103.4],
-        [-9, 103],
-      );
-      path(c, w, [-18, 75], [-17.4, 90], [-18, 103]);
-      path(
-        c,
-        w,
-        [9, 73],
-        [30, 73.6],
-        [49, 74],
-        [49, 106],
-        [30, 106.4],
-        [9, 105],
-      );
-      path(c, w, [9, 91], [17, 91]);
-      path(c, w, [45, 91], [49, 91]);
-      path(c, w, [42, 107], [42, 104]);
-      path(c, w, [17, 72], [17, 60]);
-    }
-    d.rect("#d8c48e", -45, -22, 61.6, 73); // the sand of the playground
-    d.rect("#9aa0a8", -47, -19, 103.6, 120.6);
-    // The pond, its bank of stones, deeper in the middle.
-    oval("#8a8c84", 31, 91, 15.4, 13.6);
-    oval("#2a6a80", 31, 91, 14.6, 12.8);
-    oval("#1f5570", 31, 91, 11, 9.2);
-    for (let i = 0; i < 70; i++) {
-      const a = (i / 70) * PI * 2;
-      d.disc(
-        pick(["#a4a69c", "#7c7e78", "#94968c"]),
-        31 + cos(a) * 15,
-        91 + sin(a) * 13.2,
-        0.3 + rnd() * 0.45,
-      );
-    }
-    for (let i = 0; i < 900; i++)
-      d.disc(
-        "rgba(255,190,214,.75)",
-        rnd() * 102 - 51,
-        61 + rnd() * 60,
-        0.09 + rnd() * 0.08,
-      );
-    // Candy Hill: checks of cream and pink, dots, a pinwheel.
-    d.rect("#ffffff", -121.2, -60.8, 60.8, 121.2);
-    for (let x = -121; x < -61; x += 2)
-      for (let z = 61; z < 121; z += 2)
-        d.rect(((x + z) / 2) % 2 ? "#ecc2d0" : "#f4e4cc", x, x + 2, z, z + 2);
-    for (let i = 0; i < 90; i++)
-      d.disc(
-        pick(["#f08ab0", "#8accdc", "#f0c860", "#a894e0", "#94d0a0"]),
-        -119 + rnd() * 56,
-        63 + rnd() * 56,
-        0.35 + rnd() * 0.5,
-      );
-    for (let i = 0; i < 16; i++) {
-      g.fillStyle = ["#ff7aa8", "#fff4e0", "#5ac4e0", "#ffd25a"][i % 4];
-      g.beginPath();
-      g.moveTo(X(-89), X(79));
-      g.arc(X(-89), X(79), 3.4 * k, (i * PI) / 8, ((i + 1) * PI) / 8);
-      g.fill();
-    }
-    // The Stadium Quarter: pale stone, a blue track, two courts.
-    d.rect("#f4f8fc", -121.2, -60.8, -51.2, 51.2);
-    d.rect("#aeb9c8", -121, -61, -51, 51);
-    tiles(-121, -61, -51, 51, 3, ["#b8c3d0", "#a6b2c2", "#b0bccb"], 0.1);
-    d.rect("#8e9bb0", -121, -61, -9, 9);
-    d.line(white, 0.18, -62, 0, -120, 0, 2);
-    const track = (c, o) => {
-      g.strokeStyle = c;
-      g.lineWidth = o[1] * k;
-      g.beginPath();
-      g.roundRect(
-        X(-93 - o[0]),
-        X(31 - o[0]),
-        2 * o[0] * k,
-        2 * o[0] * k,
-        7 * k,
-      );
-      g.stroke();
-    };
-    track("#1f62c0", [19.6, 4.2]);
-    for (const o of [18, 19, 20, 21])
-      track("rgba(255,255,255,.75)", [o + 0.1, 0.1]);
-    for (const [z, a, b] of [
-      [-39, "#d8642a", "#2f6fc8"],
-      [-22, "#2f8f6a", "#d8a02a"],
-    ]) {
-      d.rect(a, -98, -84, z - 7.4, z + 7.4);
-      d.rect(b, -96, -86, z - 5.6, z + 5.6);
-      for (const [x0, z0, x1, z1] of [
-        [-96, -5.6, -86, -5.6],
-        [-96, 5.6, -86, 5.6],
-        [-96, -5.6, -96, 5.6],
-        [-86, -5.6, -86, 5.6],
-        [-96, 0, -86, 0],
-      ])
-        d.line("#ffffff", 0.14, x0, z + z0, x1, z + z1);
-    }
-    // Neon Core: black glass with light in the joints.
-    d.rect("#19e3f2", -121.3, -60.7, -121.3, -60.7);
-    d.rect("#10142a", -121, -61, -121, -61);
-    tiles(
-      -121,
-      -61,
-      -121,
-      -61,
-      2,
-      ["#141a34", "#10152c", "#182040", "#12182e"],
-      0.07,
-    );
-    for (let i = 0; i < 46; i++) {
-      // Paths of a circuit, always square.
-      let x = round(-119 + rnd() * 56),
-        z = round(-119 + rnd() * 56);
-      const c = pick([
-        "rgba(25,227,242,.8)",
-        "rgba(255,47,157,.75)",
-        "rgba(122,90,255,.85)",
-      ]);
-      for (let n = 0; n < 3; n++) {
-        const l = (2 + ((rnd() * 5) | 0)) * (rnd() < 0.5 ? 1 : -1),
-          [u, v] =
-            n % 2
-              ? [x, max(-120, min(-62, z + l))]
-              : [max(-120, min(-62, x + l)), z];
-        d.line(c, 0.12, x, z, u, v);
-        ((x = u), (z = v));
-      }
-      d.disc(c, x, z, 0.26);
-    }
-    for (const [r, c] of [
-      [7.2, "#19e3f2"],
-      [6.9, "#10142a"],
-      [5.8, "#ff2f9d"],
-      [5.6, "#10142a"],
-    ])
-      d.disc(c, -91, -91, r);
-    // The Concrete Yards: slabs with wide joints and numbers sprayed on them.
-    d.rect("#6c6c66", -51.2, 51.2, -121.2, -60.8);
-    for (const s of [-1, 1]) {
-      const [a, b] = s < 0 ? [-51, -9.4] : [9.4, 51];
+      // Neon Core: black glass with light in the joints.
+      d.rect("#19e3f2", -121.3, -60.7, -121.3, -60.7);
+      d.rect("#10142a", -121, -61, -121, -61);
       tiles(
-        a,
-        b,
         -121,
         -61,
-        4,
-        ["#8d8c85", "#84837c", "#96958d", "#7c7b75"],
-        0.16,
+        -121,
+        -61,
+        2,
+        ["#141a34", "#10152c", "#182040", "#12182e"],
+        0.07,
       );
-    }
-    d.rect("#4a4d55", -9.2, 9.2, -121, -61);
-    d.line(white, 0.18, 0, -62, 0, -116, 2);
-    for (const [s, x, z] of [
-      ["07", -30, -120],
-      ["12", 31, -107],
-      ["K4", 18, -76],
-      ["09", -44, -75.4],
-    ])
-      d.text(s, x, z, 3, "rgba(240,170,40,.85)", "rgba(0,0,0,0)");
-    for (let i = 0; i < 30; i++)
-      d.disc(
-        "rgba(30,30,32,.14)",
-        rnd() * 102 - 51,
-        -61 - rnd() * 60,
-        0.6 + rnd() * 2,
-      );
-    // Rust Docks: oil, rails and warning stripes.
-    d.rect("#3c3a3c", 60.8, 121.2, -121.2, -60.8);
-    for (let i = 0; i < 260; i++)
-      d.disc(
-        pick([
-          "rgba(150,74,34,.13)",
-          "rgba(10,10,14,.2)",
-          "rgba(190,110,60,.09)",
-        ]),
-        61 + rnd() * 60,
-        -61 - rnd() * 60,
-        0.4 + rnd() * 2.4,
-      );
-    for (const x of [80, 102])
-      for (const o of [-0.7, 0.7])
-        d.line("#9a8a80", 0.14, x + o, -120, x + o, -62);
-    for (let x = 81; x < 102; x += 1.4)
-      for (const z of [-91.6, -84.6]) {
-        g.fillStyle = "#e8a81a";
-        g.beginPath();
-        g.moveTo(X(x), X(z));
-        g.lineTo(X(x + 0.7), X(z));
-        g.lineTo(X(x + 1.2), X(z + 0.8));
-        g.lineTo(X(x + 0.5), X(z + 0.8));
-        g.fill();
+      for (let i = 0; i < 46; i++) {
+        // Paths of a circuit, always square.
+        let x = round(-119 + rnd() * 56),
+          z = round(-119 + rnd() * 56);
+        const c = pick([
+          "rgba(25,227,242,.8)",
+          "rgba(255,47,157,.75)",
+          "rgba(122,90,255,.85)",
+        ]);
+        for (let n = 0; n < 3; n++) {
+          const l = (2 + ((rnd() * 5) | 0)) * (rnd() < 0.5 ? 1 : -1),
+            [u, v] =
+              n % 2
+                ? [x, max(-120, min(-62, z + l))]
+                : [max(-120, min(-62, x + l)), z];
+          d.line(c, 0.12, x, z, u, v);
+          ((x = u), (z = v));
+        }
+        d.disc(c, x, z, 0.26);
       }
-    // The Canal Market: bricks laid in a zigzag; the bed of the canal.
-    d.rect("#d8c8a4", 60.8, 121.2, -51.2, 51.2);
-    for (let x = 61; x < 121; x += 1)
-      for (let z = -51; z < 51; z += 0.5)
-        d.rect(
-          pick(["#a86a50", "#b87a5c", "#9a6048", "#c08a6a"]),
-          x + 0.03,
-          x + 0.97,
-          z + 0.03,
-          z + 0.47,
+      for (const [r, c] of [
+        [7.2, "#19e3f2"],
+        [6.9, "#10142a"],
+        [5.8, "#ff2f9d"],
+        [5.6, "#10142a"],
+      ])
+        d.disc(c, -91, -91, r);
+      // The Concrete Yards: slabs with wide joints and numbers sprayed on them.
+      d.rect("#6c6c66", -51.2, 51.2, -121.2, -60.8);
+      for (const s of [-1, 1]) {
+        const [a, b] = s < 0 ? [-51, -9.4] : [9.4, 51];
+        tiles(
+          a,
+          b,
+          -121,
+          -61,
+          4,
+          ["#8d8c85", "#84837c", "#96958d", "#7c7b75"],
+          0.16,
         );
-    d.rect("#8a6a5a", 61, 121, -9, 9);
-    d.line(white, 0.18, 62, 0, 120, 0, 2);
-    d.rect("#e4dcc4", 61, 121, 27.2, 34.8);
-    d.rect("#1f5a68", 61, 121, 28, 34);
-  }, 4096);
+      }
+      d.rect("#4a4d55", -9.2, 9.2, -121, -61);
+      d.line(white, 0.18, 0, -62, 0, -116, 2);
+      for (const [s, x, z] of [
+        ["07", -30, -120],
+        ["12", 31, -107],
+        ["K4", 18, -76],
+        ["09", -44, -75.4],
+      ])
+        d.text(s, x, z, 3, "rgba(240,170,40,.85)", "rgba(0,0,0,0)");
+      for (let i = 0; i < 30; i++)
+        d.disc(
+          "rgba(30,30,32,.14)",
+          rnd() * 102 - 51,
+          -61 - rnd() * 60,
+          0.6 + rnd() * 2,
+        );
+      // Rust Docks: oil, rails and warning stripes.
+      d.rect("#3c3a3c", 60.8, 121.2, -121.2, -60.8);
+      for (let i = 0; i < 260; i++)
+        d.disc(
+          pick([
+            "rgba(150,74,34,.13)",
+            "rgba(10,10,14,.2)",
+            "rgba(190,110,60,.09)",
+          ]),
+          61 + rnd() * 60,
+          -61 - rnd() * 60,
+          0.4 + rnd() * 2.4,
+        );
+      for (const x of [80, 102])
+        for (const o of [-0.7, 0.7])
+          d.line("#9a8a80", 0.14, x + o, -120, x + o, -62);
+      for (let x = 81; x < 102; x += 1.4)
+        for (const z of [-91.6, -84.6]) {
+          g.fillStyle = "#e8a81a";
+          g.beginPath();
+          g.moveTo(X(x), X(z));
+          g.lineTo(X(x + 0.7), X(z));
+          g.lineTo(X(x + 1.2), X(z + 0.8));
+          g.lineTo(X(x + 0.5), X(z + 0.8));
+          g.fill();
+        }
+      // The Canal Market: bricks laid in a zigzag; the bed of the canal.
+      d.rect("#d8c8a4", 60.8, 121.2, -51.2, 51.2);
+      for (let x = 61; x < 121; x += 1)
+        for (let z = -51; z < 51; z += 0.5)
+          d.rect(
+            pick(["#a86a50", "#b87a5c", "#9a6048", "#c08a6a"]),
+            x + 0.03,
+            x + 0.97,
+            z + 0.03,
+            z + 0.47,
+          );
+      d.rect("#8a6a5a", 61, 121, -9, 9);
+      d.line(white, 0.18, 62, 0, 120, 0, 2);
+      d.rect("#e4dcc4", 61, 121, 27.2, 34.8);
+      d.rect("#1f5a68", 61, 121, 28, 34);
+    },
+    4096,
+    136,
+  );
 
 // ------------------------------------------------------------------- halls
 const boardsOf = [
@@ -865,155 +879,6 @@ const plateUv = (id) => {
   return [0, 1 - ((i + 1) * 78) / 1024, 1, 78 / 1024];
 };
 export const hueOf = (id) => boardsOf.find((b) => b[0] === id)[3];
-// Walls of the halls: 16 m wide, and as high as the building.
-const hallWall = {
-  dome: () =>
-    paint(1024, 576, (g, W, H) => {
-      const k = g.createLinearGradient(0, 0, 0, H);
-      k.addColorStop(0, "#f8fbff");
-      k.addColorStop(1, "#c4d6ea");
-      g.fillStyle = k;
-      g.fillRect(0, 0, W, H);
-      // Glass between slanting ribs, a ring of light above.
-      for (let i = 0; i < 4; i++) {
-        const x = i * 256,
-          q = g.createLinearGradient(0, 130, 0, H - 40);
-        q.addColorStop(0, "#1f4a9a");
-        q.addColorStop(1, "#7fd0ff");
-        g.fillStyle = q;
-        g.beginPath();
-        g.moveTo(x + 30, H - 40);
-        g.lineTo(x + 70, 150);
-        g.lineTo(x + 186, 150);
-        g.lineTo(x + 226, H - 40);
-        g.fill();
-        g.strokeStyle = "#eaf4ff";
-        g.lineWidth = 6;
-        for (let y = 210; y < H - 40; y += 64) {
-          g.beginPath();
-          g.moveTo(x + 40, y);
-          g.lineTo(x + 216, y);
-          g.stroke();
-        }
-      }
-      g.fillStyle = "#19b7ff";
-      g.fillRect(0, 74, W, 24);
-      g.fillStyle = "#ff7a2a";
-      g.fillRect(0, 106, W, 10);
-    }),
-  parking: () =>
-    paint(1024, 896, (g, W, H) => {
-      g.fillStyle = "#9a9d9e";
-      g.fillRect(0, 0, W, H);
-      const F = H / 3;
-      for (let f = 0; f < 3; f++) {
-        const y = f * F;
-        g.fillStyle = "#1c2026";
-        g.fillRect(0, y + 84, W, 132);
-        g.fillStyle = "#f0f6ff";
-        for (let x = 40; x < W; x += 170) g.fillRect(x, y + 92, 70, 6);
-        for (let i = 0; i < 6; i++) {
-          if (rnd() < 0.25) continue;
-          const x = i * 170 + 26;
-          g.fillStyle = pick([
-            "#c8442c",
-            "#d8dce2",
-            "#2a6ab8",
-            "#e8b02a",
-            "#4f9a72",
-          ]);
-          g.fillRect(x, y + 168, 116, 48);
-          g.fillRect(x + 20, y + 142, 74, 30);
-          g.fillStyle = "#0c1016";
-          g.fillRect(x + 26, y + 147, 62, 20);
-          g.fillStyle = "#fff0b0";
-          g.fillRect(x + 6, y + 180, 14, 10);
-          g.fillRect(x + 96, y + 180, 14, 10);
-        }
-        g.fillStyle = ["#d8483a", "#2f8fd0", "#e8c22a"][f];
-        g.fillRect(0, y + 222, W, 26);
-        g.fillStyle = "#b8bbbb";
-        for (let x = 0; x < W; x += 256) g.fillRect(x - 14, y, 28, F);
-        g.fillStyle = "rgba(0,0,0,.2)";
-        g.fillRect(0, y + F - 8, W, 8);
-      }
-      for (let i = 0; i < 70; i++) {
-        g.fillStyle = `rgba(20,20,24,${rnd() * 0.13})`;
-        g.fillRect(rnd() * W, rnd() * H, 4 + rnd() * 6, 40 + rnd() * 90);
-      }
-    }),
-  playhouse: () =>
-    paint(1024, 640, (g, W, H) => {
-      const c = ["#ff5a6e", "#ffc23a", "#3ac4a0", "#4a9af0"];
-      for (let i = 0; i < 4; i++) {
-        const x = i * 256;
-        g.fillStyle = c[i];
-        g.fillRect(x, 0, 256, H);
-        g.fillStyle = "rgba(255,255,255,.2)";
-        for (let y = 0; y < H; y += 80) g.fillRect(x, y, 256, 40);
-        for (const [y, r] of [
-          [180, 78],
-          [430, 78],
-        ]) {
-          g.fillStyle = "#fff";
-          g.beginPath();
-          if ((i + (y > 300)) % 2) g.arc(x + 128, y, r, 0, 7);
-          else g.roundRect(x + 56, y - 72, 144, 144, 26);
-          g.fill();
-          g.fillStyle = "#ffe89a";
-          g.beginPath();
-          if ((i + (y > 300)) % 2) g.arc(x + 128, y, r - 16, 0, 7);
-          else g.roundRect(x + 72, y - 56, 112, 112, 16);
-          g.fill();
-          // Somebody small looks out.
-          g.fillStyle = "rgba(120,60,80,.65)";
-          g.beginPath();
-          g.arc(x + 128, y + 14, 22, 0, 7);
-          g.arc(x + 128, y + 70, 36, PI, 0);
-          g.fill();
-        }
-      }
-      g.fillStyle = "#fff";
-      for (let x = 0; x < W; x += 64) {
-        g.beginPath();
-        g.arc(x + 32, 0, 32, 0, PI);
-        g.fill();
-      }
-      g.fillRect(0, H - 30, W, 30);
-    }),
-  metro: () =>
-    paint(1024, 448, (g, W, H) => {
-      for (let y = 0; y < H; y += 28)
-        for (let x = 0; x < W; x += 28) {
-          const v = 214 + rnd() * 26;
-          g.fillStyle = `rgb(${v - 20},${v + 2},${v - 8})`;
-          g.fillRect(x + 1, y + 1, 26, 26);
-        }
-      g.fillStyle = "#17463f";
-      g.fillRect(0, H - 60, W, 60);
-      g.fillStyle = "#2fd0a8";
-      g.fillRect(0, 26, W, 40);
-      for (let i = 0; i < 4; i++) {
-        const x = i * 256 + 40;
-        g.fillStyle = "#17463f";
-        g.beginPath();
-        g.arc(x + 88, 216, 96, PI, 0);
-        g.rect(x - 8, 216, 192, H - 276);
-        g.fill();
-        const k = g.createLinearGradient(0, 130, 0, H - 60);
-        k.addColorStop(0, "#fff8dc");
-        k.addColorStop(1, "#ffc870");
-        g.fillStyle = k;
-        g.beginPath();
-        g.arc(x + 88, 216, 82, PI, 0);
-        g.rect(x + 6, 216, 164, H - 276);
-        g.fill();
-        g.fillStyle = "#17463f";
-        for (const a of [58, 112]) g.fillRect(x + a, 136, 6, H - 196);
-        g.fillRect(x + 6, 216, 164, 7);
-      }
-    }),
-};
 const TOP = {
   dome: 0xe4eef8,
   dome2: 0xeef6ff,
@@ -1040,20 +905,117 @@ const TOP = {
 export const KINDS = [...Object.keys(TOP), "trunk", "grass", "slide", "bench"];
 
 // ------------------------------------------------------------------ things
+// What stands at the kerbs of the old wards and is painted on their streets.
+// `pen` is the one of ground.js.
+export function streetside({ street, fit }, pen) {
+  const white = "#dfe3f2",
+    yellow = "#f0b83a",
+    put = (name, x, z, yaw = 0, ...how) =>
+      street.put(name, x, 0, z, yaw, 1, ...how),
+    // An arrow for whoever skates along `yaw`; `bend` -1 or 1: to one side.
+    arrow = (x, z, yaw, bend = 0, c = white) => {
+      const at = (u, v) => [
+        x - u * cos(yaw) + v * sin(yaw),
+        z + u * sin(yaw) + v * cos(yaw),
+      ];
+      pen.shape(c, at(-0.16, -2), at(0.16, -2), at(0.16, 1), at(-0.16, 1));
+      if (!bend) pen.shape(c, at(-0.6, 0.9), at(0.6, 0.9), at(0, 2.3));
+      else {
+        pen.shape(c, at(0, 0.68), at(0, 1), at(bend, 1), at(bend, 0.68));
+        pen.shape(
+          c,
+          at(bend * 0.95, 0.2),
+          at(bend * 0.95, 1.5),
+          at(bend * 2, 0.85),
+        );
+      }
+    },
+    across = (c, x, z, yaw, wide, thick = 0.45) =>
+      pen.line(
+        c,
+        thick,
+        x - (cos(yaw) * wide) / 2,
+        z + (sin(yaw) * wide) / 2,
+        x + (cos(yaw) * wide) / 2,
+        z - (sin(yaw) * wide) / 2,
+      );
+  PARKED.forEach(([x, z, along, form], i) =>
+    put(
+      "car",
+      x,
+      z,
+      (along ? PI / 2 : 0) + (i % 2 ? PI : 0),
+      form,
+      form === 4 ? 0xe8b02a : PAINTS[(i * 3) % 8],
+    ),
+  );
+  // ------------------------------------------------------------- paint
+  const slow = kana() ? "徐行" : "SLOW",
+    stop = kana() ? "止まれ" : "STOP";
+  // Four quarters of the ring street and of the ring road, each turned on.
+  for (let q = 0; q < 4; q++) {
+    const yaw = (q * PI) / 2,
+      // `u` along the street, `v` out from the middle of town.
+      to = (u, v) => [
+        round((v * cos(yaw) + u * sin(yaw)) * 100) / 100,
+        round((u * cos(yaw) - v * sin(yaw)) * 100) / 100,
+      ];
+    // The side at +x for q = 0: one skates along it with `yaw`.
+    for (const s of [-1, 1]) {
+      const way = yaw + (s > 0 ? 0 : PI),
+        v = 56 + s * 2.5;
+      across(white, ...to(-s * 11.5, v), way, 4.4);
+      pen.word(stop, ...to(-s * 14.4, v), 2, white, way);
+      arrow(...to(-s * 19, v), way);
+      arrow(...to(s * 30, v), way, s);
+      pen.word(slow, ...to(s * 22, v), 2, yellow, way);
+      pen.word("30", ...to(-s * 40, v), 2.4, yellow, way);
+      // The ring road.
+      const o = 125.5 + s * 2.1;
+      arrow(...to(s * 52, o), way, 0);
+      pen.word("KAGARI", ...to(-s * 30, o), 2.2, white, way);
+      arrow(...to(-s * 74, o), way, 0);
+      pen.word("40", ...to(s * 70, o), 2.4, yellow, way);
+      // The avenues, on the way out and back in.
+      const [a, b] = [to(-s * 3.9, 88), to(-s * 3.9, 42)],
+        out = yaw + (s > 0 ? PI / 2 : -PI / 2);
+      arrow(...a, out);
+      arrow(...b, out, s > 0 ? 1 : 0);
+      across(white, ...to(-s * 3.9, s > 0 ? 48.6 : 66.4), out, 7.2);
+    }
+    // Hatched ground where nobody may stand, at the corners of the ring.
+    for (let k = 0; k < 5; k++) {
+      const [x0, z0] = to(122.4 + k * 1.3, 129.3),
+        [x1, z1] = to(129.3, 122.4 + k * 1.3);
+      pen.line(yellow, 0.2, x0, z0, x1, z1);
+    }
+    // -------------------------------------------------------- iron lids
+    for (let u = -104; u <= 104; u += 26) {
+      const [x, z] = to(u + 5, u % 52 ? 53.2 : 58.6);
+      if (abs(u) < 60 && clearAt(x, z, 0.3))
+        put("manhole", x, z, u, abs(u / 26) % 2);
+      const [a, b] = to(u - 7, 123.2);
+      if (clearAt(a, b, 0.3)) put("manhole", a, b, u, 1);
+      const [c, e] = to(5.6, abs(u) + 14);
+      if (u > 0 && clearAt(c, e, 0.3)) put("manhole", c, e, u, 0);
+    }
+  }
+}
+const clearAt = (x, z, r) =>
+  !collide({ x, y: 0, z }, r).touch && groundAt(x, z, 0.4) < 0.05;
+
 // `parts`: what town.js shares: over (walls by style), roofs, lamps, halos,
-// leaves, wires, lantern(), eaves(), lid(), pole(), wire().
+// leaves, wires, lantern(), eaves(), lid(), wire().
 export function wards(kit, parts) {
   const { scene, solid, neon, pools } = kit,
-    { over, lid, eaves, halos, lantern, pole, wire, street } = parts,
+    { over, lid, eaves, halos, lantern, pole, wire, street, fit } = parts,
     flat = (map, o = {}) =>
       new T.MeshBasicMaterial({ map, side: T.DoubleSide, ...o }),
     names = new Quads(),
-    halls = {},
     grass = new Quads(),
     balls = new Cubes(),
     cones = new Cubes(),
     sweet = [0xff5a94, 0x3ab8e0, 0xffc23a, 0x8a6af0, 0x5ac48a];
-  for (const k in hallWall) halls[k] = new Quads();
   const block = (b, c, grow = 0) =>
       solid.add(
         c,
@@ -1070,69 +1032,259 @@ export function wards(kit, parts) {
         cubes.add(c, b.x, y, b.z + s * (b.hz + out), b.hx * 2 + 0.16, h, 0.08);
       }
     },
-    dress = (b, id, y0, y1, tall = y1 - y0) => {
-      for (const side of "nswe") {
-        const f = FACE[side](b);
-        sheet(
-          halls[id],
-          f,
-          0,
-          f[6],
-          y0,
-          y1,
-          0.02,
-          [0, 0, max(1, round(f[6] / 16)), (y1 - y0) / tall],
-          grey(SHADE[side]),
-        );
-      }
-    },
     // Is there nothing solid here, at the height of the street?
     clear = (x, z, r = 0.9) =>
       !collide({ x, y: 0, z }, r).touch && groundAt(x, z, 0.4) < 0.3;
 
+  // Kagari Parking is open on all sides: three floors, a wall to lean on, and
+  // the cars behind it. What one may not skate into ends at the wall all the same.
+  const garage = (b) => {
+    const floors = 3,
+      tall = b.top / floors,
+      deep = 6.4, // from the edge to the wall behind the cars
+      SIGNAL = [0x2f8fd0, 0xe8c22a, 0xd8483a];
+    solid.add(
+      0x6c7076,
+      b.x,
+      b.top / 2,
+      b.z,
+      b.hx * 2 - deep * 2,
+      b.top - 0.1,
+      b.hz * 2 - deep * 2,
+    );
+    for (let q = 0; q < floors; q++) {
+      const y = q * tall;
+      if (q) solid.add(0xb4b6b4, b.x, y - 0.2, b.z, b.hx * 2, 0.4, b.hz * 2);
+      for (const side of "nswe") {
+        const f = FACE[side](b),
+          len = f[6],
+          door = side === "n" && !q ? len / 2 : null,
+          wall = (from, to) => {
+            stick(
+              solid,
+              f,
+              0xa8aaa8,
+              (from + to) / 2,
+              y + 0.4,
+              -0.12,
+              to - from,
+              0.8,
+              0.24,
+            );
+            stick(
+              solid,
+              f,
+              SIGNAL[q],
+              (from + to) / 2,
+              y + 0.5,
+              0.02,
+              to - from,
+              0.3,
+              0.05,
+            );
+            stick(
+              solid,
+              f,
+              0xd0d2ce,
+              (from + to) / 2,
+              y + 0.84,
+              -0.12,
+              to - from,
+              0.08,
+              0.34,
+            );
+          };
+        if (door) {
+          wall(0, door - 4.2);
+          wall(door + 4.2, len);
+        } else wall(0, len);
+        // The edge of the floor above, posts, and light on the wall behind.
+        stick(
+          solid,
+          f,
+          0xc0c2be,
+          len / 2,
+          y + tall - 0.3,
+          -0.1,
+          len,
+          0.6,
+          0.24,
+        );
+        stick(
+          solid,
+          f,
+          SIGNAL[q],
+          len / 2,
+          tall * q + 2.2,
+          -deep + 0.03,
+          len - deep * 2,
+          0.5,
+          0.06,
+        );
+        for (let u = 0.3; u <= len; u += (len - 0.6) / 4) {
+          stick(solid, f, 0xb8bab6, u, y + tall / 2, -0.3, 0.6, tall, 0.6);
+          stick(solid, f, 0xffd23a, u, y + 1.6, -0.3, 0.63, 0.5, 0.63);
+        }
+        for (let u = 3; u < len - 2; u += 4.2)
+          stick(neon, f, 0xf0f6ff, u, y + tall - 0.5, -3.2, 2.2, 0.08, 0.16);
+        // Cars, nose to the wall, where no door and no corner is in the way.
+        for (let u = deep + 1.4, n = 0; u < len - deep - 1; u += 2.7, n++) {
+          if (rnd() < 0.24 || (door && abs(u - door) < 5.6)) continue;
+          const [x, z] = spot(f, u, -2.95);
+          street.put(
+            "car",
+            x,
+            y + 0.02,
+            z,
+            atan2(-f[5], f[4]),
+            1.08,
+            (n + q * 2) % 5,
+            (n + q * 2) % 5 === 4 ? 0xe8b02a : PAINTS[(n * 3 + q) % 8],
+          );
+        }
+      }
+    }
+  };
+  // The towers of Neon Core stand on their houses, from 9 m on: a cage of
+  // columns and belts round the glass, a shaft up one side, steps at the top.
+  const spire = (b, i) => {
+    const low = 9,
+      tall = b.top - low,
+      light = [CYAN, HOT, VIOLET, GOLD][i % 4],
+      other = [HOT, VIOLET, CYAN, CYAN][i % 4],
+      skin = [0x222c50, 0x2e2350, 0x1c3446][i % 3],
+      // The side that looks at the plaza, and the one beside it.
+      a = b.x < -95 ? "w" : b.x > -87 ? "e" : b.z < -91 ? "n" : "s",
+      c = b.z < -91 ? (a === "n" ? "w" : "n") : a === "s" ? "e" : "s",
+      belts = round(tall / 6.4);
+    for (const side of "nswe") {
+      const f = FACE[side](b),
+        w = f[6];
+      sheet(
+        over.cyber,
+        f,
+        0,
+        w,
+        low,
+        b.top,
+        0.02,
+        [0, 0, 1, tall / 6.4],
+        grey(SHADE[side]),
+      );
+      for (let k = 0; k <= belts; k++) {
+        const y = low + (tall * k) / belts;
+        stick(solid, f, skin, w / 2, y - 0.1, 0.22, w + 0.5, 0.9, 0.5);
+        stick(solid, f, 0x3c4a78, w / 2, y + 0.38, 0.26, w + 0.6, 0.1, 0.62);
+        if (k % 2 === i % 2)
+          stick(neon, f, light, w / 2, y - 0.1, 0.49, w - 1, 0.14, 0.05);
+      }
+      // A thin blade between the columns, boxes that breathe.
+      for (const u of [w * 0.34, w * 0.66])
+        stick(solid, f, skin, u, low + tall / 2, 0.14, 0.16, tall, 0.28);
+      for (let k = 0; k < belts; k++) {
+        const u = [0.17, 0.5, 0.83][floor(chance(i * 9 + k, 1) * 3)] * w,
+          y = low + (tall * (k + 0.3)) / belts;
+        if (side === a || side === c) continue;
+        stick(solid, f, 0x3a4670, u, y, 0.36, 1.7, 1.3, 0.7);
+        stick(solid, f, 0x10152c, u, y, 0.73, 1.4, 1, 0.04);
+        stick(neon, f, other, u, y - 0.78, 0.5, 1.5, 0.06, 0.3);
+      }
+    }
+    for (const x of [-1, 1])
+      for (const z of [-1, 1]) {
+        const u = b.x + x * b.hx,
+          v = b.z + z * b.hz;
+        solid.add(skin, u, low + tall / 2 + 0.5, v, 0.9, tall + 1, 0.9);
+        neon.add(
+          x * z > 0 ? light : other,
+          u + x * 0.46,
+          low + tall / 2,
+          v + z * 0.46,
+          0.1,
+          tall,
+          0.1,
+        );
+      }
+    // The shaft goes up over the edge; one sees the lift in it.
+    const g = FACE[{ n: "s", s: "n", w: "e", e: "w" }[a]](b);
+    stick(solid, g, skin, 4, low + tall / 2 + 1.6, 0.8, 2.6, tall + 3.2, 1.6);
+    stick(solid, g, 0x0c1124, 4, low + tall / 2, 1.62, 1.5, tall - 1, 0.06);
+    for (let y = low + 1.5; y < b.top; y += 3.2)
+      stick(neon, g, other, 4, y, 1.66, 1.5, 0.08, 0.04);
+    stick(
+      neon,
+      g,
+      0xfff0c0,
+      4,
+      low + tall * (0.3 + 0.1 * (i % 5)),
+      1.68,
+      1.3,
+      2,
+      0.05,
+    );
+    // Steps, a ring of light and a mast.
+    for (const [q, h, y] of [
+      [6.4, 1.8, 0.9],
+      [4.6, 1.8, 2.7],
+      [2.6, 1.6, 4.4],
+    ]) {
+      solid.add(skin, b.x, b.top + y, b.z, q, h, q);
+      neon.add(
+        q > 5 ? light : other,
+        b.x,
+        b.top + y + h / 2,
+        b.z,
+        q + 0.16,
+        0.14,
+        q + 0.16,
+      );
+    }
+    solid.add(0x4a5680, b.x, b.top + 8, b.z, 0.3, 6, 0.3);
+    solid.add(0x4a5680, b.x, b.top + 7, b.z, 1.8, 0.12, 0.12);
+    solid.add(0x4a5680, b.x, b.top + 8.4, b.z, 0.12, 0.12, 1.2);
+    neon.add(0xff3a3a, b.x, b.top + 11.1, b.z, 0.4, 0.4, 0.4);
+    halos.add(light, b.x, b.top, b.z, 16, 16, 1);
+    // Pictures as high as four floors.
+    const h = min(12, tall - 4.5);
+    for (const [side, k] of [
+      [a, 0],
+      [c, 3],
+    ])
+      fit.poster(
+        TALLS[(i * 2 + k) % TALLS.length],
+        FACE[side](b),
+        4,
+        b.top - h - 1.6,
+        h * 0.375,
+        0x3c4a78,
+      );
+  };
+  let spires = 0;
   // ---------------------------------------------------- the solid things
   for (const b of boxes) {
     const { kind } = b;
     if (!(kind in TOP) && kind !== "trunk") continue;
     if (kind !== "trunk" && kind !== "stall") lid(b, TOP[kind]);
-    if (kind === "dome" || kind === "dome2") {
-      block(b, 0xf4f8ff, -0.06);
-      if (kind === "dome") dress(b, "dome", 0, b.top);
-      else {
-        // The shell: white steps with ribs that run on upwards.
-        const y0 = b.top - 4 < 9 ? 9 : b.top - 3;
-        for (const side of "nswe") {
-          const f = FACE[side](b),
-            n = round(f[6] / 3);
-          for (let i = 0; i <= n; i++)
-            stick(
-              solid,
-              f,
-              i % 2 ? 0xffffff : 0x9ac8f0,
-              (i * f[6]) / n,
-              (y0 + b.top) / 2,
-              0.1,
-              0.34,
-              b.top - y0,
-              0.26,
-            );
-          stick(
-            neon,
-            f,
-            0x7fd8ff,
-            f[6] / 2,
-            b.top - 0.5,
-            0.05,
-            f[6],
-            0.3,
-            0.06,
-          );
-        }
-      }
-      ring(neon, b, kind === "dome" ? 0x19b7ff : 0xffffff, b.top - 0.06);
-    } else if (kind === "parking" || kind === "playhouse" || kind === "metro") {
-      block(b, 0x4a4c50, -0.06);
-      dress(b, kind, 0, b.top);
+    if (kind === "dome2") {
+      const low = b.top > 14 ? 13 : 9;
+      solid.add(
+        0xcfdcec,
+        b.x,
+        (low + b.top) / 2,
+        b.z,
+        b.hx * 2 - 0.1,
+        b.top - low,
+        b.hz * 2 - 0.1,
+      );
+      shell(b, low, parts);
+      ring(neon, b, 0xffffff, b.top - 0.06);
+    } else if (kind in VENUES) {
+      // The halls: their doors are where PLACES has them.
+      const q = PLACES.find((p) => p.id === kind),
+        f = FACE[q.face](b),
+        u = abs(q.at[0] - f[0]) * abs(f[2]) + abs(q.at[1] - f[1]) * abs(f[3]);
+      if (kind === "parking") garage(b);
+      hall(kind, b, kit, parts, q.face, u);
       ring(neon, b, hueOf(kind), b.top - 0.06);
       if (kind === "parking")
         for (const s of [-1, 1])
@@ -1163,38 +1315,7 @@ export function wards(kit, parts) {
       for (let y = 0.4, i = 0; y < b.top; y += 0.8, i++)
         solid.add(sweet[i % 5], b.x, y, b.z, 2.06, 0.76, 2.06);
     } else if (kind === "spire") {
-      const n = round(b.hx / 2);
-      for (const side of "nswe") {
-        const f = FACE[side](b);
-        sheet(
-          over.cyber,
-          f,
-          0,
-          f[6],
-          9,
-          b.top,
-          0.02,
-          [0, 0, n || 1, (b.top - 9) / 6.4],
-          grey(SHADE[side]),
-        );
-        for (const u of [0.05, f[6] - 0.05])
-          stick(
-            neon,
-            f,
-            b.top % 4 ? CYAN : HOT,
-            u,
-            (b.top + 9) / 2,
-            0.05,
-            0.12,
-            b.top - 9,
-            0.12,
-          );
-      }
-      for (const y of [b.top - 0.1, b.top - 1.2, b.top * 0.7])
-        ring(neon, b, b.top % 4 ? HOT : VIOLET, y, 0.22);
-      solid.add(0x2a3050, b.x, b.top + 3, b.z, 0.3, 6, 0.3);
-      neon.add(0xff3a3a, b.x, b.top + 6, b.z, 0.5, 0.5, 0.5);
-      halos.add(b.top % 4 ? CYAN : HOT, b.x, b.top, b.z, 16, 16, 1);
+      spire(b, spires++);
     } else if (kind === "sky") {
       block(b, 0x18203e);
       ring(neon, b, CYAN, b.base + 0.06, 0.1);
@@ -1211,15 +1332,6 @@ export function wards(kit, parts) {
       eaves(b, 0x2f4a52, 0x4a6a70, 0.7);
       for (const x of [-1, 1])
         for (const z of [-1, 1]) {
-          solid.add(
-            0xc8382c,
-            b.x + x * (b.hx - 0.3),
-            2.7,
-            b.z + z * (b.hz - 0.3),
-            0.3,
-            3.5,
-            0.3,
-          );
           lantern(b.x + x * b.hx, 3.9, b.z + z * b.hz, 0xffb84a, 0.2);
         }
       pools.add(0xffb060, b.x, 1.05, b.z, 3, 1, 3);
@@ -1383,7 +1495,7 @@ export function wards(kit, parts) {
   // ---------------------------------------------------------- hall doors
   for (const q of PLACES) {
     if (!q.venue) continue;
-    const [x0, x1, z0, z1, top] = VENUES[q.id],
+    const [x0, x1, z0, z1] = VENUES[q.id],
       b = {
         x: (x0 + x1) / 2,
         z: (z0 + z1) / 2,
@@ -1393,38 +1505,27 @@ export function wards(kit, parts) {
       f = FACE[q.face](b),
       u = abs(q.at[0] - f[0]) * abs(f[2]) + abs(q.at[1] - f[1]) * abs(f[3]),
       hue = hueOf(q.id);
-    // A lit hall behind glass doors, a frame of light, a canopy, the name.
-    stick(solid, f, 0x10141e, u, 2, 0.06, 8.6, 4.1, 0.1);
-    stick(
-      neon,
-      f,
-      new T.Color(hue).lerp(new T.Color(0xffffff), 0.72).getHex(),
-      u,
-      1.7,
-      0.12,
-      7.6,
-      3.2,
-      0.04,
-    );
-    for (let i = -4; i <= 4; i++)
-      stick(
-        solid,
-        f,
-        0x1c222e,
-        u + i * 0.95,
-        1.7,
-        0.16,
-        i % 2 ? 0.08 : 0.16,
-        3.3,
-        0.06,
-      );
-    stick(solid, f, 0x1c222e, u, 2.5, 0.16, 7.7, 0.1, 0.06);
-    for (const s of [-1, 1])
-      stick(neon, f, hue, u + s * 4.4, 2.1, 0.2, 0.18, 4.2, 0.2);
-    stick(neon, f, hue, u, 4.2, 0.2, 9, 0.18, 0.2);
-    const y = min(top - 1.6, 5.6);
-    stick(solid, f, INK, u, y, 0.3, 14.4, 1.4, 0.4);
-    sheet(names, f, u - 7, u + 7, y - 0.56, y + 0.56, 0.53, plateUv(q.id));
+    if (q.id === "parking") {
+      // The way in through the car park: a lit hall, a frame of light.
+      stick(solid, f, 0x10141e, u, 2, 0.06, 8.6, 4.1, 0.1);
+      stick(neon, f, 0xfff0c0, u, 1.7, 0.12, 7.6, 3.2, 0.04);
+      for (let i = -4; i <= 4; i++)
+        stick(
+          solid,
+          f,
+          0x1c222e,
+          u + i * 0.95,
+          1.7,
+          0.16,
+          i % 2 ? 0.08 : 0.16,
+          3.3,
+          0.06,
+        );
+      stick(solid, f, 0x1c222e, u, 2.5, 0.16, 7.7, 0.1, 0.06);
+      for (const s of [-1, 1])
+        stick(neon, f, hue, u + s * 4.4, 2.1, 0.2, 0.18, 4.2, 0.2);
+      stick(neon, f, hue, u, 4.2, 0.2, 9, 0.18, 0.2);
+    }
     const [px, pz] = spot(f, u, 2.6);
     pools.add(hue, px, 0.06, pz, 6, 1, 3.4);
     halos.add(hue, px, 3, pz, 13, 8, 1);
@@ -1474,8 +1575,6 @@ export function wards(kit, parts) {
       dx = sz * 0.707 * 4,
       dz = -sx * 0.707 * 4,
       hue = hueOf(id);
-    for (const e of [-1, 1])
-      solid.add(0x3a4258, x + dx * e, 3.2, z + dz * e, 0.22, 6.4, 0.22);
     const n = [-sx * 0.05, -sz * 0.05],
       a = [x - dx, z - dz],
       c = [x + dx, z + dz],
@@ -1501,113 +1600,7 @@ export function wards(kit, parts) {
     halos.add(hue, x, 5.7, z, 9, 5, 1);
   }
 
-  // ------------------------------------------------------- things that stand
-  const tree = (x, z, tones, y = 0, k = 1) =>
-    street.put("tree", x, y, z, x * 3 + z, k, round(x + z) & 1, ...tones);
-  const PINK = [0xffb7d2, 0xffa0c4, 0xffd0e2],
-    GREEN = [0x4f9a58, 0x5fae62, 0x3f8450],
-    MAPLE = [0xe8642a, 0xf0903a, 0xc8402a];
-  const lamp = (
-    x,
-    z,
-    light = 0xffe2b0,
-    post = 0x4a5268,
-    h = 5.2,
-    kind = "park",
-  ) => {
-    // An arm reaches in over the middle of its yard.
-    const yaw =
-      kind === "yard" ? (x < 30 || (x > 60 && x < 90) ? PI / 2 : -PI / 2) : 0;
-    street.put("lamp", x, 0, z, yaw, 1, light, post, h, kind);
-    pools.add(light, x + sin(yaw) * 1.8, 0.05, z, 5.4, 1, 5.4);
-    halos.add(light, x + sin(yaw) * 1.8, h + 0.3, z, 4.4, 4.4, 1);
-  };
-  const bench = (x, z, along) =>
-    street.put("bench", x, 0, z, along ? 0 : PI / 2);
-  // Hanami Park.
-  for (const [x, z, t] of [
-    [-49.4, 64, PINK],
-    [-49.6, 84, PINK],
-    [-50, 95, PINK],
-    [-12, 66, PINK],
-    [-12, 72, PINK],
-    [-12, 80, PINK],
-    [-12, 88, PINK],
-    [-12, 97, PINK],
-    [-12, 108, PINK],
-    [-12, 116, PINK],
-    [12, 78, PINK],
-    [12, 85, PINK],
-    [12, 98, PINK],
-    [12, 110, PINK],
-    [12, 118, PINK],
-    [26, 64, GREEN],
-    [34, 66, MAPLE],
-    [42, 63, GREEN],
-    [48, 68, MAPLE],
-    [46, 80, MAPLE],
-    [20, 80, GREEN],
-    [18, 114, MAPLE],
-    [25, 111, GREEN],
-    [30, 117, MAPLE],
-    [-20, 82, GREEN],
-    [-22, 99, GREEN],
-    [-46, 100, GREEN],
-    [-22, 65, GREEN],
-    [46, 100, GREEN],
-    [22, 104, PINK],
-  ])
-    tree(x, z, t, 0, 0.95 + rnd() * 0.35);
-  for (const [x, z] of [
-    [-15, 78],
-    [-15, 100],
-    [-33, 72.6],
-    [15, 76],
-    [15, 102],
-    [36, 76],
-    [36, 108.4],
-    [-24, 102],
-  ])
-    lamp(x, z);
-  for (const [x, z, a] of [
-    [-20, 77.4, 1],
-    [-28, 77, 1],
-    [24, 75.8, 1],
-    [34, 75.8, 1],
-    [51.4, 90, 0],
-    [-15.4, 90, 0],
-  ])
-    bench(x, z, a);
-  // Swings, a sandbox and a horse on a spring.
-  street.put("swings", -32, 0, 70.6);
-  // Candy Hill.
-  const lolly = (x, z, c) => {
-    street.put("lolly", x, 0, z, atan2(-91 - x, 94 - z), 1, c);
-    pools.add(c, x, 0.05, z, 3.4, 1, 3.4);
-    halos.add(c, x, 5.4, z, 6, 6, 1);
-  };
-  [
-    [-80, 77],
-    [-98, 77],
-    [-107, 78],
-    [-74.6, 80],
-    [-74.6, 100],
-    [-106, 100],
-    [-90, 110],
-    [-106.4, 88],
-    [-76, 109],
-    [-104, 109.6],
-  ].forEach(([x, z], i) => clear(x, z) && lolly(x, z, sweet[i % 5]));
-  // Sugar canes, and a cone as high as a house on the corner.
-  for (const [x, z] of [
-    [-60.6, 76],
-    [-60.6, 92],
-    [-60.6, 108],
-    [-90, 60.6],
-    [-106, 60.6],
-    [-75, 60.6],
-  ])
-    street.put("cane", x, 0, z, x + z, 1, 0xff3a6a);
+  // A cone as high as a house on the corner of Candy Hill.
   cones.add(0xe8a85a, -81.6, 13, 95, 1.7, 3.4, 1.7);
   for (const [y, r, c] of [
     [15.2, 3.4, 0xffb0cc],
@@ -1656,7 +1649,6 @@ export function wards(kit, parts) {
     [-104.6, -13],
     [-77.4, -13],
   ]) {
-    solid.add(0xc4d0dc, x, 8, z, 0.4, 16, 0.4);
     solid.add(0x8a98a8, x, 16.4, z, 3.6, 1.8, 0.3);
     for (let i = 0; i < 8; i++)
       neon.add(
@@ -1672,14 +1664,10 @@ export function wards(kit, parts) {
   }
   for (const z of [-39, -22]) {
     pools.add(0xdff0ff, -91, 0.05, z, 9, 1, 7);
-    for (const s of [-1, 1]) {
-      street.put("hoop", -91, 0, z + s * 6.6, s > 0 ? PI : 0);
-    }
   }
   for (let i = 0; i < 9; i++) {
     const x = -113 + i * 5;
     if (abs(x + 93) < 7) continue;
-    solid.add(0xc4d0dc, x, 3.6, 11, 0.1, 7.2, 0.1);
     solid.add([0x19b7ff, 0xff7a2a, 0xffffff][i % 3], x, 5.6, 11.5, 0.05, 3, 1);
   }
   // Neon Core: lines of light in the air, and boards that lean out.
@@ -1694,77 +1682,11 @@ export function wards(kit, parts) {
     pools.add(0x19e3f2, x, 0.06, z, 5, 1, 5);
     halos.add(CYAN, x, 3, z, 5, 6, 1);
   }
-  // The yards: planters, a tree in each, floodlights.
-  for (const [x, z] of [
-    [-12, -78],
-    [-12, -92],
-    [-12, -106],
-    [12, -78],
-    [12, -102],
-    [36, -106],
-    [27, -75],
-  ]) {
-    solid.add(0x86857e, x, 0.42, z, 2.6, 0.84, 2.6);
-    solid.add(0x4a3a2c, x, 0.83, z, 2.2, 0.06, 2.2);
-    solid.add(0xa8a79e, x, 0.8, z, 2.8, 0.12, 2.8);
-    tree(x, z, GREEN, 0.8, 0.8);
-  }
-  for (const [x, z] of [
-    [21, -79],
-    [42, -79],
-    [21, -102],
-    [42, -102],
-  ])
-    lamp(x, z, 0xffd890, 0x5a5a56, 7, "yard");
-  // The docks: barrels, bollards, lamps.
-  for (const [x, z] of [
-    [80, -70],
-    [101, -78],
-    [79, -92],
-    [105, -92],
-    [80, -104],
-    [103, -103],
-    [91, -115],
-  ])
-    clear(x, z) && lamp(x, z, 0xffa85a, 0x5a4a40, 7, "yard");
-  for (const [x, z] of [
-    [79.4, -64],
-    [80.6, -64.6],
-    [102.8, -70],
-    [78, -103],
-    [105, -106],
-    [106, -80],
-    [90, -95],
-  ])
-    if (clear(x, z, 0.4))
-      street.put("drum", x, 0, z, x, 1, pick([0x2f6f9a, 0xc8502a, 0xd8a02a]));
-  // The canal: boats, lamps, parasols.
-  for (const [x, c] of [
-    [68, 0xb8402f],
-    [92, 0x2f7f86],
-    [114, 0xc8932e],
-  ]) {
-    street.put("boat", x, 0.05, 31, 0, 1, c);
+  // Lanterns on the boats of the canal.
+  for (const [x] of THINGS.boat)
     for (const s of [-1, 1])
       lantern(x - 0.3 + s * 2.1, 2.2, 31, 0xffb84a, 0.24);
-  }
-  for (let x = 64; x < 120; x += 9) {
-    if (abs(x - 78) < 3 || abs(x - 104) < 3) continue;
-    for (const z of [27, 35.2])
-      lamp(x + (z > 30 ? 4 : 0), z, 0xffd8a0, 0x2f4a50, 4.4, "canal");
-  }
-  for (const [x, z] of [
-    [70, 25],
-    [88, 24],
-    [98, 25],
-    [114, 24],
-    [66, -32],
-    [70, -30],
-    [112, -31],
-  ]) {
-    street.put("parasol", x, 0, z, x, 1, pick([0xd8483a, 0x2f8f8a, 0xe8a02a]));
-  }
-  // Silk Lanes: lanterns over the lanes, stone lanterns, bamboo.
+  // Silk Lanes: lanterns over the lanes, and bamboo.
   for (const [x0, z0, x1, z1] of [
     [73, 64, 77, 64],
     [73, 69, 77, 69],
@@ -1802,17 +1724,6 @@ export function wards(kit, parts) {
     }
     pools.add(0xff8a4a, (x0 + x1) / 2, 0.05, (z0 + z1) / 2, 4, 1, 4);
   }
-  for (const [x, z] of [
-    [91, 93],
-    [95, 78],
-    [88, 77],
-    [94, 101],
-    [108, 105],
-  ])
-    if (clear(x, z)) {
-      street.put("stone", x, 0, z);
-      pools.add(0xffa050, x, 0.05, z, 2.6, 1, 2.6);
-    }
   for (let i = 0; i < 60; i++) {
     const [x, z] = pick([
       [95.6, 86],
@@ -1869,7 +1780,7 @@ export function wards(kit, parts) {
       [50, -60.7],
     ],
   ])
-    line.forEach((q, i) => (pole(...q), i && wire(line[i - 1], q)));
+    line.forEach((q, i) => i && wire(line[i - 1], q));
 
   // Water lilies.
   const pads = new Cubes();
@@ -1898,7 +1809,6 @@ export function wards(kit, parts) {
 
   // ----------------------------------------------------------------- meshes
   names.mesh(scene, flat(plates(), { fog: false }));
-  for (const k in halls) halls[k].mesh(scene, flat(hallWall[k]()));
   grass.mesh(scene, new T.MeshBasicMaterial({ side: T.DoubleSide }));
   // Small ones get by with fewer corners.
   const shine = sheer(new T.MeshStandardMaterial({ roughness: 0.5 })),

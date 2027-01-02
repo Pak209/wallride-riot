@@ -76,7 +76,7 @@ async function dropdowns(page) {
     await page.waitForFunction(
       () =>
         !document.querySelector("#hud").hidden &&
-        document.querySelector("#clock").textContent.includes("0 of 60") &&
+        /\b0 of \d+/.test(document.querySelector("#clock").textContent) &&
         document.querySelector("#weapon").textContent.includes("Bat"),
       null,
       { timeout: 9000 },
@@ -129,6 +129,21 @@ async function dropdowns(page) {
         p.vx = Math.sin(p.yaw) * o.speed;
         p.vz = Math.cos(p.yaw) * o.speed;
       }, o);
+    // With every move won.
+    await read(
+      () => (
+        (riot.save.avatars[0].level = 8),
+        Object.assign(riot.save.story, {
+          rook: 1,
+          attic: 1,
+          sump: 1,
+          vane: 1,
+          hopscotch: 1,
+          encore: 1,
+          crown: 1,
+        })
+      ),
+    );
     await read(() => (riot.setMap("district"), riot.start(true)));
     await page.keyboard.down("w");
     await page.keyboard.down("Shift");
@@ -207,7 +222,7 @@ async function dropdowns(page) {
     await page.keyboard.press("1");
     await reach(() => riot.player.hand === -1, "weapon put away");
     // The bag opens from the keyboard.
-    await page.keyboard.press("b");
+    await page.keyboard.press("Escape");
     assert.equal(await read(() => riot.state), "pause");
     assert.equal(await page.locator("#bag > div").count(), 5);
     await page.click("#home");
@@ -216,6 +231,16 @@ async function dropdowns(page) {
     await page.click('[data-tab="skills"]');
     await page.click('[data-key="ride.wheels"]');
     await page.click(".go");
+    // Stats: a point goes in, comes out and is used up.
+    await page.evaluate(() => (riot.save.avatars[0].level = 2));
+    await page.click('[data-tab="stats"]');
+    const stat = (key, sign) => `[data-key="stat:${key}:${sign}"]`;
+    await page.click(stat("speed", "+"));
+    assert.ok(await page.locator(stat("attack", "+")).isDisabled(), "used up");
+    await page.click(stat("speed", "−"));
+    await page.click(stat("attack", "+"));
+    assert.match(await page.textContent('[data-stat="attack"]'), /Damage \+/);
+    assert.ok(await read(() => riot.player.mods.force > 1), "on the skater");
     await page.click('[data-tab="shop"]');
     await page.click('[data-key="weapon:STICK"]');
     await page.click(".go");
@@ -233,8 +258,14 @@ async function dropdowns(page) {
       volts: riot.save.volts,
       gear: riot.player.gear,
       accel: riot.player.mods.accel,
+      attack: riot.save.avatars[0].stats.attack,
     }));
-    assert.deepEqual(kept, { volts: 500, gear: "STICK", accel: 1.12 });
+    assert.deepEqual(kept, {
+      volts: 500,
+      gear: "STICK",
+      accel: 1.12,
+      attack: 1,
+    });
     await page.waitForTimeout(1500);
     assert.equal(await read(() => riot.state), "play");
     // Winning pays out and shows the report.
