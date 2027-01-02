@@ -28,6 +28,7 @@ import {
   VEIL,
   FINALE,
   WAR,
+  RATING,
   CLAIM,
   GADGET,
   TOWN,
@@ -95,7 +96,15 @@ import { crewCard, coilsCard, ownEmblem } from "./src/ui/emblem.js";
 import { KINDS, foeLook } from "./src/story/foes.js";
 import { Story, casting } from "./src/story/story.js";
 import { War } from "./src/story/war.js";
-import { TeamMatch, teamBuild, OURS, ROLES } from "./src/story/team.js";
+import {
+  TeamMatch,
+  teamBuild,
+  scriptOf,
+  OURS,
+  ROLES,
+} from "./src/story/team.js";
+import { castOf } from "./src/net/seats.js";
+import { settle as settleRating } from "./src/net/rating.js";
 import { homeOf, portrait } from "./src/ui/portraits.js";
 import { CupPage } from "./src/ui/cups.js";
 import * as Cups from "./src/progress/cups.js";
@@ -158,10 +167,11 @@ const names = ["Kiri Vance", "Bo Mardell", "Juno Reyes", "Vale Sato"],
   colors = [gold, 0xff2470, 0x12cddf, 0x9751eb];
 const roster = colors.map((c, i) => skater(i, c));
 for (const a of roster) a.body = a.id;
-// Two more places, for three a side. Theirs is no body of their own: each match says
+// Three more places, for three a side (online both sides may be the same three).
+// Theirs is no body of their own: each match says
 // which of the four they use, see `sit`.
-const extras = [4, 5].map((id) =>
-    Object.assign(skater(id - 4, colors[id - 4]), { id, body: id - 4 }),
+const extras = Array.from({ length: MATCH.models - 4 }, (_, i) => i + 4).map(
+    (id) => Object.assign(skater(id - 4, colors[id - 4]), { id, body: id - 4 }),
   ),
   everyone = [...roster, ...extras];
 const faces = [kiri, bo, juno, vale],
@@ -588,7 +598,9 @@ function overlay(m) {
               ? "Kagari Ward　 /　 " + script.progress()
               : script && practice
                 ? card.clock + "　 /　 " + script.step.name
-                : "Last skater standing　 /　 or hold five tags";
+                : script?.online
+                  ? script.size + " against " + script.size
+                  : "Last skater standing　 /　 or hold five tags";
   $("#play").textContent =
     m === "pause"
       ? "Resume"
@@ -1003,11 +1015,19 @@ function settleUp() {
   earned = Save.reward(save, p.id, {
     score: p.score * (script?.jam ? JAM.pay : 1),
     kos: p.kos,
-    place: script?.jam ? script.place : script ? 0 : placeOf(sim, p),
+    place: script?.jam
+      ? script.place
+      : script?.online
+        ? sim.won
+          ? 1
+          : 0
+        : script
+          ? 0
+          : placeOf(sim, p),
     won: sim.won,
     purse: p.tally.purse,
     xp: p.tally.xp,
-    base: !script || !!script.jam || sim.won,
+    base: !script || !!script.jam || !!script.online || sim.won,
   });
   if (script?.war) {
     const { offer } = script;
@@ -1105,6 +1125,11 @@ function drawReport() {
   };
   add(" volts", "+" + r.volts);
   add(" XP", "+" + r.xp);
+  if (ranked)
+    add(
+      " against people (" + (ranked.by < 0 ? "" : "+") + ranked.by + ")",
+      "Rating " + ranked.at,
+    );
   if (r.levels)
     add(
       " / " +
@@ -1560,10 +1585,12 @@ const HANDLERS = {
     tipT = 2;
     sound.tone(200, 150, 0.12, 0.08, "square");
   },
-  roundOver({ a, b }) {
-    const text = !b ? "All down" : b === a ? "Round won" : "Round lost";
-    say(text + "　" + script.rounds.join(" : "), 2);
-    sound.tone(b === a ? 523 : 300, b === a ? 784 : 180, 0.3, 0.16, "square");
+  roundOver({ b }) {
+    const ours = !!b && b.side === p.side,
+      text = !b ? "All down" : ours ? "Round won" : "Round lost",
+      score = script.score?.(p.side) || script.rounds;
+    say(text + "　" + score.join(" : "), 2);
+    sound.tone(ours ? 523 : 300, ours ? 784 : 180, 0.3, 0.16, "square");
   },
   // All are back where they started, unhurt.
   round({ n }) {
@@ -2399,6 +2426,7 @@ function render(dt, alpha) {
     p.hp || p.ko > 0 || !room
       ? p
       : (sim.over && sim.winner?.hp > 0 && sim.winner) ||
+        sim.team.find((a) => a.hp > 0 && a.side === p.side) ||
         sim.team.find((a) => a.hp > 0) ||
         p;
   const view = input.look(dt);
@@ -2892,11 +2920,11 @@ function drawHud() {
     mates.map((a) => ({
       name: nameFor(a),
       face: portrait(nameFor(a)) || faces[a.body],
-      role: ROLES[a.build.foe.kind].name,
+      role: a.build.foe ? ROLES[a.build.foe.kind].name : "",
       hp: a.fallen > 0 ? a.help : a.hp / a.maxHp,
       state: a.hp ? "" : a.gone ? "gone" : "down",
       left: ceil(a.fallen),
-      call: 1 - a.callT / ASSIST.rest,
+      call: script.online ? 0 : 1 - a.callT / ASSIST.rest,
     })),
   );
   // Nobody fights in town: there is room for what one skates for.
@@ -2999,8 +3027,11 @@ function drawHud() {
     // Nobody fights in town.
     touch.offer("lock", !town && !script?.calm);
     touch.offer("special", !script?.calm);
-    touch.offer("gear", !town && (p.shot.live || !!p.gear || !!mates.length));
-    const mate = mates.find((a) => a.hp && !a.callT) || mates.find((a) => a.hp);
+    // People come when they like: only recruits are called.
+    const called = script?.online ? [] : mates;
+    touch.offer("gear", !town && (p.shot.live || !!p.gear || !!called.length));
+    const mate =
+      called.find((a) => a.hp && !a.callT) || called.find((a) => a.hp);
     touch.mate(
       mate ? "Hold: " + nameFor(mate) : "",
       mate && !mate.callT && p.power >= ASSIST.cost,
@@ -4233,6 +4264,25 @@ function drawEnding() {
     $("#play").textContent = "Once more　　 »";
     return;
   }
+  if (script.online) {
+    const mates = sim.team.filter((a) => a.side === p.side);
+    $("h1").innerHTML = won
+      ? "Match<br><em>won</em>"
+      : "Match<br><em>lost</em>";
+    $("#menu > p").textContent =
+      script.size +
+      " against " +
+      script.size +
+      "　 /　 " +
+      (script.need > 1
+        ? script.score(p.side).join(" : ") + " rounds　 /　 "
+        : "") +
+      p.kos +
+      " KOs　 /　 " +
+      mates.reduce((n, a) => n + a.kos, 0) +
+      " together";
+    return;
+  }
   if (script.team) {
     const c = earned?.cup;
     $("h1").innerHTML = c?.champion
@@ -4429,7 +4479,10 @@ const lobby = new Lobby($("#lobby"), {
   join: (code, fail) => rtc.join(code, enter, fail),
   start: () => room.start(),
   leave,
-  quick: () => quick(),
+  quick: (size) => quick(null, size),
+  get rating() {
+    return save.rated;
+  },
   ask: () => online.ask(),
   stop() {
     tries++;
@@ -4449,18 +4502,19 @@ function keepPass(o) {
 }
 // To the server and into a room. With `back` into the seat one had, again and
 // again while the server keeps it.
-async function quick(back = null) {
+async function quick(back = null, size = 0) {
   const mine = ++tries,
     until = performance.now() + NET.away * 1000;
   lobby.search(back ? "Getting you back into the match" : "Finding a match");
   for (let wait = 500; ; wait = min(wait * 2, 4000)) {
     try {
-      const link = await online.connect(back);
+      const link = await online.connect(back, size);
       if (mine !== tries) return link.close();
       return enter(link, back?.key || "", true);
     } catch (e) {
       if (mine !== tries) return;
       if (e.final || !back || performance.now() > until) {
+        if (e.final && back) walkedOut();
         keepPass(null);
         return lobby.stuck(e.message);
       }
@@ -4478,12 +4532,19 @@ async function kept() {
   if (!old?.key) return;
   const o = await online.ask(old);
   if (!o) return; // no word: it may still be there next time
-  if (!o.seat) return keepPass(null);
+  if (!o.seat) return (walkedOut(), keepPass(null));
   if (room || state === "lobby") return;
   // Not in the middle of something else.
   if (state !== "title" && !script?.town) return;
   openLobby();
   lobby.offer(() => quick(old));
+}
+// What the last match did to the rating, for the report.
+let ranked = null;
+// A rated match that somebody does not come back to counts as lost.
+function walkedOut() {
+  if (save.rated.owed) settleRating(save.rated, save.rated.owed, false);
+  Save.store(disk, save);
 }
 function enter(link, key = "", server = false) {
   room = new Guest(
@@ -4496,6 +4557,16 @@ function enter(link, key = "", server = false) {
       event: handle,
       pass: (m) => keepPass({ room: m.room, key: m.key }),
       count: (n) => lobby.count(n),
+      stake(m) {
+        save.rated.owed = max(-RATING.fresh, min(0, +m.n || 0));
+        Save.store(disk, save);
+      },
+      rated(m) {
+        ranked = { by: settleRating(save.rated, +m.n || 0, !!m.won) };
+        ranked.at = save.rated.at;
+        Save.store(disk, save);
+        if (state === "result") drawReport();
+      },
       left: (who, back) =>
         say(who + (back ? " is back" : " dropped out. A bot takes over"), 1.6),
       closed(why, lost) {
@@ -4527,6 +4598,7 @@ function openLobby() {
   if (room?.lobby?.quick) room.ask("ready");
 }
 function leave() {
+  if (room?.playing && room.lobby?.quick) walkedOut();
   if (room) room.close();
   room = null;
   tries++;
@@ -4538,18 +4610,31 @@ function leave() {
 function startOnline(plan, you, live = false) {
   lobby.left = null; // the count that led here is over
   setMap(plan.map);
-  const team = plan.team.map((t) => {
-    const a = roster[t.id];
-    a.build = t.build;
-    a.who = t.bot ? "" : cleanName(t.name);
-    dress(t.id, t.look);
-    return a;
-  });
+  ranked = null;
+  const ids = castOf(
+      plan.team.map((t) => t.id),
+      you,
+    ),
+    team = plan.team.map((t, i) => {
+      const id = ids[i],
+        a = id < 4 ? roster[id] : sit(extras[id - 4], t.id);
+      a.build = t.build;
+      a.who = t.bot ? "" : cleanName(t.name);
+      dress(id, t.look);
+      return a;
+    });
   p = team[you];
-  begin(team, false);
+  script = scriptOf(plan);
+  begin(team, false, script);
   sim.player = p;
   team.forEach((a, i) => (a.bot = plan.team[i].bot));
-  go(live ? "Back in!" : "Go!");
+  go(
+    live
+      ? "Back in!"
+      : script
+        ? script.size + " against " + script.size
+        : "Go!",
+  );
 }
 // Browsers stop drawing hidden tabs. A worker keeps an online match running,
 // so a host who looks away does not freeze everyone.

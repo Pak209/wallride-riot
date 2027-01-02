@@ -389,6 +389,7 @@ export const STYLE = {
 };
 export const MATCH = {
   most: 6, // skaters at once
+  models: 7, // and on a screen: three a side may be the same three twice
   time: 240,
   // The ring waits, then closes to about the size of the inner district.
   zoneStart: 98,
@@ -1148,6 +1149,15 @@ export const QUICK = {
   late: 5, // at least so many after somebody has come in
   report: 20, // after a match, for those who are still reading the report
   address: "", // of the server, for pages that do not come from it
+};
+// The rating against other people (src/net/rating.js).
+export const RATING = {
+  start: 1000,
+  least: 100,
+  most: 4000,
+  step: 24, // the most a match changes it
+  fresh: 48, // and in the first `soon` matches
+  soon: 10,
 };
 // The training course's holograms: how they look and how long they take to
 // come and go. `cells` is one period of the pattern each kind is cut into, in

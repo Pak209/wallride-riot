@@ -400,8 +400,8 @@ export function hit(a, b, mv, sim, opt) {
   // else (docs/CROSSOVER-LEGAL.md). Any other blow that gets through, and they are
   // not sure any more.
   let read = false;
-  if (plain && a.jabbed !== b.id) a.jabs = 0;
-  if (plain) a.jabbed = b.id;
+  if (plain && a.jabbed !== b.no) a.jabs = 0;
+  if (plain) a.jabbed = b.no;
   a.jabs = plain ? a.jabs + 1 : guarded ? a.jabs : 0;
   if (!plain && !guarded) b.waryT = 0;
   else if (plain && b.wise && b.hp && a.jabs >= b.wise) {
@@ -740,7 +740,7 @@ function attackTick(a, I, dt, sim) {
     for (const b of sim.team) {
       if (
         !against(a, b) ||
-        a.hitMask & (1 << b.id) ||
+        a.hitMask & (1 << b.no) ||
         (b.down > 0 &&
           !b.stun &&
           !mv.floor &&
@@ -756,7 +756,7 @@ function attackTick(a, I, dt, sim) {
         !canReach(a, b)
       )
         continue;
-      a.hitMask |= 1 << b.id;
+      a.hitMask |= 1 << b.no;
       const r = hit(a, b, mv, sim);
       if (r === "parried") return;
       if (r) {

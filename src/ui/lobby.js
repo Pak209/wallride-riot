@@ -11,6 +11,12 @@ const el = (tag, cls = "", text = "") => {
   if (text !== "") e.textContent = text;
   return e;
 };
+// How many a side, and what that is called.
+const KINDS = [
+  [0, "Free for all"],
+  [2, "2 against 2"],
+  [3, "3 against 3"],
+];
 const LEVELS = { easy: "Easy", normal: "Normal", hard: "Hard" };
 
 export class Lobby {
@@ -167,7 +173,26 @@ export class Lobby {
           "",
           "Against whoever is looking now; bots fill open places. Everybody has the same strength and brings the moves they have won.",
         ),
-        this.button("Find a match", () => this.host.quick(), "go"),
+      );
+      for (const [size, name] of KINDS)
+        q.append(this.button(name, () => this.host.quick(size), "go"));
+      const r = this.host.rating;
+      q.append(
+        el(
+          "p",
+          "rating",
+          r.played
+            ? "Your rating against people: " +
+                r.at +
+                "　 /　 " +
+                r.won +
+                " of " +
+                r.played +
+                " won"
+            : "Your rating starts at " +
+                r.at +
+                " with your first match against people",
+        ),
       );
       body.append(q);
     }
@@ -183,7 +208,7 @@ export class Lobby {
       el(
         "p",
         "",
-        "The match runs on your computer. Invite up to three friends with a code.",
+        "The match runs on your device. Invite up to three friends with a code, or five for teams.",
       ),
       this.button(
         "Host a room",
@@ -300,29 +325,47 @@ export class Lobby {
   room(body) {
     const room = this.host.room();
     if (!room || !room.lobby) return;
-    const { seats, map, level, even, bots, playing, quick } = room.lobby,
+    const { seats, map, level, even, bots, playing, quick, size, need } =
+        room.lobby,
       mine = room.seat,
-      list = el("div", "seats");
-    seats.forEach((s, id) => {
+      list = el("div", "seats" + (size ? " teams" : "")),
+      half = (i) => (i < size ? 0 : 1);
+    if (size) {
+      list.style.setProperty("--n", seats.length);
+      for (const k of [0, 1])
+        list.append(
+          el(
+            "h3",
+            k === half(mine) ? "ours" : "theirs",
+            k === half(mine) ? "Your side" : "Other side",
+          ),
+        );
+    }
+    seats.forEach((s, seat) => {
+      // In a team match an open place has no face yet.
+      const id = size ? (s ? s.body : null) : seat;
       const c = el(
         "section",
-        "seat" + (id === mine ? " me" : "") + (s ? " taken" : ""),
+        "seat" + (seat === mine ? " me" : "") + (s ? " taken" : ""),
       );
-      c.style.setProperty("--c", hex(this.host.colors[id]));
-      const pic = el("img");
-      pic.src = this.host.faces[id];
-      pic.alt = "";
+      const pic = id == null ? el("div", "open") : el("img");
+      if (id != null) {
+        c.style.setProperty("--c", hex(this.host.colors[id]));
+        pic.src = this.host.faces[id];
+        pic.alt = "";
+      }
       const title = s && COSMETICS.title[s.title];
       c.append(
         pic,
         el("b", "", s ? s.name : quick ? "Open" : bots ? "Bot" : "Empty"),
-        el("span", "", this.host.names[id]),
+        el("span", "", id == null ? "Any skater" : this.host.names[id]),
         el(
           "span",
           "small",
           s
             ? "Level " +
                 s.level +
+                (quick ? " · Rating " + (s.rating | 0) : "") +
                 " · " +
                 (s.moves | 0) +
                 " of " +
@@ -336,7 +379,24 @@ export class Lobby {
       );
       if (!s && !playing) {
         const acts = el("div");
-        acts.append(this.button("Play as", () => room.pick(id)));
+        acts.append(
+          this.button(size ? "Sit here" : "Play as", () => room.pick(seat)),
+        );
+        c.append(acts);
+      } else if (size && seat === mine && !playing) {
+        // The next skater that nobody on this side has.
+        const had = (b) =>
+            seats.some((q, i) => q?.body === b && half(i) === half(mine)),
+          next = [1, 2, 3].map((k) => (id + k) % 4).find((b) => !had(b)),
+          acts = el("div");
+        acts.append(
+          this.button(
+            "Change skater",
+            () => room.pick(seat, next),
+            "",
+            next === undefined,
+          ),
+        );
         c.append(acts);
       }
       list.append(c);
@@ -378,8 +438,19 @@ export class Lobby {
         MAPS.map((m) => [m.id, m.name, m.text]),
         "map",
       );
+      choose("Match", size, KINDS, "size");
+      if (size)
+        choose(
+          "Rounds",
+          need,
+          [
+            [1, "One round"],
+            [2, "First to two"],
+          ],
+          "need",
+        );
       choose("Bots", level, Object.entries(LEVELS), "level");
-      tick("Bots fill open places", bots, "bots");
+      if (!size) tick("Bots fill open places", bots, "bots");
       tick("Even match: no skills or upgrades", even, "even");
       body.append(set);
       for (const [key, q] of this.invites) this.invited(body, key, q);
@@ -396,9 +467,13 @@ export class Lobby {
           "rules",
           [
             m ? m.name : "",
-            bots ? LEVELS[level] + " bots fill open places" : "No bots",
+            KINDS.find((k) => k[0] === size)?.[1] || "",
+            size && need > 1 ? "First to two rounds" : "",
+            bots || size ? LEVELS[level] + " bots fill open places" : "No bots",
             even ? "Even match" : "Skills and upgrades count",
-          ].join(" · "),
+          ]
+            .filter(Boolean)
+            .join(" · "),
         ),
       );
     }

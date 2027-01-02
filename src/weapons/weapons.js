@@ -309,11 +309,11 @@ function ringTick(a, sim, dt) {
   for (const b of sim.team)
     if (
       against(a, b) &&
-      !(q.seen & (1 << b.id)) &&
+      !(q.seen & (1 << b.no)) &&
       dist(q, b) < w.radius &&
       abs(q.y - b.y) < 2
     ) {
-      q.seen |= 1 << b.id;
+      q.seen |= 1 << b.no;
       const power = TIERS[q.tier].damage;
       if (hit(a, b, RING_MOVE, sim, { power, yaw }) === "parried") {
         q.live = false;

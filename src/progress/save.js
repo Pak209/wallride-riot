@@ -32,6 +32,7 @@ import {
 } from "./stats.js";
 import { GADGETS, isGadget, gadgetNo } from "../items/gadgets.js";
 import { newTurf, cleanTurf } from "./claims.js";
+import { newRating, cleanRating } from "../net/rating.js";
 import { PARTS, SLOTS, WAS, COPIES, isPart } from "./parts.js";
 import { CHAPTERS, chaptersOf, bossOf } from "../story/chapters.js";
 import { CREW_LIST } from "../story/crews.js";
@@ -153,6 +154,7 @@ export const newSave = () => ({
   doors: [], // crews whose hideout was found
   cross: newCross(), // who has come over to you, see crossover.js
   cups: newCups(), // and what you have won together or alone, see cups.js
+  rated: newRating(), // against people, see src/net/rating.js
   turf: newTurf(), // wards won, your emblem, relics: see claims.js
   tries: {}, // failed tries in a row, by chapter: the crew eases off
   town: { seen: 0, found: [] }, // been there, and the capsules opened, by number
@@ -221,6 +223,7 @@ export function clean(raw) {
   s.cross = cleanCross(s, raw.cross);
   s.cups = cleanCups(raw.cups);
   s.turf = cleanTurf(s, raw.turf);
+  s.rated = cleanRating(raw.rated);
   // The game was closed in the middle of a match: that match is lost.
   if (s.cups.now?.live) endMatch(s, false);
   if (raw.tries && typeof raw.tries === "object")

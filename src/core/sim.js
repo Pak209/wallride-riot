@@ -214,6 +214,7 @@ export class Sim {
       body = build.body ?? a.body ?? a.id,
       prof = applyMods(PROFILES[body], mods);
     Object.assign(a, {
+      no: this.team.indexOf(a), // the place in the match, the same on every screen
       body,
       prof,
       mods,
@@ -236,7 +237,7 @@ export class Sim {
       kit: 0,
       comeback: 1,
       speed: 9,
-      phase: a.id,
+      phase: this.team.indexOf(a),
       turn: 0,
       mode: "ground",
       airT: 0,
@@ -475,9 +476,17 @@ export class Sim {
     if (onPoints)
       for (const a of this.team) if (a.hp && a.score > winner.score) winner = a;
     this.winner = winner;
-    this.won = winner === this.player;
-    if (winner) payWin(this, winner);
+    this.won = this.wonBy(this.player);
+    if (winner)
+      for (const a of this.team)
+        if (a === winner || (this.script?.online && this.wonBy(a)))
+          payWin(this, a);
     this.emit("over", this.player);
+  }
+  // A side wins together.
+  wonBy(a) {
+    const w = this.winner;
+    return !!w && (w === a || (!!a.side && a.side === w.side));
   }
   actor(a, dt) {
     for (const t of TIMERS) if (a[t] > 0) a[t] = max(0, a[t] - dt);

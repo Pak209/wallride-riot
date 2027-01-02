@@ -1,5 +1,13 @@
 # Changelog
 
+## Online teams and a rating against people
+
+- Two and three a side online: in quick matches from the server and in rooms with friends. Bots fill open places; a mate gets you up again as in the cups. Friends may also play first to two rounds.
+- In a team each side has every skater at most once. Places and skaters are chosen in the room.
+- A rating for quick matches, apart from cups, ranks and money: it starts at 1000, only what happens against people changes it, and walking out counts as lost. It opens nothing and pays nothing.
+- The rating lives in the save, as everything does without accounts, so somebody who edits their save can change theirs. No table of the best should be made from it.
+- Packets changed: PROTOCOL is 19. Three a side takes about 40 KB a second for each player, a free for all up to 30.
+
 ## Gadgets
 
 - Everybody brings one of three gadgets, chosen in the locker: a pop-up ramp, a decoy or a rail clamp. None of them does damage.

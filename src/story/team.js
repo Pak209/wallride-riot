@@ -469,7 +469,7 @@ export class TeamMatch {
     else if (theirs.length) who = THEIRS;
     if (who) this.rounds[who === OURS ? 0 : 1]++;
     this.last = who;
-    const first = who === OURS ? sim.player : this.side(sim, THEIRS)[0];
+    const first = this.side(sim, who)[0];
     if (max(...this.rounds) >= this.need) return sim.finish(first);
     this.rest = TEAM.rest;
     sim.emit("roundOver", sim.player, who ? first : null);
@@ -520,3 +520,61 @@ export class TeamMatch {
       : "";
   }
 }
+
+// The same between people who are online: nobody is called and nobody is anybody's
+// recruit. Bots fill the sides, and play on their own judgement. One game decides
+// (the host's or the server's), the others only carry the clock on.
+export class TeamRoom extends TeamMatch {
+  constructor({ size, need = 1 }) {
+    super({ size, need, rank: 1 });
+    this.online = true;
+  }
+  // What the others have to know, see src/net/wire.js.
+  get numbers() {
+    return ["clock", "from", "rest", "round", "last"];
+  }
+  begin(sim) {
+    this.clock = TEAM.time;
+    this.stand(sim);
+    sim.team.forEach((a) => (this.gift[a.id] = TEAM.gift));
+  }
+  before() {}
+  event() {}
+  tick(sim, dt) {
+    if (!sim.remote) {
+      // Everybody has left for good.
+      if (!sim.team.some((a) => !a.bot || a.away)) return sim.finish(null);
+      return super.tick(sim, dt);
+    }
+    if (this.rest > 0) return void (this.rest = max(0, this.rest - dt));
+    this.clock = max(0, this.clock - dt);
+    for (const a of sim.team)
+      if (!a.hp && a.fallen > 0) {
+        this.settle(a, dt);
+        // Whether they are up is the host's word.
+        const by = sim.team.some(
+          (b) => b !== a && b.side === a.side && this.at(b, a),
+        );
+        a.help = by
+          ? min(0.99, a.help + dt / TEAM.help)
+          : max(0, a.help - dt * TEAM.forget);
+        if (!by) a.fallen = max(0.01, a.fallen - dt);
+      } else if (!a.hp) this.settle(a, dt);
+  }
+  progress(sim) {
+    return this.need > 1
+      ? "Round " +
+          this.round +
+          "　 /　 " +
+          this.score(sim?.player.side).join(" : ")
+      : "";
+  }
+  // Rounds won as somebody on this side counts them.
+  score(side) {
+    return side === THEIRS ? [this.rounds[1], this.rounds[0]] : this.rounds;
+  }
+}
+export const scriptOf = (plan) =>
+  plan.size
+    ? new TeamRoom({ size: plan.size, need: plan.need === 2 ? 2 : 1 })
+    : null;

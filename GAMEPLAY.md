@@ -337,9 +337,11 @@ Every side has pads or ramps up from the ring road, each corner has a landmark, 
 
 Where there is a game server: Find a match, in the same place. Four skaters, every arena in turn, normal bots, always an even match with the moves you have won. Two players with the same skater: the second gets another one and may change it in the room. After a match Next match leads back to the room; it waits 20 seconds at most for those who still read the report. A seat is kept for 90 seconds for whoever drops out, not for whoever leaves.
 
+Quick matches are a free for all, two against two or three against three. Each against other people changes your **rating**, which starts at 1000 and is apart from cups, ranks and money. Bots do not count, and walking out counts as lost.
+
 ### With codes
 
-Choose Play with friends. The host invites each friend with a code and pastes the reply they send back. Up to four players; bots can fill open places. The host picks arena, bot level and Even match, which ignores skills and upgrades but not where you put your stat points. The match goes on while someone pauses. Whoever drops out is played by a bot; they cannot come back into the same match; in a quick match they can. Matches pay volts and XP as usual.
+Choose Play with friends. The host invites each friend with a code and pastes the reply they send back. Up to four players, or six in teams of three; bots can fill open places. In teams each side has every skater at most once. The host picks arena, bot level and Even match, which ignores skills and upgrades but not where you put your stat points. The match goes on while someone pauses. Whoever drops out is played by a bot; they cannot come back into the same match; in a quick match they can. Matches pay volts and XP as usual.
 
 ## Rushes
 

@@ -115,6 +115,12 @@ function walk(sim, io) {
   who(sim.goals, "leader");
   num(sim.goals, "hold");
   for (const t of sim.goals.tags) who(t, "owner");
+  // A team match has a clock and rounds of its own.
+  const rules = sim.script?.online ? sim.script : null;
+  if (rules) {
+    for (const k of rules.numbers) num(rules, k);
+    for (const k of [0, 1]) num(rules.rounds, k);
+  }
   for (const a of team) {
     // Whoever is out already falls on every screen by himself (falls.js): he
     // would lie in the air if he landed where the host's picture has him land.

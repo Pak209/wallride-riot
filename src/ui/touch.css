@@ -577,7 +577,7 @@
     font-size: 14px;
     line-height: 1.2;
   }
-  .fit #lobby .seats {
+  .fit #lobby .seats:not(.teams) {
     grid-template-columns: repeat(4, 1fr);
   }
   .fit #lobby .seat b {

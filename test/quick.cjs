@@ -58,16 +58,16 @@ const PORT = 8600 + (process.pid % 300),
       });
       await page.evaluate(() => riot.openLobby());
       await page.fill('#lobby input[aria-label="Your name"]', name);
-      await page.waitForSelector("text=Find a match");
+      await page.waitForSelector("text=Free for all");
       return page;
     };
     const [ana, zed] = await Promise.all([open("Ana"), open("Zed")]);
     await shot(ana, "door");
-    await ana.tap("text=Find a match");
+    await ana.tap("text=Free for all");
     await ana.waitForSelector("text=Looking for players");
     await ana.waitForSelector("text=Play bots now");
     await shot(ana, "alone");
-    await zed.tap("text=Find a match");
+    await zed.tap("text=Free for all");
     for (const p of [ana, zed])
       await p.waitForSelector("text=/The match starts in \\d/");
     await shot(zed, "room");
