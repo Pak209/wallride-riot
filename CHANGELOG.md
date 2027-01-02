@@ -1,5 +1,12 @@
 # Changelog
 
+## A shared town
+
+- Whoever opens the game from the same server (`npm run phone`, your own Wi-Fi) is in the same Kagari Ward: you see each other skate, with names and dots on the map, up to 20 in one town.
+- Skate up to somebody and talk: five fixed greetings, no free chat, a challenge to a match of one against one in an arena of your own, and hiding somebody you do not want to see.
+- Settings has Town: Shared or Just me. Without a server everything is as before.
+- One against one is also a quick match and a kind of room now, first to two rounds.
+
 ## Online teams and a rating against people
 
 - Two and three a side online: in quick matches from the server and in rooms with friends. Bots fill open places; a mate gets you up again as in the cups. Friends may also play first to two rounds.

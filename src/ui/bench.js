@@ -7,16 +7,15 @@ import { Sim } from "../core/sim.js";
 import { OTHERS } from "../core/config.js";
 import { groundAt } from "../core/world.js";
 import { route, way } from "../core/nav.js";
-import { hypot, atan2, wrap, floor, min, max } from "../core/math.js";
-import { schema } from "../net/wire.js";
+import { hypot, atan2, floor, min, max } from "../core/math.js";
+import { take, show as between } from "../net/pictures.js";
 import { Others } from "../effects/others.js";
 
 const LONG = 20, // seconds of a tape
   SPREAD = 32, // metres round the middle of town in which they ride
   TAPE = 1 / OTHERS.rate,
   WARM = 2.5, // seconds of each way that do not count
-  EACH = 8,
-  KINDS = ["mode", "wallBox", "rail", "move"];
+  EACH = 8;
 // Rides to one place after the other. Nobody has anything against anybody.
 const rides = () => {
   const to = new Map(),
@@ -51,8 +50,7 @@ const rides = () => {
 };
 // What each of `n` skaters does for LONG seconds, as pictures of their state.
 function record(n) {
-  const tapes = [],
-    { nums, bools } = schema();
+  const tapes = [];
   let seed = 7;
   const random = () =>
     (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
@@ -75,13 +73,7 @@ function record(n) {
       sim.events.length = 0;
       if (i < 60 || i % 6) continue;
       for (const { a, shots } of mine) {
-        const s = {
-          nums: Float64Array.from(nums, (k) => a[k]),
-          bools: bools.map((k) => a[k]),
-          intent: { ...a.intent },
-        };
-        for (const k of KINDS) s[k] = a[k];
-        shots.push(s);
+        shots.push(take(a));
       }
     }
     tapes.push(...mine);
@@ -89,34 +81,12 @@ function record(n) {
   tapes.length = n;
   return tapes;
 }
-// Puts a moment of a tape into its skater. Places and clocks run on between two
-// pictures; whatever jumps has the value of the earlier one.
+// Puts a moment of a tape into its skater.
 function show({ a, shots }, t) {
-  const { nums, bools } = schema(),
-    at = (t / TAPE) % (shots.length - 1),
-    i = floor(at),
-    k = at - i,
-    p = shots[i],
-    q = shots[i + 1];
-  for (let j = 0; j < nums.length; j++) {
-    const u = p.nums[j],
-      d = q.nums[j] - u,
-      name = nums[j];
-    a[name] =
-      name === "yaw"
-        ? u + wrap(d) * k
-        : SMOOTH.has(name) || Math.abs(d) <= TAPE * 1.05
-          ? u + d * k
-          : u;
-  }
-  for (let j = 0; j < bools.length; j++) a[bools[j]] = p.bools[j];
-  for (const k of KINDS) a[k] = p[k];
-  Object.assign(a.intent, p.intent);
-  a.rx = a.x;
-  a.ry = a.y;
-  a.rz = a.z;
+  const at = (t / TAPE) % (shots.length - 1),
+    i = floor(at);
+  between(a, shots[i], shots[i + 1], at - i, TAPE);
 }
-const SMOOTH = new Set(["x", "y", "z", "vx", "vy", "vz", "speed"]);
 
 const whole = { most: 99, within: 1e9, mesh: 0, every: 1, hair: true },
   light = { ...whole, mesh: 3, hair: false };

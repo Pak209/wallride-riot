@@ -6,6 +6,7 @@
 // onclose }. `send` always arrives and in order; `fast` may get lost.
 import { NET, DIFFICULTY, MATCH } from "../core/config.js";
 import { newIntent } from "../core/sim.js";
+import { cleanName } from "./names.js";
 import { MAPS } from "../core/world.js";
 import * as Save from "../progress/save.js";
 import { combine } from "../progress/mods.js";
@@ -44,11 +45,7 @@ export const parse = (m) => {
     return {};
   }
 };
-export const cleanName = (s) =>
-  String(s ?? "")
-    .replace(/[^\p{L}\p{N} _.!-]/gu, "")
-    .trim()
-    .slice(0, 14) || "Skater";
+export { cleanName } from "./names.js";
 // The parts of a save that others may see. Not the money.
 const card = (s) => ({ ...s, volts: 0, matches: 0, wins: 0, best: 0 });
 const NOTHING = () => {};

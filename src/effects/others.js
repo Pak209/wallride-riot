@@ -22,6 +22,7 @@ export class Others {
     this.levels = OTHERS.levels;
     this.posed = 0; // how many took a new pose in the last picture
     this.seen = 0; // and how many were drawn
+    this.broken = []; // whose state no pose can be made of: it came from outside
   }
   // `a`: a skater as the simulation has them. Gets a body.
   add(a, color) {
@@ -42,17 +43,21 @@ export class Others {
     o.turn = this.list.push(o);
     return o;
   }
+  remove(o) {
+    const i = this.list.indexOf(o);
+    if (i < 0) return;
+    this.list.splice(i, 1);
+    const { a, look } = o;
+    a.root.removeFromParent();
+    a.pad.removeFromParent();
+    a.pad.geometry.dispose();
+    a.pad.material.dispose();
+    look.skin.skeleton.dispose();
+    look.skin.material.dispose();
+    look.gear.dispose();
+  }
   clear() {
-    for (const { a, look } of this.list) {
-      a.root.removeFromParent();
-      a.pad.removeFromParent();
-      a.pad.geometry.dispose();
-      a.pad.material.dispose();
-      look.skin.skeleton.dispose();
-      look.skin.material.dispose();
-      look.gear.dispose();
-    }
-    this.list.length = 0;
+    for (const o of [...this.list]) this.remove(o);
   }
   // `rx`, `ry`, `rz` of each: where they are drawn.
   update(dt, clock, camera) {
@@ -81,7 +86,11 @@ export class Others {
       if (++o.turn >= l.every || !o.at) {
         o.turn = 0;
         this.posed++;
-        anim.update(Math.min(o.due, 1), a.rx, a.ry, a.rz, clock);
+        try {
+          anim.update(Math.min(o.due, 1), a.rx, a.ry, a.rz, clock);
+        } catch {
+          this.broken.push(o);
+        }
         o.due = 0;
       } else {
         // The pose of the last picture, further on.

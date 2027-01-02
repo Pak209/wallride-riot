@@ -333,6 +333,10 @@ Every side has pads or ramps up from the ring road, each corner has a landmark, 
 
 ## Playing with friends
 
+### Others in town
+
+Opened from the same server, Kagari Ward is shared by up to 20 people. Nobody can hurt or push anybody. Next to somebody the weapon button talks to them: greet, challenge them to one against one, or hide them. Settings, Town, Just me turns it off.
+
 ### Quick match
 
 Where there is a game server: Find a match, in the same place. Four skaters, every arena in turn, normal bots, always an even match with the moves you have won. Two players with the same skater: the second gets another one and may change it in the room. After a match Next match leads back to the room; it waits 20 seconds at most for those who still read the report. A seat is kept for 90 seconds for whoever drops out, not for whoever leaves.

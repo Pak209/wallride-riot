@@ -11,8 +11,8 @@ import { WEAPON, ITEMS } from "../items/bag.js";
 import { RING_MOVE, PELLET_MOVE } from "../weapons/weapons.js";
 
 const ALL = { ...MOVES, ring: RING_MOVE, pellet: PELLET_MOVE },
-  MOVE_IDS = Object.keys(ALL),
   KINDS = [...Object.keys(WEAPON), ...Object.keys(ITEMS)];
+export const MOVE_IDS = Object.keys(ALL);
 export const moveById = (id) => (Object.hasOwn(ALL, id) ? ALL[id] : null);
 
 // Button presses count once; held keys carry on when a packet is late.
@@ -82,7 +82,7 @@ export function schema() {
     tally: of(a.tally, "number"),
   });
 }
-const MODES = ["ground", "air", "wall", "grind"];
+export const MODES = ["ground", "air", "wall", "grind"];
 const RUSH_NUMS = ["kind", "wait", "left", "next", "x", "y", "z", "safe"],
   DRONE_NUMS = Object.keys(newRush().drones[0]).filter((k) => k !== "live");
 const TRAP_NUMS = Object.keys(newTrap()).filter((k) => k !== "live");

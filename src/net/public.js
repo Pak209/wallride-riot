@@ -22,6 +22,7 @@ export class Room extends Host {
     this.rest = 0; // seconds left to read the report
     this.entered = []; // the people who began the match, for the rating
     this.settings.size = size;
+    this.settings.need = size === 1 ? 2 : 1;
     this.settings.map = this.other();
   }
   other() {

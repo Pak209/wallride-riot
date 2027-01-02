@@ -2,7 +2,7 @@
 // skaters is a seat. In a team match the first half of the seats is one side and
 // the second half the other, and nobody meets their own double on their side.
 import { OURS, THEIRS } from "../story/team.js";
-export const SIZES = [0, 2, 3]; // a side; 0: everybody for themselves
+export const SIZES = [0, 1, 2, 3]; // a side; 0: everybody for themselves
 export const sizeOf = (n) => (SIZES.includes(+n) ? +n : 0);
 export const places = (size) => size * 2 || 4;
 export const sideOf = (size, seat) =>

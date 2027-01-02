@@ -55,7 +55,7 @@ const { chromium } = require("playwright"),
     // -------------------------------------------------------------- keyboard
     const one = await open({ viewport: { width: 1280, height: 760 } }, 777);
     await enter(one);
-    assert.equal(await one.locator("#feel .drop:visible").count(), 5);
+    assert.equal(await one.locator("#feel .drop:visible").count(), 6);
     await shot(one, "settings-game");
     await one.evaluate(() => {
       const pick = (name, v) => {

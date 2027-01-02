@@ -1870,6 +1870,20 @@ export const OTHERS = {
   gone: 130, // metres from which nobody is drawn
   rate: 10, // pictures a second that each game sends of its skater
 };
+// The town that people on one server share (src/net/square.js, server/town.js).
+export const SQUARE = {
+  most: 20, // in one town; the next has a town of their own
+  late: 1.6, // pictures behind the newest in which the others are shown
+  say: 1.5, // seconds between two greetings
+  ask: 3, // and between two challenges
+  dare: 20, // seconds to say yes
+  peace: 90, // seconds until whoever said no can be asked again
+  silent: 60, // seconds without a picture until one counts as gone
+  name: 30, // metres from which names show
+  meet: 3, // metres to talk to somebody
+  first: 2, // seconds until a server that did not answer is asked again; then twice that
+  back: 8, // seconds before the next try after the line has gone
+};
 // The same for those in a match, who take every pose whatever their level. The
 // player's own skater is always whole and not counted here. Meshes: 0 about 50,000
 // triangles, 1 24,000, 2 12,000, 3 3,500; weapons in hands are lighter from `tool`

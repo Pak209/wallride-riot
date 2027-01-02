@@ -11,6 +11,7 @@
 - [ ] **Try two different stat sheets** (locker, Stats): all Speed and Attack, then all Health and Defense. Do they feel like two ways to play? Bots make little of Speed, so only you can say what it is worth.
 - [ ] **Play a few Coil Duels.** Are Easy, Even and Hard what they say? Do you feel the difference between parts, and does losing one sting the right amount?
 - [ ] Try all three rushes. Too many, too few, or the right prizes?
+- [ ] **Meet somebody in town** with two phones on your Wi-Fi. Do they move smoothly, and is the challenge easy to see?
 - [ ] **Play two and three a side with people** on your Wi-Fi (`npm run phone`). Is it clear who is on your side, and does the rating move fairly?
 - [ ] **Try the three gadgets.** Do tricks charge them at the right pace, and is the Swap button the right place for them?
 - [ ] Try a real gamepad. Only simulated pads have been tested.
@@ -29,6 +30,7 @@
 
 ## Done
 
+- [x] A shared town on one server: see, greet and challenge each other
 - [x] Online two and three a side, and a rating against people
 - [x] Gadgets: pop-up ramp, decoy, rail clamp
 - [x] Districts to win, an emblem over them, four relics and a last duel

@@ -5,6 +5,8 @@
 import { Worker } from "node:worker_threads";
 import { randomBytes } from "node:crypto";
 import { accept } from "./ws.js";
+import { makeTown } from "./town.js";
+import { OTHERS } from "../src/core/config.js";
 import { PROTOCOL, parse } from "../src/net/room.js";
 import { places, sizeOf } from "../src/net/seats.js";
 const LIMITS = {
@@ -22,7 +24,7 @@ export function online(server, { limits = {}, log = NOTHING } = {}) {
   const post = (room, m) => room.worker.postMessage(m);
   // How many are in a room or on their way there.
   const load = (r) => r.people + r.sent - r.took;
-  function make(size) {
+  function make(size, closed = false) {
     if (rooms.size >= most.rooms) return null;
     const id = randomBytes(6).toString("hex"),
       worker = new Worker(new URL("./match.js", import.meta.url), {
@@ -31,6 +33,7 @@ export function online(server, { limits = {}, log = NOTHING } = {}) {
       r = {
         id,
         size,
+        closed,
         worker,
         people: 0,
         sent: 0,
@@ -45,8 +48,16 @@ export function online(server, { limits = {}, log = NOTHING } = {}) {
       for (const l of lines.values()) if (l.room === r) l.ws.close();
     });
     rooms.set(id, r);
+    // For two who have agreed, and then did not come.
+    if (closed) r.idle = setTimeout(() => drop(r), most.hello * 2000);
     return r;
   }
+  function drop(r) {
+    if (!load(r)) (rooms.delete(r.id), r.worker.terminate());
+  }
+  const town = makeTown({ arena: () => make(1, true)?.id ?? null }),
+    beat = setInterval(town.send, 1000 / OTHERS.rate);
+  beat.unref();
   function put(l, r) {
     l.room = r;
     r.sent++;
@@ -62,7 +73,11 @@ export function online(server, { limits = {}, log = NOTHING } = {}) {
     const r =
       [...rooms.values()]
         .filter(
-          (r) => !r.playing && r.size === l.size && load(r) < places(l.size),
+          (r) =>
+            !r.closed &&
+            !r.playing &&
+            r.size === l.size &&
+            load(r) < places(l.size),
         )
         .sort((a, b) => load(b) - load(a))[0] || make(l.size);
     if (!r) return no(l, "All rooms are full. Try again in a minute");
@@ -77,10 +92,7 @@ export function online(server, { limits = {}, log = NOTHING } = {}) {
       r.away = m.away;
       clearTimeout(r.idle);
       // Nobody in it and nobody on the way.
-      if (!load(r))
-        r.idle = setTimeout(() => {
-          if (!load(r)) (rooms.delete(r.id), r.worker.terminate());
-        }, 3000);
+      if (!load(r)) r.idle = setTimeout(() => drop(r), 3000);
       return;
     }
     const l = lines.get(m.id);
@@ -102,6 +114,7 @@ export function online(server, { limits = {}, log = NOTHING } = {}) {
     const now = Date.now();
     if (now - l.since > 1000) ((l.since = now), (l.n = 0));
     if (++l.n > most.rate) return l.ws.close();
+    if (l.square) return town.hear(l, m);
     if (l.room)
       return post(
         l.room,
@@ -113,6 +126,16 @@ export function online(server, { limits = {}, log = NOTHING } = {}) {
     if (q.t === "back") {
       const r = rooms.get(String(q.room));
       if (!r) return no(l, "That match is over");
+      put(l, r);
+    } else if (q.t === "town") {
+      clearTimeout(l.wait);
+      l.ws.send('{"t":"door"}'); // first: who is there comes right after
+      return town.enter(l, q);
+    } else if (q.t === "meet") {
+      const r = rooms.get(String(q.room));
+      if (!r?.closed || r.playing || load(r) >= places(r.size))
+        return no(l, "That arena is taken");
+      l.size = r.size;
       put(l, r);
     } else if (q.t !== "find") return l.ws.close();
     else {
@@ -144,6 +167,7 @@ export function online(server, { limits = {}, log = NOTHING } = {}) {
       close() {
         clearTimeout(l.wait);
         lines.delete(l.id);
+        town.leave(l);
         if (l.room) post(l.room, { t: "gone", id: l.id });
       },
     });
@@ -169,10 +193,12 @@ export function online(server, { limits = {}, log = NOTHING } = {}) {
         (n, r) => n + (r.playing ? 0 : r.people),
         0,
       ),
+      here: town.count,
       seat: !!rooms.get(String(room))?.away.includes(key),
     }),
     async close() {
       clearInterval(pulse);
+      clearInterval(beat);
       for (const l of [...lines.values()]) l.ws.close();
       await Promise.all([...rooms.values()].map((r) => r.worker.terminate()));
     },

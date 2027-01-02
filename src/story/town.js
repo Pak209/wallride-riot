@@ -1,7 +1,7 @@
 // Kagari Ward as a match script: nobody is against anybody, nothing ends. The
 // player skates about by the same rules as in a match, finds doors, friends
 // and hidden capsules, and the game opens what is behind them. No DOM.
-import { TOWN, POWER } from "../core/config.js";
+import { TOWN, POWER, SQUARE } from "../core/config.js";
 import { hypot, abs, min, max, atan2, wrap, exp } from "../core/math.js";
 import { groundAt, collide, map } from "../core/world.js";
 import { route, way } from "../core/nav.js";
@@ -52,6 +52,7 @@ export class Town {
     this.found = new Set(found);
     this.at = at;
 
+    this.people = () => []; // others in the shared town: { n, name, a }
     this.near = null; // what E would open: a place, or { friend }
     this.opened = null; // what it has just opened; whoever reads it clears it
     this.spot = null; // where the marker leads
@@ -189,6 +190,11 @@ export class Town {
       const d = hypot(p.x - a.x, p.z - a.z);
       if (d < best && abs(p.y - a.y) < TOWN.high)
         ((best = d), (near = { act: "friend", friend: a }));
+    }
+    for (const q of this.people()) {
+      const d = hypot(p.x - q.a.x, p.z - q.a.z);
+      if (d < SQUARE.meet && d < best && abs(p.y - q.a.y) < TOWN.high)
+        ((best = d), (near = { act: "person", person: q, name: q.name }));
     }
     this.near = near;
     for (const c of this.capsules)

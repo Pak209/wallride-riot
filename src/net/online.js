@@ -22,7 +22,8 @@ export async function ask(pass) {
 }
 // Into any room, or with a `pass` back to one's own seat. An error with `.final`
 // is the server's answer, others are worth another try.
-export function connect(pass, size = 0) {
+// `first`: what to say instead, for a room that is known or for the town.
+export function connect(pass, size = 0, first = null) {
   return new Promise((done, fail) => {
     const ws = new WebSocket(base().replace(/^http/, "ws") + "/online"),
       link = {
@@ -50,6 +51,7 @@ export function connect(pass, size = 0) {
           v: PROTOCOL,
           room: pass?.room,
           size,
+          ...first,
         }),
       );
     ws.onmessage = (e) => {

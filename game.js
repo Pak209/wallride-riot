@@ -132,6 +132,8 @@ import { keyName, rename } from "./src/ui/keys.js";
 import { Settings } from "./src/ui/settings.js";
 import { cleanBinds, keyFor, namesOf } from "./src/core/binds.js";
 import { Bench } from "./src/ui/bench.js";
+import { Crowd } from "./src/ui/crowd.js";
+import { GREETS } from "./src/net/square.js";
 import { Corners } from "./src/effects/corner.js";
 import { Music } from "./src/effects/music.js";
 import { TRACKS } from "./src/effects/tracks.js";
@@ -203,6 +205,7 @@ const FEEL = {
   music: "1",
   thumb: "right",
   slides: "1",
+  others: "1",
 };
 const feels = Object.keys(FEEL).map((key, i) => {
   const box = document.querySelectorAll("#feel select")[i];
@@ -218,7 +221,8 @@ const feels = Object.keys(FEEL).map((key, i) => {
   };
   return box;
 });
-const [steering, camSpeed, shaking, hardness, tunes, thumb, slides] = feels;
+const [steering, camSpeed, shaking, hardness, tunes, thumb, slides, company] =
+  feels;
 const binds = cleanBinds(
   (() => {
     try {
@@ -1302,6 +1306,9 @@ function dotted() {
         ]
       : [];
   });
+  if (script?.places)
+    for (const { a } of crowd.square?.here || [])
+      copies.push({ x: a.x, z: a.z, c: a.c, side: 0, hp: 1 });
   return copies.length ? [...sim.team, ...copies] : sim.team;
 }
 const near = (a) => a === p || Math.hypot(a.x - p.x, a.z - p.z) < 14;
@@ -2462,6 +2469,7 @@ function render(dt, alpha) {
   drawEdge();
   drawCall(dt);
   if (bench) bench.update(dt, clock, camera);
+  crowd.update(dt, clock, camera);
   corners.update(dt, clock, camera, script?.town ? script.places : null, p.id);
   renderer.render(scene, camera);
   drawHud();
@@ -3022,7 +3030,7 @@ function drawHud() {
     const town = !!script?.town,
       s = p.bag[p.hand],
       door = town && script.near;
-    touch.door(door ? (door.friend ? "talk" : "enter") : "");
+    touch.door(door ? (door.friend || door.person ? "talk" : "enter") : "");
     touch.offer("auto", town && !!script.spot);
     // Nobody fights in town.
     touch.offer("lock", !town && !script?.calm);
@@ -3507,6 +3515,7 @@ function openTown(door = null, quiet = false) {
     },
   });
   begin([p, ...roster.filter((a) => a !== p)], false, script);
+  script.people = () => crowd.square?.here || [];
   corners.warm(p.id);
   if (!quiet) go("Kagari Ward");
 }
@@ -3534,6 +3543,7 @@ function swapWith(friend) {
 const VERBS = {
   arena: "Open match: ",
   jam: "Trick Jam: ",
+  person: "Talk to ",
   vend: "A can for " + TOWN.drink + " volts",
   noodle: "Eat at ",
   gang: "Take on ",
@@ -3573,6 +3583,56 @@ function visit(q) {
       ),
     stay = ["Stay here", () => overlay("play")];
   sound.tone(440, 660, 0.09, 0.1, "triangle");
+  if (q.act === "person") {
+    const w = q.person,
+      back = () => overlay("play"),
+      greet = (k) => [
+        GREETS[k],
+        () => {
+          crowd.square?.tell("say", { k });
+          back();
+          say(GREETS[k], 1);
+        },
+      ];
+    return converse(
+      [
+        {
+          name: w.name,
+          text:
+            "Level " +
+            w.level +
+            ", rating " +
+            w.rating +
+            " against people. Skates as " +
+            names[w.body].split(" ")[0] +
+            ".",
+          image: faces[w.body],
+          color: css(w.body),
+        },
+      ],
+      back,
+      [
+        [
+          "Challenge, 1 against 1",
+          () => {
+            crowd.square?.tell("dare", { to: w.n });
+            back();
+            say("Waiting for " + w.name, 1.4);
+          },
+        ],
+        greet(0),
+        greet(2),
+        [
+          "Hide them",
+          () => {
+            crowd.hide(w);
+            back();
+          },
+        ],
+        ["Skate on", back],
+      ],
+    );
+  }
   if (q.act === "friend") {
     const { id } = q.friend,
       list = FRIEND_LINES[id];
@@ -4489,6 +4549,41 @@ const lobby = new Lobby($("#lobby"), {
     keepPass(null);
   },
 });
+// Other people in town, if there is a server behind this page.
+const crowd = new Crowd({
+  colors,
+  me: () => p,
+  wanted: () => !!script?.places && !room && company.value === "1",
+  note: (text) => say(text, 1.6),
+  async connect() {
+    if (!(await online.ask())) return null;
+    await modelsReady;
+    return online.connect(null, 0, {
+      t: "town",
+      name: nick,
+      body: p.id,
+      look: Save.lookFor(save, p.id),
+      level: save.avatars[p.id].level,
+      rating: save.rated.at,
+    });
+  },
+  // Both have said yes: to the arena that the server has made for them.
+  meet(id, size) {
+    openLobby();
+    search(() => online.connect(null, size, { t: "meet", room: id }));
+  },
+});
+async function search(connect) {
+  const mine = ++tries;
+  lobby.search("On the way to the arena");
+  try {
+    const link = await connect();
+    if (mine !== tries) return link.close();
+    enter(link, "", true);
+  } catch (e) {
+    if (mine === tries) lobby.stuck(e.message);
+  }
+}
 // The seat in a quick match, kept on the device: after a closed app or a new
 // page one can still come back to it.
 let pass = null,
@@ -4686,6 +4781,7 @@ if (typeof DEBUG !== "undefined" && DEBUG) {
     get bench() {
       return bench;
     },
+    crowd,
     modelsReady: Promise.all([modelsReady, cityReady, itemsReady]),
     anims,
     bodies,
