@@ -574,7 +574,6 @@ async function odd(browser) {
     });
   };
   await k.press("Escape");
-  await read(() => (document.querySelector("details").open = true));
   await swap("Steering", "classic");
   await k.press("Escape");
   await run(3);

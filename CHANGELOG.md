@@ -1,5 +1,13 @@
 # Changelog
 
+## Settings
+
+- A page of its own, from the pause menu: steering, camera speed and music as before, and new ones for camera shake (full, less, off) and difficulty (easy, normal, hard).
+- Difficulty now counts for crews too, in the story, the street and the cups: how fast they react, how often they parry, how hard they hit. Normal is as it was. Rewards are the same on each. Online the host's room decides.
+- Every key and every button of a controller can be moved, and the seven buttons on a phone's glass can trade places. Two that clash trade places, so no move is ever left without one. Names on the screen and in the course follow.
+- Move your save: a line of text takes everything to another device. The save that was there is put aside and can be brought back.
+- Timing: nothing changed on normal. Online packets are as before.
+
 ## Faces for all 24 crew members, and eight hideouts
 
 - Everybody in the eight crews has a portrait of their own: when they speak, in the Cup hall and beside you as a team mate. Before, they borrowed the face of their body.

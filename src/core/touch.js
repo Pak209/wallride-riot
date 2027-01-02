@@ -80,6 +80,7 @@ export class TouchPad {
       buttons: Array.from({ length: 20 }, () => ({ pressed: false, value: 0 })),
     };
     this.fingers = new Map();
+    this.places = {}; // buttons that have another's place, see binds.js
     this.spots = {}; // where each button is: { x, y, r }
     this.off = new Set(); // buttons that are not there just now
     this.acts = { ...GLASS };
@@ -97,6 +98,10 @@ export class TouchPad {
     this.size = [844, TOUCH.high, {}];
     this.lay(...this.size);
   }
+  setPlaces(places) {
+    this.places = places;
+    this.lay(...this.size);
+  }
   setHand(left) {
     this.left = left;
     this.lay(...this.size);
@@ -108,7 +113,9 @@ export class TouchPad {
     const { left = 0, right = 0, top = 0, bottom = 0 } = safe;
     const [least, most] = TOUCH.scale,
       k = (this.k = Math.max(least, Math.min(most, h / TOUCH.high)));
-    for (const [id, [x, y, size]] of Object.entries(TOUCH.buttons))
+    for (const id in TOUCH.buttons) {
+      const at = this.places[id === "auto" ? "lock" : id],
+        [x, y, size] = TOUCH.buttons[at || id];
       this.spots[id] = {
         // Pause stays in its corner, whichever thumb has the rest.
         x: this.left && id !== "pause" ? left + x * k : w - right - x * k,
@@ -116,6 +123,7 @@ export class TouchPad {
         y: y < 0 ? top - y * k : h - bottom - y * k,
         r: (size * k) / 2,
       };
+    }
     const wide = (w - left - right) * TOUCH.stick.zone;
     this.zone = this.left ? w - right - wide : left + wide;
     this.rest = {

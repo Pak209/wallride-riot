@@ -1,6 +1,6 @@
 // Fixed-step match simulation. No DOM and no Three.js, so it runs in Node.
 import { MATCH, DIFFICULTY, COMBAT, POWER, FOE, AUTO } from "./config.js";
-import { max, hypot, PI, dist, against, ghosts } from "./math.js";
+import { max, min, hypot, PI, dist, against, ghosts } from "./math.js";
 import { collide, slopeAt, spawns, map, LIMIT } from "./world.js";
 import { PROFILES } from "../characters/profiles.js";
 import { moveActor, dashesOf } from "../movement/skate.js";
@@ -124,6 +124,18 @@ export class Sim {
     this.cancelAttack = cancelAttack;
     this.wallSplat = (a, c) => wallSplat(a, c, this);
     this.knockDown = knockDown;
+  }
+  // The wits of somebody from a crew, as the difficulty has them.
+  witsOf({ wits, side }) {
+    const k = this.level.crew;
+    if (!wits || side !== 1) return wits || null;
+    return {
+      ...wits,
+      react: wits.react * k.react,
+      parry: min(0.9, wits.parry * k.parry),
+      aggression: wits.aggression * k.aggression,
+      damage: wits.damage * k.damage,
+    };
   }
   emit(type, a, b = null, data = null, n = 0) {
     const e = this.pool.pop() || {};
@@ -310,7 +322,7 @@ export class Sim {
       outAt: 0,
       // Only the story uses these: a crew, its wits, and its plating.
       side: build.side || 0,
-      wits: build.wits || null,
+      wits: this.witsOf(build),
       traits: build.traits || null,
       plate: build.plate || 0,
       plateMax: build.plate || 0,

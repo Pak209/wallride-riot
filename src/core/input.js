@@ -2,6 +2,7 @@
 import { MOVE, CAMERA, AUTO } from "./config.js";
 import { abs, atan2, hypot, wrap, sign } from "./math.js";
 import { stuntFor } from "../movement/stunts.js";
+import { keyFor, newBinds, padFor } from "./binds.js";
 const PAD = {
   0: "jump",
   1: "dodge",
@@ -46,6 +47,7 @@ export class Input {
     // Classic: A and D turn the skater, who never stops rolling.
     this.modern = true;
     this.speed = 1; // camera speed chosen by the player
+    this.binds = newBinds(); // keys and buttons that the player has moved
     this.guardT = 0; // seconds F has been down
     this.turnT = 9; // and since a way to go was last pressed
     this.turnYaw = 0; // where the skater was heading then
@@ -60,6 +62,16 @@ export class Input {
     this.mute = new Set();
     this.stuck = null;
   }
+  // A key as it lies on the keyboard.
+  press(code) {
+    const k = keyFor(this.binds, code);
+    if (k) this.down(k);
+  }
+  lift(code) {
+    const k = keyFor(this.binds, code);
+    if (k) this.up(k);
+  }
+  // A key by what it means to the game.
   down(code) {
     this.keys.add(code);
     this.tap.add(code);
@@ -84,6 +96,7 @@ export class Input {
     let g = null;
     for (const q of pads)
       if (q && q.connected && q.mapping === "standard") g = q;
+    if (g) g = padFor(this.binds, g);
     if (this.touch?.on) g = this.touch.read(g);
     this.raw = g;
     if (!g) return;

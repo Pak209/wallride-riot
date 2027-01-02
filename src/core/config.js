@@ -980,9 +980,12 @@ export const WATCH = {
   name: 1.4, // metres above the guide's feet its name is on a wall
   sign: 3.3, // and above a mark the distance to it: clear of the guide there
 };
+// `crew`: how much of its own wits somebody from a crew has, in the story, the
+// street and the cups. Those who skate for the player keep theirs.
 export const DIFFICULTY = {
   easy: {
     id: "easy",
+    crew: { react: 1.35, parry: 0.6, aggression: 0.8, damage: 0.75 },
     react: 0.36,
     parry: 0.1,
     aggression: 0.5,
@@ -991,6 +994,7 @@ export const DIFFICULTY = {
   },
   normal: {
     id: "normal",
+    crew: { react: 1, parry: 1, aggression: 1, damage: 1 },
     react: 0.22,
     parry: 0.22,
     aggression: 0.75,
@@ -999,6 +1003,7 @@ export const DIFFICULTY = {
   },
   hard: {
     id: "hard",
+    crew: { react: 0.75, parry: 1.35, aggression: 1.15, damage: 1.2 },
     react: 0.13,
     parry: 0.42,
     aggression: 1,

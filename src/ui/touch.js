@@ -36,7 +36,7 @@ const UNDER = {};
 for (const id in GLASS) for (const act of GLASS[id]) UNDER[act] ??= id;
 UNDER.parry = "guard";
 const SVG = "http://www.w3.org/2000/svg";
-const sign = (id) => `<svg viewBox="0 0 24 24">${SIGNS[id]}</svg>`;
+export const sign = (id) => `<svg viewBox="0 0 24 24">${SIGNS[id]}</svg>`;
 const root = document.documentElement,
   FIELD = "input,textarea";
 export class TouchLayer extends TouchPad {
@@ -190,6 +190,10 @@ export class TouchLayer extends TouchPad {
   reset() {
     super.reset();
     if (this.on) this.place();
+  }
+  setPlaces(places) {
+    super.setPlaces(places);
+    this.place();
   }
   setHand(left) {
     super.setHand(left);

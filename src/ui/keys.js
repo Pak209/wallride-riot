@@ -74,7 +74,15 @@ export const FINGERS = {
 // The name of a control on a controller (`pad`), on a phone (`pad` is "touch"),
 // or with classic steering
 // (`tank`). One that is not listed goes by its own name.
+let moved = {}; // controls the player has put elsewhere, see namesOf in binds.js
+export const rename = (names) => (moved = names);
+export const isMoved = (k, pad) => !!moved[k]?.[pad ? 1 : 0];
 export const keyName = (k, pad, tank) =>
+  (pad !== "touch" &&
+    !(k === "guard" && tank && !pad) &&
+    moved[k]?.[pad ? 1 : 0]) ||
+  usual(k, pad, tank);
+const usual = (k, pad, tank) =>
   pad === "touch"
     ? FINGERS[k] || k
     : k === "guard" && tank && !pad

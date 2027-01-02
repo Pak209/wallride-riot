@@ -114,7 +114,9 @@ import { Lesson, STAGES, NAMES } from "./src/story/lesson.js";
 import { Radar } from "./src/ui/radar.js";
 import { Hud } from "./src/ui/hud.js";
 import { CourseCard } from "./src/ui/course.js";
-import { keyName } from "./src/ui/keys.js";
+import { keyName, rename } from "./src/ui/keys.js";
+import { Settings } from "./src/ui/settings.js";
+import { cleanBinds, keyFor, namesOf } from "./src/core/binds.js";
 import { Bench } from "./src/ui/bench.js";
 import { Corners } from "./src/effects/corner.js";
 import { Music } from "./src/effects/music.js";
@@ -177,45 +179,59 @@ try {
   if (MAPS.some((m) => m.id === last)) arena = last;
 } catch {}
 // Steering and camera speed, remembered on this computer.
-const [steering, camSpeed, tunes, thumb, slides] =
-  document.querySelectorAll("#feel select");
-try {
-  tunes.value = localStorage.getItem("wallride-riot-music") || "1";
-  thumb.value = localStorage.getItem("wallride-riot-thumb") || "right";
-  slides.value = localStorage.getItem("wallride-riot-slides") || "1";
-  steering.value = localStorage.getItem("wallride-riot-steering") || "modern";
-  camSpeed.value = localStorage.getItem("wallride-riot-camera") || "1";
-} catch {}
-if (steering.selectedIndex < 0) steering.selectedIndex = 0;
-if (camSpeed.selectedIndex < 0) camSpeed.selectedIndex = 1;
-for (const q of [tunes, thumb, slides])
-  if (q.selectedIndex < 0) q.selectedIndex = 0;
+const FEEL = {
+  // in the order of the page, with what each starts as
+  steering: "modern",
+  camera: "1",
+  shake: "1",
+  difficulty: "normal",
+  music: "1",
+  thumb: "right",
+  slides: "1",
+};
+const feels = Object.keys(FEEL).map((key, i) => {
+  const box = document.querySelectorAll("#feel select")[i];
+  let was = null;
+  try {
+    was = localStorage.getItem("wallride-riot-" + key);
+  } catch {}
+  box.value = was || FEEL[key];
+  if (box.selectedIndex < 0) box.value = FEEL[key];
+  box.onchange = () => {
+    setFeel();
+    remember(key, box.value);
+  };
+  return box;
+});
+const [steering, camSpeed, shaking, hardness, tunes, thumb, slides] = feels;
+const binds = cleanBinds(
+  (() => {
+    try {
+      return JSON.parse(localStorage.getItem("wallride-riot-binds"));
+    } catch {
+      return null;
+    }
+  })(),
+);
 const setFeel = () => {
   input.modern = steering.value === "modern";
   input.speed = +camSpeed.value;
+  chase.steady = +shaking.value;
+  // Online the host's room says how hard the bots are.
+  if (!room) sim.level = DIFFICULTY[hardness.value];
   music.setLevel(+tunes.value);
   touch.reach = +slides.value;
   touch.setHand(thumb.value === "left");
 };
-for (const q of [steering, camSpeed, tunes, thumb, slides])
-  q.onchange = () => changed();
-const changed = () => {
-  setFeel();
-  try {
-    localStorage.setItem("wallride-riot-music", tunes.value);
-    localStorage.setItem("wallride-riot-thumb", thumb.value);
-    localStorage.setItem("wallride-riot-slides", slides.value);
-    localStorage.setItem("wallride-riot-steering", steering.value);
-    localStorage.setItem("wallride-riot-camera", camSpeed.value);
-  } catch {}
+const setBinds = () => {
+  input.binds = binds;
+  input.clear();
+  rename(namesOf(binds));
+  touch.setPlaces(binds.glass);
 };
-const drops = [
-  dropdown(steering, { about: (o) => ({ note: o.dataset.note }) }),
-  dropdown(camSpeed),
-  dropdown(tunes),
-  dropdown(thumb),
-  dropdown(slides, { about: (o) => ({ note: o.dataset.note }) }),
-];
+const drops = feels.map((q) =>
+  dropdown(q, { about: (o) => ({ note: o.dataset.note }) }),
+);
 const { sin, cos, max, min, floor, ceil } = Math;
 const disk = () => localStorage,
   save = Save.load(disk);
@@ -314,10 +330,6 @@ function setMap(id) {
   if (map.id !== id) useMap(id);
   if (fontReady) drawMap();
 }
-// ?difficulty=easy|normal|hard until the menu offers a choice.
-sim.level =
-  DIFFICULTY[new URLSearchParams(location.search).get("difficulty")] ||
-  DIFFICULTY.normal;
 let p,
   ward = { at: null, door: null }, // where one comes back to in town
   state,
@@ -465,7 +477,16 @@ const radar = new Radar($("#radar")),
   hud = new Hud($("#hud"));
 const corners = new Corners(colors, PLAIN); // the crews in the streets of the town
 let cued = 0; // sounds of the intro's climb so far
-const PAGES = ["play", "hub", "lobby", "story", "war", "cups", "talk"];
+const PAGES = [
+  "play",
+  "hub",
+  "lobby",
+  "story",
+  "war",
+  "cups",
+  "talk",
+  "settings",
+];
 function overlay(m) {
   state = m;
   closeDropdown();
@@ -480,6 +501,7 @@ function overlay(m) {
   $("#war").hidden = m !== "war";
   $("#cups").hidden = m !== "cups";
   $("#talk").hidden = m !== "talk";
+  $("#settings").hidden = m !== "settings";
   sound.ride(p || {}, false);
   if (m === "play") return;
   radar.wide = false;
@@ -606,6 +628,7 @@ function begin(team, training, story = null) {
   }
   feed.length = 0;
   drawFeed();
+  if (!room) sim.level = DIFFICULTY[hardness.value];
   sim.start(team, training, false, story);
   const open = openTier(save.avatars[p.id]);
   feat = training || story?.town || !open ? null : new Feat(open);
@@ -687,6 +710,7 @@ onkeydown = (e) => {
   }
   if (e.code === "Escape" && ["story", "war", "cups"].includes(state))
     return home();
+  if (state === "settings") return; // it has keys of its own
   if (e.repeat)
     return state === "play" && !e.metaKey ? e.preventDefault() : undefined;
   if (e.code === "Escape" && state === "pause") return overlay("play");
@@ -702,10 +726,11 @@ onkeydown = (e) => {
     return void (radar.wide = !radar.wide);
   if (e.code === "Escape") return overlay("pause");
   if (e.code === "Enter" && script && practice) return void script.skip(sim);
-  if (e.code === "KeyH" && script && practice) return showAgain();
-  input.down(e.code);
+  if (keyFor(binds, e.code) === "KeyH" && script && practice)
+    return showAgain();
+  input.press(e.code);
 };
-onkeyup = (e) => input.up(e.code);
+onkeyup = (e) => input.lift(e.code);
 $("#watch").onpointerdown = (e) => {
   e.preventDefault();
   script?.seen?.();
@@ -732,6 +757,51 @@ onmousemove = (e) => {
   }
 };
 
+// -------------------------------------------------------------- settings
+const settings = new Settings($("#settings"), {
+  binds,
+  save,
+  held: () => input.held,
+  left: () => thumb.value === "left",
+  changed() {
+    setBinds();
+    remember("binds", JSON.stringify(binds));
+  },
+  // Nowhere but in town, or a match would be lost or won twice.
+  calm: () => !room && !!script?.town,
+  about: (s) =>
+    "best level " +
+    max(...s.avatars.map((a) => a.level)) +
+    ", " +
+    s.volts +
+    " volts" +
+    ", " +
+    s.matches +
+    (s.matches === 1 ? " match" : " matches"),
+  before() {
+    try {
+      const was = localStorage.getItem(BEFORE);
+      return was ? Save.clean(JSON.parse(was)) : null;
+    } catch {
+      return null;
+    }
+  },
+  put(next) {
+    try {
+      localStorage.setItem(BEFORE, JSON.stringify(save));
+      localStorage.setItem(Save.KEY, JSON.stringify(next));
+    } catch {
+      return say("This browser keeps nothing", 2);
+    }
+    location.reload(); // everything that holds the old one starts over
+  },
+  close: () => overlay("pause"),
+});
+const BEFORE = Save.KEY + "-before";
+$("#setup").onclick = () => {
+  overlay("settings");
+  settings.open();
+};
 // ---------------------------------------------------------------- locker
 const hub = new Hub($("#hub"), {
   save,
@@ -3009,6 +3079,7 @@ function loop(now) {
   last = now;
   passed = dt;
   input.poll();
+  settings.tick();
   // Before the town gets to see the button.
   if (state === "title" && [...input.tap].some((t) => t.startsWith("pad:")))
     setOff();
@@ -4338,6 +4409,7 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 setFeel();
+setBinds();
 openTown(null, true);
 overlay("title");
 Promise.all([modelsReady, cityReady]).then(() =>

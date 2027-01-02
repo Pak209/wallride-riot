@@ -1,0 +1,225 @@
+#settings {
+  position: fixed;
+  inset: 0;
+  box-sizing: border-box;
+  padding: max(3vh, env(safe-area-inset-top))
+    max(4vw, env(safe-area-inset-right)) max(3vh, env(safe-area-inset-bottom))
+    max(4vw, env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: linear-gradient(120deg, #0b1120fa, #10283af7);
+}
+#settings[hidden],
+#settings [hidden] {
+  display: none !important;
+}
+#settings > * {
+  position: static;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+#settings button {
+  min-width: 0;
+  margin: 0;
+  transform: none;
+  border: 0;
+  background: #1a2338;
+}
+#settings button:not(:disabled):hover {
+  background: #2c3957;
+  color: #fff;
+}
+#settings button:focus-visible {
+  outline: 3px solid #19e3f2;
+  outline-offset: 2px;
+}
+#settings header,
+#settings nav {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+#settings header {
+  justify-content: space-between;
+}
+#settings .tab,
+#settings .back {
+  font-size: 24px;
+  padding: 8px 18px;
+}
+#settings .tab.on,
+#settings .go {
+  background: #ffc029 !important;
+  color: #101726 !important;
+}
+#settings .body {
+  overflow: auto;
+  flex: 1;
+  min-height: 0;
+}
+#settings p {
+  margin: 0 0 10px;
+  padding: 0;
+  font-size: 19px;
+  line-height: 1.3;
+  text-transform: none;
+}
+#settings h3 {
+  margin: 0 0 6px;
+  font-weight: inherit;
+  color: #ffc029;
+  font-size: 24px;
+}
+#settings #feel {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 26px;
+  margin: 0;
+}
+#settings #feel label {
+  justify-content: space-between;
+  font-size: 20px;
+}
+#settings #feel .drop {
+  min-width: 190px;
+  font-size: 20px;
+}
+#settings .binds {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 7px;
+}
+#settings .bind {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 12px;
+  font-size: 18px;
+  text-align: left;
+}
+#settings .bind span {
+  text-transform: none;
+}
+#settings kbd {
+  font: inherit;
+  white-space: nowrap;
+  padding: 1px 9px;
+  background: #e9eef8;
+  color: #101726;
+}
+#settings kbd.own {
+  background: #ffc029;
+}
+#settings kbd.now {
+  background: #19e3f2;
+}
+#settings .again {
+  margin-top: 12px;
+  padding: 8px 18px;
+  font-size: 19px;
+}
+#settings .board {
+  position: relative;
+  width: min(100%, 290px);
+  aspect-ratio: 290 / 262;
+  margin: 0 auto;
+  background: #0b112099;
+}
+#settings .board button {
+  text-align: center;
+  position: absolute;
+  padding: 0;
+  border-radius: 50%;
+  background: #1f2a45;
+  border: 2px solid #7d9dd8;
+}
+#settings .board button.on {
+  border-color: #ffc029;
+  background: #4a3c12;
+}
+#settings .board svg {
+  width: 46%;
+  height: 46%;
+  display: block;
+  margin: 0 auto;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2;
+}
+#settings .board span {
+  display: block;
+  font-size: 11px;
+  line-height: 1;
+  text-transform: none;
+}
+#settings section {
+  background: #0b112099;
+  padding: 12px 16px;
+  margin: 0 0 10px;
+}
+#settings section button {
+  padding: 8px 18px;
+  font-size: 20px;
+}
+#settings textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 8px 0;
+  padding: 8px;
+  border: 0;
+  background: #e9eef8;
+  color: #101726;
+  font: 14px monospace;
+  user-select: text;
+  -webkit-user-select: text;
+}
+#settings .found {
+  margin-top: 10px;
+}
+#settings .bad {
+  color: #ff8c7a;
+}
+@media (max-width: 900px) {
+  #settings .tab,
+  #settings .back {
+    font-size: 19px;
+    padding: 6px 13px;
+  }
+  #settings p,
+  #settings #feel label {
+    font-size: 16px;
+  }
+  #settings #feel .drop {
+    font-size: 17px;
+    min-width: 150px;
+  }
+  #settings .bind {
+    font-size: 15px;
+    padding: 5px 9px;
+  }
+}
+@media (max-height: 480px) {
+  /* The board beside its words: it needs the whole height. */
+  #settings div.glass {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: start;
+  }
+  #settings .board {
+    width: auto;
+    height: calc(100vh - 92px);
+  }
+  #settings .again {
+    position: absolute;
+    left: max(4vw, env(safe-area-inset-left));
+    bottom: max(3vh, env(safe-area-inset-bottom));
+  }
+  #settings .binds ~ .again {
+    position: static;
+  }
+}
