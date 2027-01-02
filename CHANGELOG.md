@@ -1,5 +1,10 @@
 # Changelog
 
+## Three against three stays light, also with parts and decoys
+
+- With everybody's skates fitted and decoys out, a picture could take 400,000 triangles. A decoy is a light copy now, the Playhouse's balls and the Dome's crowd have no undersides or backs, and the nearest rival is drawn one step simpler while a picture is too full. Your own skater never changes.
+- Escape in the settings closes an open list first, and not the page with it.
+
 ## The game is called Skyline Kick
 
 - New name on the title, in the browser's tab, under the iPhone's icon and on the floors and signs, where RIOT is now KICK. Saves are kept.

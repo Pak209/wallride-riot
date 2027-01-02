@@ -293,7 +293,11 @@ export const dome = {
     // The crowd: tiers behind the boards, all the way round.
     const crowd = [0, 1, 2].map(() => new Cubes()),
       skin = [0xf0c8a0, 0xc98f6c, 0x8a5a3c, 0xe8b890],
-      wands = new Cubes();
+      wands = new Cubes(),
+      // They face the arena, so nobody needs a back or an underside.
+      fan = new T.BoxGeometry(),
+      faces = [...fan.index.array];
+    fan.setIndex([...faces.slice(0, 18), ...faces.slice(24, 30)]);
     for (let s = 0; s < 4; s++)
       for (let r = 0; r < 6; r++) {
         const d = LIMIT + 1.8 + r * 2.1,
@@ -306,6 +310,10 @@ export const dome = {
               [-d - e, u],
             ][s];
         const [cx, cz] = at(0),
+          inward = new T.Quaternion().setFromAxisAngle(
+            new T.Vector3(0, 1, 0),
+            [Math.PI, -Math.PI / 2, 0, Math.PI / 2][s],
+          ),
           long = d * 2 + 1;
         solid.add(
           r % 2 ? 0x1b2c50 : 0x223660,
@@ -324,8 +332,8 @@ export const dome = {
               rnd() < 0.7
                 ? TEAM[(rnd() * 4) | 0]
                 : new T.Color().setHSL(rnd(), 0.5, 0.5).getHex();
-          to.add(c, x, y + 0.42, z, 0.5, 0.84, 0.42);
-          to.add(skin[(rnd() * 4) | 0], x, y + 1.02, z, 0.3, 0.34, 0.3);
+          to.add(c, x, y + 0.42, z, 0.5, 0.84, 0.42, inward);
+          to.add(skin[(rnd() * 4) | 0], x, y + 1.02, z, 0.3, 0.34, 0.3, inward);
           if (rnd() < 0.2)
             wands.add(
               TEAM[(rnd() * 4) | 0],
@@ -338,7 +346,9 @@ export const dome = {
             );
         }
       }
-    const rows = crowd.map((c) => c.mesh(scene, new T.MeshStandardMaterial())),
+    const rows = crowd.map((c) =>
+        c.mesh(scene, new T.MeshStandardMaterial(), fan),
+      ),
       light = wands.mesh(scene, new T.MeshBasicMaterial({ fog: false }));
     // Ribs under the roof, and rings of lamps.
     const far = LIMIT + 16;
@@ -942,7 +952,8 @@ export const playhouse = {
     balls.mesh(
       scene,
       new T.MeshStandardMaterial({ roughness: 0.4 }),
-      new T.SphereGeometry(0.5, 7, 5),
+      // No undersides: they lie in the heap. 800 of them, so that counts.
+      new T.SphereGeometry(0.5, 7, 3, 0, Math.PI * 2, 0, 1.95),
     );
     // Balloons and bunting under a striped tent.
     roof(

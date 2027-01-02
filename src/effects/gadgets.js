@@ -147,7 +147,7 @@ export class GadgetFx {
       this.copies.set(a, c);
       this.scene.add(mesh);
     }
-    c.mesh.geometry = skin.geometry;
+    c.mesh.geometry = skin.userData.fewer || skin.geometry;
     // Its owner's side sees what it is. Others see a skater that flickers.
     c.mesh.material = ours ? c.light : skin.material;
     const beat = (clock * 9) | 0;

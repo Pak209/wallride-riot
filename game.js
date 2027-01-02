@@ -2414,6 +2414,9 @@ function render(dt, alpha) {
     loot.hold(a, seen, clock, passed);
     if (!a.root.visible) loot.held[a.id].visible = false;
   }
+  const drawn = renderer.info.render.triangles; // in the picture before
+  if (drawn > FIGHTERS.full && !script?.town) tight = FIGHTERS.calm;
+  else if (drawn < FIGHTERS.rest) tight -= dt;
   for (const o of sights) o.far = camera.position.distanceTo(o.a.root.position);
   detail(
     sights
@@ -2421,7 +2424,7 @@ function render(dt, alpha) {
       .sort((a, b) => a.far - b.far),
     FIGHTERS.levels,
     FIGHTERS.stay,
-    (o, l) => bodies[o.a.id].level(l.mesh),
+    (o, l) => bodies[o.a.id].level(tight > 0 ? max(1, l.mesh) : l.mesh),
   );
   bodies[p.id]?.level(0);
   while (blows.length) spark(...blows.pop());
@@ -2499,6 +2502,7 @@ function render(dt, alpha) {
 }
 // Sparks in every colour round whoever has won, for a moment.
 let cheers = 0;
+let tight = 0; // seconds until the nearest rival may be drawn whole again
 function cheer() {
   const t = clock - overAt;
   if (!sim.over || !sim.won || practice || t > 2) return void (cheers = 0);

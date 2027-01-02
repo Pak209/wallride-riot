@@ -264,9 +264,11 @@ export async function loadModel(id, color) {
 // Gives it `level(n)`: whole (0) or with ever fewer triangles (1 to 3).
 function levelled(look, id, skin) {
   const all = levelsOf(id, skin.geometry);
+  skin.userData.fewer = all[2]; // for a decoy, which is a copy in a hurry
   return Object.assign(look, {
     level(n) {
       skin.geometry = all[n];
+      skin.userData.fewer = all[Math.max(n, 2)];
       look.gear.reach(n > 1);
     },
   });

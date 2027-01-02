@@ -1905,6 +1905,11 @@ export const FIGHTERS = {
   ],
   stay: 1.15,
   tool: 9,
+  // A picture with more triangles than `full` has nobody whole but the player, until
+  // `calm` seconds have passed with fewer than `rest`.
+  full: 288000,
+  rest: 245000,
+  calm: 3,
 };
 // ---------------------------------------------------------------- touch
 // The controls on the glass of a phone held sideways, see src/core/touch.js.
