@@ -25,6 +25,7 @@ import { BASE, applyMods } from "../progress/mods.js";
 import { ALL } from "../progress/moves.js";
 import { newTally, scoreEvent, scoreTick, settle, payWin } from "./score.js";
 import { botIntent, newBrain } from "../ai/ai.js";
+import { newTrap, gadgetTick, gadgetEvent } from "../items/gadgets.js";
 import { newRush, rushTick, rushEvent } from "./rush.js";
 import { newGoals, turfTick, raceTick } from "./goals.js";
 
@@ -57,6 +58,7 @@ export const newIntent = () => ({
   drop: false,
   swap: false,
   call: false, // a mate's own move, in a team match
+  gadget: false, // sets it down
 });
 // After a push: out of walls and on top of banks.
 const settleBody = (a) => {
@@ -119,6 +121,7 @@ export class Sim {
     this.map = map;
     this.drops = newDrops();
     this.pellets = newPellets();
+    this.traps = Array.from({ length: MATCH.most }, newTrap);
     this.splatSpeed = COMBAT.splatSpeed;
     this.engageMove = engageMove;
     this.cancelAttack = cancelAttack;
@@ -148,6 +151,7 @@ export class Sim {
     if (type === "points") return;
     scoreEvent(this, type, a, b, data, n);
     rushEvent(this, type, a, b);
+    if (a) gadgetEvent(this, type, a, data);
     if (this.script) this.script.event(this, type, a, b, data, n);
   }
   drain(fn) {
@@ -183,6 +187,7 @@ export class Sim {
     }
     for (const d of this.drops) ((d.ready = 0), (d.fresh = true));
     for (const q of this.pellets) q.live = false;
+    for (const t of this.traps) t.live = false;
     actors.forEach((a, i) => {
       const home = spawns[training ? 0 : i % spawns.length];
       this.place(
@@ -199,7 +204,11 @@ export class Sim {
   // Puts a fresh skater on the ground at `at`.
   place(a, at, yaw, bot, still = false) {
     const build = a.build || {};
-    const mods = build.mods || BASE,
+    const own = this.traps[this.team.indexOf(a)];
+    if (own) own.live = false;
+    // Not where nobody fights, nor in the course.
+    const tools = !this.script?.calm && !this.script?.jam && !this.practice,
+      mods = build.mods || BASE,
       // Who they are, apart from their place in the match (`id`): with six of them
       // two bodies come twice.
       body = build.body ?? a.body ?? a.id,
@@ -223,6 +232,8 @@ export class Sim {
       maxHp: prof.hp,
       power: POWER.start,
       dry: false, // the tank ran empty and has to fill up a little
+      tool: (tools && build.gadget) || 0, // which gadget, and how far it is charged
+      kit: 0,
       comeback: 1,
       speed: 9,
       phase: a.id,
@@ -421,6 +432,7 @@ export class Sim {
       }
     }
     this.separate();
+    gadgetTick(this, dt);
     weaponTick(this, dt);
     for (const a of this.team) if (!a.hp && !a.outAt) a.outAt = this.time;
     if (this.script) return this.script.tick(this, dt);

@@ -388,6 +388,7 @@ export const STYLE = {
   bot: 0.45, // how often a bot with a style uses it after a blow
 };
 export const MATCH = {
+  most: 6, // skaters at once
   time: 240,
   // The ring waits, then closes to about the size of the inner district.
   zoneStart: 98,
@@ -476,6 +477,24 @@ export const WAR = {
   rankMax: 0.75,
   steps: [-0.25, 0.1, 0.4], // the three dares
   names: ["Easy", "Even", "Hard"],
+};
+// Gadgets (src/items/gadgets.js), by number: ramp, decoy, clamp.
+export const GADGET = {
+  full: 100,
+  gain: 9, // for a trick; the same one again in a line brings less
+  trick: "Pop-up", // the jump off a ramp, which brings none
+  time: [0, 9, 6, 16], // seconds each of them stays
+  ahead: [3.4, 2.2], // metres in front where a ramp opens
+  wide: 1.5,
+  throw: 13,
+  pace: 13, // how fast a decoy skates at least
+  seen: 32, // from how far rivals can be taken in
+  fools: 0.85,
+  clear: 0.35, // seconds in which nothing hurts a new one
+  reach: 5.5, // of an arm with a clamp
+  hop: 4, // how a clamp throws somebody off the rail
+  keep: 0.5,
+  stun: 0.45,
 };
 // The districts, and the relics of four bosses (src/progress/claims.js).
 export const CLAIM = {
@@ -1068,6 +1087,8 @@ export const JAM = {
   hop: [0.1, 0.35], // how often rivals hop into a trick: always, and by nerve
 };
 export const SCORE = {
+  fooled: 120, // somebody hit your copy
+  clamped: 120, // or ran into your clamp
   hit: 10, // per point of damage
   combo: 0.08, // extra per hit already in the combo
   comboEnd: 60, // per hit, paid for combos of three or more
@@ -1102,6 +1123,7 @@ export const TRICKS = {
   "Air dash": 40,
   "Slide burst": 60,
   Launch: 40,
+  "Pop-up": 40,
   "Boosted jump": 70,
   "Sky jump": 120,
   Tag: 0,

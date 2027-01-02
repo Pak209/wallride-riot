@@ -5,6 +5,7 @@ import { Sim, newIntent } from "../core/sim.js";
 import { boxes, rails, wedges } from "../core/world.js";
 import { STUNTS } from "../core/config.js";
 import { newRush } from "../core/rush.js";
+import { newTrap } from "../items/gadgets.js";
 import { MOVES } from "../combat/moves.js";
 import { WEAPON, ITEMS } from "../items/bag.js";
 import { RING_MOVE, PELLET_MOVE } from "../weapons/weapons.js";
@@ -31,6 +32,7 @@ export const TAPS = [
   "quick",
   "drop",
   "call",
+  "gadget",
 ];
 const FLAGS = Object.keys(newIntent()).filter(
   (k) => typeof newIntent()[k] === "boolean",
@@ -83,6 +85,7 @@ export function schema() {
 const MODES = ["ground", "air", "wall", "grind"];
 const RUSH_NUMS = ["kind", "wait", "left", "next", "x", "y", "z", "safe"],
   DRONE_NUMS = Object.keys(newRush().drones[0]).filter((k) => k !== "live");
+const TRAP_NUMS = Object.keys(newTrap()).filter((k) => k !== "live");
 const ACTORS = ["tgt", "lastHit", "lock"];
 // One reader and one writer share this walk, so they cannot disagree.
 function walk(sim, io) {
@@ -171,6 +174,11 @@ function walk(sim, io) {
   for (const d of r.drones) {
     bool(d, "live");
     if (d.live) for (const k of DRONE_NUMS) num(d, k);
+  }
+  for (let i = 0; i < team.length; i++) {
+    const t = sim.traps[i];
+    bool(t, "live");
+    if (t.live) for (const k of TRAP_NUMS) num(t, k);
   }
   for (const q of sim.pellets) {
     bool(q, "live");

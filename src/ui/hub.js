@@ -19,6 +19,8 @@ import { wornArt } from "./gear-art.js";
 import { chips } from "./war.js";
 import { WEAPON } from "../items/bag.js";
 import { STATS, TIERS } from "../core/config.js";
+import { GADGETS } from "../items/gadgets.js";
+import { signUrl } from "./touch.js";
 import { hex } from "../effects/loot.js";
 const el = (tag, cls, text) => {
   const e = document.createElement(tag);
@@ -84,6 +86,7 @@ const cloth = (c) =>
 // The strip of buttons over a long page, and where each leads.
 const JUMPS = [
   ["weapon", "Weapons"],
+  ["gadget", "Gadgets"],
   ["parts", "Parts"],
   ["finish", "Finishes"],
   ["hair", "Colours"],
@@ -480,7 +483,7 @@ export class Hub {
   jumps(body, shop) {
     const bar = el("div", "jump");
     for (const [key, name] of JUMPS) {
-      if (key === "parts" && !shop) continue;
+      if (shop ? key === "gadget" : key === "parts") continue;
       const b = el("button", "", name);
       b.dataset.jump = key;
       b.onclick = () =>
@@ -570,6 +573,20 @@ export class Hub {
           worn: a.weapon === k && !shop,
         }),
       );
+    }
+    if (!shop) {
+      g = row("Gadget, charged by tricks", "gadget");
+      for (const q of GADGETS.slice(1))
+        g.append(
+          this.card({
+            key: "gadget:" + q.id,
+            name: q.name,
+            sub: q.text,
+            icon: signUrl(q.id),
+            action: wear("gadget", q.id, q.name),
+            worn: a.gadget === q.id,
+          }),
+        );
     }
     if (shop) {
       g = row("Kick Coils parts", "parts");

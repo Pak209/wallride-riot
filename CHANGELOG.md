@@ -1,5 +1,13 @@
 # Changelog
 
+## Gadgets
+
+- Everybody brings one of three gadgets, chosen in the locker: a pop-up ramp, a decoy or a rail clamp. None of them does damage.
+- Only tricks charge it, a repeated one less. Swap (V, D-pad down, and its place on the glass) sets it down whenever there is nothing to swap, so there is no new button.
+- One out for each skater, for 6 to 16 seconds. All of them can be seen and got round. Rivals in matches, duels and cups use them too, story crews do not.
+- Online: packets changed, PROTOCOL is 18. Everybody brings their own choice.
+- Timing: with them, bot matches of the good players last about 10% longer (109 to 119 s), and score more.
+
 ## Districts, an emblem and four relics
 
 - Coil Duels have two more pages. On Districts you win the crews' 19 wards, one duel at a time; now and then a crew comes to take one back. On Emblem you make the sign that hangs in your wards, in town and on the map.

@@ -30,6 +30,7 @@ import {
   dealt,
   pointsAt,
 } from "./stats.js";
+import { GADGETS, isGadget, gadgetNo } from "../items/gadgets.js";
 import { newTurf, cleanTurf } from "./claims.js";
 import { PARTS, SLOTS, WAS, COPIES, isPart } from "./parts.js";
 import { CHAPTERS, chaptersOf, bossOf } from "../story/chapters.js";
@@ -125,6 +126,7 @@ const newAvatar = () => ({
   stats: noStats(), // points in each stat, see stats.js
   skills: [],
   weapon: "BAT",
+  gadget: "ramp",
   fit: {}, // the part in each slot of the skates; none is the street one
   ...FREE, // what is worn of each kind of cosmetic
 });
@@ -275,6 +277,7 @@ export function clean(raw) {
     }
     a.points = a.level - spent;
     if (own(s.weapons, r.weapon)) a.weapon = r.weapon;
+    if (isGadget(r.gadget)) a.gadget = r.gadget;
     for (const k in COSMETICS)
       if (s.cosmetics.includes(k + ":" + r[k])) a[k] = r[k];
   });
@@ -463,7 +466,9 @@ export function wear(s, id, kind, value) {
     ok =
       kind === "weapon"
         ? own(s.weapons, value)
-        : own(COSMETICS, kind) && s.cosmetics.includes(kind + ":" + value);
+        : kind === "gadget"
+          ? isGadget(value)
+          : own(COSMETICS, kind) && s.cosmetics.includes(kind + ":" + value);
   if (!ok) return false;
   a[kind] = value;
   if (DYES.includes(kind) && value !== FREE[kind]) a.finish = FREE.finish;
@@ -489,6 +494,7 @@ export function buildFor(s, id, equal = false) {
     moves,
     style: a.style,
     way: a.way,
+    gadget: gadgetNo(a.gadget),
     loadout: { kind: a.weapon, tier: s.weapons[a.weapon] },
   };
 }
@@ -511,6 +517,7 @@ export function rivalBuild(s, id, random, equal = false) {
     // As far on in their style as the player's own skater.
     style: a.style,
     way: random() < 0.5 ? 0 : 1,
+    gadget: 1 + ((random() * (GADGETS.length - 1)) | 0),
     loadout: { kind: kinds[(random() * kinds.length) | 0], tier },
   };
 }

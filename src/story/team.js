@@ -90,6 +90,7 @@ export function teamBuild(who, rank, random, { ours = false, moves } = {}) {
   );
   b.body = who.body;
   b.side = ours ? OURS : THEIRS;
+  b.gadget = 1 + (who.body % 3);
   b.wits.damage *=
     TEAM.damage * (ours ? TEAM.ally * (TEAM.tame[who.kind] || 1) : 1);
   return b;

@@ -160,6 +160,12 @@
   background-repeat: no-repeat;
   background-color: #0c1228d9;
 }
+#touch b[data-b].tool {
+  --rim: #ff3f9e;
+  background:
+    radial-gradient(circle at 50% 35%, #ff3f9ed0, #8a1457d0 75%) center/100%,
+    none;
+}
 #touch b[data-b="pause"] {
   border-radius: 7px;
   transform: translate(-50%, -50%) scale(0.84);

@@ -213,6 +213,18 @@ Tricks build a line, shown under the score, multiplied by flow. It is banked aft
 - After the third skill, each branch splits into two specialist paths. A skater follows one of the two; leaving it costs 300 volts and returns its points. Ride: Skywalker or Rail runner. Fight: Breaker or Counter. Gear: Arsenal or Chemist. Each skater's own branch has two as well. The top level is 100.
 - Looks: finishes, trails, knockout bursts, auras, hit colours and titles. Owned finishes, trails, bursts and auras can be made Deluxe, then Ultra. Looks never change play.
 
+## Gadgets
+
+One each, chosen in the locker. Tricks charge it, 11 different ones or so; waiting does not. Swap sets it down when there is nothing to swap. One out at a time, no damage.
+
+| Gadget          | What it does                                                                        | Stays | Way round it                                                      |
+| --------------- | ----------------------------------------------------------------------------------- | ----- | ----------------------------------------------------------------- |
+| **Pop-up ramp** | Opens 3 m ahead and throws whoever skates over it about 4 m up, you too             | 9 s   | Skate past it, or use it                                          |
+| **Decoy**       | A copy of you skates on. Locks on you are lost and bots chase it until they hit it  | 6 s   | It flickers and has no shadow; any blow breaks it, for 120 points |
+| **Rail clamp**  | Sits on a rail in reach. The next rival to grind past is thrown off, for 120 points | 16 s  | Hop over it: its lamp is red, green to your own side              |
+
+They are not in the town, jams, the training course or the hands of story crews.
+
 ## Coil Duels
 
 Skates have four slots: wheels, frame, motor and boots. Street parts fill them at first; everybody has those and nobody can lose them. The other twelve each trade a strength for a weakness. Fit them in the locker's Workshop. A part is a thing: one copy fits one skater.

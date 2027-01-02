@@ -239,6 +239,8 @@ export class Input {
     I.drop = p("KeyG");
     I.call = p("KeyH") || p("pad:call");
     I.swap = h("KeyV") || p("KeyV") || !!this.pad[13];
+    // The same button, when there is nothing to swap.
+    I.gadget = (p("KeyV") || p("pad:swap")) && !a.near;
     I.reverse = false;
     if (!this.modern && (p("KeyS") || p("ArrowDown"))) {
       if (now - this.lastBrake < MOVE.reverseTap) I.reverse = true;

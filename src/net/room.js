@@ -10,6 +10,7 @@ import { MAPS } from "../core/world.js";
 import * as Save from "../progress/save.js";
 import { combine } from "../progress/mods.js";
 import { filled, noStats, statMods } from "../progress/stats.js";
+import { gadgetNo } from "../items/gadgets.js";
 import { movesOf, wonOf } from "../progress/moves.js";
 import {
   pack,
@@ -25,7 +26,7 @@ import {
   INTENT_SIZE,
 } from "./wire.js";
 
-export const PROTOCOL = 17; // raise when packets or rules change
+export const PROTOCOL = 18; // raise when packets or rules change
 const OTHER = " has a different version of the game";
 export const parse = (m) => {
   try {
@@ -200,6 +201,7 @@ export class Host {
               moves: movesOf((o || this).save),
               style: o ? o.save.avatars[id].style : 0,
               way: o ? o.save.avatars[id].way : 0,
+              gadget: gadgetNo(o ? o.save.avatars[id].gadget : "ramp"),
               wise: o ? 0 : 5,
             }
           : o
@@ -314,7 +316,7 @@ TAP.delete("swap");
 const AHEAD = new Set(
   (
     "jump leap dash boost burst reverse slide dodge wall kick grind lip land " +
-    "shut bump guard swing contact pad trick equip drop use throw shoot catch auto"
+    "shut bump guard swing contact pad trick equip drop use throw shoot catch auto gadget noGadget ramp charged"
   ).split(" "),
 );
 export class Guest {

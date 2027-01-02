@@ -180,12 +180,14 @@ export class Radar {
       if (!wide && hypot(x, y) > rim) continue;
       g.beginPath();
       g.arc(x, y, r * 0.55, 0, 7);
+      g.globalAlpha = a.faint ? 0.45 : 1;
       g.fillStyle = town
         ? "#" + a.c.toString(16).padStart(6, "0")
         : a.side && a.side === p.side
           ? "#6fe01c"
           : "#ff3b6c";
       g.fill();
+      g.globalAlpha = 1;
     }
     // What is out of reach stays off the radar, but gates and the next
     // chapter show the way to them from its rim. The chapter goes on top.

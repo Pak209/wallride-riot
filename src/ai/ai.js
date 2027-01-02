@@ -38,6 +38,7 @@ import {
 } from "../core/config.js";
 import { WEAPON, isWeapon } from "../items/bag.js";
 import { tankOf } from "../movement/fuel.js";
+import { fooledBy, botGadget, clampAhead, turnTo } from "../items/gadgets.js";
 import { airLeft, moreOf } from "../movement/stunts.js";
 import { clearance } from "../core/world.js";
 export const PERSONALITY = {
@@ -133,6 +134,7 @@ function clear(I) {
     I.drop =
     I.swap =
     I.call =
+    I.gadget =
       false;
   I.slot = I.trick = 0;
 }
@@ -242,6 +244,15 @@ export function botIntent(a, I, sim, dt) {
   }
   const b = n.target;
   if (!b || !b.hp) return;
+  // Somebody grinds towards a clamp: whoever sees it in time hops over.
+  if (think || n.hopAt > 0) {
+    const t = clampAhead(sim, a);
+    if (!t) n.hopAt = 0;
+    else if (!n.hopAt) n.hopAt = R() < 0.25 + lv.parry ? 1 : 2;
+    if (t && n.hopAt === 1) I.jump = I.jumpHeld = true;
+  }
+  const ghost = n.fool ? fooledBy(sim, a) : null;
+  if (ghost) return chase(a, I, ghost, think);
   const d = dist(a, b),
     r = hypot(a.x, a.z),
     zone = sim.zone - 4;
@@ -481,6 +492,7 @@ export function botIntent(a, I, sim, dt) {
   if (n.riseT > 0) ((n.riseT -= dt), (I.boost = true));
   else if (I.jumpHeld && a.mode !== "wall" && a.mode !== "grind")
     I.boost = false;
+  if (think && a.tool) I.gadget = botGadget(sim, a, b, d);
   if (think) {
     arm(a, d, I);
     if (!I.slot) consume(a, n, d, I);
@@ -657,6 +669,15 @@ export function botIntent(a, I, sim, dt) {
   )
     ((I.jump = I.jumpHeld = true), (n.holdT = 0.25));
 }
+// After a copy of the rival, until a blow goes through it.
+function chase(a, I, t, think) {
+  const off = turnTo(a, t),
+    d = dist(a, t);
+  I.steer = clamp(off * 2.4, -1, 1);
+  I.boost = d > 8 && !a.dry;
+  if (a.mode === "wall" || a.mode === "grind") I.jump = think;
+  if (think && d < 2.6 && abs(off) < 1.2) I.light = true;
+}
 function countNear(a, sim, r) {
   let n = 0;
   for (const b of sim.team) if (against(a, b) && dist(a, b) < r) n++;
@@ -689,4 +710,6 @@ export const newBrain = () => ({
   riseT: 0,
   drop: null,
   tag: null,
+  fool: 0, // whose decoy it is after, by place in the team
+  hopAt: 0, // a clamp ahead: 1 it was seen, 2 it was not
 });

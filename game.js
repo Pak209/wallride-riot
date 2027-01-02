@@ -29,6 +29,7 @@ import {
   FINALE,
   WAR,
   CLAIM,
+  GADGET,
   TOWN,
   TOLL,
   GANGS,
@@ -50,6 +51,8 @@ import { loadModel, another, glint } from "./src/characters/models.js";
 import { Effects } from "./src/effects/fx.js";
 import { Sound } from "./src/effects/audio.js";
 import { mergeJoints } from "./src/animation/merge.js";
+import { GadgetFx } from "./src/effects/gadgets.js";
+import { GADGETS, canPlace } from "./src/items/gadgets.js";
 import { RushFx, RING, CROWN } from "./src/effects/rush.js";
 import { rushGoal, ringCount, ringAt, DRONES } from "./src/core/rush.js";
 import { buildCity } from "./src/effects/city.js";
@@ -377,7 +380,8 @@ const itemFx = new ItemFx(scene, fx, everyone);
 const itemsReady = loadItems()
   .then((m) => loot.adopt(m))
   .catch((e) => console.warn("Item models unavailable: " + e.message));
-const rushFx = new RushFx(scene);
+const rushFx = new RushFx(scene),
+  gadgetFx = new GadgetFx(scene, (a) => bodies[a.id]?.skin);
 // How far each is from the lens, and so in how much detail they are drawn. Not kept
 // on the skaters, whose numbers all go over the wire.
 const sights = everyone.map((a) => ({ a, far: 0, level: null }));
@@ -1255,6 +1259,26 @@ function prize({ won, got, lost, volts }) {
 
 // ---------------------------------------------------------------- feedback
 const nameFor = (a) => a.who || names[a.body].split(" ")[0];
+let toolTips = 0; // how often it was said what a gadget does
+// Everybody on the map, and the copies that pass for somebody.
+function dotted() {
+  const copies = sim.team.flatMap((a, i) => {
+    const t = sim.traps[i];
+    return t.live && t.kind === 2
+      ? [
+          {
+            x: t.x,
+            z: t.z,
+            c: a.c,
+            side: a === p ? -1 : a.side,
+            hp: 1,
+            faint: a === p || (!!a.side && a.side === p.side),
+          },
+        ]
+      : [];
+  });
+  return copies.length ? [...sim.team, ...copies] : sim.team;
+}
 const near = (a) => a === p || Math.hypot(a.x - p.x, a.z - p.z) < 14;
 function stop(t, rate = 0) {
   if (room) return; // everyone shares one clock
@@ -1833,6 +1857,45 @@ const HANDLERS = {
     if (near(a)) sound.tone(220, 880, 0.28, 0.16, "triangle");
     if (a === p) chase.hit(0.2);
   },
+  // Gadgets.
+  charged({ a }) {
+    if (a !== p) return;
+    say(GADGETS[a.tool].name + " ready", 0.9);
+    sound.tone(523, 1046, 0.16, 0.1, "triangle");
+    if (toolTips < 2) {
+      toolTips++;
+      tip = key("swap") + "　 /　 " + GADGETS[a.tool].text;
+      tipT = 6;
+    }
+  },
+  gadget({ a, n }) {
+    fx.ring(a.x, a.y + 0.3, a.z, a.c, 3, 0.35);
+    if (near(a)) sound.tone(300, [0, 700, 1200, 180][n], 0.14, 0.14, "square");
+    if (a === p) input.rumble(0.3, 0.5, 70);
+  },
+  noGadget({ a, n }) {
+    if (a !== p) return;
+    say(["", "No level ground here", "", "No rail in reach"][n] || "Not now");
+    sound.tone(180, 120, 0.1, 0.1, "square");
+  },
+  ramp({ a }) {
+    fx.ring(a.x, a.y + 0.3, a.z, a.c, 3, 0.35);
+    fx.burst(a.x, a.y + 0.2, a.z, 0xfff1cf, 14, 7, 0, 8, 0);
+    if (near(a)) sound.tone(260, 980, 0.22, 0.15, "triangle");
+    if (a === p) chase.hit(0.2);
+  },
+  fooled({ a, b }) {
+    fx.burst(b.x + sin(b.yaw), b.y + 1, b.z + cos(b.yaw), 0x59e8ff, 30, 8);
+    if (near(b)) sound.tone(1400, 300, 0.25, 0.12, "sawtooth");
+    if (a === p) say("Fooled them", 0.9);
+    if (b === p) say("A decoy!", 0.9);
+  },
+  clamped({ a, b }) {
+    fx.impact(b.x, b.y + 0.4, b.z, 0xff3040, "splat");
+    if (near(b)) sound.tone(900, 120, 0.2, 0.2, "square");
+    if (a === p) say("Clamped " + nameFor(b), 0.9);
+    if (b === p) (say("Rail clamp!", 0.9), chase.hit(0.5, 0.3));
+  },
   tag({ a, b, data: t, n }) {
     fx.ring(t.x, t.y + 0.6, t.z, a.c, 5, 0.5);
     fx.burst(t.x, t.y + 0.8, t.z, a.c, 26, 9);
@@ -2318,6 +2381,7 @@ function render(dt, alpha) {
       script ? !!script.turf : !practice,
     );
   rushFx.update(sim, clock, p);
+  gadgetFx.update(sim, clock, p);
   zone.visible = curtain.visible = !practice && (!script || !!script.ring);
   zone.scale.setScalar(sim.zone);
   curtain.scale.set(sim.zone, 1, sim.zone);
@@ -2841,7 +2905,7 @@ function drawHud() {
   touch.fuel(full, state);
   drawBagBar();
   drawScript();
-  radar.draw(script?.town ? script : null, p, chase.yaw, sim.team, !practice);
+  radar.draw(script?.town ? script : null, p, chase.yaw, dotted(), !practice);
   touch.map = !!script?.town;
   put(
     "#score",
@@ -2919,7 +2983,12 @@ function drawHud() {
       (p.turboT > 0 ? "　Turbo " + ceil(p.turboT) : "") +
       (p.rageT > 0 ? "　Power tape " + ceil(p.rageT) : ""),
   );
-  touch.offer("swap", !!p.near);
+  const tool = p.hp && p.kit >= GADGET.full ? GADGETS[p.tool] : null;
+  touch.offer("swap", !!p.near || !!tool);
+  if (touch.on)
+    p.near
+      ? touch.tool("", "", false)
+      : touch.tool(tool?.id || "", tool?.short || "", !!tool && !canPlace(p));
   touch.offer("trick", !!p.hp && (p.mode !== "ground" || !!script?.calm));
   if (touch.on) {
     const town = !!script?.town,
@@ -2956,7 +3025,15 @@ function drawHud() {
           key("spin") +
           " Spin　 " +
           key("special") +
-          " Special　 /　" +
+          " Special　 " +
+          (p.tool
+            ? key("swap") +
+              " " +
+              GADGETS[p.tool].name +
+              (tool ? "" : " " + floor(p.kit) + "%") +
+              "　 "
+            : "") +
+          "/　" +
           floor(p.power) +
           " MP",
   );
@@ -3648,6 +3725,7 @@ function startWar(offer, stake) {
     Math.random,
     movesOf(save), // a duel between equals
   );
+  rival.build.gadget = 1 + (rival.id % 3);
   script = new War(offer);
   begin([p, rival], false, script);
   sim.drain(handle);
