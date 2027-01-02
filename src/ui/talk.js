@@ -15,7 +15,8 @@ export class Talk {
     };
   }
   // `lines` are { name, text, image, tint, color }, and may have a `card` to show
-  // above the words and `on`, called when the line comes up. `choices` belong to
+  // above the words, a `place`, a picture behind it all, and `on`, called when the
+  // line comes up. `choices` belong to
   // the last line: [label, function]. Without them, `done` is called at the end.
   open(lines, done, choices = null) {
     Object.assign(this, { lines, done, choices, at: -1, live: true });
@@ -44,6 +45,8 @@ export class Talk {
       this.card.replaceChildren(...(q.card ? [q.card] : []));
       this.card.hidden = !q.card;
     }
+    this.root.style.backgroundImage = q.place ? `url(${q.place})` : "";
+    this.root.classList.toggle("place", !!q.place);
     q.on?.();
   }
   reveal() {

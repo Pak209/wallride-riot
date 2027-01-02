@@ -1,5 +1,12 @@
 # Changelog
 
+## Faces for all 24 crew members, and eight hideouts
+
+- Everybody in the eight crews has a portrait of their own: when they speak, in the Cup hall and beside you as a team mate. Before, they borrowed the face of their body.
+- Whoever climbs to a hideout sees it, and what sort of place it is, before the boss's card comes up.
+- `tools/import-art.cjs` knows members and hideouts too. The pictures add 2.2 MB to the game's one file.
+- Timing: nothing changed.
+
 ## Three against three is lighter
 
 - A match of six draws 234,000 to 299,000 triangles at its peak, whatever the arena; it was 324,000 to 468,000. The budget is 300,000.

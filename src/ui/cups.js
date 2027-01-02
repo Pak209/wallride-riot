@@ -1,6 +1,7 @@
 // The cup hall: which cups there are and how far one has come in the one that is
 // on, and the crew that goes along. Rules are in src/progress/cups.js and
 // crossover.js; this only shows them and passes on what is pressed.
+import { portrait } from "./portraits.js";
 import css from "./cups.css";
 import {
   CUPS,
@@ -310,7 +311,7 @@ export class CupPage {
       const m = member(k),
         b = el("button", "pick" + (team.includes(k) ? " on" : "")),
         img = el("img");
-      img.src = this.o.faces[m.body];
+      img.src = portrait(m.name) || this.o.faces[m.body];
       img.alt = "";
       b.title = m.name + ", " + m.role.name;
       b.setAttribute("aria-label", b.title);
@@ -350,7 +351,7 @@ export class CupPage {
       img = el("img"),
       t = el("div");
     b.dataset.key = key;
-    img.src = this.o.faces[m.body];
+    img.src = portrait(m.name) || this.o.faces[m.body];
     img.alt = "";
     t.append(
       el("b", "", m.name),

@@ -3,7 +3,7 @@
 import kc01 from "../../items/parts/kc-01.webp";
 import { MAPS } from "../maps/index.js";
 import { COSMETICS } from "../progress/catalog.js";
-import { bossFace } from "./bosses.js";
+import { portrait } from "./portraits.js";
 
 const el = (tag, cls = "", text = "") => {
   const e = document.createElement(tag);
@@ -46,7 +46,7 @@ export function crewCard(crew, move, call = null) {
     what.append(list);
   }
   const boss = el("img", "bossface");
-  boss.src = bossFace(crew.boss);
+  boss.src = portrait(crew.boss);
   boss.alt = "";
   card.append(emblem(crew), what, boss);
   return card;

@@ -92,7 +92,7 @@ import { KINDS, foeLook } from "./src/story/foes.js";
 import { Story, casting } from "./src/story/story.js";
 import { War } from "./src/story/war.js";
 import { TeamMatch, teamBuild, OURS, ROLES } from "./src/story/team.js";
-import { bossFace } from "./src/ui/bosses.js";
+import { homeOf, portrait } from "./src/ui/portraits.js";
 import { CupPage } from "./src/ui/cups.js";
 import * as Cups from "./src/progress/cups.js";
 import * as Cross from "./src/progress/crossover.js";
@@ -2717,7 +2717,7 @@ function drawHud() {
   hud.mates(
     mates.map((a) => ({
       name: nameFor(a),
-      face: faces[a.body],
+      face: portrait(nameFor(a)) || faces[a.body],
       role: ROLES[a.build.foe.kind].name,
       hp: a.fallen > 0 ? a.help : a.hp / a.maxHp,
       state: a.hp ? "" : a.gone ? "gone" : "down",
@@ -3124,8 +3124,8 @@ const voices = (list, chapter) => {
     return {
       name: who,
       text,
-      image: bossFace(who) || faces[body],
-      tint: bossFace(who) ? "" : TINT[look.finish],
+      image: portrait(who) || faces[body],
+      tint: portrait(who) ? "" : TINT[look.finish],
       color: foe.boss ? "#ff5a6e" : "#ff9a5c",
     };
   });
@@ -3472,7 +3472,17 @@ function knock(q) {
       () => startChapter(first),
     ]);
   converse(
-    [{ ...line, name: k.name, image: "", color: k.color, card: cardFor(k) }],
+    // First the place itself, then who lives there.
+    [
+      fresh && {
+        ...line,
+        name: "The hideout of " + k.name,
+        text: k.home,
+      },
+      { ...line, name: k.name, card: cardFor(k) },
+    ]
+      .filter(Boolean)
+      .map((q) => ({ ...q, image: "", color: k.color, place: homeOf(k.id) })),
     () => overlay("play"),
     [...ways, stay],
   );
@@ -3703,8 +3713,8 @@ function startTeam(q) {
           q.say ||
           CREW_LIST.find((k) => k.name === q.name)?.creed ||
           "Only one of us goes on.",
-        image: bossFace(q.foes[0].name) || faces[lead.body],
-        tint: bossFace(q.foes[0].name) ? "" : TINT[foeLook(q.foes[0]).finish],
+        image: portrait(q.foes[0].name) || faces[lead.body],
+        tint: portrait(q.foes[0].name) ? "" : TINT[foeLook(q.foes[0]).finish],
         color: q.color,
       },
     ],
@@ -3720,7 +3730,7 @@ function askOver(key, done) {
       {
         name: m.name,
         text: Cross.FAVOURS[m.kind].say,
-        image: faces[m.body],
+        image: portrait(m.name) || faces[m.body],
         color: m.crew.color,
       },
     ],
@@ -4378,6 +4388,7 @@ if (typeof DEBUG !== "undefined" && DEBUG) {
     cupPage,
     startTeam,
     startStreet,
+    knock,
     everyone,
     startChapter,
     startLesson,

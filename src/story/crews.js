@@ -3,12 +3,13 @@
 // Kick Coils. `mark` is their sign: shapes on a field of 100 by 100, each a path
 // for a canvas or an SVG, filled by the even-odd rule, traced from their logo by
 // tools/import-art.cjs. `tier`: how far up they are, see GANGS in core/config.js.
-// `gang`: [kind, name] of the three one can meet in the street. No DOM.
+// `home`: what one sees on finding their hideout. `gang`: [kind, name] of the three one can meet in the street. No DOM.
 import { wardAt } from "../maps/town.js";
 
 export const CREW_LIST = Object.freeze([
   {
     id: "district",
+    home: "An old arcade with the shutters up. Everything in here hums.",
     tier: 1,
     gang: [
       ["rookie", "Pim"],
@@ -26,6 +27,7 @@ export const CREW_LIST = Object.freeze([
   },
   {
     id: "parking",
+    home: "A level nobody built a car for. Two armchairs, a ramp, no lift.",
     tier: 1,
     gang: [
       ["rookie", "Ticket"],
@@ -43,6 +45,7 @@ export const CREW_LIST = Object.freeze([
   },
   {
     id: "drain",
+    home: "Hammocks over black water. Everything the storm took ended up here.",
     tier: 1,
     gang: [
       ["rookie", "Silt"],
@@ -60,6 +63,7 @@ export const CREW_LIST = Object.freeze([
   },
   {
     id: "metro",
+    home: "A carriage that never left. The signal beside it is still red.",
     tier: 2,
     gang: [
       ["rookie", "Transfer"],
@@ -77,6 +81,7 @@ export const CREW_LIST = Object.freeze([
   },
   {
     id: "shrine",
+    home: "Raked gravel, and not one wheel mark in it. You are standing on it.",
     tier: 2,
     gang: [
       ["blocker", "Stone"],
@@ -94,6 +99,7 @@ export const CREW_LIST = Object.freeze([
   },
   {
     id: "playhouse",
+    home: "A playground with the lights on, long after everybody went home.",
     tier: 2,
     gang: [
       ["slinger", "Marbles"],
@@ -111,6 +117,7 @@ export const CREW_LIST = Object.freeze([
   },
   {
     id: "dome",
+    home: "Spotlights, a rack of costumes and a sofa. They rehearse being late.",
     tier: 3,
     gang: [
       ["blocker", "Usher"],
@@ -128,6 +135,7 @@ export const CREW_LIST = Object.freeze([
   },
   {
     id: "harbor",
+    home: "Two containers and a chair made of chain. It is turned to face the door.",
     tier: 3,
     gang: [
       ["slinger", "Clamp"],

@@ -6,6 +6,8 @@
 //   head-cap.png           worn, or a mod        items/gear/, 264 x 176
 //   bat.png                a fight item          items/, 224 x 224
 //   night-shift-boss.png   a boss                faces/boss-<arena>.webp, 320 x 320
+//   night-shift-pim.png    one of a crew         faces/<arena>-pim.webp, 320 x 320
+//   night-shift-hideout.png  where they live     hideouts/<arena>.webp, 960 x 540
 //   night-shift-logo.png   a crew's sign         printed, as `mark` for crews.js
 // A picture replaces the one with its name; one nobody knows is left out.
 const { chromium } = require("playwright"),
@@ -71,7 +73,9 @@ async function shrink({ url, w, h, bust, holes = [] }) {
   b.width = w;
   b.height = h;
   o.imageSmoothingQuality = "high";
-  if (bust) {
+  if (!bust && !holes.length && w / h === a.width / a.height)
+    o.drawImage(a, 0, 0, w, h); // a view, which fills its picture
+  else if (bust) {
     const side = Math.min(a.width, (y1 - y0) * bust),
       left = Math.max(0, Math.min(a.width - side, (a.width - side) / 2)),
       top = Math.max(0, y0 - side * 0.02);
@@ -256,8 +260,16 @@ async function trace({ url }) {
         url =
           "data:image/png;base64," +
           fs.readFileSync(path.join(from, f)).toString("base64"),
-        [, crew, what] = name.match(/^(.+)-(boss|logo)$/) || [],
-        k = crews.get(crew);
+        [, crew, what] = name.match(/^(.+)-([a-z]+)$/) || [],
+        k = [
+          ["boss", "logo", "hideout"],
+          crews.get(crew)?.gang.map((g) => g[1].toLowerCase()) ?? [],
+        ]
+          .flat()
+          .includes(what)
+          ? crews.get(crew)
+          : null,
+        view = what === "hideout";
       if (k && what === "logo") {
         console.log(
           k.id + ' mark: "' + (await page.evaluate(trace, { url })) + '"',
@@ -265,14 +277,18 @@ async function trace({ url }) {
         continue;
       }
       const dir = k
-        ? "faces"
+        ? view
+          ? "hideouts"
+          : "faces"
         : known.find(([, l]) => l.has(name + ".webp"))?.[0];
       if (!dir) {
         console.log("nobody knows " + f);
         continue;
       }
       const shape = k
-          ? { w: 320, h: 320, bust: 0.8 }
+          ? view
+            ? { w: 960, h: 540 }
+            : { w: 320, h: 320, bust: 0.8 }
           : dir === "items"
             ? { w: 224, h: 224 }
             : { w: 264, h: 176 },
@@ -283,7 +299,17 @@ async function trace({ url }) {
         }),
         data = Buffer.from(got.split(",")[1], "base64");
       fs.writeFileSync(
-        path.join(root, dir, (k ? "boss-" + k.id : name) + ".webp"),
+        path.join(
+          root,
+          dir,
+          (k
+            ? view
+              ? k.id
+              : what === "boss"
+                ? "boss-" + k.id
+                : k.id + "-" + what
+            : name) + ".webp",
+        ),
         data,
       );
       size += data.length;
